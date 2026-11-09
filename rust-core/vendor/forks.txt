@@ -1,0 +1,9 @@
+# Where each rust-core/vendor/ folder comes from: a folder of a fork's branch,
+# the pinned upstream revision (base) plus one commit per local change.
+# scripts/vendor-forks.sh reads this file and updates the commit column on sync.
+#
+# crate                repo-dir      fork                                          upstream                                     folder                branch         base                                      commit
+idevice                idevice       https://github.com/FrizzleM/idevice.git       https://github.com/jkcoxson/idevice.git      idevice               sideinstaller  7bd551c16c6dd2e058740d85a2d9399a51a776e9  0ff65bc91e49ef88fd21daff0546e88ecf49e8c4
+idevice-ffi            idevice       https://github.com/FrizzleM/idevice.git       https://github.com/jkcoxson/idevice.git      ffi                   sideinstaller  7bd551c16c6dd2e058740d85a2d9399a51a776e9  0ff65bc91e49ef88fd21daff0546e88ecf49e8c4
+isideload              isideload     https://github.com/FrizzleM/isideload.git     https://github.com/nab138/isideload.git      isideload             sideinstaller  e319d931aa3f9d97fbd132149a3916dcd5c71f09  1429d7fcb1a1c2428d85575af36b6cac882fbda4
+apple-codesign-quick   apple-crates  https://github.com/FrizzleM/apple-crates.git  https://github.com/Dadoum/apple-crates.git   apple-codesign-quick  sideinstaller  91fad87099663252dec23e4b5332a8ca979986f4  2e6c5ba1ebc3cf1b21bdaea2d306a8113a11dad9

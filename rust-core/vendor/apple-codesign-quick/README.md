@@ -11,6 +11,18 @@ published. Licensed LGPL-2.1-or-later, like the original.
 Vendored so `[patch.crates-io]` in `rust-core/Cargo.toml` can redirect the
 dependency that `vendor/isideload` has on it, which is its signer.
 
+This folder is generated. It is the `apple-codesign-quick/` folder of the
+`sideinstaller` branch of
+[FrizzleM/apple-crates](https://github.com/FrizzleM/apple-crates), a fork of
+the GitHub repository at `91fad87` with three commits: the manifest crates.io
+published (the git tree's `Cargo.toml` inherits from a workspace this copy sits
+outside of), then one commit per change below
+(`apple-codesign-quick change N: …`). `rust-core/vendor/forks.txt` records the
+fork commit, `scripts/vendor-forks.sh check apple-codesign-quick` confirms
+this copy matches it, and `scripts/vendor-forks.sh sync apple-codesign-quick`
+copies the branch here (NOTES.md, "Vendored crates"). This README is the only
+file the folder keeps of its own.
+
 ## Local changes
 
 **1. `src/bundle.rs` signs the `.appex` bundles in `Extensions/`.**
@@ -63,7 +75,13 @@ Mac too (2026-11-01): a dylib given ChOma's layout and signed here without a
 certificate, its code directories then marked ad hoc, passes `codesign --verify
 --strict` and loads with `dlopen`.
 
-## Re-vendoring
+## Moving to a newer upstream
+
+New code is published at tangled.org, not on GitHub. To move the fork, fetch
+it there (`git -C ~/Desktop/SideInstaller-forks/apple-crates fetch
+https://tangled.org/dadoum.zone/apple-crates`), rebase the branch onto the
+released revision, and take the manifest commit from that release's `.crate`
+(NOTES.md, "Vendored crates").
 
 The code at tangled.org (not released as of 2026-11-01) rewrites the walk and
 signs every `.app`, `.appex` and `.framework` it finds, wherever it is

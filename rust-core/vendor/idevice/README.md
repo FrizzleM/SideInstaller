@@ -10,13 +10,22 @@ It is vendored so `[patch."https://github.com/jkcoxson/idevice.git"]` can
 redirect both our direct dependency *and* `idevice-ffi`'s to this copy, which
 keeps cargo unifying a single `idevice` instance.
 
+This folder is generated. It is the `idevice/` folder of the `sideinstaller`
+branch of [FrizzleM/idevice](https://github.com/FrizzleM/idevice): the pinned
+revision plus one commit per change below (`idevice change N: …`), with the
+`vendor/idevice-ffi` commits on the same branch. `rust-core/vendor/forks.txt`
+records the fork commit this copy came from, and `scripts/vendor-forks.sh
+check idevice` confirms they match. Change the code on that branch and copy it
+here with `scripts/vendor-forks.sh sync idevice`, not by editing this folder
+alone (NOTES.md, "Vendored crates"). This README is the only file the folder
+keeps of its own.
+
 ## Local changes
 
 Four files differ from upstream: `src/remote_pairing/opack.rs`,
 `src/services/afc/packet.rs`, `src/remote_pairing/mod.rs` and
-`src/remote_pairing/tls_psk.rs`, plus this README. To list them again, diff
-against cargo's checkout of the pinned revision:
-`diff -rq ~/.cargo/git/checkouts/idevice-*/7bd551c/idevice rust-core/vendor/idevice`.
+`src/remote_pairing/tls_psk.rs`, plus this README. To list them again:
+`git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- idevice`.
 
 **1. `src/remote_pairing/opack.rs` — OPACK back-reference decoding.**
 
@@ -91,15 +100,18 @@ shows with Verbose logging on.
   "the device hung up" (`close_notify`) apart from "the device rejected us". If
   it can't be decrypted, the error says so.
 
-## Re-vendoring
+## Moving to a newer upstream
+
+Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates").
 
 Upstream merged change 1 as `6fb49ae` (2026-09-12, "fix(rppairing): decode
-OPACK back-references"), copied from this file, so a re-vendor from a revision
-at or after it can take upstream's `opack.rs` — diff it against this one and
-keep the tests. Changes 2–4 are not upstream as of `master` @ `8970209`
-(2026-10-27) and have to be carried over. Change 2 matters most:
+OPACK back-references"), copied from this file, so on a rebase past it the
+change 1 commit should come down to its tests: compare upstream's `opack.rs`
+with this one and keep the tests. Changes 2–4 are not upstream as of `master` @
+`8970209` (2026-10-27) and stay. Change 2 matters most:
 `rust-core/src/logging.rs` holds idevice's DEBUG output back unless Verbose
 logging is on, but the switch exists for exactly the runs where it is.
 
-A re-vendor moves the pin in `rust-core/Cargo.toml` and `vendor/idevice-ffi` to
-the same revision.
+The same rebase moves `vendor/idevice-ffi`, which lives on the same branch.
+Move the pin in `rust-core/Cargo.toml` and in idevice-ffi change 2 to the same
+revision.

@@ -11,11 +11,22 @@ them directly.
 Upstream's README for this crate is a two-line note about maintenance; this file
 replaces it.
 
+This folder is generated. It is the `ffi/` folder of the `sideinstaller`
+branch of [FrizzleM/idevice](https://github.com/FrizzleM/idevice), the same
+branch as `vendor/idevice`: the pinned revision plus one commit per change
+below (`idevice-ffi change N: …`). `rust-core/vendor/forks.txt` records the
+fork commit, `scripts/vendor-forks.sh check idevice-ffi` confirms this copy
+matches it, and `scripts/vendor-forks.sh sync idevice-ffi` copies the branch
+here (NOTES.md, "Vendored crates"). The copy leaves out upstream's `examples/`
+(C programs with their own CMake build) and keeps three files of its own: this
+README, `idevice.h` (written by `build.rs` on every build, gitignored upstream)
+and an old standalone `Cargo.lock`, which cargo ignores for a path dependency.
+
 ## Local changes
 
 Three files differ from upstream (`Cargo.toml`, `build.rs`,
 `src/tunnel_provider.rs`), and `idevice.h` is generated here. To list them again:
-`diff -rq ~/.cargo/git/checkouts/idevice-*/7bd551c/ffi rust-core/vendor/idevice-ffi`.
+`git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- ffi`.
 
 **1. `Cargo.toml` — `crate-type = ["rlib"]`.**
 
@@ -71,9 +82,10 @@ the new one, that error says nothing useful.
 `idevice.h` here, `vendor/cpp/include/idevice.h` and `rust-core/include/idevice.h`
 carry the new function and enum.
 
-## Re-vendoring
+## Moving to a newer upstream
 
 None of these changes is upstream as of `master` @ `8970209` (2026-10-27).
-Re-vendor from the same revision as `vendor/idevice`, keep changes 1 and 2 or the
-build breaks, and carry change 4 over or the Swift side stops compiling.
-Regenerate `idevice.h` and copy it to `rust-core/include/` afterwards.
+They move with `vendor/idevice`, in the same rebase of the fork branch (NOTES.md,
+"Vendored crates"). Keep changes 1 and 2 or the build breaks (change 2 names
+the new revision), and change 4 or the Swift side stops compiling. Build once
+so `build.rs` regenerates `idevice.h`, and copy it to `rust-core/include/`.
