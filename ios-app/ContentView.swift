@@ -1518,9 +1518,20 @@ struct ContentView: View {
         PanelCard {
             VStack(alignment: .leading, spacing: Theme.spacingSmall) {
                 SectionTitle(title: L("Signing settings"), systemImage: "pencil")
-                signSettingsField(title: L("App name"), text: $engine.idSignMods.name)
-                signSettingsField(title: L("Bundle Identifier"), text: $engine.idSignMods.bundleID)
-                signSettingsField(title: L("版本号"), text: $engine.idSignMods.version)
+                // 0.9.201 red fix: `engine` is `@Environment(Engine.self)`,
+                // which vends no `$engine` binding — the three fields bind
+                // by hand. (First push red: `cannot find '$engine' in
+                // scope`.) The get reads the @Observable model, the set
+                // mutates it, so the fields stay live.
+                signSettingsField(title: L("App name"), text: Binding(
+                    get: { engine.idSignMods.name },
+                    set: { engine.idSignMods.name = $0 }))
+                signSettingsField(title: L("Bundle Identifier"), text: Binding(
+                    get: { engine.idSignMods.bundleID },
+                    set: { engine.idSignMods.bundleID = $0 }))
+                signSettingsField(title: L("版本号"), text: Binding(
+                    get: { engine.idSignMods.version },
+                    set: { engine.idSignMods.version = $0 }))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Icon"))
                         .font(.footnote.weight(.semibold))
