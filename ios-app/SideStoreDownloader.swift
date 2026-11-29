@@ -2422,7 +2422,7 @@ enum IPALibrary {
 extension IPALibrary {
 
     /// What an `.ipa` says it will put on the device.
-    struct AppInfo: Equatable {
+    struct AppInfo: Equatable, Codable {
         /// Bundle ID as published. After isideload signs it, the installed app's
         /// ID has `.<teamID>` appended, so matching must allow for that.
         let bundleID: String
@@ -2496,6 +2496,39 @@ extension IPALibrary {
     private static let appInfoLock = NSLock()
     private static var appInfoCache: [String: AppInfo] = [:]
 
+    /// 0.9.199: the appInfo cache persisted to disk — the cache was
+    /// memory-only, so after every launch the first Apps-page load
+    /// unzipped and re-parsed every IPA's Info.plist, and the more
+    /// files in the library the slower it got ("越来越卡"). The key
+    /// is already the file fingerprint (path # size @ mtime seconds),
+    /// so a changed file gets a new key and stale entries simply
+    /// never match; the file lives in Caches (the system may purge
+    /// it — worst case the next load re-parses once). Load once,
+    /// save on every insert; both under appInfoLock, never nested
+    /// (NSLock is not recursive).
+    private static let appInfoDiskCacheURL: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("CZFAppInfoCache.json")
+    private static var appInfoDiskLoaded = false
+
+    private static func loadDiskAppInfoCacheIfNeeded() {
+        appInfoLock.lock()
+        defer { appInfoLock.unlock() }
+        guard !appInfoDiskLoaded else { return }
+        appInfoDiskLoaded = true
+        guard let url = appInfoDiskCacheURL,
+              let data = try? Data(contentsOf: url),
+              let saved = try? JSONDecoder().decode([String: AppInfo].self, from: data)
+        else { return }
+        for (key, info) in saved { appInfoCache[key] = info }
+    }
+
+    /// Call only with appInfoLock held.
+    private static func saveDiskAppInfoCacheLocked() {
+        guard let url = appInfoDiskCacheURL,
+              let data = try? JSONEncoder().encode(appInfoCache)
+        else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
     /// A-4/A-10：iconData 的缓存（与 A8 的 appInfoCache 同款）——键复用
     /// fileFingerprint（路径 + 大小 + 修改时间），文件换了键变旧条目
     /// 自然失效；缓存 Data 不缓存 UIImage（解码仍在各调用方做）。
@@ -2524,6 +2557,7 @@ extension IPALibrary {
     }
 
     static func appInfo(at url: URL) -> AppInfo? {
+        loadDiskAppInfoCacheIfNeeded()
         if let key = appInfoCacheKey(url) {
             appInfoLock.lock()
             defer { appInfoLock.unlock() }
@@ -2534,6 +2568,7 @@ extension IPALibrary {
             appInfoLock.lock()
             defer { appInfoLock.unlock() }
             appInfoCache[key] = info
+            saveDiskAppInfoCacheLocked()
         }
         return info
     }
@@ -2593,6 +2628,7 @@ extension IPALibrary {
     /// 图标不拖死 info；nil 的一半不缓存（解析失败不缓存、指纹取不到
     /// 不缓存，保持现状）。单路调用方继续走 appInfo(at:) / iconData(at:)。
     static func appInfoAndIconData(at url: URL) -> (info: AppInfo?, icon: Data?) {
+        loadDiskAppInfoCacheIfNeeded()
         let key = fileFingerprint(of: url)
         var info: AppInfo?
         var icon: Data?
@@ -2622,6 +2658,7 @@ extension IPALibrary {
         if let key, let info {
             appInfoLock.lock()
             appInfoCache[key] = info
+            saveDiskAppInfoCacheLocked()
             appInfoLock.unlock()
         }
         if let key, let icon {
