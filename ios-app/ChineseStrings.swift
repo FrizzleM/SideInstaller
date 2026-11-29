@@ -1937,5 +1937,7 @@ let chineseStrings: [String: String] = [
     "Teal": "青色",
     "Green": "绿色",
     "Orange": "橙色",
+    "Network": "网络",
+    "Signing": "签名",
 ]
 

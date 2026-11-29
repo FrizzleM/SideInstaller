@@ -300,6 +300,60 @@ struct ContentView: View {
         return Step.allCases.last { engine.stepStates[$0] == .done } ?? .network
     }
 
+    /// The install run grouped into the four stages the staged bar shows:
+    /// network, pairing, signing, install. A stage is done when all its
+    /// steps are done, failed when any step failed, active while one of its
+    /// steps runs or waits on the user.
+    private var installStages: [StagedStepBar.Stage] {
+        let groups: [(String, [Step])] = [
+            (L("Network"), [.network]),
+            (L("Pairing"), [.pair, .connect]),
+            (L("Signing"), [.signIn, .download, .sign]),
+            (L("Install"), [.install, .writePairing]),
+        ]
+        return groups.map { title, steps in
+            let states = steps.map { engine.stepStates[$0] ?? .pending }
+            let state: StepState
+            if states.contains(.failed) {
+                state = .failed
+            } else if states.allSatisfy({ $0 == .done }) {
+                state = .done
+            } else if states.contains(.active) || states.contains(.waiting) {
+                state = .active
+            } else {
+                state = .pending
+            }
+            return StagedStepBar.Stage(title: title, state: state)
+        }
+    }
+
+    /// The stage in flight, for the progress card's title: the active one,
+    /// else the last finished one.
+    private var currentStageTitle: String {
+        installStages.first(where: { $0.state == .active })?.title
+            ?? installStages.last(where: { $0.state == .done })?.title
+            ?? installStages.first?.title ?? L("Installing")
+    }
+
+    /// What the run is doing right now, only when it says more than the step
+    /// row below does: waiting on the tunnel or the pairing port, or signing
+    /// with no percentage to show. Same strings as the step badges.
+    private var progressSubtitle: String? {
+        guard engine.isRunning, !engine.finished else { return nil }
+        let step = currentStep
+        let state = engine.stepStates[step] ?? .pending
+        if state == .active, engine.waitingForTunnel, step == .network {
+            return L("正在等隧道接通…")
+        }
+        if state == .active, engine.waitingForPairingPort, step == .connect || step == .sign {
+            return L("Waiting for the device pairing port…")
+        }
+        if step == .sign, state == .active {
+            return L("正在签名，请稍候…")
+        }
+        return nil
+    }
+
     // MARK: Header
 
     private var header: some View {
@@ -1787,6 +1841,14 @@ struct ContentView: View {
                 }
             }
 
+            // 0.9.206：正在等隧道/配对端口/签名时的说明行，放在标题下面，
+            // 像人家设备页大标题下的副文案；平时不占地方。
+            if let subtitle = progressSubtitle {
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+
             // F-2 (0.9.157): the download's speed and time left, in the
             // source rows' second-line shape, while the download step runs.
             if let detail = downloadDetailLine {
@@ -1801,6 +1863,10 @@ struct ContentView: View {
             } else {
                 InstallProgressBar(progress: engine.overallProgress, tint: progressTint)
             }
+
+            // 0.9.206：四段进度条（网络/配对/签名/安装），照人家设备页
+            // 的分段条：做完与在跑的填满，剩下的安静待着。
+            StagedStepBar(stages: installStages)
 
             stepSection
 
@@ -1825,7 +1891,10 @@ struct ContentView: View {
         if engine.finished { return L("Installed") }
         // B-5：取消安装不是立刻停——要等设备上正在跑的安装收尾，
         // 文案说清在等，别让用户以为点取消没反应。
-        return engine.isCancelling ? L("Waiting for this install to finish…") : L("Installing")
+        if engine.isCancelling { return L("Waiting for this install to finish…") }
+        // 0.9.206：进行中标题是在跑的阶段（网络/配对/签名/安装），
+        // 像人家设备页的大标题，不再是笼统的 Installing。
+        return currentStageTitle
     }
 
     /// F-2 (0.9.157): the download step's speed / bytes / time left, in

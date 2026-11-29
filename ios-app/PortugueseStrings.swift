@@ -1957,5 +1957,7 @@ let portugueseStrings: [String: String] = [
     "Teal": "Teal",
     "Green": "Green",
     "Orange": "Orange",
+    "Network": "Network",
+    "Signing": "Signing",
 ]
 

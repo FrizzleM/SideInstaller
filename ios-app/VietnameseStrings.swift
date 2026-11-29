@@ -1962,5 +1962,7 @@ let vietnameseStrings: [String: String] = [
     "Teal": "Teal",
     "Green": "Green",
     "Orange": "Orange",
+    "Network": "Network",
+    "Signing": "Signing",
 ]
 

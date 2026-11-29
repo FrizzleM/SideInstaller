@@ -992,6 +992,58 @@ struct NumberedSteps: View {
     }
 }
 
+/// A run's stages as one bar, after the device page's staged flow: a row of
+/// segments — finished and in-flight filled, the rest quiet — with one label
+/// under each. Four stages, so the labels stay readable on a phone.
+struct StagedStepBar: View {
+    /// One stage of a run: its label and how far it has got.
+    struct Stage: Equatable {
+        var title: String
+        var state: StepState
+    }
+
+    var stages: [Stage]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(Array(stages.enumerated()), id: \.offset) { _, stage in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(segmentFill(for: stage.state))
+                        .frame(height: 6)
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(Array(stages.enumerated()), id: \.offset) { _, stage in
+                    Text(stage.title)
+                        .font(.caption.weight(stage.state == .active ? .semibold : .regular))
+                        .foregroundStyle(labelColor(for: stage.state))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: stages)
+    }
+
+    private func segmentFill(for state: StepState) -> Color {
+        switch state {
+        case .done, .active: return Theme.accent
+        case .failed: return Theme.negative
+        default: return Theme.control
+        }
+    }
+
+    private func labelColor(for state: StepState) -> Color {
+        switch state {
+        case .done: return Theme.accent
+        case .active: return .primary
+        case .failed: return Theme.negative
+        default: return Theme.muted
+        }
+    }
+}
+
 /// The code an iPhone asks for while it pairs: one figure to a key, big
 /// enough to read across a room and type in without losing your place.
 struct PairingCodeDigits: View {
