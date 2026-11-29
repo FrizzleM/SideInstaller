@@ -1870,5 +1870,11 @@ let turkishStrings: [String: String] = [
     "Replacing %@'s profile": "Replacing %@'s profile",
     "Retry failed (%d)": "Retry failed (%d)",
     "Renewal source: %@": "Renewal source: %@",
+    "正在等隧道接通…": "正在等隧道接通…",
+    "已接通": "已接通",
+    "已安装，未接通": "已安装，未接通",
+    "未安装": "未安装",
+    "重新探测": "重新探测",
+    "上次探测": "上次探测",
 ]
 

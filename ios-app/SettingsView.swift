@@ -91,6 +91,8 @@ struct SettingsView: View {
     /// How the last Developer Mode request went.
     @State private var developerModeNote: DeveloperModeNote?
     @State private var localDevVPNDidntOpen = false
+    /// F-2 (0.9.204): last tunnel probe, for the status card.
+    @State private var lastTunnelProbe: Date?
     /// Set while the restart warning is up, before Developer Mode is turned on.
     @State private var confirmEnableDeveloperMode = false
     @State private var showingClearLogConfirm = false
@@ -593,12 +595,48 @@ struct SettingsView: View {
 
     // MARK: Tunnel
 
+    /// F-2 (0.9.204): LocalDevVPN status, live from the 5 s monitor —
+    /// Seal's LocalDevVPN settings show the same state instead of
+    /// leaving the user to guess whether the tunnel is up.
+    private var localDevVPNStatusText: String {
+        if engine.vpnConnected { return L("已接通") }
+        if engine.localDevVPNInstalled { return L("已安装，未接通") }
+        return L("未安装")
+    }
+
+    private var localDevVPNStatusColor: Color {
+        if engine.vpnConnected { return Theme.positive }
+        if engine.localDevVPNInstalled { return Theme.warning }
+        return Theme.muted
+    }
+
     /// LocalDevVPN controls: start it whenever something needs the tunnel, or
     /// start it now. Uses LocalDevVPN's `localdevvpn://enable` URL, which
     /// connects and then returns to this app.
     @ViewBuilder
     private var tunnelSection: some View {
         settingsGroup(title: L("Tunnel"), systemImage: "bolt.horizontal.circle") {
+            HStack {
+                Text(L("LocalDevVPN"))
+                Spacer()
+                Text(localDevVPNStatusText)
+                    .foregroundStyle(localDevVPNStatusColor)
+            }
+            HStack {
+                Button {
+                    engine.checkVPNAndWifi()
+                    lastTunnelProbe = Date()
+                } label: {
+                    Label(L("重新探测"), systemImage: "antenna.radiowaves.left.and.right")
+                }
+                Spacer()
+                if let lastTunnelProbe {
+                    Text(L("上次探测"))
+                        .foregroundStyle(Theme.muted)
+                    Text(lastTunnelProbe, style: .time)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
             Toggle(L("Start LocalDevVPN when needed"), isOn: Bindable(engine).autoStartVPN)
             Button {
                 Task {
@@ -643,7 +681,10 @@ struct SettingsView: View {
             }
         } footer: {
             // 只留内置隧道：说明地址默认值与生效时机。
-            if localDevVPNDidntOpen {
+            // F-2 (0.9.204): the status row above already says whether
+            // LocalDevVPN is installed — don't show a stale "isn't
+            // installed" line after it was installed.
+            if localDevVPNDidntOpen, !engine.localDevVPNInstalled {
                 Text(L("LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you."))
             }
             Text(L("Built-in tunnel: interface 10.7.1.1/32 and peer 10.7.0.1/32 by default. Address changes take effect the next time the tunnel connects."))

@@ -597,6 +597,14 @@ final class Engine {
     /// of looking stuck. Flipped from the device queue via `setMain`.
     var waitingForPairingPort = false
 
+    /// True while the tunnel is being brought up (F-1, 0.9.204 — Seal's
+    /// `waitingForLocalDevVPN`): the built-in start or the LocalDevVPN
+    /// handover wait, so the network step's row and the refresh / load
+    /// buttons can say the run is waiting for the tunnel instead of
+    /// looking stuck on a spinner. Set only inside `tunnelUp`, which
+    /// runs on the main actor.
+    var waitingForTunnel = false
+
     /// Light keepalive that re-probes the device link while signing runs (L3,
     /// 0.9.195): the link goes idle for minutes then, and iOS drops it. Stopped
     /// at the install step's entry and at the end of every run; `nil` means
@@ -1458,8 +1466,22 @@ final class Engine {
         _ = await tunnelUp()
         // The blocker last logged, so each one is announced once.
         var announced: String?
+        // B-1 (0.9.204): `tunnelUp()` above runs once — when the built-in
+        // start fails transiently the loop used to wait for ever with no
+        // retry and, on the built-in path, no guide either (the card was
+        // suppressed as "misleading" while the auto-start was still to
+        // run). Retry the in-process built-in start every ~10 s, and show
+        // the recovery card once the auto-start has already failed — it is
+        // the way out now, not a distraction.
+        var loopRounds = 0
         while true {
             try Task.checkCancellation()
+            loopRounds += 1
+            if loopRounds % 7 == 0, BuiltinTunnel.useBuiltinDirectly {
+                if await BuiltinTunnel.startAndWait() {
+                    refreshNetworkStatus()
+                }
+            }
             // Waits for a full-tunnel VPN's probe when there's no fresh answer.
             let (vpn, wifi, detail) = await readNetworkSettled()
             publishNetwork(vpn: vpn, wifi: wifi, vpnText: vpn ? "tunnel up" : "no tunnel")
@@ -1492,11 +1514,10 @@ final class Engine {
                     log("Waiting for the loopback tunnel…")
                     announced = "vpn"
                 }
-                // 签名能用内置隧道时不弹 LocalDevVPN 指引卡：隧道由
-                // tunnelUp() 和打开 App 时自动连接，弹卡只会误导。
-                if !BuiltinTunnel.useBuiltinDirectly {
-                    setGuide(Guides.vpn)
-                }
+                // B-1 (0.9.204): the auto-start above has already failed by
+                // the time this loop runs, so the card is the way out now —
+                // show it on the built-in path too, not only for LocalDevVPN.
+                setGuide(Guides.vpn)
             }
             try await Task.sleep(nanoseconds: 1_500_000_000)
         }
@@ -4928,6 +4949,11 @@ final class Engine {
             if vpnConnected { scheduleTunnelIdleStop() }
             return vpnConnected
         }
+        // F-1 (0.9.204): the waits below can run ~30 s — publish it so
+        // the install step and the refresh / load buttons say the run is
+        // waiting for the tunnel. Cleared on every exit.
+        waitingForTunnel = true
+        defer { waitingForTunnel = false }
         // Built-in tunnel first: no app switch, no dependency on a
         // separately installed LocalDevVPN.
         if await BuiltinTunnel.startAndWait() {

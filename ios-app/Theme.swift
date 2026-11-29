@@ -392,8 +392,14 @@ private struct CardSurface<S: InsettableShape>: ViewModifier {
     var shown: Bool
 
     func body(content: Content) -> some View {
+        // UI-1 (0.9.204): frosted material instead of the opaque card fill —
+        // Seal's glass surfaces, across every card in the app at once (this
+        // is the one surface all cards share). The hairline edge stays, and
+        // the fill still vanishes with `shown`, as before. Material adapts
+        // to the trait collection, so it doesn't repeat the fixed-navy-under-
+        // black-text bug the opaque fill was guarding against (2026-11-22).
         content
-            .background(shape.fill(Theme.card.opacity(shown ? 1 : 0)))
+            .background(shape.fill(.ultraThinMaterial).opacity(shown ? 1 : 0))
             .overlay(shape.strokeBorder(Theme.hairline.opacity(shown ? 1 : 0), lineWidth: 1))
     }
 }

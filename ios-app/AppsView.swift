@@ -1712,7 +1712,7 @@ struct AppsView: View {
                     HStack(spacing: 8) {
                         if manager.isRefreshing {
                             ProgressView()
-                            Text(manager.refreshStatus ?? L("Getting ready"))
+                            Text(engine.waitingForTunnel ? L("正在等隧道接通…") : (manager.refreshStatus ?? L("Getting ready")))
                                 .lineLimit(1)
                         } else {
                             Image(systemName: "arrow.triangle.2.circlepath")
@@ -1772,7 +1772,7 @@ struct AppsView: View {
         HStack(spacing: 8) {
             if manager.isWorking {
                 ProgressView().tint(spinner)
-                Text(L("Reading the device"))
+                Text(engine.waitingForTunnel ? L("正在等隧道接通…") : L("Reading the device"))
             } else {
                 Image(systemName: manager.hasLoaded ? "arrow.clockwise" : "iphone.and.arrow.forward")
                     .contentTransition(.symbolEffect(.replace))

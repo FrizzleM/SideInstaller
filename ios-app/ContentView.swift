@@ -1887,7 +1887,8 @@ struct ContentView: View {
                             state: engine.stepStates[step] ?? .pending,
                             installProgress: engine.installProgress,
                             isLast: idx == Step.allCases.count - 1,
-                            waitingForPairingPort: engine.waitingForPairingPort)
+                            waitingForPairingPort: engine.waitingForPairingPort,
+                            waitingForTunnel: engine.waitingForTunnel)
                         // Staggered, so opening the list reads as it unrolling.
                         .cascadeItem(idx)
                 }
@@ -1909,7 +1910,8 @@ struct ContentView: View {
                            installProgress: engine.installProgress,
                            index: (Step.allCases.firstIndex(of: step) ?? 0) + 1,
                            total: Step.allCases.count,
-                           waitingForPairingPort: engine.waitingForPairingPort)
+                           waitingForPairingPort: engine.waitingForPairingPort,
+                           waitingForTunnel: engine.waitingForTunnel)
                 .id(step)
                 .transition(.push(from: .bottom))
         }
@@ -2778,6 +2780,7 @@ private struct StepRow: View {
     let installProgress: Double
     let isLast: Bool
     let waitingForPairingPort: Bool
+    let waitingForTunnel: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -2790,7 +2793,8 @@ private struct StepRow: View {
                         .foregroundStyle(state == .pending ? Theme.muted : .primary)
                     Spacer()
                     StepBadge(step: step, state: state, installProgress: installProgress,
-                              waitingForPairingPort: waitingForPairingPort)
+                              waitingForPairingPort: waitingForPairingPort,
+                              waitingForTunnel: waitingForTunnel)
                 }
                 .frame(minHeight: 24)
                 if !isLast { Spacer(minLength: 12) }
@@ -2827,6 +2831,7 @@ private struct CurrentStepRow: View {
     let index: Int
     let total: Int
     let waitingForPairingPort: Bool
+    let waitingForTunnel: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -2841,7 +2846,8 @@ private struct CurrentStepRow: View {
             }
             Spacer(minLength: 8)
             StepBadge(step: step, state: state, installProgress: installProgress,
-                      waitingForPairingPort: waitingForPairingPort)
+                      waitingForPairingPort: waitingForPairingPort,
+                      waitingForTunnel: waitingForTunnel)
         }
         .animation(.smooth(duration: 0.3), value: state)
     }
@@ -2927,6 +2933,7 @@ private struct StepBadge: View {
     let state: StepState
     let installProgress: Double
     let waitingForPairingPort: Bool
+    let waitingForTunnel: Bool
 
     var body: some View {
         if step == .install, state == .active {
@@ -2935,6 +2942,15 @@ private struct StepBadge: View {
                 .foregroundStyle(Theme.accent)
                 .contentTransition(.numericText(value: installProgress))
                 .animation(.smooth(duration: 0.3), value: installProgress)
+                .transition(.opacity)
+        } else if state == .active, waitingForTunnel, step == .network {
+            // F-1 (0.9.204): bringing the tunnel up can take ~30 s
+            // (built-in start, LocalDevVPN handover) — say so in the
+            // badge instead of looking stuck on a spinner, as the
+            // pairing-port wait does below.
+            Text(L("正在等隧道接通…"))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Theme.accent)
                 .transition(.opacity)
         } else if state == .active, waitingForPairingPort, step == .connect || step == .sign {
             // L2 (0.9.195): the first refused probe waits up to 30 s for the

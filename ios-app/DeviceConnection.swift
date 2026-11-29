@@ -394,14 +394,14 @@ final class DeviceConnection {
     /// It takes whatever port is free when it starts, so when it isn't there
     /// and `findsMovedPort` is set (the listener is this iPhone's own), it's
     /// looked for: on the port this iPhone advertises over Bonjour
-    /// (`NetworkStatus.ownRemotePairingAdvert`), then, when there's none or
+    /// (`PairingPortDiscovery.advertisedPort`), then, when there's none or
     /// the listener isn't there either, by knocking on this iPhone's other
-    /// ports (`knockForListener`). The next connect dials the port it was
+    /// ports (`PairingPortDiscovery.knock`). The next connect dials the port it was
     /// found on first (`movedListenerPort`).
     ///
     /// The listener isn't on a port that refuses, or that something else
     /// holds. With `findsMovedPort`, each port is probed before it's dialled
-    /// (`probeListener`), and one that takes the connection without answering
+    /// (`PairingPortDiscovery.probe`), and one that takes the connection without answering
     /// as the listener isn't dialled: the dial has no time limit, and would
     /// wait for ever on one that never answers, as the iPhone's other
     /// listeners do.
@@ -443,7 +443,7 @@ final class DeviceConnection {
         /// Nil when the tunnel came up on `port`.
         func reach(_ port: UInt16, attempt: Int? = nil) throws -> Miss? {
             if findsMovedPort {
-                var probe = Self.probeListener(deviceIP: deviceIP, port: port)
+                var probe = PairingPortDiscovery.probe(deviceIP: deviceIP, port: port)
                 // L2 (0.9.195): the first refused probe waits for the listener
                 // to come up — on mobile data alone iOS keeps it closed while
                 // the tunnel rebuilds, and it may answer a few seconds later.
@@ -457,7 +457,7 @@ final class DeviceConnection {
                     let waitDeadline = Date().addingTimeInterval(Self.pairingProbeWaitSeconds)
                     while Date() < waitDeadline {
                         Thread.sleep(forTimeInterval: 2)
-                        probe = Self.probeListener(deviceIP: deviceIP, port: port)
+                        probe = PairingPortDiscovery.probe(deviceIP: deviceIP, port: port)
                         Engine.shared.log("Pairing-port probe on port \(port): \(probe.summary).")
                         if case .refused = probe.result { continue }
                         break
@@ -517,7 +517,7 @@ final class DeviceConnection {
             guard case .refused? = firstMiss else { break }
             guard attempt < maxAttempts else { break }
             if findsMovedPort {
-                let advert = NetworkStatus.ownRemotePairingAdvert()
+                let advert = PairingPortDiscovery.advertisedPort()
                 lastAdvertSummary = advert.summary
                 if let moved = advert.port, moved != port {
                     Engine.shared.log("Port \(port) refused. This iPhone's remote pairing advertisement: \(advert.summary). Dialling the advertised port \(moved) instead …")
@@ -558,7 +558,7 @@ final class DeviceConnection {
         }
         if findsMovedPort, let notThere = miss.notThere {
             passed.append(port)
-            let advert = NetworkStatus.ownRemotePairingAdvert()
+            let advert = PairingPortDiscovery.advertisedPort()
             lastAdvertSummary = advert.summary
             Engine.shared.log("Port \(port) \(notThere). This iPhone's remote pairing advertisement: \(advert.summary).")
             if let moved = advert.port, !passed.contains(moved) {
@@ -583,7 +583,7 @@ final class DeviceConnection {
             // up, it's on another port.
             if miss.notThere != nil {
                 Engine.shared.log("Knocking on this iPhone's other ports for its remote pairing listener …")
-                let knock = Self.knockForListener(deviceIP: deviceIP, skipping: passed)
+                let knock = PairingPortDiscovery.knock(deviceIP: deviceIP, skipping: passed)
                 Engine.shared.log("Knocking on this iPhone's other ports: \(knock.summary).")
                 if let found = knock.port {
                     Engine.shared.log("Dialling port \(found) instead …")
@@ -698,75 +698,6 @@ final class DeviceConnection {
                                                     raw: raw),
                                underlying: raw)
         }
-    }
-
-    /// What asking one port for the RPPairing handshake found.
-    private struct ListenerProbe {
-        enum Result {
-            /// It answered as the listener.
-            case answered
-            /// It refused the connection.
-            case refused
-            /// Something took the connection and didn't answer as the
-            /// listener.
-            case took
-            /// Nothing took or refused the connection in time.
-            case silent
-            /// The connection failed some other way, or the probe didn't run.
-            case failed
-        }
-        let result: Result
-        /// What the port did, for the log after "Port N".
-        let summary: String
-    }
-
-    /// Asks `deviceIP:port` for the RPPairing handshake, as the tunnel's dial
-    /// does first, with 8 s to connect and 10 s to answer
-    /// (`si_probe_pairing_port`, siboot 0.19.1's probe). Milliseconds when
-    /// the listener is there.
-    private static func probeListener(deviceIP: String, port: UInt16) -> ListenerProbe {
-        var summary: UnsafeMutablePointer<CChar>?
-        let code = deviceIP.withCString { ip in
-            si_probe_pairing_port(ip, port, &summary)
-        }
-        defer { si_string_free(summary) }
-        let said = summary.map { String(cString: $0) } ?? "wasn't probed (result \(code))"
-        let result: ListenerProbe.Result
-        switch code {
-        case 0: result = .answered
-        case 1: result = .refused
-        case 2: result = .took
-        case 3: result = .silent
-        // 4, or -1 for an address that isn't one, which the dial says.
-        default: result = .failed
-        }
-        return ListenerProbe(result: result, summary: said)
-    }
-
-    /// What knocking on this iPhone's other ports found.
-    private struct ListenerKnock {
-        /// The port that answered as the remote-pairing listener, nil when
-        /// none did.
-        let port: UInt16?
-        /// What happened, for the log.
-        let summary: String
-    }
-
-    /// Knocks on `deviceIP`'s dynamic ports (49152–65535), other than
-    /// lockdownd's and `tried`, 32 at a time, until one answers the RPPairing
-    /// handshake (`si_find_pairing_port`, siboot 0.19.1's search). Through
-    /// LocalDevVPN a closed port refuses at once, so it blocks for seconds.
-    private static func knockForListener(deviceIP: String, skipping tried: [UInt16]) -> ListenerKnock {
-        var port: UInt16 = 0
-        var summary: UnsafeMutablePointer<CChar>?
-        let result = tried.withUnsafeBufferPointer { ports in
-            deviceIP.withCString { ip in
-                si_find_pairing_port(ip, ports.baseAddress, ports.count, &port, &summary)
-            }
-        }
-        defer { si_string_free(summary) }
-        let said = summary.map { String(cString: $0) } ?? "no answer (result \(result))"
-        return ListenerKnock(port: result == 0 && port != 0 ? port : nil, summary: said)
     }
 
     /// One tunnel attempt to the remote-pairing listener at `deviceIP:port`.
