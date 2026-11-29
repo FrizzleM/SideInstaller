@@ -2720,7 +2720,7 @@ private struct LibraryIPAPicker: View {
                 // Task.detached，扫完回主线程写 ipas（照抄 loadFileIcon 写法）。
                 // SIDE-53：只列未签名——已签过的去「已签名」里装，不进签名表单。
                 let scanned = await Task.detached {
-                    AppFileLibrary.scan().filter { $0.isIPA && !$0.isInSignedDir }
+                    AppFileLibrary.scan().filter { $0.isIPA && !$0.isSigned }
                 }.value
                 await MainActor.run { ipas = scanned }
             }

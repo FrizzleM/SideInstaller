@@ -2947,6 +2947,27 @@ extension IPALibrary {
         return contents(of: entry, handle)
     }
 
+    /// 0.9.201: an IPA is signed when its content carries a code signature —
+    /// `Payload/*.app/_CodeSignature/` or `embedded.mobileprovision` — not
+    /// only when it sits in Signed/. The Files page counted by folder alone,
+    /// so signed outputs stranded in the root (self-update leftovers, Files
+    /// imports) showed as unsigned. Reads only the central directory names,
+    /// no entry contents; unreadable or unsigned archives return false.
+    static func isSignedIPA(url: URL) -> Bool {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int,
+              size > 22,
+              let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let directory = centralDirectory(handle, fileSize: size) else { return false }
+        return directory.contains { entry in
+            let parts = entry.name.split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count >= 3, parts[0] == "Payload",
+                  parts[1].hasSuffix(".app") else { return false }
+            return parts[2] == "embedded.mobileprovision"
+                || (parts[2] == "_CodeSignature" && parts.count >= 4)
+        }
+    }
+
     /// Every app in the IPA with its executable's zip path: all
     /// `Payload/*.app/Info.plist` entries, read for `CFBundleExecutable`
     /// (falling back to the `.app` name, same as the slow path). Returns nil

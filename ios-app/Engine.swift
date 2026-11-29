@@ -5587,13 +5587,19 @@ final class Engine {
             guard await importCustomIPA(from: URL(fileURLWithPath: ipaPath)) else {
                 throw EngineError.message(lastError ?? L("Import failed."))
             }
-            let priorTask = pipelineTask
+            // 0.9.201: the pipeline has no task identity to compare — Task
+            // is a struct, not a class, so `!==` doesn't compile. The run
+            // is recognised by its session credential instead: runOneClick
+            // mints a fresh installSessionID after resetRun, and a newer
+            // run rotates it, so a stale `finished` can never be read as
+            // this run's. (First push red: `!==` on Task<Void, Never>.)
+            let priorSession = installSessionID
             runOneClick()
-            guard let task = pipelineTask, task !== priorTask else {
+            guard let session = installSessionID, session != priorSession else {
                 throw EngineError.message(lastError ?? L("Install failed."))
             }
-            await task.value
-            guard finished else {
+            if let task = pipelineTask { await task.value }
+            guard installSessionID == session, finished else {
                 throw EngineError.message(lastError ?? L("Install failed."))
             }
         }

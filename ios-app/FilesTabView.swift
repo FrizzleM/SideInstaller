@@ -22,6 +22,15 @@ struct LocalFileItem: Identifiable {
     /// 根目录已签名栏看不到、文件夹里已签名栏也滤掉、安装按钮还走
     /// 未签名那路。Signed 树下的一律是已签名，子文件夹只是整理。
     var isInSignedDir: Bool { relativeDir == "Signed" || relativeDir.hasPrefix("Signed/") }
+    /// 0.9.201: the IPA's content carries a code signature (read once at
+    /// scan time — a body-eval computed read would re-open the zip on every
+    /// refresh). Folders and non-IPAs are always false.
+    let isContentSigned: Bool = false
+    /// Signed by content or by folder: the Signed/ tree is signed by
+    /// convention; anything else counts only when its content is signed.
+    /// (The old folder-only reading stranded signed outputs in the root —
+    /// self-update leftovers, Files imports — under 未签名.)
+    var isSigned: Bool { isInSignedDir || isContentSigned }
     /// App 自己用的 DDI 支撑文件，不是用户文件：DDI 文件夹、以及根
     /// 目录或 DDI/ 里的 Image.dmg、trustcache、BuildManifest。文件页
     /// 默认不把它们混在用户文件里，收到系统文件组里，需要时再展开。
@@ -58,7 +67,12 @@ enum AppFileLibrary {
                 size: values?.fileSize ?? 0,
                 modified: values?.contentModificationDate,
                 isDirectory: isDirectory,
-                childCount: 0))
+                childCount: 0,
+                // 0.9.201: content-signed is read here, once per scan (the
+                // scan runs detached) — the tab counts and install routing
+                // below read the stored flag, never the zip.
+                isContentSigned: !isDirectory && url.pathExtension.lowercased() == "ipa"
+                    ? IPALibrary.isSignedIPA(url: url) : false))
         }
         // A-6：childCount 不再每目录多一次 listing——枚举时顺带累计：
         // 每个条目的 relativeDir 就是它所属目录的相对路径，计数一次
@@ -325,7 +339,7 @@ struct FilesTabView: View {
             p.totalSize += item.size
             if item.isIPA {
                 p.ipas.append(item)
-                if item.isInSignedDir { p.signed += 1 } else { p.unsigned += 1 }
+                if item.isSigned { p.signed += 1 } else { p.unsigned += 1 }
             } else if !item.isSystem {
                 p.others.append(item)
             }
@@ -404,11 +418,11 @@ struct FilesTabView: View {
     }
 
     /// 切栏是否命中这行 IPA：已签名的判定跟行内「安装」按钮同例
-    ///（在 Signed 目录里），跟证书页已签名清单的落点一致。
+    ///（Signed 目录里，或包里带签名），跟证书页已签名清单的落点一致。
     private func fileTabMatches(_ item: LocalFileItem) -> Bool {
         switch fileTab {
-        case .unsigned: return !item.isInSignedDir
-        case .signed: return item.isInSignedDir
+        case .unsigned: return !item.isSigned
+        case .signed: return item.isSigned
         }
     }
 
@@ -447,9 +461,9 @@ struct FilesTabView: View {
             guard fileTypeMatches(item) else { return false }
             if item.isDirectory { return true }
             if fileTab == .signed {
-                return item.isIPA && item.isInSignedDir
+                return item.isIPA && item.isSigned
             }
-            return !item.isIPA || !item.isInSignedDir
+            return !item.isIPA || !item.isSigned
         }
     }
 
@@ -683,7 +697,7 @@ struct FilesTabView: View {
     /// 时定位到的行也可能被筛掉。IPA 目标去已签名栏（Signed 树下）
     /// 或未签名栏（树外），非 IPA 目标一律留在未签名栏。
     private func locateFile(_ item: LocalFileItem) {
-        fileTab = (item.isIPA && item.isInSignedDir) ? .signed : .unsigned
+        fileTab = (item.isIPA && item.isSigned) ? .signed : .unsigned
         currentDir = item.relativeDir
         fileSearchText = ""
         fileTypeFilter = .all
@@ -707,7 +721,7 @@ struct FilesTabView: View {
             } label: {
                 if useIcons { Label(L("签名"), systemImage: "checkmark.seal") } else { Text(L("签名")) }
             }
-            if item.isInSignedDir {
+            if item.isSigned {
                 Button {
                     CZFHaptics.impact(.light)
                     installSignedFile(item)
@@ -716,7 +730,7 @@ struct FilesTabView: View {
                     if useIcons { Label(L("Install"), systemImage: "square.and.arrow.down") } else { Text(L("Install")) }
                 }
             }
-            if !item.isInSignedDir {
+            if !item.isSigned {
                 Button {
                     CZFHaptics.impact(.light)
                     installUnsignedFile(item)
@@ -1438,7 +1452,7 @@ struct FilesTabView: View {
         // 写回落进 fileIPAInfo 后上面按钮的计数自行重算。tried 集在
         // loadFileIPAInfoAndIcon 内去重，重复触发不重复读盘。
         .task(id: "\(fileTab == .unsigned ? "unsigned" : "signed")-\(filesRefreshGeneration)") {
-            for item in partition.ipas where item.isIPA && !item.isInSignedDir && fileIPAInfo[item.url.path] == nil {
+            for item in partition.ipas where item.isIPA && !item.isSigned && fileIPAInfo[item.url.path] == nil {
                 loadFileIPAInfoAndIcon(for: item)
             }
         }
@@ -2684,7 +2698,7 @@ struct FilesTabView: View {
     /// alert 文案两数分开报。
     private func duplicateCleanup(in partition: FilePartition) -> (groups: Int, toDelete: [LocalFileItem], duplicateGroups: Int, oldVersionGroups: Int) {
         var groups: [String: [LocalFileItem]] = [:]
-        for item in partition.ipas where item.isIPA && !item.isInSignedDir {
+        for item in partition.ipas where item.isIPA && !item.isSigned {
             guard let info = fileIPAInfo[item.url.path],
                   !info.bundleID.isEmpty,
                   let version = info.version, !version.isEmpty,
@@ -2934,7 +2948,8 @@ struct FilesTabView: View {
                 let old = files[idx]
                 files[idx] = LocalFileItem(url: dest, name: newName, relativeDir: old.relativeDir,
                                            size: old.size, modified: old.modified,
-                                           isDirectory: old.isDirectory, childCount: old.childCount)
+                                           isDirectory: old.isDirectory, childCount: old.childCount,
+                                           isContentSigned: old.isContentSigned)
             } else {
                 refreshFiles(resetDir: true)
             }
@@ -3151,7 +3166,7 @@ struct FilesTabView: View {
                 // installSignedFile 同款目标判定），不再全进 Apple ID 重签；
                 // 未签名的仍走现路。
                 let outcome: Engine.BatchInstallOutcome
-                if item.isInSignedDir {
+                if item.isSigned {
                     signedTotal += 1
                     outcome = await installOneSignedIPA(item)
                     if outcome.error == nil { signedOk += 1 }
@@ -3891,13 +3906,13 @@ struct FilesTabView: View {
         // 冷启动兜底：files 还空（refreshFiles 的 detached 扫描没落地）
         // 才走一次旧的扫盘路径，免得进页即空列表。
         if !files.isEmpty {
-            unsignedIPAs = files.filter { $0.isIPA && !$0.isInSignedDir }
+            unsignedIPAs = files.filter { $0.isIPA && !$0.isSigned }
             ensureUnsignedInfo()
             onRefreshed?()
             return
         }
         Task.detached {
-            let items = AppFileLibrary.scan().filter { $0.isIPA && !$0.isInSignedDir }
+            let items = AppFileLibrary.scan().filter { $0.isIPA && !$0.isSigned }
             await MainActor.run {
                 guard generation == self.unsignedIPAsRefreshGeneration else { return }
                 unsignedIPAs = items

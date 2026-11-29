@@ -872,26 +872,68 @@ pub unsafe extern "C" fn tunnel_create_rppairing_multihost(
     let res = run_sync_local(async {
         // Connect directly and use raw RPPairing protocol
         info!("tunnel dial: opening the RPPairing connection to {socket_addr}");
-        let stream = TcpStream::connect(socket_addr).await.map_err(|e| {
-            warn!(
-                "tunnel dial: RPPairing connect to {socket_addr} failed: {e} (kind {:?}, os error {:?})",
-                e.kind(),
-                e.raw_os_error()
-            );
-            TunnelFailure::new(
-                TunnelFailureKind::TunnelFailureRsdUnreachable,
-                IdeviceError::InternalError(format!("connect: {e}")),
-            )
-        })?;
+        // CZF (0.9.201): this dial had no time limit at all. When the route
+        // to the listener dies mid-run — the tunnel idles out during signing,
+        // Airplane Mode is toggled mid-install — TcpStream::connect (and the
+        // pair-verify below) block for ever on the serial device queue, and
+        // the install spins at 25% / 75% with no error and a dead cancel
+        // button. Cap both, mirroring the probe's 8 s connect; a healthy
+        // dial answers in milliseconds, so these only bite on a dead route.
+        let stream = match tokio::time::timeout(
+            Duration::from_secs(10),
+            TcpStream::connect(socket_addr),
+        )
+        .await
+        {
+            Ok(Ok(stream)) => stream,
+            Ok(Err(e)) => {
+                warn!(
+                    "tunnel dial: RPPairing connect to {socket_addr} failed: {e} (kind {:?}, os error {:?})",
+                    e.kind(),
+                    e.raw_os_error()
+                );
+                return Err(TunnelFailure::new(
+                    TunnelFailureKind::TunnelFailureRsdUnreachable,
+                    IdeviceError::InternalError(format!("connect: {e}")),
+                ));
+            }
+            Err(_) => {
+                warn!("tunnel dial: RPPairing connect to {socket_addr} timed out after 10 s — the route is dead, not refused");
+                return Err(TunnelFailure::new(
+                    TunnelFailureKind::TunnelFailureRsdUnreachable,
+                    IdeviceError::InternalError(format!(
+                        "connect to {socket_addr} timed out after 10 s"
+                    )),
+                ));
+            }
+        };
         let conn = RpPairingSocket::new(stream);
 
         let mut rpc = RemotePairingClient::new(conn, &host);
-        rpc.connect(rpf, async || get_pin(pin_callback, &ctx))
-            .await
-            .map_err(|e| {
+        match tokio::time::timeout(
+            Duration::from_secs(30),
+            rpc.connect(rpf, async || get_pin(pin_callback, &ctx)),
+        )
+        .await
+        {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => {
                 warn!("tunnel dial: pair-verify against {socket_addr} failed: {e:?}");
-                TunnelFailure::new(TunnelFailureKind::TunnelFailurePairVerify, e)
-            })?;
+                return Err(TunnelFailure::new(
+                    TunnelFailureKind::TunnelFailurePairVerify,
+                    e,
+                ));
+            }
+            Err(_) => {
+                warn!("tunnel dial: pair-verify against {socket_addr} timed out after 30 s");
+                return Err(TunnelFailure::new(
+                    TunnelFailureKind::TunnelFailurePairVerify,
+                    IdeviceError::InternalError(format!(
+                        "pair-verify against {socket_addr} timed out after 30 s"
+                    )),
+                ));
+            }
+        }
 
         finish_tunnel(&mut rpc, socket_addr, &extras).await
     });
