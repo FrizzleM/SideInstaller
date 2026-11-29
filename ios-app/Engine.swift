@@ -5603,12 +5603,14 @@ final class Engine {
     /// Opens the device link with `connect`, which dials a tunnel, or reuses
     /// the one Mobile Data Mode kept (`DeviceConnection.keepsOpenTunnel`), on
     /// the device queue. The dial goes first, as a fast probe (a single L1
-    /// attempt with no probe wait — `connect(true)`): only when it is
-    /// refused on mobile data alone does Mobile Data Mode ask for Airplane
-    /// Mode, and only then is the full L1/L2 budget spent on the re-dial.
-    /// A kept tunnel is tried first, inside `connect`. On Wi-Fi the sheet
-    /// never appears, and the trial dial failing for another reason spends
-    /// the full budget on one more dial, so the Wi-Fi behaviour is unchanged.
+    /// attempt with no probe wait — `connect(true)`). When it is refused on
+    /// mobile data alone, the full L1/L2 budget is spent on a re-dial first
+    /// (0.9.200: the listener opens a few seconds after the tunnel comes
+    /// up, and may have moved ports) — Airplane Mode is only asked for
+    /// when that re-dial refuses too, as the manual fallback. A kept tunnel
+    /// is tried first, inside `connect`. On Wi-Fi the sheet never appears,
+    /// and the trial dial failing for another reason spends the full budget
+    /// on one more dial, so the Wi-Fi behaviour is unchanged.
     @MainActor
     private func openDeviceLink<T>(_ connect: @escaping (Bool) throws -> T) async throws -> T {
         let mode = MobileDataMode.shared
@@ -5618,7 +5620,26 @@ final class Engine {
             return result
         } catch let error as DeviceConnection.TunnelError where error.refusedOnMobileData {
             mode.dialEnded(opened: false)
-            guard try await mode.prepareNewTunnel(again: true) else { throw error }
+            // 0.9.200: Airplane Mode is no longer the first step. The
+            // listener opens a few seconds after the tunnel comes up (L2)
+            // and may have moved ports, so spend the full dial budget on
+            // mobile data first — the re-dial below has the L1 retries,
+            // the L2 wait and the port search. Only when that refuses too
+            // does the Airplane Mode sheet appear, as the manual fallback.
+            do {
+                let result = try await onDeviceQueue { try connect(false) }
+                mode.dialEnded(opened: true)
+                mode.noteAutomaticMobileDataDial()
+                return result
+            } catch let fullError as DeviceConnection.TunnelError where fullError.refusedOnMobileData {
+                mode.dialEnded(opened: false)
+                // The full budget refused on mobile data too — the Airplane
+                // Mode sheet, as before, now only the fallback.
+                guard try await mode.prepareNewTunnel(again: true) else { throw error }
+            } catch {
+                mode.dialEnded(opened: false)
+                throw error
+            }
         } catch {
             // The trial dial failed for another reason (a refusal on Wi-Fi,
             // say): the full L1/L2 budget hasn't been spent yet, so spend it

@@ -542,18 +542,18 @@ final class DeviceConnection {
             guard let retried = try reach(port) else { return }
             miss = retried
         }
-        // On mobile data alone, iOS keeps this iPhone's listener closed on
-        // every port, so there's no other port to look for it on.
+        // 0.9.200: on mobile data alone, a refusal on the old port no
+        // longer ends the search here. After the tunnel comes up the
+        // listener re-opens, on whatever port is free then (L2: it may
+        // answer a few seconds later), so it may simply have moved — the
+        // Bonjour lookup and the knock below search for it first. Only
+        // when nothing answers anywhere is it a mobile-data refusal.
+        var mobileDataRefusal: DialFailure?
         if findsMovedPort, case .refused(let failure) = miss {
             let links = NetworkStatus.links()
             if links.mobileDataOnly {
-                Engine.shared.log("Port \(port) refused, and this iPhone is on mobile data only (\(links.summary)): iOS keeps its remote pairing listener closed then, so its other ports aren't searched.")
-                throw TunnelError(
-                    kind: failure.kind,
-                    advice: L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.",
-                              deviceIP, Int(port)),
-                    underlying: failure.raw,
-                    refusedOnMobileData: true)
+                mobileDataRefusal = failure
+                Engine.shared.log("Port \(port) refused on mobile data only (\(links.summary)) — searching the other ports for the listener before concluding it's closed …")
             }
         }
         if findsMovedPort, let notThere = miss.notThere {
@@ -576,6 +576,7 @@ final class DeviceConnection {
                 } else if case .failed = miss {
                     // The listener answered there; what failed comes after it.
                     movedListenerPort = moved
+                    mobileDataRefusal = nil
                 }
             }
             // No advert, or the listener isn't on its port either: if it's
@@ -597,9 +598,19 @@ final class DeviceConnection {
                         Engine.shared.log("Port \(found) \(notThere).")
                     } else if case .failed = miss {
                         movedListenerPort = found
+                        mobileDataRefusal = nil
                     }
                 }
             }
+        }
+        // Nothing answered anywhere on mobile data — the deferred refusal.
+        if let failure = mobileDataRefusal {
+            throw TunnelError(
+                kind: failure.kind,
+                advice: L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.",
+                          deviceIP, Int(port)),
+                underlying: failure.raw,
+                refusedOnMobileData: true)
         }
         let err = tunnelError(miss, deviceIP: deviceIP, port: port, candidates: candidates)
         if err.kind == TunnelFailureRsdUnreachable {

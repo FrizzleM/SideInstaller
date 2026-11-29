@@ -17,6 +17,13 @@ import UIKit
 // while it answers (`DeviceConnection.keepsOpenTunnel`), instead of a new one
 // opened for each step as on Wi-Fi, until Wi-Fi is back.
 //
+// 0.9.200: Airplane Mode is no longer the first step. A refusal on mobile
+// data first spends the full dial budget — the listener opens a few seconds
+// after the tunnel comes up (L2) and may have moved ports, so the re-dial
+// searches for it — and a tunnel that opens that way is kept for the action.
+// The Airplane Mode dance above is only the fallback when the full budget
+// refuses too.
+//
 // Only what the user starts asks (`MobileDataMode.run`). A page's own quiet
 // attempts never do, and fail as they would without it. Every step is logged
 // under "Mobile Data Mode:", to tell which features it works for.
@@ -262,6 +269,20 @@ final class MobileDataMode {
         }
         dialingInAirplaneMode = false
         if prompt == .connecting { setPrompt(nil) }
+    }
+
+    /// 0.9.200: the full dial opened on mobile data with no Airplane Mode.
+    /// Keep the tunnel for the rest of this action, as Mobile Data Mode
+    /// does after the offer — the next step reuses it (`DeviceConnection`
+    /// tries a kept tunnel first) instead of opening a new one, which is
+    /// what a new tunnel on mobile data would refuse. The tunnel itself
+    /// still stops on the usual idle timer; this only marks it reusable.
+    func noteAutomaticMobileDataDial() {
+        guard NetworkStatus.links().mobileDataOnly else { return }
+        guard !isOn else { return }
+        isOn = true
+        DeviceConnection.keepsOpenTunnel = true
+        log("opened on mobile data with no Airplane Mode — keeping the tunnel for the rest of this action.")
     }
 
     /// Before a step that needs the internet, while Mobile Data Mode is on in
