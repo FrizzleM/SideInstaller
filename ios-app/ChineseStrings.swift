@@ -1918,4 +1918,9 @@ let chineseStrings: [String: String] = [
     "Import failed.": "导入失败。",
     "Install failed.": "安装失败。",
     "The backup is deleted and the app's data can't be recovered.": "备份删掉后，这个 App 的数据就找不回来了。",
+    "Apple returned a provisioning profile that is already expired.": "苹果返回的描述文件已经过期了。",
+    "Profile fetch failed: %@": "拉取描述文件失败：%@",
+    "Replacing %@'s profile as %@": "正在以 %@ 的身份更换 %@ 的描述文件",
+    "Replacing %@'s profile": "正在更换 %@ 的描述文件",
 ]
+

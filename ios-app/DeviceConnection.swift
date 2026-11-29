@@ -1530,6 +1530,44 @@ final class DeviceConnection {
         Engine.shared.log(String(format: "installd finished in %.2f s.", Date().timeIntervalSince(installStart)))
     }
 
+    /// 0.9.202: install just a provisioning profile (profile-only
+    /// renewal, Seal's ProfileOnlyProvisioningProfileInstaller): upload
+    /// the .mobileprovision to /PublicStaging and install it with
+    /// `PackageType: Profile`. installd replaces the installed app's
+    /// embedded profile in place — no IPA upload, no re-sign, no
+    /// reinstall — because the profile isn't part of the sealed
+    /// resources. Throws on any installd error; the caller marks the
+    /// app tainted and falls back to a full re-sign refresh.
+    func installProfile(profilePath: String, bundleID: String) throws {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        let data = try Data(contentsOf: URL(fileURLWithPath: profilePath), options: .mappedIfSafe)
+        let remotePath = "/PublicStaging/\(bundleID).mobileprovision"
+        let uploadStart = Date()
+        try withUploadClients(extra: 0) { clients in
+            _ = try writeVerified(clients[0], remotePath: remotePath, data: data)
+        }
+        Engine.shared.log(String(format: "Uploaded profile (%d bytes) in %.2f s.",
+                                 data.count, Date().timeIntervalSince(uploadStart)))
+
+        var ip: OpaquePointer?
+        try check(installation_proxy_connect_rsd(adapter, handshake, &ip),
+                  "installation_proxy_connect_rsd failed")
+        guard let ip else { throw fail("installation_proxy client was null") }
+        defer { installation_proxy_client_free(ip) }
+
+        guard let options = profileInstallOptions() else {
+            throw fail("couldn't build profile install ClientOptions")
+        }
+        defer { plist_free(options) }
+
+        let installStart = Date()
+        try remotePath.withCString { p in
+            try check(installation_proxy_install_with_callback(ip, p, options, installProgressCb, nil),
+                      "installation_proxy profile install failed")
+        }
+        Engine.shared.log(String(format: "installd installed profile in %.2f s.", Date().timeIntervalSince(installStart)))
+    }
+
     /// What an upload sent, for the log.
     private struct UploadTotals {
         var files = 0
@@ -1556,6 +1594,15 @@ final class DeviceConnection {
         guard let options: plist_t = plist_new_dict() else { return nil }
         // The dict takes ownership of the value node, so freeing it is enough.
         plist_dict_set_item(options, "PackageType", plist_new_string("Developer"))
+        return options
+    }
+
+    /// 0.9.202: installation_proxy options for a bare provisioning
+    /// profile — the profile-only renewal install. Same "Install"
+    /// command, only the PackageType differs.
+    private func profileInstallOptions() -> plist_t? {
+        guard let options: plist_t = plist_new_dict() else { return nil }
+        plist_dict_set_item(options, "PackageType", plist_new_string("Profile"))
         return options
     }
 

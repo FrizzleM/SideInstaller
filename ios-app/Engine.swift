@@ -5960,6 +5960,63 @@ final class Engine {
         log("\(name) refreshed — its seven days start again now.")
     }
 
+    /// 0.9.202: profile-only renewal (Seal's ProfileOnlyRenewalPolicy):
+    /// fetch a fresh provisioning profile for the app's App ID and
+    /// install just that profile — no IPA download, no re-sign, no
+    /// reinstall. Returns the new profile expiry. Throws on any step;
+    /// the caller marks the app tainted and falls back to a full
+    /// `refreshInstalledApp`. A profile fetched but never installed
+    /// (tunnel drop after the fetch) is harmless: the temp file is
+    /// removed and the old profile stays in place.
+    @MainActor
+    func refreshInstalledAppProfileOnly(named name: String, bundleID: String) async throws -> Date {
+        guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
+        try await MobileDataMode.shared.requireInternet(.signing)
+        let (profilePath, expiryUnix) = try await onSignQueue {
+            try self.performProfileFetch(session: session, bundleID: bundleID, appName: name)
+        }
+        defer { try? FileManager.default.removeItem(atPath: profilePath) }
+        let expiry = Date(timeIntervalSince1970: TimeInterval(expiryUnix))
+        guard expiry > Date() else {
+            throw EngineError.message(L("Apple returned a provisioning profile that is already expired."))
+        }
+        log("Profile-only renewal for \(name): fresh profile expires \(expiry).")
+        let ip = deviceHost
+        let path = pairingFilePath ?? PairingController.pairingFilePath()
+        // iOS may drop the tunnel during the fetch; reconnect first
+        // (same as the full refresh).
+        try await openDeviceLink { quick in try self.connection.connect(deviceIP: ip, pairingFilePath: path, quickProbe: quick) }
+        try await onDeviceQueue {
+            guard self.connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }
+            try self.connection.installProfile(profilePath: profilePath, bundleID: bundleID)
+        }
+        log("\(name) profile renewed — its seven days start again now.")
+        return expiry
+    }
+
+    /// One Rust `si_fetch_profile` call, mirroring `performSign`'s
+    /// error mapping (App ID limit stays its own error so the guide
+    /// can show it).
+    private func performProfileFetch(session: OpaquePointer, bundleID: String, appName: String) throws -> (String, Int64) {
+        log("Fetching fresh profile for \(bundleID) …")
+        var profile: UnsafeMutablePointer<CChar>?
+        var error: UnsafeMutablePointer<CChar>?
+        var expiryUnix: Int64 = 0
+        let rc = si_fetch_profile(session, bundleID, appName, &profile, &expiryUnix, &error)
+        if rc == 0 {
+            let path = profile.map { String(cString: $0) } ?? ""
+            profile.map { si_string_free($0) }
+            log("Fresh profile at \(path), expires unix \(expiryUnix)")
+            return (path, expiryUnix)
+        } else {
+            let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
+            error.map { si_string_free($0) }
+            log("Profile fetch FAILED: \(msg)")
+            if Self.isAppIDLimitError(msg) { throw EngineError.appIDLimit }
+            throw EngineError.message(L("Profile fetch failed: %@", friendlyRustError(msg)))
+        }
+    }
+
     /// Deletes a signed bundle after it's installed. A refresh extracts one
     /// bundle per app, so each is removed right away to save space; the
     /// install pipelines call it from their shared tail for the same
@@ -7464,5 +7521,25 @@ enum DeactivatedStore {
     static func remove(bundleID: String) {
         save(load().filter { $0.bundleID != bundleID })
         try? FileManager.default.removeItem(at: backupDir(bundleID: bundleID))
+    }
+}
+
+/// 0.9.202: profile-only renewal taint gate (Seal's ProfileOnlyTaintGate):
+/// bundle IDs whose last profile-only install failed. A tainted app skips
+/// the profile-only attempt and goes straight to a full re-sign refresh
+/// until a full refresh succeeds, which clears it. Kept in UserDefaults —
+/// a handful of strings, read on every refresh-all job.
+enum ProfileOnlyTaintStore {
+    private static let key = "CZFProfileOnlyTaintedBundleIDs"
+    static func isTainted(bundleID: String) -> Bool {
+        (UserDefaults.standard.stringArray(forKey: key) ?? []).contains(bundleID)
+    }
+    static func markTainted(bundleID: String) {
+        var ids = UserDefaults.standard.stringArray(forKey: key) ?? []
+        if !ids.contains(bundleID) { ids.append(bundleID); UserDefaults.standard.set(ids, forKey: key) }
+    }
+    static func clear(bundleID: String) {
+        let ids = (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { $0 != bundleID }
+        UserDefaults.standard.set(ids, forKey: key)
     }
 }

@@ -454,6 +454,117 @@ pub unsafe fn sign_ipa(
     }
 }
 
+/// Download a fresh provisioning profile for `bundle_id` — profile-only
+/// renewal (Seal's ProfileOnlyRenewalPolicy, 0.9.202): no IPA, no signing.
+/// Looks the App ID `{bundle_id}.{team_id}` up the same way `sign_app`
+/// does (`register_app_ids`: list, register only when missing, quota
+/// checked) and downloads its team provisioning profile, writing the
+/// bytes to a temp `.mobileprovision` file. Returns the file path in
+/// `*out_profile_path` and the profile's expiry as unix seconds in
+/// `*out_expiry_unix`. The caller installs the file with
+/// installation_proxy (`PackageType` "Profile"); on any failure it falls
+/// back to a full re-sign refresh. The device is NOT re-registered here:
+/// it was registered when the app was first signed, and a fresh
+/// registration failure would surface through the full refresh instead.
+/// Returns 0 on success, 1 on a reported error, 2 on a null session or
+/// a panic. Free strings with si_string_free.
+///
+/// # Safety
+/// Same contract as `sign_ipa`: `session` must be a live `SignSession`,
+/// the strings NUL-terminated, the out pointers writable.
+pub unsafe fn fetch_profile(
+    session: *mut SignSession,
+    bundle_id: *const c_char,
+    app_name: *const c_char,
+    out_profile_path: *mut *mut c_char,
+    out_expiry_unix: *mut i64,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    if session.is_null() {
+        *out_error = cstr("null session");
+        return 2;
+    }
+    let session = &mut *session;
+    let bundle_id = opt(bundle_id, "");
+    let app_name = opt(app_name, "");
+    if bundle_id.is_empty() {
+        *out_error = cstr("empty bundle id");
+        return 2;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        session.rt.block_on(async {
+            let team = session
+                .sideloader
+                .get_team()
+                .await
+                .map_err(|e| report_text(&e))?;
+            let identifier = format!("{}.{}", bundle_id, team.team_id);
+            let dev_session = session.sideloader.get_dev_session();
+            let listed = dev_session
+                .list_app_ids(&team, None)
+                .await
+                .map_err(|e| report_text(&e))?;
+            let app_id = match listed
+                .app_ids
+                .iter()
+                .find(|app_id| app_id.identifier == identifier)
+                .cloned()
+            {
+                Some(app_id) => app_id,
+                None => {
+                    // Same quota shape as register_app_ids: Apple can
+                    // report a negative quantity, then skip the check and
+                    // let add_app_id fail with Apple's own error.
+                    if let Some(available) = listed.available_quantity {
+                        if let Ok(available) = usize::try_from(available) {
+                            if 1 > available {
+                                return Err(format!(
+                                    "Not enough available app IDs. 1 is required, but only {available} are available."
+                                ));
+                            }
+                        }
+                    }
+                    let name = if app_name.is_empty() { bundle_id.as_str() } else { app_name.as_str() };
+                    dev_session
+                        .add_app_id(&team, name, &identifier, None)
+                        .await
+                        .map_err(|e| report_text(&e))?
+                }
+            };
+            let profile = dev_session
+                .download_team_provisioning_profile(&team, &app_id, None)
+                .await
+                .map_err(|e| report_text(&e))?;
+            let expiry: SystemTime = profile.date_expire.into();
+            let unix = expiry
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            let path = std::env::temp_dir().join(format!("{bundle_id}.mobileprovision"));
+            std::fs::write(&path, profile.encoded_profile.as_ref())
+                .map_err(|e| format!("write profile failed: {e}"))?;
+            tracing::info!("Fetched fresh profile for {identifier}, expires {unix}");
+            Ok::<_, String>((path.to_string_lossy().to_string(), unix))
+        })
+    }));
+
+    match result {
+        Ok(Ok((path, unix))) => {
+            *out_profile_path = cstr(path);
+            *out_expiry_unix = unix;
+            0
+        }
+        Ok(Err(e)) => {
+            *out_error = cstr(e);
+            1
+        }
+        Err(_) => {
+            *out_error = cstr("panic during profile fetch");
+            2
+        }
+    }
+}
+
 /// The RPPairing record in the pairing file at `path`, re-serialized by idevice
 /// as AltServer's `rp_pairing_file_to_bytes` writes it, for AltStore's bundle.
 ///

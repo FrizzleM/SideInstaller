@@ -253,6 +253,22 @@ int32_t si_sign_ipa(SignSession *session,
                     char **out_signed_path,
                     char **out_error);
 
+// Download a fresh provisioning profile for bundle_id — profile-only
+// renewal (0.9.202): no IPA, no signing. The App ID
+// "{bundle_id}.{team_id}" is looked up the same way signing does
+// (list, register only when missing, quota checked) and its team
+// provisioning profile is written to a temp .mobileprovision file.
+// On success *out_profile_path is that file and *out_expiry_unix the
+// profile's expiry as unix seconds. The caller installs the file with
+// installation_proxy (PackageType "Profile"); on any failure it falls
+// back to a full re-sign refresh. Free strings with si_string_free.
+int32_t si_fetch_profile(SignSession *session,
+                         const char *bundle_id,
+                         const char *app_name,
+                         char **out_profile_path,
+                         int64_t *out_expiry_unix,
+                         char **out_error);
+
 // Sign an IPA with a user-supplied enterprise certificate, locally:
 // no Apple ID, no network. The .p12 is parsed by the caller, so the
 // certificate and RSA private key arrive as DER files, alongside the

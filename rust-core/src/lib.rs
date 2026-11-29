@@ -290,6 +290,34 @@ pub unsafe extern "C" fn si_sign_ipa(
     )
 }
 
+/// Download a fresh provisioning profile for `bundle_id` — profile-only
+/// renewal (0.9.202): no IPA, no signing. See `account::fetch_profile`.
+/// On success `*out_profile_path` is the temp `.mobileprovision` file
+/// and `*out_expiry_unix` its expiry as unix seconds. Free strings with
+/// si_string_free.
+///
+/// # Safety
+/// `session` must be a live `SignSession`; the strings NUL-terminated;
+/// the out pointers valid and writable.
+#[no_mangle]
+pub unsafe extern "C" fn si_fetch_profile(
+    session: *mut SignSession,
+    bundle_id: *const c_char,
+    app_name: *const c_char,
+    out_profile_path: *mut *mut c_char,
+    out_expiry_unix: *mut i64,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    account::fetch_profile(
+        session,
+        bundle_id,
+        app_name,
+        out_profile_path,
+        out_expiry_unix,
+        out_error,
+    )
+}
+
 /// Sign an IPA with a user-supplied enterprise certificate,
 /// locally: no Apple ID, no network. The .p12 is parsed by the
 /// caller (Swift's Security framework), so the certificate and

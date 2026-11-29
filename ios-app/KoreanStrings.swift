@@ -1907,4 +1907,9 @@ let koreanStrings: [String: String] = [
     "Import failed.": "Import failed.",
     "Install failed.": "Install failed.",
     "The backup is deleted and the app's data can't be recovered.": "The backup is deleted and the app's data can't be recovered.",
+    "Apple returned a provisioning profile that is already expired.": "Apple returned a provisioning profile that is already expired.",
+    "Profile fetch failed: %@": "Profile fetch failed: %@",
+    "Replacing %@'s profile as %@": "Replacing %@'s profile as %@",
+    "Replacing %@'s profile": "Replacing %@'s profile",
 ]
+

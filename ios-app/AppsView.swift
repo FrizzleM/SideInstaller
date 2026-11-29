@@ -940,7 +940,33 @@ final class SideloadedAppsManager: ObservableObject {
                             ? L("Refreshing %@ as %@", job.name, groupEmail)
                             : L("Refreshing %@", job.name)
                         do {
-                            try await engine.refreshInstalledApp(named: job.name, ipaPath: job.ipa.path)
+                            // 0.9.202: profile-only first — a fresh profile
+                            // only, no re-sign, no reinstall. A tainted app
+                            // (last profile-only install failed) skips
+                            // straight to the full refresh; a profile-only
+                            // failure taints it and falls back the same way.
+                            // Cancellation is never a fallback trigger.
+                            if ProfileOnlyTaintStore.isTainted(bundleID: job.bundleID) {
+                                try await engine.refreshInstalledApp(named: job.name, ipaPath: job.ipa.path)
+                            } else {
+                                refreshStatus = multiAccount
+                                    ? L("Replacing %@'s profile as %@", job.name, groupEmail)
+                                    : L("Replacing %@'s profile", job.name)
+                                do {
+                                    let expiry = try await engine.refreshInstalledAppProfileOnly(named: job.name, bundleID: job.bundleID)
+                                    engine.log("Refresh \(job.name): profile-only, new expiry \(expiry).")
+                                } catch is CancellationError {
+                                    throw CancellationError()
+                                } catch {
+                                    engine.log("Refresh \(job.name): profile-only failed (\(error)), falling back to a full refresh.")
+                                    ProfileOnlyTaintStore.markTainted(bundleID: job.bundleID)
+                                    refreshStatus = multiAccount
+                                        ? L("Refreshing %@ as %@", job.name, groupEmail)
+                                        : L("Refreshing %@", job.name)
+                                    try await engine.refreshInstalledApp(named: job.name, ipaPath: job.ipa.path)
+                                }
+                            }
+                            ProfileOnlyTaintStore.clear(bundleID: job.bundleID)
                             jobs[index].state = .done
                             engine.renewingSourcePaths.remove(job.ipa.path)
                             refreshed += 1
