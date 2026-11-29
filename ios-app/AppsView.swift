@@ -1363,7 +1363,15 @@ final class SideloadedAppsManager: ObservableObject {
         refreshable = kept
         pairedBundleIDs = Set(paired.map { $0.bundleID })
         teamExcluded = excluded
-        unrefreshable = max(0, entries.count - paired.count)
+        // B-2 (0.9.203): SideInstaller lists on this page too (it is
+        // installed with a provisioning profile), but it can never have a
+        // renewal IPA — counting it made the "no IPA" banner always read
+        // at least 1, telling the user to import SideInstaller's own .ipa.
+        // Leave it out of the count when it has no paired IPA (when one IS
+        // on disk it pairs normally and is not counted either way).
+        let selfUnpaired = entries.contains { $0.app.bundleID == Bundle.main.bundleIdentifier }
+            && !paired.contains { $0.bundleID == Bundle.main.bundleIdentifier }
+        unrefreshable = max(0, entries.count - paired.count - (selfUnpaired ? 1 : 0))
         engine.log("Sideloaded apps: \(kept.count) of \(entries.count) can be refreshed from an IPA on disk.\(excluded > 0 ? " \(excluded) left out (signed by another team)." : "")")
     }
 
@@ -1793,12 +1801,32 @@ struct AppsView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
+                    // F-1 (0.9.203): retry only the failed jobs — after a
+                    // batch with failures, re-running the whole batch
+                    // re-signs the ones that already succeeded too. The
+                    // per-row "Try again" stays for single failures.
+                    if manager.refreshSummary != nil, !failedJobs.isEmpty {
+                        Button {
+                            manager.refreshAll(onlyBundleIDs: Set(failedJobs.map(\.bundleID)), fromUI: true)
+                        } label: {
+                            Label(L("Retry failed (%d)", failedJobs.count), systemImage: "arrow.clockwise")
+                                .font(.footnote.weight(.semibold))
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .disabled(manager.isRefreshing)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .transition(.cardAppear)
             .cascadeItem(3)
         }
+    }
+
+    /// F-1 (0.9.203): the jobs this run failed — the summary card's
+    /// "retry failed only" button re-runs just these, not the whole batch.
+    private var failedJobs: [RefreshJob] {
+        manager.jobs.filter { if case .failed = $0.state { return true } else { return false } }
     }
 
     private func jobRow(_ job: RefreshJob) -> some View {
@@ -2502,6 +2530,14 @@ private struct AppProfileDetail: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(appsManager.isRefreshing)
+                    // F-2 (0.9.203): show which IPA this renewal will
+                    // re-sign from — the paired source file, so a wrong
+                    // pairing is visible before tapping Renew.
+                    if let job = appsManager.refreshable.first(where: { $0.bundleID == status.app.bundleID }) {
+                        Text(L("Renewal source: %@", job.ipa.lastPathComponent))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.muted)
+                    }
                 }
             }
         }

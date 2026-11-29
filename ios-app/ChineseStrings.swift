@@ -1922,5 +1922,7 @@ let chineseStrings: [String: String] = [
     "Profile fetch failed: %@": "拉取描述文件失败：%@",
     "Replacing %@'s profile as %@": "正在以 %@ 的身份更换 %@ 的描述文件",
     "Replacing %@'s profile": "正在更换 %@ 的描述文件",
+    "Retry failed (%d)": "仅重试失败的 %d 个",
+    "Renewal source: %@": "续签源：%@",
 ]
 

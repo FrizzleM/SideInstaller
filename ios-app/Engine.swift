@@ -4518,8 +4518,19 @@ final class Engine {
         // delete only logs; the install already succeeded, so it must
         // not turn into a failure.
         if Self.autoCleanOldVersions {
-            let summary = DownloadsManager.shared.autoCleanupOldVersions()
-            log("Downloads: auto cleanup after install — \(summary)")
+            Task {
+                let summary = await DownloadsManager.shared.autoCleanupOldVersions()
+                log("Downloads: auto cleanup after install — \(summary)")
+            }
+        }
+        // B-3 (0.9.203): the Apps page auto-loads once per launch — without
+        // this, a just-installed app stays invisible there until a manual
+        // Reload or a restart. A quiet reload here (the same call the
+        // refresh flow makes after a successful round) makes it show up
+        // the next time the tab opens. load() itself refuses when a load
+        // or a refresh is already running, so a busy page is untouched.
+        Task { @MainActor in
+            _ = SideloadedAppsManager.shared.load(quiet: true)
         }
     }
 
@@ -7300,7 +7311,7 @@ enum SIDAutoRefresh {
                 return
             }
             // SIDE-2：隧道按需开——唤醒续签拿租约，跑完还掉；拿不到也照常
-            // 跑巡检（tick 自己会判隧道未通而跳过）。
+            // 跑巡检（tick 自己会再试着拉隧道，拉不起来才跳过）。
             let tunnelAcquired = await Engine.shared.acquireTunnel()
             // C11：只有巡检真跑了一轮才记成功——隧道不通、清单没读到、
             // 正在跑别的安装时，finish(false)，让系统知道这轮没干活。

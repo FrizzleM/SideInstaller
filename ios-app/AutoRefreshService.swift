@@ -2,9 +2,10 @@ import Foundation
 import UserNotifications
 
 /// 常驻后台自动续签（照 Seal 的配方拼现成件）：无声音频＋定位双保活让进程
-/// 留在后台，每 30 分钟巡检一次；描述文件 3 天内到期且隧道已连上时，只续
-/// 到期的那几个。两轮自动续签至少间隔 6 小时，避免反复打扰苹果接口。
-/// 隧道没通时不硬跑：清单里有今天/明天就过期的 App 时，一天最多提醒一次。
+/// 留在后台，每 30 分钟巡检一次；描述文件 3 天内到期时，只续到期的那几个。
+/// 两轮自动续签至少间隔 6 小时，避免反复打扰苹果接口。
+/// S-1 (0.9.203)：隧道没通时不再直接跳过——真有到期的 App 就自己拉一次
+/// 隧道再跑；拉不起来时，清单里有今天/明天就过期的 App，一天最多提醒一次。
 @MainActor
 final class AutoRefreshService {
 
@@ -134,13 +135,9 @@ final class AutoRefreshService {
         let lastTick = UserDefaults.standard.double(forKey: Self.lastTickKey)
         guard tickNow - lastTick >= Self.minTickInterval else { return true }
 
-        engine.refreshNetworkStatus()
-        guard engine.vpnConnected else {
-            await alertIfCritical(manager: manager)
-            return false
-        }
-
         // 到期判定（抽成小 helper：下面的跳过判断与正式决策用同一份定义）。
+        // S-1 (0.9.203)：先于隧道门判断——内存清单已能定“无到期”时，
+        // 根本不用隧道，不用等下面那道门。
         func dueBundleIDs() -> Set<String> {
             Set(manager.refreshable.filter { job in
                 guard let entry = manager.entries.first(where: { $0.app.bundleID == job.bundleID })
@@ -166,6 +163,24 @@ final class AutoRefreshService {
            dueBundleIDs().isEmpty {
             UserDefaults.standard.set(tickNow, forKey: Self.lastPatrolDecisionKey)
             return true
+        }
+
+        // S-1 (0.9.203，Seal 对齐)：以前隧道没通就直接跳过——内置隧道
+        // 60 秒闲置就停，巡检 30 分钟一轮，轮轮都撞上隧道没通，后台自动
+        // 续签实际一次也跑不起来（只有系统 BG 唤醒那路会先拉隧道）。
+        // 现在：真有到期的 App（或清单过期要重读）时，巡检自己拿一次
+        // 隧道租约拉起来再跑；拉不起来才走老路（提醒 + 跳过）。续签本体
+        //（refreshAll）自己会再拿租约，这里的租约只保本轮读清单，
+        // defer 在 tick 退出时还掉。
+        engine.refreshNetworkStatus()
+        var patrolAcquiredTunnel = false
+        defer { if patrolAcquiredTunnel { engine.releaseTunnel() } }
+        if !engine.vpnConnected {
+            guard await engine.acquireTunnel() else {
+                await alertIfCritical(manager: manager)
+                return false
+            }
+            patrolAcquiredTunnel = true
         }
 
         // 读一次设备清单（安静模式，失败就等下一轮）。

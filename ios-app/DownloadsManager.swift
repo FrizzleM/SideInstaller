@@ -270,9 +270,15 @@ final class DownloadsManager: ObservableObject {
     /// view driving refresh()), then runs the same preview + delete
     /// and returns the same summary the button shows. Failures only
     /// log, never turn a finished install into a failure.
+    /// B-1 (0.9.203): the library scan used to run synchronously on the
+    /// main thread at the end of every install (this file's own `refresh()`
+    /// runs it detached for exactly this reason) — with a big library the
+    /// UI froze right after the install finished. The scan now runs
+    /// detached; the delete pass itself stays on the main actor.
     @MainActor
-    func autoCleanupOldVersions() -> String {
-        downloads = IPALibrary.scan().map {
+    func autoCleanupOldVersions() async -> String {
+        let entries = await Task.detached { IPALibrary.scan() }.value
+        downloads = entries.map {
             DownloadedIPA(source: $0.source, channel: $0.channel, url: $0.url,
                           size: $0.size, modified: $0.modified, isImported: $0.isImported,
                           version: $0.version)

@@ -1911,5 +1911,7 @@ let koreanStrings: [String: String] = [
     "Profile fetch failed: %@": "Profile fetch failed: %@",
     "Replacing %@'s profile as %@": "Replacing %@'s profile as %@",
     "Replacing %@'s profile": "Replacing %@'s profile",
+    "Retry failed (%d)": "Retry failed (%d)",
+    "Renewal source: %@": "Renewal source: %@",
 ]
 
