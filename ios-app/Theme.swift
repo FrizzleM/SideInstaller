@@ -13,6 +13,109 @@ import UIKit
 /// edge. In light mode `card` and `raised` step down to the system
 /// backgrounds instead, so the dark text on them stays readable — a fixed
 /// navy under black text was unreadable (Files page, 2026-11-22).
+///
+/// The selectable theme accent (0.9.205). `Theme.blue`, `Theme.accent` and
+/// `Theme.accent2` read the stored selection, so every call site keeps
+/// working and the whole app re-tints at once. The ramp (card / raised /
+/// control / hairline / muted) and `navy` / `glow` stay fixed — only the
+/// accent family moves, and every fill keeps white text at 4.5:1 or
+/// better, every light accent at 4.5:1 or better on white.
+enum ThemeAccent: String, CaseIterable, Identifiable {
+    case blue, purple, teal, green, orange
+
+    var id: String { rawValue }
+
+    /// The UserDefaults key; Settings reads it through @AppStorage with
+    /// the same key, so the picker and the colours can never drift apart.
+    static let defaultsKey = "CZFThemeAccent"
+
+    /// The stored selection; blue when nothing is stored yet.
+    static var current: ThemeAccent {
+        ThemeAccent(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .blue
+    }
+
+    /// The localised swatch label. Written as literal L() calls (not a
+    /// key string) so `check_translations.py` sees the five keys — a
+    /// dynamic `L(nameKey)` would leave them flagged stale.
+    var label: String {
+        switch self {
+        case .blue: L("Blue")
+        case .purple: L("Purple")
+        case .teal: L("Teal")
+        case .green: L("Green")
+        case .orange: L("Orange")
+        }
+    }
+
+    /// The filled colour: the main button and a ticked box.
+    var fill: Color {
+        switch self {
+        case .blue: Color(red: 38/255, green: 105/255, blue: 237/255)
+        case .purple: Color(red: 124/255, green: 58/255, blue: 237/255)
+        case .teal: Color(red: 15/255, green: 118/255, blue: 110/255)
+        case .green: Color(red: 21/255, green: 128/255, blue: 61/255)
+        case .orange: Color(red: 194/255, green: 65/255, blue: 12/255)
+        }
+    }
+
+    private var accentDark: UIColor {
+        switch self {
+        case .blue: UIColor(red: 96/255, green: 167/255, blue: 253/255, alpha: 1)
+        case .purple: UIColor(red: 167/255, green: 139/255, blue: 250/255, alpha: 1)
+        case .teal: UIColor(red: 45/255, green: 212/255, blue: 191/255, alpha: 1)
+        case .green: UIColor(red: 74/255, green: 222/255, blue: 128/255, alpha: 1)
+        case .orange: UIColor(red: 251/255, green: 146/255, blue: 60/255, alpha: 1)
+        }
+    }
+
+    private var accentLight: UIColor {
+        switch self {
+        case .blue: UIColor(red: 31/255, green: 91/255, blue: 208/255, alpha: 1)
+        case .purple: UIColor(red: 109/255, green: 40/255, blue: 217/255, alpha: 1)
+        case .teal: UIColor(red: 10/255, green: 94/255, blue: 84/255, alpha: 1)
+        case .green: UIColor(red: 22/255, green: 101/255, blue: 52/255, alpha: 1)
+        case .orange: UIColor(red: 154/255, green: 52/255, blue: 18/255, alpha: 1)
+        }
+    }
+
+    private var accent2Dark: UIColor {
+        switch self {
+        case .blue: UIColor(red: 77/255, green: 173/255, blue: 255/255, alpha: 1)
+        case .purple: UIColor(red: 196/255, green: 181/255, blue: 253/255, alpha: 1)
+        case .teal: UIColor(red: 94/255, green: 234/255, blue: 212/255, alpha: 1)
+        case .green: UIColor(red: 134/255, green: 239/255, blue: 172/255, alpha: 1)
+        case .orange: UIColor(red: 253/255, green: 186/255, blue: 116/255, alpha: 1)
+        }
+    }
+
+    private var accent2Light: UIColor {
+        switch self {
+        case .blue: UIColor(red: 77/255, green: 141/255, blue: 255/255, alpha: 1)
+        case .purple: UIColor(red: 139/255, green: 92/255, blue: 246/255, alpha: 1)
+        case .teal: UIColor(red: 20/255, green: 184/255, blue: 166/255, alpha: 1)
+        case .green: UIColor(red: 34/255, green: 197/255, blue: 94/255, alpha: 1)
+        case .orange: UIColor(red: 234/255, green: 88/255, blue: 12/255, alpha: 1)
+        }
+    }
+
+    /// The colour drawn on the dark: progress, the selection, links and
+    /// a card's label icon. Trait-adaptive, like the old `Theme.accent`.
+    var accent: Color {
+        let dark = accentDark, light = accentLight
+        return Color(UIColor { traits in
+            traits.userInterfaceStyle == .dark ? dark : light
+        })
+    }
+
+    /// The second accent, a step away from `accent` (the brand gradient).
+    var accent2: Color {
+        let dark = accent2Dark, light = accent2Light
+        return Color(UIColor { traits in
+            traits.userInterfaceStyle == .dark ? dark : light
+        })
+    }
+}
+
 enum Theme {
     // MARK: Ramp
 
@@ -73,22 +176,18 @@ enum Theme {
     /// of every page.
     static let navy = Color(red: 9 / 255, green: 50 / 255, blue: 143 / 255)
     /// The filled blue: the main button and a ticked box. White on it reads
-    /// at 4.8:1.
-    static let blue = Color(red: 38 / 255, green: 105 / 255, blue: 237 / 255)
+    /// at 4.8:1. 0.9.205: follows the selected theme accent
+    /// (`ThemeAccent.current`), so the whole app re-tints at once.
+    static var blue: Color { ThemeAccent.current.fill }
     /// The light blue drawn on the dark: progress, the selection, links and
-    /// a card's label icon. Dark keeps the old value (at least 6:1 on a card);
-    /// light uses a deeper blue (#1F5BD0, 6.06:1 on white, 5.43:1 on a card) —
-    /// the old value was only 2.49:1 on white in light mode.
-    static let accent = Color(UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 96 / 255, green: 167 / 255, blue: 253 / 255, alpha: 1)
-            : UIColor(red: 31 / 255, green: 91 / 255, blue: 208 / 255, alpha: 1)
-    })
-    static let accent2 = Color(UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.30, green: 0.68, blue: 1.0, alpha: 1)
-            : UIColor(red: 77 / 255, green: 141 / 255, blue: 255 / 255, alpha: 1) // 浅色 #4D8DFF，与 accent 拉开一档
-    })
+    /// a card's label icon. 0.9.205: the values live on `ThemeAccent`, per
+    /// selected accent (blue keeps the old values: dark at least 6:1 on a
+    /// card, light #1F5BD0 at 6.06:1 on white, 5.43:1 on a card).
+    static var accent: Color { ThemeAccent.current.accent }
+    /// 0.9.205: the values live on `ThemeAccent`, per selected accent
+    /// (blue keeps the old values: dark #4DAEFF, light #4D8DFF, a step
+    /// away from `accent`).
+    static var accent2: Color { ThemeAccent.current.accent2 }
     /// Deep-navy halo behind each header icon, matching the icon art (#011A5C).
     static let glow = Color(red: 1/255, green: 26/255, blue: 92/255)
 
@@ -115,11 +214,15 @@ enum Theme {
     static let negative = Color(UIColor { t in t.userInterfaceStyle == .dark
         ? UIColor(red: 229/255, green: 72/255,  blue: 77/255, alpha: 1)   // 深色保持 #E5484D
         : UIColor(red: 200/255, green: 30/255,  blue: 30/255, alpha: 1) }) // 浅色 #C81E1E，白底 5.74:1 / 浅卡 5.14:1
-    /// 顶栏/药丸/安装 pill 的填充：浅色沿用现浅 accent2，深色用 Theme.blue。
-    /// 不能直接改 accent2 深色分支——accent2 同时是深色正文色（深卡 7.67:1）。
-    static let topBarFill = Color(UIColor { t in t.userInterfaceStyle == .dark
-        ? UIColor(red: 38/255, green: 105/255, blue: 237/255, alpha: 1)   // 深色 #2669ED，白字 4.85:1
-        : UIColor(red: 31/255, green: 91/255,  blue: 208/255, alpha: 1) }) // 浅色 #1F5BD0，白字 6.06:1
+    /// 顶栏/药丸/安装 pill 的填充：浅色沿用现浅 accent，深色用 Theme.blue。
+    /// 不能直接改 accent 深色分支——accent 同时是深色正文色（深卡 7.67:1）。
+    /// 0.9.205: follows the selected accent — the same two values as the
+    /// blue default (#2669ED / #1F5BD0) had before.
+    static var topBarFill: Color {
+        Color(UIColor { t in
+            t.userInterfaceStyle == .dark ? UIColor(blue) : UIColor(accent)
+        })
+    }
     /// 徽章类深填充（圆点/绿 pill 用，白字均过 5:1，双模式通用固定值）。
     static let badgePositive = Color(red: 30/255,  green: 125/255, blue: 50/255)  // #1E7D32，白字 5.20:1
     static let badgeWarning  = Color(red: 140/255, green: 94/255,  blue: 0)       // #8C5E00，白字 5.65:1

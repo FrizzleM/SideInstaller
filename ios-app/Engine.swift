@@ -4937,7 +4937,7 @@ final class Engine {
     /// and that setting is on does it hand over to LocalDevVPN and wait
     /// for the tunnel once SideInstaller is back. Returns whether it's up.
     @MainActor
-    func tunnelUp() async -> Bool {
+    func tunnelUp(preferLocalDevVPN: Bool = false) async -> Bool {
         // A full-tunnel VPN that loops Device IP back is already the tunnel, so
         // its probe answers before LocalDevVPN is opened over it.
         await settleNetworkStatus()
@@ -4955,8 +4955,10 @@ final class Engine {
         waitingForTunnel = true
         defer { waitingForTunnel = false }
         // Built-in tunnel first: no app switch, no dependency on a
-        // separately installed LocalDevVPN.
-        if await BuiltinTunnel.startAndWait() {
+        // separately installed LocalDevVPN. The 0.9.205 dial fallback
+        // (preferLocalDevVPN) skips it: the dial just refused on it,
+        // so restarting it would only refuse again.
+        if !preferLocalDevVPN, await BuiltinTunnel.startAndWait() {
             refreshNetworkStatus()
             if vpnConnected {
                 log("Tunnel up (built-in).")
@@ -4966,8 +4968,14 @@ final class Engine {
         }
         // Built-in didn't come up (e.g. the network-extension entitlement
         // didn't survive signing) — fall back to LocalDevVPN if it's there
-        // and the user left automatic start on.
-        guard startsVPNWhenNeeded, localDevVPNInstalled else { return false }
+        // and the user left automatic start on. The 0.9.205 fallback path
+        // (preferLocalDevVPN) is an explicit step in a user-initiated
+        // install whose alternative is the Airplane Mode sheet, so it only
+        // needs LocalDevVPN installed.
+        let mayUseLocalDevVPN = preferLocalDevVPN
+            ? localDevVPNInstalled
+            : (startsVPNWhenNeeded && localDevVPNInstalled)
+        guard mayUseLocalDevVPN else { return false }
         // A handover a moment ago is still under way: wait for it, don't
         // open LocalDevVPN again.
         let handingOver = lastVPNStartAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false
@@ -4993,6 +5001,17 @@ final class Engine {
         }
         log("⚠️ LocalDevVPN didn't connect its tunnel.")
         return false
+    }
+
+    /// 0.9.205: stop the built-in tunnel and bring up LocalDevVPN instead,
+    /// for the dial fallback in `openDeviceLink`. Returns false when
+    /// LocalDevVPN isn't installed or its tunnel doesn't come up — the
+    /// caller then falls through to the Airplane Mode sheet.
+    @MainActor
+    private func switchToLocalDevVPNTunnel() async -> Bool {
+        await BuiltinTunnel.stop()
+        refreshNetworkStatus()
+        return await tunnelUp(preferLocalDevVPN: true)
     }
 
     /// Start the RPPairing host; it reports back through the shared engine.
@@ -5783,6 +5802,26 @@ final class Engine {
                 return result
             } catch let fullError as DeviceConnection.TunnelError where fullError.refusedOnMobileData {
                 mode.dialEnded(opened: false)
+                // 0.9.205: the full budget refused on the built-in tunnel —
+                // on cellular its listener simply never opens, so before
+                // the Airplane Mode sheet, switch to LocalDevVPN (the Seal
+                // path) and spend the full dial budget again. The sheet
+                // only appears when both tunnels refuse.
+                if BuiltinTunnel.useBuiltinDirectly, localDevVPNInstalled,
+                   await switchToLocalDevVPNTunnel() {
+                    do {
+                        let result = try await onDeviceQueue { try connect(false) }
+                        mode.dialEnded(opened: true)
+                        mode.noteAutomaticMobileDataDial()
+                        return result
+                    } catch let vpnError as DeviceConnection.TunnelError where vpnError.refusedOnMobileData {
+                        mode.dialEnded(opened: false)
+                        log("LocalDevVPN dial refused too — falling back to the Airplane Mode sheet.")
+                    } catch {
+                        mode.dialEnded(opened: false)
+                        throw error
+                    }
+                }
                 // The full budget refused on mobile data too — the Airplane
                 // Mode sheet, as before, now only the fallback.
                 guard try await mode.prepareNewTunnel(again: true) else { throw error }

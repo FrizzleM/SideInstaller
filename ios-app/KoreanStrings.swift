@@ -1919,5 +1919,12 @@ let koreanStrings: [String: String] = [
     "未安装": "未安装",
     "重新探测": "重新探测",
     "上次探测": "上次探测",
+    "Not modified": "Not modified",
+    "Modified": "Modified",
+    "Blue": "Blue",
+    "Purple": "Purple",
+    "Teal": "Teal",
+    "Green": "Green",
+    "Orange": "Orange",
 ]
 

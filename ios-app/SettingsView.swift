@@ -117,6 +117,9 @@ struct SettingsView: View {
 
     /// 界面外观，与 App 入口共用同一 UserDefaults 键，改完立即生效。
     @AppStorage("SIDAppearance") private var appearance: AppAppearance = .system
+    /// 0.9.205: 主题色（蓝/紫/青/绿/橙），与 Theme 共用同一 UserDefaults 键；
+    /// 设置页当即变色，其他页面切过去就变。
+    @AppStorage(ThemeAccent.defaultsKey) private var selectedAccent: ThemeAccent = .blue
 
     private struct DeveloperModeNote {
         let text: String
@@ -566,6 +569,31 @@ struct SettingsView: View {
                 }
             }
             .pickerStyle(.segmented)
+            // 0.9.205: theme colour — five accents; the swatch row
+            // re-tints this page at once, other pages on next open.
+            HStack(spacing: 12) {
+                ForEach(ThemeAccent.allCases) { option in
+                    Button { selectedAccent = option } label: {
+                        VStack(spacing: 4) {
+                            ZStack {
+                                Circle()
+                                    .fill(option.fill)
+                                    .frame(width: 28, height: 28)
+                                if selectedAccent == option {
+                                    Image(systemName: "checkmark")
+                                        .font(.footnote.weight(.bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            Text(option.label)
+                                .font(.caption)
+                                .foregroundStyle(selectedAccent == option ? Theme.accent : Theme.muted)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 4)
         }
     }
 

@@ -1930,5 +1930,12 @@ let chineseStrings: [String: String] = [
     "未安装": "未安装",
     "重新探测": "重新探测",
     "上次探测": "上次探测",
+    "Not modified": "未修改",
+    "Modified": "已修改",
+    "Blue": "蓝色",
+    "Purple": "紫色",
+    "Teal": "青色",
+    "Green": "绿色",
+    "Orange": "橙色",
 ]
 

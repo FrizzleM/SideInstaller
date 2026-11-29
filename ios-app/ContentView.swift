@@ -43,6 +43,11 @@ struct ContentView: View {
     /// When false, the Advanced section under the Install button shows only its
     /// title.
     @State private var advancedExpanded = false
+    /// When false, the Signing settings section under the Install button
+    /// shows only its title (0.9.205: the four empty fields used to fill
+    /// the whole install popup, reading like a form that had to be filled
+    /// in — they are per-install customisation, not an install step).
+    @State private var signSettingsExpanded = false
     /// When false, the timeline shows only the current step.
     @State private var stepsExpanded = false
     /// True while the Install button is held down. Its surface is drawn outside
@@ -165,6 +170,7 @@ struct ContentView: View {
                 .animation(.smooth(duration: 0.3), value: engine.isRunning)
                 .animation(.smooth(duration: 0.35), value: engine.importedPairingName)
                 .animation(.smooth(duration: 0.35), value: advancedExpanded)
+                .animation(.smooth(duration: 0.35), value: signSettingsExpanded)
                 .animation(.smooth(duration: 0.35), value: showsAdvanced)
             }
             .background(AppBackground())
@@ -1517,42 +1523,64 @@ struct ContentView: View {
     private var signSettingsSection: some View {
         PanelCard {
             VStack(alignment: .leading, spacing: Theme.spacingSmall) {
-                SectionTitle(title: L("Signing settings"), systemImage: "pencil")
-                // 0.9.201 red fix: `engine` is `@Environment(Engine.self)`,
-                // which vends no `$engine` binding — the three fields bind
-                // by hand. (First push red: `cannot find '$engine' in
-                // scope`.) The get reads the @Observable model, the set
-                // mutates it, so the fields stay live.
-                signSettingsField(title: L("App name"), text: Binding(
-                    get: { engine.idSignMods.name },
-                    set: { engine.idSignMods.name = $0 }))
-                signSettingsField(title: L("Bundle Identifier"), text: Binding(
-                    get: { engine.idSignMods.bundleID },
-                    set: { engine.idSignMods.bundleID = $0 }))
-                signSettingsField(title: L("版本号"), text: Binding(
-                    get: { engine.idSignMods.version },
-                    set: { engine.idSignMods.version = $0 }))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Icon"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.muted)
+                // 0.9.205: collapsed until its title is tapped (advancedSection
+                // 同款) — the four empty fields used to fill the whole install
+                // popup, reading like a form that had to be filled in. They
+                // are per-install customisation: empty still keeps the
+                // original, and the header says so at a glance.
+                Button { signSettingsExpanded.toggle() } label: {
                     HStack(spacing: 8) {
-                        if let data = engine.idSignMods.icon, let uiImage = UIImage(data: data) {
-                            Image(uiImage: uiImage)
-                                .resizable()
-                                .frame(width: 32, height: 32)
-                                .cornerRadius(7)
-                            Button {
-                                engine.idSignMods.icon = nil
-                            } label: {
-                                Text(L("Clear")).font(.footnote)
-                            }
-                        } else {
-                            PhotosPicker(selection: $idIconItem, matching: .images) {
-                                Text(L("从相册选择")).font(.footnote)
+                        SectionTitle(title: L("Signing settings"), systemImage: "pencil")
+                        Spacer(minLength: 4)
+                        Text(engine.idSignMods.isEmpty ? L("Not modified") : L("Modified"))
+                            .font(.footnote)
+                            .foregroundStyle(engine.idSignMods.isEmpty ? Theme.muted : Theme.accent)
+                        disclosureChevron(expanded: signSettingsExpanded)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain, sound: .tick)
+
+                if signSettingsExpanded {
+                    VStack(alignment: .leading, spacing: Theme.spacingSmall) {
+                        // 0.9.201 red fix: `engine` is `@Environment(Engine.self)`,
+                        // which vends no `$engine` binding — the three fields bind
+                        // by hand. (First push red: `cannot find '$engine' in
+                        // scope`.) The get reads the @Observable model, the set
+                        // mutates it, so the fields stay live.
+                        signSettingsField(title: L("App name"), text: Binding(
+                            get: { engine.idSignMods.name },
+                            set: { engine.idSignMods.name = $0 }))
+                        signSettingsField(title: L("Bundle Identifier"), text: Binding(
+                            get: { engine.idSignMods.bundleID },
+                            set: { engine.idSignMods.bundleID = $0 }))
+                        signSettingsField(title: L("版本号"), text: Binding(
+                            get: { engine.idSignMods.version },
+                            set: { engine.idSignMods.version = $0 }))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("Icon"))
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.muted)
+                            HStack(spacing: 8) {
+                                if let data = engine.idSignMods.icon, let uiImage = UIImage(data: data) {
+                                    Image(uiImage: uiImage)
+                                        .resizable()
+                                        .frame(width: 32, height: 32)
+                                        .cornerRadius(7)
+                                    Button {
+                                        engine.idSignMods.icon = nil
+                                    } label: {
+                                        Text(L("Clear")).font(.footnote)
+                                    }
+                                } else {
+                                    PhotosPicker(selection: $idIconItem, matching: .images) {
+                                        Text(L("从相册选择")).font(.footnote)
+                                    }
+                                }
                             }
                         }
                     }
+                    .transition(.opacity.combined(with: .offset(y: -6)))
                 }
             }
         }
