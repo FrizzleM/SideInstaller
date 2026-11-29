@@ -2474,7 +2474,7 @@ extension IPALibrary {
         for (_, url, attrs) in [documentsDir, customDir]
             .flatMap({ describe(namesIn: $0) })
             .filter({ $0.name.lowercased().hasSuffix(".ipa") })
-            .sorted({ ($0.attrs[.modificationDate] as? Date ?? .distantPast) > ($1.attrs[.modificationDate] as? Date ?? .distantPast) }) {
+            .sorted(by: { ($0.attrs[.modificationDate] as? Date ?? .distantPast) > ($1.attrs[.modificationDate] as? Date ?? .distantPast) }) {
             guard let info = appInfo(at: url) else { continue }
             consider(Entry(source: .custom, channel: .stable, url: url,
                            size: (attrs[.size] as? Int) ?? 0,
