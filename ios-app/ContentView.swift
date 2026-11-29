@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
 
@@ -37,6 +38,8 @@ struct ContentView: View {
     @State private var showImporter = false
     /// True while the pairing-file picker is up.
     @State private var showPairingImporter = false
+    /// 0.9.201: the install page's icon picker choice (Apple ID signing mods).
+    @State private var idIconItem: PhotosPickerItem?
     /// When false, the Advanced section under the Install button shows only its
     /// title.
     @State private var advancedExpanded = false
@@ -129,6 +132,14 @@ struct ContentView: View {
                         installButton
                             .cascadeItem(cascade(4))
                             .transition(.asymmetric(insertion: .identity, removal: .tuckUnder))
+                    }
+                    // 0.9.201: Apple ID signing mods — rename / bundle ID /
+                    // version / icon, per install (not a preset). A run can't
+                    // take a change to them, so they're away while one goes.
+                    if !engine.isRunning {
+                        signSettingsSection
+                            .cascadeItem(cascade(4))
+                            .transition(.asymmetric(insertion: .identity, removal: .quickFade))
                     }
                     // The build's version, and from iOS 27 (which pairs itself)
                     // the optional pairing-file import, folded away. Like the
@@ -1322,6 +1333,16 @@ struct ContentView: View {
             // guard in `startInstall` is the second lock.
             .disabled(engine.batchUpdateRunning)
             .buttonStyle(PrimaryButtonStyle())
+            .contextMenu {
+                // 0.9.201: 证书导入/导出只差一个显眼入口——长按安装按钮出
+                // 管理证书，进设置页的企业证书区（导入/导出都在那）。
+                Button {
+                    certWorkspace.openEnterpriseSign = true
+                    dismiss()
+                } label: {
+                    Label(L("Manage certificates"), systemImage: "key.fill")
+                }
+            }
     }
 
     private var installLabel: some View {
@@ -1488,6 +1509,63 @@ struct ContentView: View {
     }
 
     // MARK: Advanced
+
+    /// 0.9.201: Apple ID signing mods for this install — rename / bundle ID /
+    /// version / icon, each optional (empty keeps the original). The enterprise
+    /// page has the same fields for its own path; these live here because the
+    /// install page signs with the Apple ID.
+    private var signSettingsSection: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: Theme.spacingSmall) {
+                SectionTitle(title: L("Signing settings"), systemImage: "pencil")
+                signSettingsField(title: L("App name"), text: $engine.idSignMods.name)
+                signSettingsField(title: L("Bundle Identifier"), text: $engine.idSignMods.bundleID)
+                signSettingsField(title: L("版本号"), text: $engine.idSignMods.version)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("Icon"))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                    HStack(spacing: 8) {
+                        if let data = engine.idSignMods.icon, let uiImage = UIImage(data: data) {
+                            Image(uiImage: uiImage)
+                                .resizable()
+                                .frame(width: 32, height: 32)
+                                .cornerRadius(7)
+                            Button {
+                                engine.idSignMods.icon = nil
+                            } label: {
+                                Text(L("Clear")).font(.footnote)
+                            }
+                        } else {
+                            PhotosPicker(selection: $idIconItem, matching: .images) {
+                                Text(L("从相册选择")).font(.footnote)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: idIconItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    engine.idSignMods.icon = data
+                }
+            }
+        }
+    }
+
+    private func signSettingsField(title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.muted)
+            TextField("", text: text)
+                .textFieldStyle(.plain).fieldBackground()
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+        }
+    }
 
     /// Advanced section under the Install button, collapsed until its title is
     /// tapped. Holds the build's version and, from iOS 27, the optional

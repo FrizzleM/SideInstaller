@@ -702,6 +702,10 @@ final class Engine {
     /// before any sign-in has happened this run.
     static let savedTeamKey = "CZFSavedSigningTeamID"
     var downloadedIPAPath: String?
+    /// 0.9.201: 安装页“签名设置”的改动（改名 / Bundle ID / 版本 / 图标），
+    /// 只对 Apple ID 签名路生效——企业路在自己的证书页改（workspace.mods）。
+    /// 每次签名只用一次：新导入 IPA 时清掉（见 importCustomIPA），不进预设。
+    var idSignMods = CertSignMods()
     /// B2：两路已签名安装（企业证书 / 已签 IPA）在配对窗口期的源路径——
     /// 配对完成前 downloadedIPAPath 还没置位，isInstallingSource 认不出
     /// 源文件，删/移/改名会把安装读的文件弄没。起跑时（isRunning = true
@@ -1152,8 +1156,16 @@ final class Engine {
                 // Signing registers App IDs, which a free Apple ID has few of,
                 // so an imported IPA waits for the go-ahead first, unless it's
                 // one of SideInstaller's own builds, installed like its download.
+                // 0.9.201: 安装页改了签名设置（改名 / Bundle ID / 版本 / 图标）
+                // 时先改包再签——si_sign_ipa 不接 mods，改包在 Swift 侧做
+                // （CertSigner.preSignRepack）；配额检查读改后的 Bundle ID，
+                // 签名也签改后的包。原包不动（文件库留的还是原包）。
+                var signIPA: String? = nil
+                if installedBuild == .custom, !idSignMods.isEmpty, let ipa = downloadedIPAPath {
+                    signIPA = try await repackForIDSigning(ipa: ipa)
+                }
                 if installedBuild == .custom {
-                    try await confirmAppIDCost()
+                    try await confirmAppIDCost(ipaPath: signIPA)
                 }
                 // Most of the app is the same signed or not, so that part goes
                 // to the device while signing runs.
@@ -1162,7 +1174,7 @@ final class Engine {
                 // the link is still alive before it starts, and re-dial now
                 // instead of failing at the install.
                 try await ensureLinkAliveBeforeSigning()
-                try await signApp()
+                try await signApp(ipa: signIPA)
                 // The certificate hand-off is built on the sign queue, which the
                 // install doesn't use, so it's ready once the install is done.
                 accountConfigTask = startAccountConfig()
@@ -2531,6 +2543,9 @@ final class Engine {
             showCustomImport(dest)
             // Clear the cached path so the next run uses the new file.
             if downloadedSource == .custom { downloadedIPAPath = nil }
+            // 0.9.201: 换了 IPA，上一个包的签名设置不跟过来（改名/Bundle ID
+            // 都是按包填的）；留空，用户按新包重填。
+            idSignMods = CertSignMods()
             setGuide(nil)
             log("Imported \(dest.lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(fileSize(dest.path)), countStyle: .file))).")
             return true
@@ -3113,8 +3128,8 @@ final class Engine {
     /// never was, so custom installs signed with no warning. A check that
     /// fails, or an IPA whose bundle ID can't be read, signs ahead anyway.
     @MainActor
-    private func confirmAppIDCost() async throws {
-        guard let session = signSession, let ipa = downloadedIPAPath else { return }
+    private func confirmAppIDCost(ipaPath: String? = nil) async throws {
+        guard let session = signSession, let ipa = ipaPath ?? downloadedIPAPath else { return }
         guard let bundleID = IPALibrary.appInfo(at: URL(fileURLWithPath: ipa))?.bundleID else {
             log("⚠️ Couldn't read the IPA's bundle ID, so its App ID cost isn't known; signing goes ahead.")
             return
@@ -3335,9 +3350,9 @@ final class Engine {
     }
 
     @MainActor
-    private func signApp() async throws {
+    private func signApp(ipa overrideIPA: String? = nil) async throws {
         guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
-        guard let ipa = downloadedIPAPath else { throw EngineError.message(L("No SideStore IPA downloaded.")) }
+        guard let ipa = overrideIPA ?? downloadedIPAPath else { throw EngineError.message(L("No SideStore IPA downloaded.")) }
         // The signer registers this UDID with the team first, or Apple refuses
         // the provisioning profile with error 8220.
         let udid = deviceUDID ?? ""
@@ -3384,6 +3399,24 @@ final class Engine {
             }
             throw error
         }
+    }
+
+    /// 0.9.201: 把下载好的 IPA 按安装页的签名设置改包（改名 / Bundle ID /
+    /// 版本 / 图标），改完的包放 tmp 里签。原包不动；tmp 目录由 iOS 定期
+    /// 清（改后的包要留到安装结束，这里不删）。
+    private func repackForIDSigning(ipa: String) async throws -> String {
+        let mods = idSignMods
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("IDSignMods-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        // Unzip + re-zip happens off the main thread — a big IPA would
+        // otherwise freeze the install page for seconds (the enterprise
+        // path signs in a detached task for the same reason).
+        let out = try await Task.detached(priority: .userInitiated) {
+            try CertSigner.preSignRepack(ipa: URL(fileURLWithPath: ipa), mods: mods, tmp: tmp)
+        }.value
+        log("Signing mods applied: repacked \(URL(fileURLWithPath: ipa).lastPathComponent).")
+        return out.path
     }
 
     /// Every app gets Increased Memory Limit on its App ID before the profile is
@@ -5507,6 +5540,80 @@ final class Engine {
         log("Uninstalled \(bundleID).")
     }
 
+    /// 0.9.201: backs up an installed app's container, uninstalls it, and
+    /// records it as deactivated — freeing one of the free Apple ID's 3 app
+    /// slots while keeping the data. The 10 App ID registrations stay used
+    /// (same as AltStore): reinstalling reuses the existing registration.
+    /// `ipaPath` is remembered so reactivate knows which file to install.
+    @MainActor
+    func deactivateApp(bundleID: String, displayName: String, version: String?,
+                       ipaPath: String?) async throws -> DeactivatedApp {
+        guard bundleID != Bundle.main.bundleIdentifier else {
+            throw EngineError.message(L("SideInstaller can't uninstall itself."))
+        }
+        var tunnelAcquired = false
+        defer { if tunnelAcquired { releaseTunnel() } }
+        guard await acquireTunnel() else {
+            throw EngineError.message(BuiltinTunnel.useBuiltinDirectly
+                ? L("The built-in tunnel couldn't start. See the log for the reason, then try again.")
+                : L("LocalDevVPN isn't connected. Connect it, then try again."))
+        }
+        tunnelAcquired = true
+        try await ensurePairingConnection()
+        let backupDir = DeactivatedStore.backupDir(bundleID: bundleID)
+        try? FileManager.default.removeItem(at: backupDir)  // a stale partial backup never mixes in
+        try await onDeviceQueue { try self.connection.downloadContainer(bundleID: bundleID, to: backupDir) }
+        log("Backed up \(bundleID).")
+        try await onDeviceQueue { try self.connection.uninstallApp(bundleID: bundleID) }
+        log("Uninstalled \(bundleID).")
+        let record = DeactivatedApp(bundleID: bundleID, displayName: displayName, version: version,
+                                    ipaPath: ipaPath, backedUpAt: Date())
+        DeactivatedStore.add(record)
+        return record
+    }
+
+    /// 0.9.201: brings a deactivated app back. The stored IPA is installed
+    /// first (unless the app is already on the phone — then only the data
+    /// goes back), then the backed-up container is uploaded over the fresh
+    /// one. When the IPA is gone from the file library, it says so instead
+    /// of installing nothing.
+    @MainActor
+    func reactivateApp(_ record: DeactivatedApp) async throws {
+        let installed = SideloadedAppsManager.shared.entries.contains { $0.app.bundleID == record.bundleID }
+        if !installed {
+            guard let ipaPath = record.ipaPath, FileManager.default.fileExists(atPath: ipaPath) else {
+                throw EngineError.message(L("The IPA for this app is no longer in the file library."))
+            }
+            guard await importCustomIPA(from: URL(fileURLWithPath: ipaPath)) else {
+                throw EngineError.message(lastError ?? L("Import failed."))
+            }
+            let priorTask = pipelineTask
+            runOneClick()
+            guard let task = pipelineTask, task !== priorTask else {
+                throw EngineError.message(lastError ?? L("Install failed."))
+            }
+            await task.value
+            guard finished else {
+                throw EngineError.message(lastError ?? L("Install failed."))
+            }
+        }
+        var tunnelAcquired = false
+        defer { if tunnelAcquired { releaseTunnel() } }
+        guard await acquireTunnel() else {
+            throw EngineError.message(BuiltinTunnel.useBuiltinDirectly
+                ? L("The built-in tunnel couldn't start. See the log for the reason, then try again.")
+                : L("LocalDevVPN isn't connected. Connect it, then try again."))
+        }
+        tunnelAcquired = true
+        try await ensurePairingConnection()
+        try await onDeviceQueue {
+            try self.connection.uploadContainer(bundleID: record.bundleID,
+                                               from: DeactivatedStore.backupDir(bundleID: record.bundleID))
+        }
+        DeactivatedStore.remove(bundleID: record.bundleID)
+        log("Restored \(record.bundleID) from its backup.")
+    }
+
     /// Write the current pairing file into one installed target app's container.
     @MainActor
     func installPairing(into target: InstalledPairingTarget) async throws {
@@ -7305,5 +7412,51 @@ extension Engine {
         // Clear here as well as in confirmAppIDCost, so a cancelled run
         // never leaves a stale cost popup behind.
         appIDCost = nil
+    }
+}
+
+// MARK: - 0.9.201: Deactivated apps (stop to free a slot, keep the data)
+
+/// One app whose container is backed up and which was uninstalled to free
+/// a slot. `ipaPath` is the file-library IPA used to reinstall it (nil when
+/// the IPA is gone — reactivate then says so instead of failing silently).
+struct DeactivatedApp: Codable, Identifiable, Equatable {
+    var id: String { bundleID }
+    var bundleID: String
+    var displayName: String
+    var version: String?
+    var ipaPath: String?
+    var backedUpAt: Date
+}
+
+/// The deactivated list, kept as one JSON file next to the backups
+/// (Documents/Deactivated/records.json) — the backups themselves live in
+/// Documents/Deactivated/<bundleID>/.
+enum DeactivatedStore {
+    static var dir: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Deactivated", isDirectory: true)
+        try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+        return docs
+    }
+    static var recordsURL: URL { dir.appendingPathComponent("records.json") }
+    static func backupDir(bundleID: String) -> URL { dir.appendingPathComponent(bundleID, isDirectory: true) }
+
+    static func load() -> [DeactivatedApp] {
+        guard let data = try? Data(contentsOf: recordsURL) else { return [] }
+        return (try? JSONDecoder().decode([DeactivatedApp].self, from: data)) ?? []
+    }
+    static func save(_ records: [DeactivatedApp]) {
+        guard let data = try? JSONEncoder().encode(records) else { return }
+        try? data.write(to: recordsURL, options: .atomic)
+    }
+    static func add(_ record: DeactivatedApp) {
+        var records = load().filter { $0.bundleID != record.bundleID }
+        records.append(record)
+        save(records)
+    }
+    static func remove(bundleID: String) {
+        save(load().filter { $0.bundleID != bundleID })
+        try? FileManager.default.removeItem(at: backupDir(bundleID: bundleID))
     }
 }

@@ -1812,7 +1812,7 @@ enum CertSigner {
     /// 注意：解压/压包走的都是 App 已有的 Rust zip 实现（FileZipTool），
     /// 压包只压 Payload 目录——签名器本来也只取 Payload 里的 .app，
     /// 顶层杂项（iTunesMetadata 等）签完本来就不会留下，丢了无妨。
-    private static func preSignRepack(ipa: URL, mods: CertSignMods, tmp: URL) throws -> URL {
+    static func preSignRepack(ipa: URL, mods: CertSignMods, tmp: URL) throws -> URL {
         let fm = FileManager.default
         let work = tmp.appendingPathComponent("slim", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
@@ -1865,6 +1865,32 @@ enum CertSigner {
                 throw EngineError.message(L("瘦身改包失败：主程序找不到了"))
             }
         }
+        // 0.9.201: 改名 / Bundle ID / 版本 / 图标——Apple ID 签名路没有
+        // Rust 侧的 mods（si_sign_ipa 不接 mods），所以改包在 Swift 侧做，
+        // 再交给现成的 si_sign_ipa。企业路也在 Rust 里再应用同一份值，
+        // 两次写同一值结果不变，这里不影响企业路。
+        if !mods.name.isEmpty || !mods.bundleID.isEmpty || !mods.version.isEmpty
+            || !mods.minOS.isEmpty || mods.icon != nil {
+            let plistURL = appDir.appendingPathComponent("Info.plist")
+            guard let data = try? Data(contentsOf: plistURL),
+                  var dict = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
+                throw EngineError.message(L("瘦身改包失败：主 Info.plist 读不出来"))
+            }
+            if !mods.name.isEmpty {
+                dict["CFBundleDisplayName"] = mods.name
+                dict["CFBundleName"] = mods.name
+            }
+            if !mods.bundleID.isEmpty { dict["CFBundleIdentifier"] = mods.bundleID }
+            if !mods.version.isEmpty { dict["CFBundleShortVersionString"] = mods.version }
+            if !mods.minOS.isEmpty { dict["MinimumOSVersion"] = mods.minOS }
+            guard let out = try? PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0) else {
+                throw EngineError.message(L("瘦身改包失败：主 Info.plist 写不出来"))
+            }
+            try out.write(to: plistURL)
+            if let icon = mods.pngIconData() {
+                Self.replaceAppIcons(appDir: appDir, dict: dict, icon: icon)
+            }
+        }
         // 垃圾清理：先收齐再删，枚举途中不改目录。
         var junk: [URL] = []
         if let enumerator = fm.enumerator(at: work, includingPropertiesForKeys: nil) {
@@ -1881,6 +1907,31 @@ enum CertSigner {
             throw EngineError.message(L("瘦身改包压包失败。"))
         }
         return out
+    }
+
+    /// 0.9.201: 把 `icon`（已转真 PNG）覆盖到 App 的图标文件上。名字取
+    /// 自 plist 的图标列表；文件存在才换——图标只在 asset catalog 里时
+    /// 换不了（与 Rust apply_icon 同款限制：只覆盖 *.png 图标文件）。
+    private static func replaceAppIcons(appDir: URL, dict: [String: Any], icon: Data) {
+        var names: [String] = []
+        if let files = dict["CFBundleIconFiles"] as? [String] { names += files }
+        if let icons = dict["CFBundleIcons"] as? [String: Any],
+           let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
+           let files = primary["CFBundleIconFiles"] as? [String] { names += files }
+        let fm = FileManager.default
+        var replaced = 0
+        for base in Set(names) {
+            for candidate in [base, base + "@2x", base + "@3x"] {
+                let url = appDir.appendingPathComponent(candidate + ".png")
+                guard fm.fileExists(atPath: url.path) else { continue }
+                if (try? icon.write(to: url)) != nil { replaced += 1 }
+            }
+        }
+        if replaced == 0 {
+            LogStore.shared.append("改包：图标只在 asset catalog 里，换不了（只覆盖 *.png 图标文件）。")
+        } else {
+            LogStore.shared.append("改包：换了 \(replaced) 个图标文件。")
+        }
     }
 
     /// 用企业证书把 IPA 签好并存进「已签名」，返回记录。

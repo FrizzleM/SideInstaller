@@ -1901,4 +1901,21 @@ let chineseStrings: [String: String] = [
     "Clean up old copies (%d)": "清理旧包（%d）",
     "Cleaned up %d old copies.": "已清理 %d 个旧包。",
     "Clean up duplicates & old versions": "清理重复与旧版本",
+
+    // MARK: - 0.9.201
+
+    "Signing settings": "签名设置",
+    "App name": "App 名字",
+    "Icon": "图标",
+    "Manage certificates": "管理证书",
+    "Deactivated": "已停用",
+    "Deactivate": "停用",
+    "Deactivate %@?": "停用 %@？",
+    "Restore": "恢复",
+    "Delete backup": "删除备份",
+    "Its data will be backed up first, then the app is removed to free its slot.": "先备份它的数据，再卸载以腾出位置。",
+    "The IPA for this app is no longer in the file library.": "这个 App 的 IPA 已不在文件库里。",
+    "Import failed.": "导入失败。",
+    "Install failed.": "安装失败。",
+    "The backup is deleted and the app's data can't be recovered.": "备份删掉后，这个 App 的数据就找不回来了。",
 ]

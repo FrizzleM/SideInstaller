@@ -1772,6 +1772,132 @@ final class DeviceConnection {
         return try body(clients)
     }
 
+    /// 0.9.201: opens one House Arrest container client for `bundleID`
+    /// (the whole container, not just Documents), runs `body` with its
+    /// AFC client, then frees both handles. Same adapter + RSD handshake
+    /// as the upload clients — House Arrest is just another service on it.
+    private func withContainerClient<T>(bundleID: String, _ body: (OpaquePointer) throws -> T) throws -> T {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        var ha: OpaquePointer?
+        try check(house_arrest_client_connect_rsd(adapter, handshake, &ha),
+                  "house_arrest_client_connect_rsd failed")
+        guard let ha else { throw fail("House Arrest client was null") }
+        defer { house_arrest_client_free(ha) }
+        var afc: OpaquePointer?
+        try check(bundleID.withCString { house_arrest_vend_container(ha, $0, &afc) },
+                  "house_arrest_vend_container(\(bundleID)) failed")
+        guard let afc else { throw fail("Container AFC client was null") }
+        defer { afc_client_free(afc) }
+        return try body(afc)
+    }
+
+    /// 0.9.201: lists one container directory. The FFI hands back a heap
+    /// array of C strings with no free function of its own (the header only
+    /// names `afc_free_directory_entries` in a comment; the Rust source
+    /// allocates each string and the array with the system allocator and
+    /// says "will be freed by the caller"), so `free()` each string, then
+    /// the array. "." and ".." are skipped here.
+    private func listDirectory(_ afc: OpaquePointer, path: String) throws -> [String] {
+        var entries: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+        var count = 0
+        try check(path.withCString { afc_list_directory(afc, $0, &entries, &count) },
+                  "afc_list_directory(\(path)) failed")
+        guard let entries else { return [] }
+        defer {
+            for i in 0..<count { if let s = entries[i] { free(s) } }
+            free(entries)
+        }
+        var names: [String] = []
+        for i in 0..<count {
+            guard let s = entries[i] else { continue }
+            let name = String(cString: s)
+            guard name != "." && name != ".." else { continue }
+            names.append(name)
+        }
+        return names
+    }
+
+    /// 0.9.201: what `path` is inside the container — a directory, a
+    /// regular file, or anything else (symlink, socket, missing). Only
+    /// the first two are backed up or restored.
+    private enum RemoteEntryKind { case directory, file, other }
+    private func remoteEntryKind(_ afc: OpaquePointer, path: String) -> RemoteEntryKind {
+        var info = AfcFileInfo()
+        guard ffiError(path.withCString { afc_get_file_info(afc, $0, &info) }, "") == nil else { return .other }
+        defer { afc_file_info_free(&info) }
+        guard let fmt = info.st_ifmt else { return .other }
+        switch String(cString: fmt) {
+        case "S_IFDIR": return .directory
+        case "S_IFREG": return .file
+        default: return .other
+        }
+    }
+
+    /// 0.9.201: downloads a whole app container (Documents, Library, tmp —
+    /// everything House Arrest vends) into `localDir`, recreating the tree.
+    /// A single unreadable file fails the whole backup rather than leaving
+    /// a silently partial one; symlinks and other non-files are skipped.
+    func downloadContainer(bundleID: String, to localDir: URL) throws {
+        try FileManager.default.createDirectory(at: localDir, withIntermediateDirectories: true)
+        try withContainerClient(bundleID: bundleID) { afc in
+            var skipped = 0
+            try downloadRemoteDirectory(afc, remotePath: "/", localDir: localDir, skipped: &skipped)
+            if skipped > 0 { LogStore.shared.append("停用备份：跳过 \(skipped) 个非文件项（链接等）。") }
+        }
+    }
+
+    private func downloadRemoteDirectory(_ afc: OpaquePointer, remotePath: String,
+                                         localDir: URL, skipped: inout Int) throws {
+        for name in try listDirectory(afc, path: remotePath) {
+            let remote = remotePath == "/" ? "/\(name)" : "\(remotePath)/\(name)"
+            let local = localDir.appendingPathComponent(name)
+            switch remoteEntryKind(afc, path: remote) {
+            case .directory:
+                try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+                try downloadRemoteDirectory(afc, remotePath: remote, localDir: local, skipped: &skipped)
+            case .file:
+                guard let data = try readIfPresent(afc, remotePath: remote) else { continue }
+                try data.write(to: local, options: .atomic)
+            case .other:
+                skipped += 1
+            }
+        }
+    }
+
+    /// 0.9.201: uploads a backed-up container tree over the app's current
+    /// container. Files replace, directories are created, nothing is deleted
+    /// on the device — a fresh install's defaults survive where the backup
+    /// has no file. Empty files are created as 0-byte (writeVerified refuses
+    /// empty data).
+    func uploadContainer(bundleID: String, from localDir: URL) throws {
+        try withContainerClient(bundleID: bundleID) { afc in
+            let fm = FileManager.default
+            guard let enumerator = fm.enumerator(at: localDir, includingPropertiesForKeys: [.isDirectoryKey]) else {
+                throw fail("Couldn't enumerate the backup at \(localDir.path)")
+            }
+            for case let url as URL in enumerator {
+                guard url != localDir else { continue }  // the root itself
+                let relative = url.path.replacingOccurrences(of: localDir.path + "/", with: "")
+                let remote = "/" + relative
+                let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                if isDir {
+                    _ = ffiError(remote.withCString { afc_make_directory(afc, $0) }, "")
+                } else {
+                    let data = try Data(contentsOf: url)
+                    if data.isEmpty {
+                        makeRemoteDirectories(afc, forFileAt: remote)
+                        var wfile: OpaquePointer?
+                        try check(remote.withCString { afc_file_open(afc, $0, AfcWr, &wfile) },
+                                  "afc_file_open(\(remote), write) failed")
+                        if let wfile { _ = afc_file_close(wfile) }
+                    } else {
+                        _ = try writeVerified(afc, remotePath: remote, data: data)
+                    }
+                }
+            }
+        }
+    }
+
     /// Creates `directories` in order, then sends `items` spread over `clients`.
     private func upload(_ items: [UploadItem], directories: [String],
                         clients: [OpaquePointer]) throws -> UploadTotals {

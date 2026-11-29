@@ -1412,6 +1412,15 @@ struct AppsView: View {
     @State private var pendingUninstall: SideloadedAppStatus?
     @State private var uninstallingID: String?
     @State private var uninstallError: String?
+    /// 0.9.201: deactivate (stop to free a slot, keep the data) — same shape
+    /// as the uninstall flow above: pending row, in-flight id, failure, and
+    /// the deactivated list re-read after each change.
+    @State private var pendingDeactivate: SideloadedAppStatus?
+    @State private var deactivatingID: String?
+    @State private var deactivateError: String?
+    @State private var deactivated: [DeactivatedApp] = []
+    @State private var reactivatingID: String?
+    @State private var pendingDeleteBackup: DeactivatedApp?
     /// F3 (0.9.145): the app list's sort — the file page's FileSort 同款
     /// （到期日 / 名称 / Bundle ID），@AppStorage 持久化。只改显示顺序，
     /// 不动匹配与续签；默认到期日就是 ProfileMatcher 的顺序，原样返回。
@@ -1442,6 +1451,7 @@ struct AppsView: View {
                 searchBar
                 // Errors show as a popup, which `RootView` lays over the app.
                 appList
+                deactivatedSection
                 unmatchedSection
             }
             .padding(20)
@@ -1535,6 +1545,43 @@ struct AppsView: View {
         } message: {
             Text(uninstallError ?? "")
         }
+        .alert(L("Deactivate %@?", pendingDeactivate?.app.name ?? ""), isPresented: Binding(
+            get: { pendingDeactivate != nil },
+            set: { if !$0 { pendingDeactivate = nil } }
+        )) {
+            Button(L("Deactivate")) {
+                if let status = pendingDeactivate {
+                    pendingDeactivate = nil
+                    deactivate(status)
+                }
+            }
+            Button(L("Cancel"), role: .cancel) { pendingDeactivate = nil }
+        } message: {
+            Text(L("Its data will be backed up first, then the app is removed to free its slot."))
+        }
+        .alert(L("Deactivate"), isPresented: Binding(
+            get: { deactivateError != nil },
+            set: { if !$0 { deactivateError = nil } }
+        )) {
+            Button(L("OK"), role: .cancel) { deactivateError = nil }
+        } message: {
+            Text(deactivateError ?? "")
+        }
+        .alert(L("Delete backup"), isPresented: Binding(
+            get: { pendingDeleteBackup != nil },
+            set: { if !$0 { pendingDeleteBackup = nil } }
+        )) {
+            Button(L("Delete backup"), role: .destructive) {
+                if let record = pendingDeleteBackup {
+                    pendingDeleteBackup = nil
+                    DeactivatedStore.remove(bundleID: record.bundleID)
+                    deactivated = DeactivatedStore.load()
+                }
+            }
+            Button(L("Cancel"), role: .cancel) { pendingDeleteBackup = nil }
+        } message: {
+            Text(L("The backup is deleted and the app's data can't be recovered."))
+        }
     }
 
     /// F-1 (0.9.161): uninstall one sideloaded app, then re-read the device
@@ -1552,6 +1599,45 @@ struct AppsView: View {
                 uninstallError = userFacingErrorMessage(error)
             }
             uninstallingID = nil
+        }
+    }
+
+    /// 0.9.201: deactivate one app — backup its container, uninstall it,
+    /// then re-read both lists (the row leaves, the deactivated section
+    /// gains one). Failures surface here, next to the row the user swiped.
+    private func deactivate(_ status: SideloadedAppStatus) {
+        guard deactivatingID == nil else { return }
+        deactivatingID = status.app.bundleID
+        let ipaPath = manager.refreshable.first { $0.bundleID == status.app.bundleID }?.ipa.path
+        Task { @MainActor in
+            do {
+                _ = try await engine.deactivateApp(bundleID: status.app.bundleID, displayName: status.app.name,
+                                                   version: status.app.version, ipaPath: ipaPath)
+                deactivated = DeactivatedStore.load()
+                let task = manager.load()
+                if let task { await task.value } else { await manager.inFlightLoadTask?.value }
+            } catch {
+                deactivateError = userFacingErrorMessage(error)
+            }
+            deactivatingID = nil
+        }
+    }
+
+    /// 0.9.201: bring a deactivated app back — reinstall its IPA, then
+    /// upload the backed-up container over the fresh one.
+    private func reactivate(_ record: DeactivatedApp) {
+        guard reactivatingID == nil else { return }
+        reactivatingID = record.bundleID
+        Task { @MainActor in
+            do {
+                try await engine.reactivateApp(record)
+                deactivated = DeactivatedStore.load()
+                let task = manager.load()
+                if let task { await task.value } else { await manager.inFlightLoadTask?.value }
+            } catch {
+                deactivateError = userFacingErrorMessage(error)
+            }
+            reactivatingID = nil
         }
     }
 
@@ -2018,6 +2104,17 @@ struct AppsView: View {
                                 Label(L("Copy Bundle ID"), systemImage: "doc.on.doc")
                             }
                             .tint(Theme.muted)
+                            // 0.9.201: 停用——先备份容器数据，再卸载腾出
+                            // 位置；备份留着，随时能恢复。
+                            if status.app.bundleID != Bundle.main.bundleIdentifier {
+                                Button {
+                                    pendingDeactivate = status
+                                } label: {
+                                    Label(L("Deactivate"), systemImage: "pause.circle")
+                                }
+                                .tint(Theme.accent)
+                                .disabled(deactivatingID != nil)
+                            }
                             // F-1 (0.9.161): uninstall the installed copy —
                             // never SideInstaller itself (it lists here too:
                             // it is installed with a provisioning profile).
@@ -2260,6 +2357,51 @@ struct AppsView: View {
             }
             .cascadeItem(6 + manager.entries.count)
         }
+    }
+
+    /// 0.9.201: 已停用——容器已备份、App 已卸载，腾出的位置在这里恢复；
+    /// 备份删了就真没了（恢复成功会把备份清掉）。Sits outside `appList`
+    /// so it still shows when the installed list is empty (a user who
+    /// deactivated their only app still needs a way back). The `.task`
+    /// loads the list once when the page appears — the section itself only
+    /// renders when the list is non-empty, so the load can't live on it.
+    private var deactivatedSection: some View {
+        Group {
+            if !deactivated.isEmpty {
+                PanelCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionTitle(title: L("Deactivated"), systemImage: "pause.circle")
+                        ForEach(deactivated) { record in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(record.displayName)
+                                        .font(.subheadline.weight(.medium))
+                                    Text(record.version.map { "\(record.bundleID) · \($0)" } ?? record.bundleID)
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                Spacer()
+                                if reactivatingID == record.bundleID {
+                                    ProgressView()
+                                } else {
+                                    Button(L("Restore")) {
+                                        reactivate(record)
+                                    }
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.accent)
+                                    .disabled(reactivatingID != nil)
+                                }
+                                Button(L("Delete backup"), role: .destructive) {
+                                    pendingDeleteBackup = record
+                                }
+                                .font(.footnote)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task { deactivated = DeactivatedStore.load() }
     }
 }
 

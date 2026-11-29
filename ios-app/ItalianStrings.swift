@@ -1930,4 +1930,21 @@ let italianStrings: [String: String] = [
     "Clean up old copies (%d)": "Elimina vecchie copie (%d)",
     "Cleaned up %d old copies.": "%d vecchie copie eliminate.",
     "Clean up duplicates & old versions": "Elimina duplicati e vecchie versioni",
+
+    // MARK: - 0.9.201
+
+    "Signing settings": "Signing settings",
+    "App name": "App name",
+    "Icon": "Icon",
+    "Manage certificates": "Manage certificates",
+    "Deactivated": "Deactivated",
+    "Deactivate": "Deactivate",
+    "Deactivate %@?": "Deactivate %@?",
+    "Restore": "Restore",
+    "Delete backup": "Delete backup",
+    "Its data will be backed up first, then the app is removed to free its slot.": "Its data will be backed up first, then the app is removed to free its slot.",
+    "The IPA for this app is no longer in the file library.": "The IPA for this app is no longer in the file library.",
+    "Import failed.": "Import failed.",
+    "Install failed.": "Install failed.",
+    "The backup is deleted and the app's data can't be recovered.": "The backup is deleted and the app's data can't be recovered.",
 ]
