@@ -14,6 +14,26 @@ struct LocalFileItem: Identifiable {
     let isDirectory: Bool
     /// 文件夹的直接子项数（不含隐藏项），文件恒为 0。
     let childCount: Int
+    /// 0.9.201: the IPA's content carries a code signature (read once at
+    /// scan time — a body-eval computed read would re-open the zip on every
+    /// refresh). Folders and non-IPAs are always false.
+    let isContentSigned: Bool
+    /// Explicit memberwise init: the synthesized one doesn't take
+    /// `isContentSigned` (a defaulted `let` isn't a parameter of it), so
+    /// the two call sites that pass it — the scan and the rename — fail
+    /// with "extra argument 'isContentSigned' in call". Default keeps the
+    /// other call sites (directory rebuild, signed-record rows) unchanged.
+    init(url: URL, name: String, relativeDir: String, size: Int, modified: Date?,
+         isDirectory: Bool, childCount: Int, isContentSigned: Bool = false) {
+        self.url = url
+        self.name = name
+        self.relativeDir = relativeDir
+        self.size = size
+        self.modified = modified
+        self.isDirectory = isDirectory
+        self.childCount = childCount
+        self.isContentSigned = isContentSigned
+    }
     var id: String { url.path }
     var isIPA: Bool { name.lowercased().hasSuffix(".ipa") }
     var isZip: Bool { name.lowercased().hasSuffix(".zip") }
@@ -22,10 +42,6 @@ struct LocalFileItem: Identifiable {
     /// 根目录已签名栏看不到、文件夹里已签名栏也滤掉、安装按钮还走
     /// 未签名那路。Signed 树下的一律是已签名，子文件夹只是整理。
     var isInSignedDir: Bool { relativeDir == "Signed" || relativeDir.hasPrefix("Signed/") }
-    /// 0.9.201: the IPA's content carries a code signature (read once at
-    /// scan time — a body-eval computed read would re-open the zip on every
-    /// refresh). Folders and non-IPAs are always false.
-    let isContentSigned: Bool = false
     /// Signed by content or by folder: the Signed/ tree is signed by
     /// convention; anything else counts only when its content is signed.
     /// (The old folder-only reading stranded signed outputs in the root —
