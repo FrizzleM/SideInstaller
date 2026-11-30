@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tab container (Install, Tools, About). Each page draws its own
+/// Tab container (Install, My apps, Tools, About). Each page draws its own
 /// `AppBackground`, since `TabView` would hide a shared one. Also hosts the
 /// sign-in sheet (2FA, and which team signs) and the pages' popups, so they
 /// show over any tab.
@@ -8,7 +8,7 @@ struct RootView: View {
     /// The tabs. The selection is tracked so a tab switch can tick, and a
     /// link can bring the Install tab forward.
     private enum Page: Hashable {
-        case install, tools, about
+        case install, myApps, tools, about
     }
 
     /// What the sign-in sheet shows: a 2FA prompt, or which team signs.
@@ -81,6 +81,9 @@ struct RootView: View {
             ContentView()
                 .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
                 .tag(Page.install)
+            MyAppsView(manager: appsManager)
+                .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
+                .tag(Page.myApps)
             ToolsView(pairingManager: pairingManager,
                       certManager: certManager,
                       locationManager: locationManager,

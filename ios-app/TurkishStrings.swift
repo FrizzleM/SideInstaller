@@ -1390,4 +1390,16 @@ let turkishStrings: [String: String] = [
         "Mobil veri",
     "Mobile Data Mode":
         "Mobil Veri Modu",
+
+    // My apps: the apps SideInstaller installed.
+    "My apps":
+        "Uygulamalarım",
+    "No apps yet":
+        "Henüz uygulama yok",
+    "Apps SideInstaller installs show up here, with how long they have left.":
+        "SideInstaller'ın yüklediği uygulamalar kalan süreleriyle birlikte burada görünür.",
+    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
+        "Ücretsiz bir Apple kimliğindeki uygulamalar yedi gün çalışır. Birini yenilemek yedi gününü yeniden başlatır.",
+    "Its IPA is gone. Install it again to refresh it.":
+        "IPA'sı artık yok. Yenilemek için yeniden yükleyin.",
 ]

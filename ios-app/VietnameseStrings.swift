@@ -1526,4 +1526,16 @@ let vietnameseStrings: [String: String] = [
         "Dữ liệu di động",
     "Mobile Data Mode":
         "Chế độ dữ liệu di động",
+
+    // My apps: the apps SideInstaller installed.
+    "My apps":
+        "Ứng dụng của tôi",
+    "No apps yet":
+        "Chưa có ứng dụng nào",
+    "Apps SideInstaller installs show up here, with how long they have left.":
+        "Các ứng dụng do SideInstaller cài đặt sẽ hiện ở đây, kèm thời gian còn lại.",
+    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
+        "Ứng dụng trên Apple ID miễn phí dùng được bảy ngày. Gia hạn một ứng dụng sẽ tính lại bảy ngày từ đầu.",
+    "Its IPA is gone. Install it again to refresh it.":
+        "Tệp IPA của ứng dụng này không còn nữa. Hãy cài lại để gia hạn.",
 ]

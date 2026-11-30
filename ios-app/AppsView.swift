@@ -470,6 +470,10 @@ final class SideloadedAppsManager: ObservableObject {
         let matched = ProfileMatcher.match(apps: apps, profiles: profiles)
         entries = matched.entries
         unmatched = matched.unmatched
+        // What SideInstaller installed and is gone is forgotten.
+        let onDevice = Set(inventory.apps.compactMap { $0["CFBundleIdentifier"] as? String })
+        if !onDevice.isEmpty { InstalledAppsLedger.keep(onDevice) }
+        recorded = InstalledAppsLedger.installed()
         await rebuildRefreshable()
         hasLoaded = true
         lastRefreshed = Date()
@@ -481,12 +485,61 @@ final class SideloadedAppsManager: ObservableObject {
     /// Re-signs and reinstalls every refreshable app, one at a time (they share
     /// one device link and signing queue, and Apple's API is rate-limited).
     func refreshAll() {
-        guard !isRefreshing, !isWorking, !refreshable.isEmpty else { return }
+        refresh(refreshable)
+    }
+
+    /// Refreshes `selected`, unless a load, a refresh or an install runs.
+    private func refresh(_ selected: [RefreshJob]) {
+        guard !isRefreshing, !isWorking, !selected.isEmpty else { return }
         guard !engine.isRunning else {
             lastError = ErrorHelp.explained(L("An install is already running. Wait for it to finish, then refresh."))
             return
         }
-        startRefresh(refreshable, showsFailure: true)
+        startRefresh(selected, showsFailure: true)
+    }
+
+    // MARK: - My apps
+
+    /// The bundle IDs SideInstaller recorded installing, as of the last read.
+    @Published private(set) var recorded: Set<String> = []
+
+    /// The listed apps SideInstaller installed, for the My apps tab.
+    var mine: [SideloadedAppStatus] {
+        MyApps.select(entries, recorded: recorded, refreshable: refreshable)
+    }
+
+    /// The refresh jobs for `mine`.
+    var mineRefreshable: [RefreshJob] {
+        let ids = Set(mine.map(\.id))
+        return refreshable.filter { ids.contains($0.bundleID) }
+    }
+
+    /// The job that refreshes `bundleID`, when there's an IPA to refresh it from.
+    func job(for bundleID: String) -> RefreshJob? {
+        refreshable.first { $0.bundleID == bundleID }
+    }
+
+    /// My apps' Refresh all.
+    func refreshMine() {
+        refresh(mineRefreshable)
+    }
+
+    /// My apps' Refresh on one app.
+    func refresh(bundleID: String) {
+        refresh(job(for: bundleID).map { [$0] } ?? [])
+    }
+
+    /// The read when the My apps tab shows: the first time, as `autoLoad`,
+    /// and again once SideInstaller has installed an app the last read
+    /// didn't have, so the new app is listed.
+    func autoLoadMine() {
+        guard hasLoaded else { return autoLoad() }
+        guard !isWorking, !isRefreshing,
+              !InstalledAppsLedger.installed().isSubset(of: recorded) else { return }
+        engine.refreshNetworkStatus()
+        guard engine.vpnConnected,
+              !NetworkStatus.links().mobileDataOnly || MobileDataMode.shared.mayHaveOpenTunnel else { return }
+        load(quiet: true)
     }
 
     /// Refreshes `selected` in the background, as the page lists them. A run

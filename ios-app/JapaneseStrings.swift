@@ -1492,4 +1492,16 @@ let japaneseStrings: [String: String] = [
         "モバイルデータ通信",
     "Mobile Data Mode":
         "モバイルデータモード",
+
+    // My apps: the apps SideInstaller installed.
+    "My apps":
+        "マイアプリ",
+    "No apps yet":
+        "まだアプリがありません",
+    "Apps SideInstaller installs show up here, with how long they have left.":
+        "SideInstaller でインストールしたアプリが、残りの期間とともにここに表示されます。",
+    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
+        "無料の Apple ID のアプリは7日間使えます。更新すると、7日間が数え直されます。",
+    "Its IPA is gone. Install it again to refresh it.":
+        "IPA が残っていません。更新するには、もう一度インストールしてください。",
 ]
