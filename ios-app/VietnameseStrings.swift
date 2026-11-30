@@ -216,9 +216,6 @@ let vietnameseStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "Cần LocalDevVPN",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "Cài LocalDevVPN và kết nối. Quá trình cài đặt chạy qua đường hầm của nó.",
     "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
         "Kết nối LocalDevVPN để quét và cài đặt. Việc ghi tệp chạy qua đường hầm của nó.",
     "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
@@ -1964,5 +1961,11 @@ let vietnameseStrings: [String: String] = [
     "Orange": "Orange",
     "Network": "Network",
     "Signing": "Signing",
+    "Device status": "Device status",
+    "Not imported": "Not imported",
+    "Auto pairing": "Auto pairing",
+    "Built-in tunnel not started": "Built-in tunnel not started",
+    "LocalDevVPN not connected": "LocalDevVPN not connected",
+    "Not signed in": "Not signed in",
 ]
 

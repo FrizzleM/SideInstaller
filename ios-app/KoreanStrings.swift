@@ -215,9 +215,6 @@ let koreanStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "LocalDevVPN 필요",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "LocalDevVPN을 설치하고 연결하세요. 설치는 이 터널을 통해 진행됩니다.",
     "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
         "앱을 검색하고 페어링 파일을 넣으려면 LocalDevVPN을 연결하세요. 파일을 넣는 작업도 이 터널을 통해 진행됩니다.",
     "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
@@ -1928,5 +1925,11 @@ let koreanStrings: [String: String] = [
     "Orange": "Orange",
     "Network": "Network",
     "Signing": "Signing",
+    "Device status": "Device status",
+    "Not imported": "Not imported",
+    "Auto pairing": "Auto pairing",
+    "Built-in tunnel not started": "Built-in tunnel not started",
+    "LocalDevVPN not connected": "LocalDevVPN not connected",
+    "Not signed in": "Not signed in",
 ]
 

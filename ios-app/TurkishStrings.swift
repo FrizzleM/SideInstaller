@@ -187,9 +187,6 @@ let turkishStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "LocalDevVPN gerekli",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "LocalDevVPN'i yükle ve bağla. Yükleme onun tüneli üzerinden çalışır.",
     "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
         "Taramak ve yüklemek için LocalDevVPN'e bağlan. Yazma işlemi onun tüneli üzerinden yapılır.",
     "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
@@ -1885,5 +1882,11 @@ let turkishStrings: [String: String] = [
     "Orange": "Orange",
     "Network": "Network",
     "Signing": "Signing",
+    "Device status": "Device status",
+    "Not imported": "Not imported",
+    "Auto pairing": "Auto pairing",
+    "Built-in tunnel not started": "Built-in tunnel not started",
+    "LocalDevVPN not connected": "LocalDevVPN not connected",
+    "Not signed in": "Not signed in",
 ]
 

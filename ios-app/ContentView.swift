@@ -113,15 +113,18 @@ struct ContentView: View {
                         pairingFileCard.cascadeItem(2)
                     }
                     // 企业证书签名在设置页的企业证书区（功能更全），安装页不再放卡片。
-                    // Most-blocking requirement first: an unsupported iOS, then
-                    // the missing tunnel. No Wi-Fi card: without Wi-Fi, Mobile
-                    // Data Mode (beta) offers Airplane Mode instead.
+                    // Most-blocking first: an unsupported iOS still gets its
+                    // own warning card; otherwise the device status card
+                    // shows pairing / tunnel / signing at a glance, and its
+                    // tunnel row carries the same fix the old requirement
+                    // card offered (open LocalDevVPN, or go get it).
+                    // No Wi-Fi card: without Wi-Fi, Mobile Data Mode (beta)
+                    // offers Airplane Mode instead.
                     if !engine.isRunning {
                         if !engine.osSupported {
                             osRequirement.cascadeItem(cascade(2))
-                        // Not when Install starts LocalDevVPN itself.
-                        } else if !engine.tunnelAvailable, !BuiltinTunnel.useBuiltinDirectly {
-                            vpnRequirement.cascadeItem(cascade(2))
+                        } else {
+                            deviceStatusCard.cascadeItem(cascade(2))
                         }
                     }
                     // The Install button, which grows into the run's progress.
@@ -1783,29 +1786,95 @@ struct ContentView: View {
 
     /// Shown while the tunnel is off. Names LocalDevVPN, though any loopback VPN
     /// works.
-    private var vpnRequirement: some View {
-        requirementCard(systemImage: "shield.lefthalf.filled", tint: Theme.negative,
-                        title: L("LocalDevVPN required"),
-                        message: L("Install LocalDevVPN and connect it. The install runs over its tunnel.")) {
-            if engine.localDevVPNInstalled {
-                // 装了就直接打开 LocalDevVPN 连接并自动跳回，不再去 App Store 获取
-                Button { engine.startLocalDevVPN() } label: {
-                    Label(L("打开 LocalDevVPN"), systemImage: "arrow.up.right")
-                        .font(.footnote.weight(.semibold))
+    // MARK: Device status
+
+    /// The install page's device state at a glance, after the device page's
+    /// status card: one row per thing an install needs — pairing file,
+    /// tunnel, signing identity — label on the left, state on the right.
+    /// Rows that can fix themselves open the same action the old
+    /// requirement card offered.
+    private var deviceStatusCard: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: Theme.spacingSmall) {
+                SectionTitle(title: L("Device status"), systemImage: "iphone")
+                VStack(spacing: 0) {
+                    DeviceStatusRow(label: L("Pairing file"), state: pairingStateText,
+                                    stateColor: pairingStateColor,
+                                    action: pairingStateAction)
+                    Divider()
+                    DeviceStatusRow(label: L("Tunnel"), state: tunnelStateText,
+                                    stateColor: tunnelStateColor,
+                                    action: tunnelStateAction)
+                    Divider()
+                    DeviceStatusRow(label: L("Signing"), state: signingStateText,
+                                    stateColor: signingStateColor)
                 }
-                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                .controlSize(.small)
-                .padding(.top, 2)
-            } else if let label = Guides.vpn.actionLabel, let url = Guides.vpn.actionURL {
-                Button { openURL(url) } label: {
-                    Label(label, systemImage: "arrow.up.right")
-                        .font(.footnote.weight(.medium))
-                }
-                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                .controlSize(.small)
-                .padding(.top, 8)
             }
         }
+    }
+
+    /// Pairing row: the imported file's name, or what is missing.
+    private var pairingStateText: String {
+        if engine.canSelfPair { return L("Auto pairing") }
+        return engine.importedPairingName ?? L("Not imported")
+    }
+
+    private var pairingStateColor: Color {
+        if engine.canSelfPair || engine.importedPairingName != nil { return Theme.positive }
+        return Theme.warning
+    }
+
+    /// What tapping the pairing row does: import a file, unless this iPhone
+    /// pairs itself and needs none.
+    private var pairingStateAction: (() -> Void)? {
+        guard !engine.canSelfPair else { return nil }
+        return {
+            CZFHaptics.impact(.light)
+            showPairingImporter = true
+        }
+    }
+
+    /// Tunnel row: connected, or what is missing.
+    private var tunnelStateText: String {
+        if engine.vpnConnected { return L("已接通") }
+        if BuiltinTunnel.useBuiltinDirectly { return L("Built-in tunnel not started") }
+        if engine.localDevVPNInstalled { return L("LocalDevVPN not connected") }
+        return L("未安装")
+    }
+
+    private var tunnelStateColor: Color {
+        if engine.vpnConnected { return Theme.positive }
+        if BuiltinTunnel.useBuiltinDirectly { return Theme.muted }
+        return Theme.warning
+    }
+
+    /// What tapping the tunnel row does, if anything: open LocalDevVPN when
+    /// it is installed but not connected, or go get it when it is missing.
+    /// A connected tunnel and the built-in tunnel need nothing — the install
+    /// starts the built-in one itself.
+    private var tunnelStateAction: (() -> Void)? {
+        guard !engine.vpnConnected, !BuiltinTunnel.useBuiltinDirectly else { return nil }
+        if engine.localDevVPNInstalled {
+            return { _ = engine.startLocalDevVPN() }
+        }
+        guard let url = Guides.vpn.actionURL else { return nil }
+        return { openURL(url) }
+    }
+
+    /// Signing row: the identity the next install signs with.
+    private var signingStateText: String {
+        if (CZFSignIdentity(rawValue: signIdentityRaw) ?? .enterprise) == .appleID {
+            return engine.appleID.isEmpty ? L("Not signed in") : engine.appleID
+        }
+        return L("企业证书")
+    }
+
+    private var signingStateColor: Color {
+        if (CZFSignIdentity(rawValue: signIdentityRaw) ?? .enterprise) == .appleID,
+           engine.appleID.isEmpty {
+            return Theme.warning
+        }
+        return .primary
     }
 
     // MARK: Progress + step timeline
@@ -2868,6 +2937,41 @@ struct InstallProgressBar: View {
 }
 
 // MARK: - Step row
+
+/// One row of the device status card: label on the left, state on the right,
+/// a chevron when tapping it does something.
+private struct DeviceStatusRow: View {
+    var label: String
+    var state: String
+    var stateColor: Color
+    var action: (() -> Void)?
+
+    var body: some View {
+        let content = HStack(spacing: 8) {
+            Text(label)
+                .font(.subheadline)
+            Spacer(minLength: 8)
+            Text(state)
+                .font(.subheadline)
+                .foregroundStyle(stateColor)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if action != nil {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(.plain, sound: .tick)
+        } else {
+            content
+        }
+    }
+}
 
 /// One row of the install timeline: a status node, the title, and a badge.
 private struct StepRow: View {

@@ -214,9 +214,6 @@ let japaneseStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "LocalDevVPN が必要です",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "LocalDevVPN をインストールして接続してください。インストールはこのトンネル経由で行われます。",
     "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
         "スキャンとインストールを行うには LocalDevVPN を接続してください。書き込みはこのトンネル経由で行われます。",
     "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
@@ -1927,5 +1924,11 @@ let japaneseStrings: [String: String] = [
     "Orange": "Orange",
     "Network": "Network",
     "Signing": "Signing",
+    "Device status": "Device status",
+    "Not imported": "Not imported",
+    "Auto pairing": "Auto pairing",
+    "Built-in tunnel not started": "Built-in tunnel not started",
+    "LocalDevVPN not connected": "LocalDevVPN not connected",
+    "Not signed in": "Not signed in",
 ]
 

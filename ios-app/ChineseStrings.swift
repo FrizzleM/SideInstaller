@@ -215,9 +215,6 @@ let chineseStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "需要 LocalDevVPN",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "安装 LocalDevVPN 并连接。安装过程走它的隧道。",
     "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
         "连接 LocalDevVPN 以扫描和安装。写入走它的隧道。",
     "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
@@ -1939,5 +1936,11 @@ let chineseStrings: [String: String] = [
     "Orange": "橙色",
     "Network": "网络",
     "Signing": "签名",
+    "Device status": "设备状态",
+    "Not imported": "未导入",
+    "Auto pairing": "自动配对",
+    "Built-in tunnel not started": "内置隧道未启动",
+    "LocalDevVPN not connected": "LocalDevVPN 未接通",
+    "Not signed in": "未登录",
 ]
 
