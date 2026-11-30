@@ -1494,4 +1494,16 @@ let koreanStrings: [String: String] = [
         "모바일 데이터",
     "Mobile Data Mode":
         "모바일 데이터 모드",
+
+    // My apps: the apps SideInstaller installed.
+    "My apps":
+        "내 앱",
+    "No apps yet":
+        "아직 앱이 없습니다",
+    "Apps SideInstaller installs show up here, with how long they have left.":
+        "SideInstaller로 설치한 앱이 남은 기간과 함께 여기에 표시됩니다.",
+    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
+        "무료 Apple ID의 앱은 7일 동안 사용할 수 있습니다. 갱신하면 7일이 다시 시작됩니다.",
+    "Its IPA is gone. Install it again to refresh it.":
+        "IPA가 남아 있지 않습니다. 갱신하려면 다시 설치하세요.",
 ]

@@ -2,6 +2,16 @@
 
 All notable changes to SideInstaller are documented here.
 
+## 2.4.0
+
+### Added
+- **My apps.** A tab of its own, between Install and Tools, with the apps SideInstaller installed
+  that are still on this iPhone: each with its icon, version and how long it has left, and a
+  **Refresh** button that signs it again from the IPA SideInstaller kept, so its seven days start
+  over whenever you like. **Refresh all** does every one. SideInstaller now notes each app it
+  installs; the ones it installed before this version are found by the IPA it still holds for
+  them. Tools › Sideloaded apps still lists every sideloaded app, whoever installed it.
+
 ## 2.3.0
 
 ### Added

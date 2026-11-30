@@ -1520,4 +1520,16 @@ let portugueseStrings: [String: String] = [
         "Dados celulares",
     "Mobile Data Mode":
         "Modo Dados Celulares",
+
+    // My apps: the apps SideInstaller installed.
+    "My apps":
+        "Meus apps",
+    "No apps yet":
+        "Nenhum app ainda",
+    "Apps SideInstaller installs show up here, with how long they have left.":
+        "Os apps que o SideInstaller instala aparecem aqui, com o tempo que resta a cada um.",
+    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
+        "Apps de um Apple ID gratuito duram sete dias. Ao renovar um, os sete dias dele começam de novo.",
+    "Its IPA is gone. Install it again to refresh it.":
+        "O IPA dele não está mais aqui. Instale de novo para renová-lo.",
 ]
