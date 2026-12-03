@@ -65,31 +65,30 @@ anyone to read, audit, or contribute to, so you can see exactly what's running o
 ## How to use it
 
 [siboot](https://github.com/FrizzleM/siboot) installs SideInstaller from the iPhone itself, signed
-with your own Apple account: no computer and no certificate. It's one command in rootshell, with
-LocalDevVPN connected. You need iOS 27 or later, Wi-Fi and Developer Mode on.
-[sideinstaller.net](https://sideinstaller.net/install.html) shows the same steps, with screenshots
-and a shortcut that runs the command for you.
+with your own Apple account: no computer and no certificate. It's one command in a-Shell mini (or
+a-Shell), with LocalDevVPN connected. You need iOS 27 or later, Wi-Fi and Developer Mode on.
+[sideinstaller.net](https://sideinstaller.net/install.html) shows the same steps.
 
-1. **Get the apps.** Install [rootshell](https://apps.apple.com/app/id6755794662) and
-   [LocalDevVPN](https://apps.apple.com/app/id6755608044), both free on the App Store.
-2. **Set up rootshell.** In rootshell's Settings › General, turn on **Location Diary Mode** (it
-   keeps siboot running behind Safari and Settings) and **Terminal Notifications** (the pairing
-   code comes as one); in Settings › Terminal, turn on **Open Links from Programs**. Tap **Allow**
-   when rootshell asks for the local network.
-3. **Run siboot in rootshell.** Connect LocalDevVPN, then paste this into rootshell and press
-   Return:
+1. **Get the apps.** Install [a-Shell mini](https://apps.apple.com/app/id1543537943) and
+   [LocalDevVPN](https://apps.apple.com/app/id6755608044), both free on the App Store. Full
+   [a-Shell](https://apps.apple.com/app/id1473805438) works too.
+2. **Turn on Developer Mode** in Settings › Privacy & Security › Developer Mode, then restart. Not
+   there yet? It appears once siboot is waiting to pair, so turn it on then.
+3. **Run siboot.** Connect LocalDevVPN, then open a-Shell mini, paste this and press Return:
 
    ```sh
-   sh -c "$(curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/rootshell/install.sh)"
+   curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh
    ```
 
-   siboot opens its page in Safari. Pick SideInstaller on the Install tab and tap **Install**. The
-   first time, it pairs the iPhone with itself: tap **Start pairing**, open **Settings › Privacy &
-   Security › Developer Mode**, scroll to the bottom, tap **Pair with siboot**, and enter your
-   passcode and the 6-digit code siboot shows. Go back to Safari once Settings says it's paired
-   (later runs use the saved pairing). Then enter your Apple account email, password and
-   verification code. The first time, trust your Apple account in **Settings › General › VPN &
-   Device Management**.
+   It installs siboot and opens its page in a-Shell. Tap **Allow** when a-Shell asks for the local
+   network. Pick SideInstaller on the Install tab and tap **Install**. The first time, it pairs the
+   iPhone with itself: tap **Start pairing** (a Picture in Picture keeps siboot running and shows
+   the code), open **Settings › Privacy & Security › Developer Mode**, scroll to the bottom, tap
+   **Pair with siboot**, and enter your passcode and the 6-digit code. Go back to a-Shell once
+   Settings says it's paired (later runs use the saved pairing). Then enter your Apple account
+   email, password and verification code. The first time, trust your Apple account in **Settings ›
+   General › VPN & Device Management**. Keep a-Shell open while siboot works; later, just type
+   `siboot` in it.
 4. **Open SideInstaller.** With LocalDevVPN connected, log in with your Apple account and tap
    **Install SideStore** or **Install SideStore + LiveContainer**.
 
@@ -211,9 +210,9 @@ it signs each release's IPA with every certificate, attaches the signed IPAs to 
 deploys [sideinstaller.net](https://sideinstaller.net/). No IPA is ever committed to either repository.
 
 siboot, which installs SideInstaller [from the iPhone itself](#how-to-use-it),
-lives in [FrizzleM/siboot](https://github.com/FrizzleM/siboot). It builds this repository's vendored crates
-and rust-core's `apple_session.rs` and `error_text.rs` through a submodule pinned to one commit, so a change
-here reaches siboot only when that pin moves.
+lives in [FrizzleM/siboot](https://github.com/FrizzleM/siboot). Since 2.0.0 it's a Python program for
+a-Shell with its own engine, so a change here doesn't reach it. Its discontinued rootshell build compiled
+this repository's vendored crates through a submodule pinned to one commit.
 
 ## Contributing
 
