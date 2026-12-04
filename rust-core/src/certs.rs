@@ -119,10 +119,10 @@ pub unsafe fn cert_signin(
     out_summary: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
-    let apple_id = opt_str(apple_id, "");
     let password = opt_str(password, "");
     let anisette_url = opt_str(anisette_url, "https://ani.sidestore.io");
     let storage_dir = opt_str(storage_dir, ".");
+    let apple_id = apple_session::normalized(Path::new(&storage_dir), &opt_str(apple_id, ""));
     let wanted = opt_str(team_id, "").trim().to_string();
     let twofa = make_2fa(twofa_cb, TwoFaCtx(ctx));
     let team_ctx = TwoFaCtx(ctx);

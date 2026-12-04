@@ -12,7 +12,7 @@ use rootcause::option_ext::OptionExt;
 use rootcause::prelude::*;
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 use tracing::{info, warn};
 use zip::ZipArchive;
@@ -23,6 +23,59 @@ const ALT_PAIRING_FILE: &str = "ALTPairingFile.dat";
 pub struct Application {
     pub bundle: Bundle,
     //pub temp_path: PathBuf,
+}
+
+/// The first bytes of an AppleDouble file (`._name`), what macOS writes for a
+/// file's extended attributes when it zips one.
+const APPLE_DOUBLE: [u8; 4] = [0x00, 0x05, 0x16, 0x07];
+
+/// Takes out of an extracted app what a sideloaded install can't carry or macOS
+/// added: its Apple Watch app (`Watch/`, which `Bundle::new` doesn't sign, and
+/// which still names the app's old bundle ID as its companion: installs of apps
+/// with one went through only once it was deleted by hand) and AppleDouble
+/// files. Only in the copy extracted from an IPA.
+fn leave_out_extras(app: &Path) -> Result<(), Report> {
+    let watch = app.join("Watch");
+    if watch.is_dir() {
+        std::fs::remove_dir_all(&watch).context("Failed to leave out the Apple Watch app")?;
+        info!("Left out the app's Apple Watch app");
+    }
+    let removed = remove_apple_double(app);
+    if removed > 0 {
+        info!("Left out {removed} AppleDouble file(s) macOS added to the IPA");
+    }
+    Ok(())
+}
+
+fn remove_apple_double(dir: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        match entry.file_type() {
+            Ok(t) if t.is_dir() => removed += remove_apple_double(&path),
+            Ok(t) if t.is_file()
+                && entry.file_name().to_string_lossy().starts_with("._")
+                && is_apple_double(&path) =>
+            {
+                if std::fs::remove_file(&path).is_ok() {
+                    removed += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    removed
+}
+
+fn is_apple_double(path: &Path) -> bool {
+    let mut head = [0u8; 4];
+    File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && head == APPLE_DOUBLE
 }
 
 impl Application {
@@ -68,6 +121,7 @@ impl Application {
                     .collect();
                 if app_dirs.len() == 1 {
                     bundle_path = app_dirs[0].path();
+                    leave_out_extras(&bundle_path)?;
                 } else if app_dirs.is_empty() {
                     bail!(SideloadError::InvalidBundle(
                         "No .app directory found in Payload".to_string(),
@@ -475,6 +529,47 @@ mod tests {
 
     fn groups() -> plist::Value {
         plist::Value::Array(vec![GROUP.into()])
+    }
+
+    /// An IPA with an Apple Watch app and what macOS added (Nightflix's
+    /// newest has `Payload/._Nightflix.app` beside its app): the app alone is
+    /// signed, a `._` file that isn't AppleDouble kept.
+    #[test]
+    fn leaves_out_the_watch_app_and_apple_double_files() {
+        use std::io::Write;
+        let root = std::env::temp_dir().join(format!("isideload-extras-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let ipa = root.join("Extras.ipa");
+        let mut zip = zip::ZipWriter::new(File::create(&ipa).unwrap());
+        let info = |id: &str| {
+            let mut dict = plist::Dictionary::new();
+            dict.insert("CFBundleIdentifier".into(), id.into());
+            let mut out = Vec::new();
+            plist::to_writer_xml(&mut out, &dict).unwrap();
+            out
+        };
+        let double = [&APPLE_DOUBLE[..], &[0, 2, 0, 0][..], &[0u8; 40][..]].concat();
+        for (name, data) in [
+            ("Payload/T.app/Info.plist", info("com.example.t")),
+            ("Payload/._T.app", double.clone()),
+            ("Payload/T.app/._Info.plist", double.clone()),
+            ("Payload/T.app/._keep", b"not AppleDouble".to_vec()),
+            ("__MACOSX/Payload/T.app/._Info.plist", double.clone()),
+            ("Payload/T.app/Watch/W.app/Info.plist", info("com.example.t.watchkitapp")),
+        ] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(&data).unwrap();
+        }
+        zip.finish().unwrap();
+
+        let app = Application::new(ipa.clone()).unwrap();
+        let dir = app.bundle.bundle_dir.clone();
+        assert_eq!(app.bundle.bundle_identifier(), Some("com.example.t"));
+        assert!(!dir.join("Watch").exists());
+        assert!(!dir.join("._Info.plist").exists());
+        assert!(dir.join("._keep").exists());
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// SideInstaller issue #110: the ExtensionKit extension in Extensions kept

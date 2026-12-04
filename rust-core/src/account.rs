@@ -282,11 +282,11 @@ pub unsafe fn apple_signin(
     out_summary: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
-    let apple_id = opt(apple_id, "");
     let password = opt(password, "");
     let anisette_url = opt(anisette_url, "https://ani.sidestore.io");
     let machine_name = opt(machine_name, "SideInstaller");
     let storage_dir = opt(storage_dir, ".");
+    let apple_id = apple_session::normalized(Path::new(&storage_dir), &opt(apple_id, ""));
     let wanted = opt(team_id, "").trim().to_string();
     let twofa = make_2fa(twofa_cb, TwoFaCtx(ctx));
     let team_ctx = TwoFaCtx(ctx);

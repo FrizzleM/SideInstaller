@@ -14,7 +14,8 @@ struct SavedAccount: Identifiable, Codable, Equatable {
         self.appleID = appleID
     }
 
-    /// The email as sent to Apple; a stray space breaks the SRP proof.
+    /// The email as typed, trimmed: a stray space breaks the SRP proof.
+    /// rust-core sends it to Apple in lower case (`apple_session::normalize_id`).
     var normalized: String {
         appleID.trimmingCharacters(in: .whitespacesAndNewlines)
     }
