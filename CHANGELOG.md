@@ -2,6 +2,27 @@
 
 All notable changes to SideInstaller are documented here.
 
+## 2.4.1
+
+### Fixed
+- **An Apple ID with a capital letter signs in.** Apple's sign-in proof is made from the email as
+  Apple keeps it, in lower case, so `Name@icloud.com`, as autofill or the Shift key types it, was
+  turned down as a wrong password. The email now goes to Apple in lower case wherever SideInstaller
+  signs in (installs, certificates, entitlements, Side by Side), and a sign-in saved under the
+  capitals keeps its session and signing key.
+- **Every custom IPA stays** (#192, #194). Importing a custom IPA deleted the one before it, so
+  only the last custom app could be refreshed, from My apps or a Shortcut, and an app My apps
+  found by its IPA dropped out of the list. Each app now keeps its own: an import replaces only an
+  earlier one of the same app, and Settings › Downloaded IPAs lists them, to delete one by one.
+  Custom .ipa on the Install tab still installs the one imported last.
+- **SideInstaller shows in My apps after installing itself** (#194). iOS closes SideInstaller as it
+  replaces it, which came before it noted the install; it now notes it first.
+- **Apps that carry an Apple Watch app install.** The Watch app went along unsigned for your team,
+  still naming the app's old bundle ID, and such apps installed only once its folder was deleted
+  by hand. It's now left out, and so are the AppleDouble (`._`) files macOS adds to an IPA it zips.
+- **Device IP is kept** (#198). One typed under Settings › Advanced, such as a reflector's over
+  Tailscale, went back to 10.7.0.1 at the next launch; it now stays until you change it.
+
 ## 2.4.0
 
 ### Added

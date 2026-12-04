@@ -64,4 +64,62 @@ struct MyAppsTests {
         #expect(InstalledAppsLedger.installed(defaults) == ["com.kdt.livecontainer.ABCDE12345"])
         defaults.removePersistentDomain(forName: "MyAppsTests")
     }
+
+    /// An IPA as far as IPALibrary reads one: a zip holding only
+    /// `Payload/App.app/Info.plist`, stored.
+    private func ipa(_ bundleID: String, named fileName: String, in dir: URL) throws -> URL {
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": bundleID],
+                                                       format: .xml, options: 0)
+        let name = Data("Payload/App.app/Info.plist".utf8)
+        var archive = Data()
+        func put16(_ value: Int) { withUnsafeBytes(of: UInt16(value).littleEndian) { archive.append(contentsOf: $0) } }
+        func put32(_ value: Int) { withUnsafeBytes(of: UInt32(value).littleEndian) { archive.append(contentsOf: $0) } }
+        // Local header: version, flags, method (stored), time, date, CRC, sizes, name length, extra length.
+        put32(0x0403_4B50); put16(20); put16(0); put16(0); put16(0); put16(0)
+        put32(0); put32(plist.count); put32(plist.count); put16(name.count); put16(0)
+        archive.append(name); archive.append(plist)
+        // Central directory: as above, after "made by"; then comment, disk,
+        // attributes and the local header's offset.
+        let central = archive.count
+        put32(0x0201_4B50); put16(20); put16(20); put16(0); put16(0); put16(0); put16(0)
+        put32(0); put32(plist.count); put32(plist.count); put16(name.count); put16(0)
+        put16(0); put16(0); put16(0); put32(0); put32(0)
+        archive.append(name)
+        // End of central directory.
+        let centralLength = archive.count - central
+        put32(0x0605_4B50); put16(0); put16(0); put16(1); put16(1)
+        put32(centralLength); put32(central); put16(0)
+        let url = dir.appendingPathComponent(fileName)
+        try archive.write(to: url)
+        return url
+    }
+
+    @Test("Every custom app keeps its IPA; a new one of the same app replaces it (#192)")
+    func customImports() throws {
+        let fm = FileManager.default
+        let scratch = fm.temporaryDirectory.appendingPathComponent("MyAppsTests-\(UUID().uuidString)")
+        let picked = scratch.appendingPathComponent("Picked")
+        let custom = scratch.appendingPathComponent("Custom")
+        try fm.createDirectory(at: picked, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: scratch) }
+        func kept() -> Set<String> { Set(IPALibrary.customImports(in: custom).map(\.url.lastPathComponent)) }
+
+        let liveContainer = try ipa("com.kdt.livecontainer", named: "LiveContainer.ipa", in: picked)
+        #expect(IPALibrary.appInfo(at: liveContainer)?.bundleID == "com.kdt.livecontainer")
+        _ = try IPALibrary.replaceCustomImport(with: liveContainer, into: custom)
+        _ = try IPALibrary.replaceCustomImport(
+            with: ipa("com.frizzle.SideInstaller", named: "SideInstaller.ipa", in: picked), into: custom)
+        #expect(kept() == ["LiveContainer.ipa", "SideInstaller.ipa"])
+
+        // A newer LiveContainer, whatever its name, takes the older one's place.
+        _ = try IPALibrary.replaceCustomImport(
+            with: ipa("com.kdt.livecontainer", named: "LiveContainer 3.8.1.ipa", in: picked), into: custom)
+        #expect(kept() == ["LiveContainer 3.8.1.ipa", "SideInstaller.ipa"])
+
+        // Another app under a name already taken: both stay.
+        let other = try IPALibrary.replaceCustomImport(
+            with: ipa("com.example.Other", named: "SideInstaller.ipa", in: picked), into: custom)
+        #expect(other.lastPathComponent == "SideInstaller 2.ipa")
+        #expect(kept() == ["LiveContainer 3.8.1.ipa", "SideInstaller.ipa", "SideInstaller 2.ipa"])
+    }
 }

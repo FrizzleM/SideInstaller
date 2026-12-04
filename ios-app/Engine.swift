@@ -200,10 +200,22 @@ final class Engine {
 
     static let verboseLoggingKey = "verboseLogging"
 
-    // The loopback VPN's device-side IP; configurable in Advanced.
-    var deviceIP: String = Engine.defaultDeviceIP
+    // The loopback VPN's device-side IP; configurable in Advanced, and kept
+    // from one launch to the next (a reflector reached over Tailscale has its
+    // own: #198). The default isn't stored, so a later default applies.
+    var deviceIP: String = UserDefaults.standard.string(forKey: Engine.deviceIPKey) ?? Engine.defaultDeviceIP {
+        didSet {
+            let typed = deviceIP.trimmingCharacters(in: .whitespacesAndNewlines)
+            if typed.isEmpty || typed == Engine.defaultDeviceIP {
+                UserDefaults.standard.removeObject(forKey: Engine.deviceIPKey)
+            } else {
+                UserDefaults.standard.set(typed, forKey: Engine.deviceIPKey)
+            }
+        }
+    }
     /// Device IP's default: LocalDevVPN's far end of the tunnel.
     static let defaultDeviceIP = "10.7.0.1"
+    static let deviceIPKey = "deviceIP"
     /// `deviceIP` normalized to a dialable host, e.g. `10.7.0.1/32` → `10.7.0.1`.
     var deviceHost: String { NetworkStatus.host(deviceIP) }
     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
@@ -1106,7 +1118,8 @@ final class Engine {
 
     // MARK: Step 4 — Apple ID sign-in
 
-    /// The Apple ID as sent to Apple; a stray space breaks the SRP proof.
+    /// The Apple ID as typed, trimmed: a stray space breaks the SRP proof.
+    /// rust-core sends it to Apple in lower case (`apple_session::normalize_id`).
     var normalizedAppleID: String {
         appleID.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -2205,6 +2218,14 @@ final class Engine {
         installProgress = 0
         let ip = deviceHost
         let path = pairingFilePath ?? PairingController.pairingFilePath()
+        // So My apps can tell it from apps other tools installed. SideInstaller
+        // installing itself is noted first: iOS ends this process as it
+        // replaces the app, before anything after the install runs (#194).
+        let installed = signedAppBundleID()
+        let replacesItself = installed != nil && installed == Bundle.main.bundleIdentifier
+        if replacesItself, let installed {
+            InstalledAppsLedger.record(installed, flush: true)
+        }
         do {
             // iOS drops the idle tunnel during sign-in and signing, and
             // `isConnected` doesn't detect it, so reconnect first. Mobile Data
@@ -2223,8 +2244,7 @@ final class Engine {
             throw EngineError.appLimit
         }
         installProgress = 1
-        // So My apps can tell it from apps other tools installed.
-        if let installed = signedAppBundleID() {
+        if !replacesItself, let installed {
             InstalledAppsLedger.record(installed)
         }
         setStep(.install, .done)

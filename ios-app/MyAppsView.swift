@@ -19,11 +19,14 @@ enum InstalledAppsLedger {
         Set(all(defaults).keys)
     }
 
-    /// Notes an app SideInstaller has just installed.
-    static func record(_ bundleID: String, defaults: UserDefaults = .standard) {
+    /// Notes an app SideInstaller has just installed. `flush` writes it out at
+    /// once, for when this process is about to end (SideInstaller replacing
+    /// itself).
+    static func record(_ bundleID: String, flush: Bool = false, defaults: UserDefaults = .standard) {
         var apps = all(defaults)
         apps[bundleID] = Date()
         defaults.set(apps, forKey: key)
+        if flush { defaults.synchronize() }
     }
 
     /// Forgets the apps that aren't among `onDevice` any more.

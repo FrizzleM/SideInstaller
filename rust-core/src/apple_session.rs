@@ -68,7 +68,7 @@ impl SavedSession {
     }
 
     fn usable_for(&self, apple_id: &str, now: u64) -> bool {
-        self.apple_id == apple_id
+        normalize_id(&self.apple_id) == normalize_id(apple_id)
             && self
                 .expires_at()
                 .is_none_or(|expires| now.saturating_add(EXPIRY_MARGIN_SECS) < expires)
@@ -111,6 +111,33 @@ pub(crate) fn stated_expiry(expiry: u64) -> Option<u64> {
     }
 }
 
+/// The Apple ID as Apple takes it: trimmed and in lower case. Apple's SRP proof
+/// (M1) hashes the email, and Apple has it in lower case: one typed with a
+/// capital, as iOS's keyboard starts it, was turned down as a wrong password, as
+/// a stray space was.
+pub(crate) fn normalize_id(apple_id: &str) -> String {
+    apple_id.trim().to_lowercase()
+}
+
+/// `apple_id` normalized, for a sign-in that keeps its account in `storage_dir`.
+/// The account's folder is named after the email (`account_dir`): one an
+/// earlier SideInstaller made for it as typed, capitals and all, takes the
+/// normalized name, so its session and signing key are kept.
+pub(crate) fn normalized(storage_dir: &Path, apple_id: &str) -> String {
+    let id = normalize_id(apple_id);
+    let typed = apple_id.trim();
+    if typed != id {
+        let (old, new) = (account_dir(storage_dir, typed), account_dir(storage_dir, &id));
+        if old.is_dir() && !new.exists() {
+            match std::fs::rename(&old, &new) {
+                Ok(()) => tracing::info!("Apple ID: its folder goes by the email in lower case now"),
+                Err(e) => tracing::warn!("Apple ID: couldn't give its folder the email in lower case: {e}"),
+            }
+        }
+    }
+    id
+}
+
 /// An account's folder in isideload's storage, `<sha256(email)>/`, where
 /// isideload keeps its signing key as `key`.
 pub(crate) fn account_dir(storage_dir: &Path, apple_id: &str) -> PathBuf {
@@ -140,9 +167,15 @@ fn store(storage_dir: &Path, session: &SavedSession) -> std::io::Result<()> {
     std::fs::rename(tmp, path)
 }
 
-/// Drop an account's saved session. Returns whether there was one.
+/// Drop an account's saved session, under the email in lower case and as typed
+/// (one not signed in to since it was lower-cased). Returns whether there was
+/// one.
 pub(crate) fn forget(storage_dir: &Path, apple_id: &str) -> bool {
-    std::fs::remove_file(session_path(storage_dir, apple_id)).is_ok()
+    let id = normalize_id(apple_id);
+    let typed = apple_id.trim();
+    let lower = std::fs::remove_file(session_path(storage_dir, &id)).is_ok();
+    let as_typed = typed != id && std::fs::remove_file(session_path(storage_dir, typed)).is_ok();
+    lower || as_typed
 }
 
 /// What a full sign-in through an anisette server on Apple's Android ADI
@@ -431,6 +464,32 @@ mod tests {
         assert!(forget(&dir, &session.apple_id));
         assert!(load(&dir, &session.apple_id).is_none());
         assert!(!forget(&dir, &session.apple_id));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_apple_id_goes_in_lower_case_and_its_folder_with_it() {
+        assert_eq!(normalize_id("  Someone@Example.COM \n"), "someone@example.com");
+        let dir = std::env::temp_dir().join(format!("si-session-case-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Saved by an earlier SideInstaller under the email as typed.
+        let mut session = saved(0, 0, NOW);
+        session.apple_id = "Someone@Example.com".into();
+        store(&dir, &session).unwrap();
+        std::fs::write(account_dir(&dir, "Someone@Example.com").join("key"), b"KEY").unwrap();
+        assert_eq!(normalized(&dir, " Someone@Example.com "), "someone@example.com");
+        assert!(!account_dir(&dir, "Someone@Example.com").exists());
+        assert_eq!(std::fs::read(account_dir(&dir, "someone@example.com").join("key")).unwrap(), b"KEY");
+        let moved = load(&dir, "someone@example.com").unwrap();
+        assert!(moved.usable_for("someone@example.com", NOW));
+        // Already lower case: nothing moves, and a folder there is never overwritten.
+        assert_eq!(normalized(&dir, "someone@example.com"), "someone@example.com");
+        std::fs::create_dir_all(account_dir(&dir, "Someone@Example.com")).unwrap();
+        assert_eq!(normalized(&dir, "Someone@Example.com"), "someone@example.com");
+        assert!(account_dir(&dir, "Someone@Example.com").is_dir());
+        // Forgotten under either name.
+        assert!(forget(&dir, "Someone@Example.com"));
+        assert!(load(&dir, "someone@example.com").is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 

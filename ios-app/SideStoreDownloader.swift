@@ -1820,8 +1820,8 @@ enum IPALibrary {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
-    /// Folder for the imported custom IPA, separate so its name can't clash with
-    /// a download.
+    /// Folder for the imported custom IPAs, one per app (bundle ID), separate
+    /// so their names can't clash with a download.
     static var customDir: URL {
         documentsDir.appendingPathComponent("Custom", isDirectory: true)
     }
@@ -1869,13 +1869,15 @@ enum IPALibrary {
                          version: isManaged
                              ? kind.source.version(inFileName: name, channel: kind.channel) : nil)
         }
-        return (entries + [customImport()].compactMap { $0 })
+        return (entries + customImports())
             .sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
     }
 
-    /// The imported IPA, if there is one; the newest wins if a stale one survives.
-    static func customImport() -> Entry? {
-        describe(namesIn: customDir)
+    /// Every imported IPA, newest first: one per app, so each custom app
+    /// installed keeps the IPA My apps and Shortcuts refresh it from (#192).
+    /// `dir` is for the tests.
+    static func customImports(in dir: URL = IPALibrary.customDir) -> [Entry] {
+        describe(namesIn: dir)
             .filter { $0.name.lowercased().hasSuffix(".ipa") }
             .map { (name, url, attrs) in
                 Entry(source: .custom, channel: .stable, url: url,
@@ -1883,7 +1885,12 @@ enum IPALibrary {
                       modified: attrs[.modificationDate] as? Date,
                       isImported: true, version: nil)
             }
-            .max { ($0.modified ?? .distantPast) < ($1.modified ?? .distantPast) }
+            .sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
+    }
+
+    /// The IPA the Install tab installs as Custom: the one imported last.
+    static func customImport() -> Entry? {
+        customImports().first
     }
 
     /// Directory listing paired with each entry's attributes.
@@ -1944,10 +1951,12 @@ enum IPALibrary {
         case notAnIPA
     }
 
-    /// Replaces the custom import with `url`, forcing a `.ipa` extension.
-    /// Blocking. Copies to a staging directory first, so only a complete, valid
-    /// IPA replaces the old one. The caller handles security-scoped access.
-    static func replaceCustomImport(with url: URL) throws -> URL {
+    /// Imports `url` as the custom IPA, forcing a `.ipa` extension: it replaces
+    /// an earlier import of the same app (bundle ID) or name, and the others
+    /// stay, so every custom app keeps its IPA. Blocking. Copies to a staging
+    /// directory first, so only a complete, valid IPA replaces the old one. The
+    /// caller handles security-scoped access. `dir` is for the tests.
+    static func replaceCustomImport(with url: URL, into dir: URL = IPALibrary.customDir) throws -> URL {
         let fm = FileManager.default
         let name = url.deletingPathExtension().lastPathComponent
         let staging = fm.temporaryDirectory
@@ -1959,12 +1968,27 @@ enum IPALibrary {
         try copy(url, to: staged)
         guard looksLikeIPA(staged) else { throw ImportError.notAnIPA }
 
-        // One import at a time, so "the custom IPA" stays unambiguous.
-        try? fm.removeItem(at: customDir)
-        try fm.createDirectory(at: customDir, withIntermediateDirectories: true)
-        let dest = customDir.appendingPathComponent(name).appendingPathExtension("ipa")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        var dest = dir.appendingPathComponent(name).appendingPathExtension("ipa")
+        // An earlier import of the same app gives way to this one (one whose
+        // app can't be read, to one of the same name).
+        let app = appInfo(at: staged)?.bundleID
+        for old in customImports(in: dir) {
+            let same = app.map { appInfo(at: old.url)?.bundleID == $0 }
+                ?? (old.url.lastPathComponent == dest.lastPathComponent)
+            if same { try? fm.removeItem(at: old.url) }
+        }
+        // Another app's import of the same name stays: this one takes a free name.
+        var copyNumber = 2
+        while fm.fileExists(atPath: dest.path) {
+            dest = dir.appendingPathComponent("\(name) \(copyNumber)").appendingPathExtension("ipa")
+            copyNumber += 1
+        }
         // Same volume as the staging dir, so this is a rename, not a second copy.
         try fm.moveItem(at: staged, to: dest)
+        // A copy keeps the picked file's date; the Install tab's custom IPA is
+        // the newest, so this one is dated now.
+        try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: dest.path)
         return dest
     }
 
