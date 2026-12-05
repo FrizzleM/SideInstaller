@@ -313,6 +313,7 @@ let koreanStrings: [String: String] = [
     "SideInstaller can export only the certificate it signs with, and none of these is it: a certificate's private key stays on the device that asked Apple for it.":
         "SideInstaller는 서명에 사용하는 인증서만 내보낼 수 있는데, 이 목록에는 해당하는 인증서가 없습니다. 인증서의 개인 키는 Apple에 인증서를 요청한 기기에만 남아 있기 때문입니다.",
     "SideInstaller signs with this one": "SideInstaller가 이 인증서로 서명합니다",
+    "SideInstaller itself is signed with this one": "SideInstaller 자체가 이 인증서로 서명되었습니다",
 
     // MARK: - SideStore's certificate (sidestore://certificate)
 
@@ -916,6 +917,9 @@ let koreanStrings: [String: String] = [
     "Every app already signed with the certificate you pick will stop launching, on every device — including apps installed by AltStore, SideStore, or a computer. This can't be undone. The install retries straight afterwards.":
         "선택한 인증서로 서명된 모든 앱이 모든 기기에서 실행되지 않게 됩니다. AltStore, SideStore 또는 컴퓨터로 설치한 앱도 포함됩니다. 되돌릴 수 없습니다. 설치는 곧바로 다시 시도됩니다.",
     " (expired)": " (만료됨)",
+    " (signed SideInstaller)": " (SideInstaller 서명에 사용됨)",
+    "Revoking the certificate SideInstaller itself is signed with stops it from opening too, until it's installed again.":
+        "SideInstaller 자체가 서명된 인증서를 폐기하면 다시 설치할 때까지 SideInstaller도 열리지 않습니다.",
 
     "Couldn't register this device": "이 기기를 등록하지 못했습니다",
     "Your Apple ID has hit its limit of registered devices. Free accounts can only register a handful of devices per year and can't remove old ones until the year resets.":

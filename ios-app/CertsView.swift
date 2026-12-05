@@ -63,7 +63,10 @@ struct CertsView: View {
         } message: {
             if let cert = pendingRevoke {
                 Text(L("“%@” will be revoked. Apps already signed with it will stop launching on every device. This can't be undone.",
-                       cert.displayName))
+                       cert.displayName)
+                     + (cert.signedSideInstaller
+                        ? " " + L("Revoking the certificate SideInstaller itself is signed with stops it from opening too, until it's installed again.")
+                        : ""))
             }
         }
     }
@@ -203,6 +206,12 @@ struct CertsView: View {
                             Label(L("SideInstaller signs with this one"), systemImage: "checkmark.seal")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(Theme.positive)
+                        }
+                        // Revoking this one stops SideInstaller from opening.
+                        if cert.signedSideInstaller {
+                            Label(L("SideInstaller itself is signed with this one"), systemImage: "exclamationmark.shield")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Theme.warning)
                         }
                     }
                     Spacer()

@@ -1352,7 +1352,7 @@ struct InstallPopup: View {
         .confirmationDialog(L("Which certificate should be revoked?"),
                             isPresented: $showRevokeChooser,
                             titleVisibility: .visible) {
-            ForEach(certManager.certs) { cert in
+            ForEach(revokeChoices) { cert in
                 Button(revokeButtonLabel(for: cert), role: .destructive) {
                     certManager.revoke(cert) {
                         engine.log("Retrying the install after revoking \(cert.displayName).")
@@ -1364,15 +1364,25 @@ struct InstallPopup: View {
         } message: {
             Text(certManager.certs.isEmpty
                  ? L("Apple reports a certificate on this Apple ID, but none came back in the list. It may be a request that's still pending — wait a few minutes and tap Install again.")
-                 : L("Every app already signed with the certificate you pick will stop launching, on every device — including apps installed by AltStore, SideStore, or a computer. This can't be undone. The install retries straight afterwards."))
+                 : L("Every app already signed with the certificate you pick will stop launching, on every device — including apps installed by AltStore, SideStore, or a computer. This can't be undone. The install retries straight afterwards.")
+                    + (certManager.certs.contains(where: \.signedSideInstaller)
+                       ? " " + L("Revoking the certificate SideInstaller itself is signed with stops it from opening too, until it's installed again.")
+                       : ""))
         }
     }
 
-    /// Names a certificate in the chooser, with its machine and expiry.
+    /// The chooser's certificates, the one SideInstaller was signed with last.
+    private var revokeChoices: [DevCert] {
+        certManager.certs.filter { !$0.signedSideInstaller } + certManager.certs.filter(\.signedSideInstaller)
+    }
+
+    /// Names a certificate in the chooser, with its machine and expiry, and
+    /// marks the one SideInstaller was signed with.
     private func revokeButtonLabel(for cert: DevCert) -> String {
         var label = cert.displayName
         if let machine = cert.machineLabel { label += " — \(machine)" }
         if cert.isExpired { label += L(" (expired)") }
+        if cert.signedSideInstaller { label += L(" (signed SideInstaller)") }
         return label
     }
 }

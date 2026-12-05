@@ -56,6 +56,15 @@ struct DevCert: Identifiable, Decodable, Equatable {
     /// The certificate SideInstaller signs with: the only one whose private key
     /// is on this iPhone, so the only one it can export.
     var isSigning: Bool { signing == true }
+
+    /// The certificate this copy of SideInstaller was signed with, by whatever
+    /// installed it: revoking it stops SideInstaller from opening.
+    var signedSideInstaller: Bool { signedSideInstaller(serials: InstalledSigner.certificateSerials) }
+
+    /// `signedSideInstaller` against the serials of a signature's certificates.
+    func signedSideInstaller(serials: Set<String>) -> Bool {
+        !serialNumber.isEmpty && serials.contains(CodeSignature.portalSerial(serialNumber))
+    }
 }
 
 /// What `si_cert_import` reports: the team's certificate SideInstaller now signs
