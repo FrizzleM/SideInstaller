@@ -827,6 +827,28 @@ an app given as a folder is left as it is. Tested by
 `leaves_out_the_watch_app_and_apple_double_files`. Upstream `main` (`a0742ec`,
 2026-12-03) still keeps `Watch/`.
 
+**17. `src/sideload/application.rs` — extract an IPA without setuid, setgid or
+read-only modes.**
+
+`Application::new` extracted an IPA with `ZipArchive::extract`, which sets each
+file's whole mode from the archive, setuid, setgid and sticky bits included.
+iOS refuses those in an app's container: the likeliest cause of "Failed to
+extract application archive … i/o error: Operation not permitted (os error 1)"
+at "Sign the app" (SideInstaller#119, an imported IPA on an iPad, iOS 27.2),
+since the extraction writes only into SideInstaller's own temporary folder and
+setting a mode is the step there iOS can refuse. The IPA wasn't attached, so
+that is unconfirmed. `extract_archive` now does the extraction: it keeps
+only the read, write and execute bits of a file's mode and always lets its owner
+read and write it, since signing rewrites files and a read-only one (what a
+Windows zip's read-only attribute becomes) would stop it. Directories and links
+come out as zip makes them. As zip refuses it, a path that would leave the
+folder, by `..` or through a link extracted before it, is refused, now before
+anything outside is created. Tested by
+`extracts_without_setuid_setgid_or_read_only_modes` and
+`refuses_to_write_through_a_link_out_of_the_app`; on the Mac those bits can be
+set, so the first checks the modes that come out, not iOS's refusal. Upstream
+`main` (`9816691`, 2026-12-05) still calls `extract`.
+
 ## Re-vendoring
 
 Upstream's `sign_app` and `install_app` take `increased_memory_limit: bool`, and
@@ -852,6 +874,10 @@ LosFarmosCTL ("Load app extensions from both supported directories", open since
 2026-10-20). Its apple-codesign-quick counterpart, Dadoum/apple-crates#6, was
 closed because Dadoum fixed it in the Tangled repository instead; crates.io
 still has only 0.1.0 (checked 2026-11-09).
+
+A re-vendor has to keep changes 16 and 17, which upstream doesn't have, or apps
+with an Apple Watch app, and IPAs whose files carry setuid or setgid, fail to
+install again.
 
 A re-vendor has to keep change 15 too, unless upstream gates those uses itself,
 or `rust-core/Cargo.toml` has to turn `install` back on. Upstream pull request
