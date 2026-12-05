@@ -333,7 +333,7 @@ pub unsafe fn cert_import(
     let password = opt_str(password, "");
 
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let keys = crate::p12::signing_keys(&data, &password).map_err(|e| (1, e))?;
+        let keys = archive_keys(session, &data, &password).map_err(|e| (1, e))?;
         session.rt.block_on(async {
             for archived in &keys {
                 let found =
@@ -386,6 +386,52 @@ pub unsafe fn cert_import(
             *out_error = cstr("panic while importing the certificate");
             2
         }
+    }
+}
+
+/// The keys in the archive `cert_import` was given, opened with the password
+/// that came with it or, when that fails, with the ones SideStore may have
+/// written it with (see `p12`): the empty password, then the machine
+/// identifier and serial number of each of the team's certificates. The error,
+/// when none opens it, is the given password's.
+fn archive_keys(
+    session: &mut CertSession,
+    data: &[u8],
+    password: &str,
+) -> Result<Vec<crate::p12::ArchiveKey>, String> {
+    let first_error = match crate::p12::signing_keys_trying(data, [password, ""]) {
+        Ok((keys, used)) => {
+            if used != password {
+                tracing::info!("Certs: the archive opened with the empty password, not the one sent with it");
+            }
+            return Ok(keys);
+        }
+        Err(e) => e,
+    };
+    let certs = match session.rt.block_on(session.dev.list_ios_certs(&session.team)) {
+        Ok(certs) => certs,
+        Err(e) => {
+            tracing::warn!("Certs: couldn't list certificates to try their passwords: {}", report_text(&e));
+            return Err(first_error);
+        }
+    };
+    let mut others: Vec<&str> = Vec::new();
+    for cert in &certs {
+        for other in [cert.machine_id.as_deref(), cert.serial_number.as_deref()].into_iter().flatten() {
+            if !other.is_empty() && other != password && !others.contains(&other) {
+                others.push(other);
+            }
+        }
+    }
+    match crate::p12::signing_keys_trying(data, others) {
+        Ok((keys, _)) => {
+            tracing::info!(
+                "Certs: the archive opened with a certificate's machine identifier or serial number, \
+                 not the password sent with it"
+            );
+            Ok(keys)
+        }
+        Err(_) => Err(first_error),
     }
 }
 
