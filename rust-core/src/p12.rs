@@ -8,6 +8,13 @@
 //! is OpenSSL's: encrypted bags, a MAC, and a `localKeyId` tying the key to its
 //! certificate. isideload's p12 reader opens the second but skips any key bag
 //! without a `localKeyId`, so the first is walked here.
+//!
+//! The password SideStore sends isn't always the one an AltSign archive was
+//! written with: AltSign's `ALTCertificate.p12Data()` writes it with the empty
+//! password, while SideStore 0.5.x saved the certificate's machine identifier
+//! next to it as the password, and that is the one SideStore 0.6.4 sends ("MAC
+//! tag mismatch", #130). `signing_keys_trying` takes the passwords to fall back
+//! on, as SideStore tries several on an archive of its own.
 
 use der::{
     asn1::{AnyRef, OctetString},
@@ -90,6 +97,24 @@ pub(crate) fn signing_keys(data: &[u8], password: &str) -> Result<Vec<ArchiveKey
         return Err("the archive holds no RSA private key".into());
     }
     Ok(keys)
+}
+
+/// `signing_keys` with the first of `passwords` that opens the archive, and the
+/// password that did. When none does, the error is the first password's.
+pub(crate) fn signing_keys_trying<'a>(
+    data: &[u8],
+    passwords: impl IntoIterator<Item = &'a str>,
+) -> Result<(Vec<ArchiveKey>, &'a str), String> {
+    let mut first_error = None;
+    for password in passwords {
+        match signing_keys(data, password) {
+            Ok(keys) => return Ok((keys, password)),
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    Err(first_error.unwrap_or_else(|| "no password to open the archive with".into()))
 }
 
 /// Keys in unencrypted key bags, as SideSign writes them. An encrypted safe or
@@ -178,6 +203,10 @@ mod tests {
     /// defaults (RC2-40 certificate bag, 3DES key bag, SHA-1 MAC), password
     /// SERIAL.
     const OPENSSL: &[u8] = include_bytes!("../testdata/p12/openssl.p12");
+    /// What AltSign's `ALTCertificate.p12Data()` writes, `PKCS12_create` with
+    /// the empty password: `openssl pkcs12 -export -passout pass:` with
+    /// LibreSSL's defaults.
+    const ALTSIGN: &[u8] = include_bytes!("../testdata/p12/altsign.p12");
 
     fn expected_key() -> RsaPrivateKey {
         RsaPrivateKey::from_pkcs8_der(KEY_PKCS8).unwrap()
@@ -200,6 +229,32 @@ mod tests {
     fn reads_an_openssl_archive_with_its_password() {
         assert_the_key(&signing_keys(OPENSSL, SERIAL).unwrap());
         assert!(signing_keys(OPENSSL, "wrong").is_err());
+    }
+
+    /// #130: SideStore 0.6.4 sends a certificate kept from SideStore 0.5.x
+    /// with its machine identifier as the password, which fails the MAC; the
+    /// empty password opens it.
+    #[test]
+    fn falls_back_on_the_empty_password_for_an_altsign_archive() {
+        let machine_id = "3A1F2C4B-5D6E-4F70-8192-A3B4C5D6E7F8";
+        assert!(signing_keys(ALTSIGN, machine_id).err().unwrap().contains("MAC"));
+
+        let (keys, password) = signing_keys_trying(ALTSIGN, [machine_id, ""]).unwrap();
+        assert_the_key(&keys);
+        assert_eq!(password, "");
+    }
+
+    #[test]
+    fn tries_the_passwords_in_turn_and_reports_the_first_failure() {
+        let (keys, password) = signing_keys_trying(OPENSSL, ["wrong", "", SERIAL, "unused"]).unwrap();
+        assert_the_key(&keys);
+        assert_eq!(password, SERIAL);
+
+        let first = signing_keys(OPENSSL, "wrong").err().unwrap();
+        assert_eq!(signing_keys_trying(OPENSSL, ["wrong", "", "also wrong"]).err().unwrap(), first);
+        assert!(signing_keys_trying(OPENSSL, []).is_err());
+        // An archive that needs no password opens with the first one tried.
+        assert_eq!(signing_keys_trying(SIDESIGN, ["sent", ""]).unwrap().1, "sent");
     }
 
     /// The archive SideInstaller itself hands SideStore in `Account.sideconf`

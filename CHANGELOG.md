@@ -2,6 +2,31 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Added
+- **Tools › Pairing imports a pairing file** (#126). The page that generates and exports the
+  pairing file now has **Import pairing file** too, the same import as under the Install tab's
+  Advanced section.
+
+### Fixed
+- **SideStore's certificate opens when SideStore sends the wrong password** (#130). SideStore
+  0.6.4 sends a certificate it kept from SideStore 0.5.x with the certificate's machine identifier
+  as the password, while that certificate was written with the empty password, and SideInstaller
+  turned it down as "MAC tag mismatch". It now also tries the empty password, then the machine
+  identifiers and serial numbers of the team's certificates, as SideStore does with its own.
+- **The certificate SideInstaller itself is signed with is marked** (#133). When Apple won't
+  issue another certificate, "Which certificate should be revoked?" now marks the one this copy
+  of SideInstaller was signed with, lists it last, and says that revoking it stops SideInstaller
+  from opening until it's installed again. Tools › Certificates marks it too. It's read from
+  SideInstaller's own code signature.
+- **The developer disk image downloads when github.com doesn't answer** (#179). JIT and Location
+  spoofing stopped at "Downloading BuildManifest.plist failed (HTTP 504)"; each file now comes
+  from raw.githubusercontent.com, then jsDelivr, when github.com fails.
+- **An IPA whose files carry setuid or setgid installs** (#119). Its extraction stopped at "Sign
+  the app" with "Operation not permitted", as iOS refuses those bits in an app's folder. They're
+  left out now, and a read-only file comes out writable, as signing needs.
+
 ## 2.4.1
 
 ### Fixed

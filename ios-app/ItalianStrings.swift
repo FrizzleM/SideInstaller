@@ -316,6 +316,7 @@ let italianStrings: [String: String] = [
     "SideInstaller can export only the certificate it signs with, and none of these is it: a certificate's private key stays on the device that asked Apple for it.":
         "SideInstaller può esportare solo il certificato con cui firma, e nessuno di questi lo è: la chiave privata di un certificato resta sul dispositivo che l'ha chiesto ad Apple.",
     "SideInstaller signs with this one": "SideInstaller firma con questo",
+    "SideInstaller itself is signed with this one": "SideInstaller stesso è firmato con questo",
 
     // MARK: - SideStore's certificate (sidestore://certificate)
 
@@ -1002,6 +1003,9 @@ let italianStrings: [String: String] = [
     "Every app already signed with the certificate you pick will stop launching, on every device — including apps installed by AltStore, SideStore, or a computer. This can't be undone. The install retries straight afterwards.":
         "Tutte le app già firmate con il certificato che scegli smetteranno di aprirsi, su qualsiasi dispositivo, comprese quelle installate con AltStore, SideStore o da un computer. L'operazione è irreversibile. L'installazione riparte subito dopo.",
     " (expired)": " (scaduto)",
+    " (signed SideInstaller)": " (ha firmato SideInstaller)",
+    "Revoking the certificate SideInstaller itself is signed with stops it from opening too, until it's installed again.":
+        "Revocare il certificato con cui è firmato SideInstaller stesso impedisce anche a SideInstaller di aprirsi, finché non viene reinstallato.",
 
     "Couldn't register this device": "Impossibile registrare questo dispositivo",
     "Your Apple ID has hit its limit of registered devices. Free accounts can only register a handful of devices per year and can't remove old ones until the year resets.":

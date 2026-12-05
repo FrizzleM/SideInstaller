@@ -310,6 +310,7 @@ let chineseStrings: [String: String] = [
     "SideInstaller can export only the certificate it signs with, and none of these is it: a certificate's private key stays on the device that asked Apple for it.":
         "SideInstaller 只能导出它用来签名的证书，而这里没有：证书的私钥只保存在向 Apple 申请它的设备上。",
     "SideInstaller signs with this one": "SideInstaller 用此证书签名",
+    "SideInstaller itself is signed with this one": "SideInstaller 本身由此证书签名",
 
     // MARK: - SideStore's certificate (sidestore://certificate)
 
@@ -972,6 +973,9 @@ let chineseStrings: [String: String] = [
     "Every app already signed with the certificate you pick will stop launching, on every device — including apps installed by AltStore, SideStore, or a computer. This can't be undone. The install retries straight afterwards.":
         "所有已用你选择的证书签名的 App 都将无法启动，在所有设备上都是如此——包括通过 AltStore、SideStore 或电脑安装的 App。此操作无法撤回。安装会紧接着重试。",
     " (expired)": "（已过期）",
+    " (signed SideInstaller)": "（SideInstaller 由它签名）",
+    "Revoking the certificate SideInstaller itself is signed with stops it from opening too, until it's installed again.":
+        "吊销 SideInstaller 自身所用的签名证书后，SideInstaller 也将无法打开，直到重新安装。",
 
     "Couldn't register this device": "无法注册此设备",
     "Your Apple ID has hit its limit of registered devices. Free accounts can only register a handful of devices per year and can't remove old ones until the year resets.":

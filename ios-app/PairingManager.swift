@@ -40,7 +40,9 @@ final class PairingManager: ObservableObject {
     private var didAutoScan = false
 
     /// Any operation in flight, which disables the controls.
-    var isBusy: Bool { isGenerating || isScanning || isInstallingAll || installingTargetID != nil }
+    var isBusy: Bool {
+        isGenerating || isScanning || isInstallingAll || installingTargetID != nil || engine.isImportingPairing
+    }
 
     /// File for the Export share sheet. Prefers the merged file (readable by all
     /// supported apps), which exists only after a write has built it.
@@ -82,6 +84,30 @@ final class PairingManager: ObservableObject {
             }
             refresh()
             isGenerating = false
+        }
+    }
+
+    /// Makes a pairing file made elsewhere (idevice_pair, iLoader, another
+    /// iPhone's export) the one in use, as the Install tab's import does, with
+    /// this page's popups.
+    func importFile(from url: URL) {
+        guard !isBusy, !engine.isRunning else { return }
+        lastError = nil
+        lastSuccess = nil
+        Task {
+            await engine.importPairingFile(from: url)
+            refresh()
+            if let error = engine.lastError {
+                // Shown here, and not left for the Install tab as well.
+                engine.lastError = nil
+                lastError = error
+                return
+            }
+            targets = []
+            hasScanned = false
+            // Allow an auto-scan again for the new pairing file.
+            didAutoScan = false
+            lastSuccess = L("Pairing file ready. You can export it or install it into an app below.")
         }
     }
 

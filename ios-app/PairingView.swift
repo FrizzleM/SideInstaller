@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
-/// The Pairing page: generate the pairing file, export it, and write it into a
-/// supported app installed on this iPhone over the loopback tunnel. Pushed from
-/// Tools, whose `NavigationStack` this relies on.
+/// The Pairing page: generate or import the pairing file, export it, and write
+/// it into a supported app installed on this iPhone over the loopback tunnel.
+/// Pushed from Tools, whose `NavigationStack` this relies on.
 struct PairingView: View {
     @Environment(Engine.self) private var engine
     /// Observed so labels redraw when the language changes.
@@ -11,6 +12,7 @@ struct PairingView: View {
     @ObservedObject var manager: PairingManager
 
     @State private var showSettings = false
+    @State private var showImporter = false
 
     var body: some View {
         ScrollView {
@@ -34,6 +36,13 @@ struct PairingView: View {
         .background(AppBackground())
         .toolbar { settingsToolbarItem(isPresented: $showSettings) }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showImporter) {
+            FileImporterRepresentableView(allowedContentTypes: UTType.pairingFileTypes) { urls in
+                guard let url = urls.first else { return }   // empty means cancelled
+                manager.importFile(from: url)
+            }
+            .ignoresSafeArea()
+        }
         .onAppear {
             manager.refresh()
             manager.autoScan()
@@ -71,7 +80,7 @@ struct PairingView: View {
         }
     }
 
-    // MARK: Pairing file (generate + export)
+    // MARK: Pairing file (generate, import, export)
 
     private var pairingFileCard: some View {
         PanelCard {
@@ -93,6 +102,24 @@ struct PairingView: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
+                .disabled(manager.isBusy || engine.isRunning)
+
+                // A file made elsewhere, as under the Install tab's Advanced.
+                Button { showImporter = true } label: {
+                    HStack(spacing: 8) {
+                        if engine.isImportingPairing {
+                            ProgressView().controlSize(.small)
+                            Text(L("Importing…"))
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                            Text(L("Import pairing file"))
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                .controlSize(.regular)
                 .disabled(manager.isBusy || engine.isRunning)
 
                 if let url = manager.exportURL {

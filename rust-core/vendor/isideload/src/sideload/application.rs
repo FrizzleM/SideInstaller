@@ -78,6 +78,93 @@ fn is_apple_double(path: &Path) -> bool {
         && head == APPLE_DOUBLE
 }
 
+/// The bits of an entry's mode an extracted file keeps: read, write and
+/// execute for its owner, group and others. Its setuid, setgid and sticky bits
+/// are left out: iOS refuses them in an app's container, which stopped
+/// `ZipArchive::extract` with "Operation not permitted" (SideInstaller#119),
+/// and no app needs them.
+const KEPT_MODE: u32 = 0o777;
+
+/// Extracts `archive` into `dir` as `ZipArchive::extract` does, setting only
+/// `KEPT_MODE`'s bits of each file's mode, and always letting the owner read
+/// and write it: signing rewrites files, and a read-only one (as a Windows
+/// zip's read-only attribute comes out) would stop it. zip's own extract sets
+/// the whole mode. As there, a path that would leave `dir`, by `..` or through
+/// a symbolic link extracted before it, is refused.
+fn extract_archive<R: std::io::Read + std::io::Seek>(
+    archive: &mut ZipArchive<R>,
+    dir: &Path,
+) -> Result<(), Report> {
+    use std::io::Read;
+
+    let root = dir.canonicalize().context("Failed to find the extraction directory")?;
+    let mut modes = Vec::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).context("Failed to read the archive's entry")?;
+        let Some(name) = entry.enclosed_name() else {
+            bail!(SideloadError::InvalidBundle(format!(
+                "The archive's entry {} would land outside the app",
+                entry.name()
+            )));
+        };
+        let out = root.join(name);
+        let parent = out.parent().unwrap_or(&root).to_path_buf();
+        if !stays_inside(&root, &parent) {
+            bail!(SideloadError::InvalidBundle(format!(
+                "The archive's entry {} goes through a link out of the app",
+                entry.name()
+            )));
+        }
+        std::fs::create_dir_all(&parent).context("Failed to create a folder of the app")?;
+        // A link an earlier entry left under this name would take the write
+        // elsewhere.
+        if std::fs::symlink_metadata(&out).is_ok_and(|meta| meta.is_symlink()) {
+            std::fs::remove_file(&out).context("Failed to replace a link in the app")?;
+        }
+        if entry.is_dir() {
+            std::fs::create_dir_all(&out).context("Failed to create a folder of the app")?;
+        } else if entry.is_symlink() {
+            let mut target = String::new();
+            entry
+                .read_to_string(&mut target)
+                .context("Failed to read a link in the archive")?;
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&target, &out).context("Failed to create a link in the app")?;
+            // Where links can't be made, the file holds its target, as zip does.
+            #[cfg(not(unix))]
+            std::fs::write(&out, target).context("Failed to write a file of the app")?;
+        } else {
+            let mut file = File::create(&out).context("Failed to create a file of the app")?;
+            std::io::copy(&mut entry, &mut file).context("Failed to write a file of the app")?;
+            if let Some(mode) = entry.unix_mode() {
+                modes.push((out, mode));
+            }
+        }
+    }
+    #[cfg(unix)]
+    for (path, mode) in modes {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode & KEPT_MODE | 0o600))
+            .context("Failed to set a file's permissions")?;
+    }
+    Ok(())
+}
+
+/// True when the deepest part of `path` that exists is inside `root` once its
+/// links are followed, so creating the rest of it can't land outside.
+fn stays_inside(root: &Path, path: &Path) -> bool {
+    let mut existing = path;
+    loop {
+        if let Ok(real) = existing.canonicalize() {
+            return real.starts_with(root);
+        }
+        match existing.parent() {
+            Some(parent) => existing = parent,
+            None => return false,
+        }
+    }
+}
+
 impl Application {
     pub fn new(path: PathBuf) -> Result<Self, Report> {
         if !path.exists() {
@@ -107,8 +194,7 @@ impl Application {
             let file = File::open(&path).context("Failed to open application archive")?;
             let mut archive =
                 ZipArchive::new(file).context("Failed to open application archive")?;
-            archive
-                .extract(&temp_path)
+            extract_archive(&mut archive, &temp_path)
                 .context("Failed to extract application archive")?;
 
             let payload_folder = temp_path.join("Payload");
@@ -569,6 +655,105 @@ mod tests {
         assert!(!dir.join("._Info.plist").exists());
         assert!(dir.join("._keep").exists());
         let _ = std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Writes `entries` to an IPA in a new temp directory, then ORs `extra`
+    /// into the mode the central directory gives the entry named `marked`,
+    /// which `SimpleFileOptions::unix_permissions` can't set. Returns the
+    /// directory and the IPA.
+    fn ipa_with(entries: &[(&str, &[u8], u32)], marked: &str, extra: u32) -> (PathBuf, PathBuf) {
+        use std::io::Write;
+        let root = std::env::temp_dir().join(format!("isideload-modes-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let ipa = root.join("Modes.ipa");
+        let mut zip = zip::ZipWriter::new(File::create(&ipa).unwrap());
+        for (name, data, mode) in entries {
+            let options = zip::write::SimpleFileOptions::default().unix_permissions(*mode);
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(data).unwrap();
+        }
+        zip.finish().unwrap();
+
+        // Central directory header: signature, …, name length at 28, external
+        // attributes (mode << 16) at 38, name at 46.
+        let mut bytes = std::fs::read(&ipa).unwrap();
+        let mut at = 0;
+        let mut patched = false;
+        while let Some(found) = bytes[at..].windows(4).position(|w| w == b"PK\x01\x02") {
+            let header = at + found;
+            let name_len = u16::from_le_bytes([bytes[header + 28], bytes[header + 29]]) as usize;
+            if &bytes[header + 46..header + 46 + name_len] == marked.as_bytes() {
+                let attrs = u32::from_le_bytes(bytes[header + 38..header + 42].try_into().unwrap());
+                bytes[header + 38..header + 42].copy_from_slice(&(attrs | extra << 16).to_le_bytes());
+                patched = true;
+            }
+            at = header + 4;
+        }
+        assert!(patched, "no central directory entry for {marked}");
+        std::fs::write(&ipa, bytes).unwrap();
+        (root, ipa)
+    }
+
+    /// SideInstaller issue #119: an IPA whose binary carries setuid and setgid
+    /// stopped with "Operation not permitted", iOS refusing those bits in the
+    /// app's container. They're left out now, and a read-only file comes out
+    /// writable by its owner, as signing needs.
+    #[test]
+    fn extracts_without_setuid_setgid_or_read_only_modes() {
+        use std::os::unix::fs::PermissionsExt;
+        let info = {
+            let mut dict = plist::Dictionary::new();
+            dict.insert("CFBundleIdentifier".into(), "com.example.t".into());
+            let mut out = Vec::new();
+            plist::to_writer_xml(&mut out, &dict).unwrap();
+            out
+        };
+        let (root, ipa) = ipa_with(
+            &[
+                ("Payload/T.app/Info.plist", &info, 0o644),
+                ("Payload/T.app/T", b"binary", 0o755),
+                ("Payload/T.app/ReadOnly.txt", b"text", 0o444),
+            ],
+            "Payload/T.app/T",
+            0o7000,
+        );
+        let mut archive = zip::ZipArchive::new(File::open(&ipa).unwrap()).unwrap();
+        let stored = archive.by_name("Payload/T.app/T").unwrap().unix_mode().unwrap();
+        assert_eq!(stored & 0o7777, 0o7755);
+        drop(archive);
+
+        let app = Application::new(ipa.clone()).unwrap();
+        let dir = app.bundle.bundle_dir.clone();
+        let mode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode("T"), 0o755);
+        assert_eq!(mode("ReadOnly.txt"), 0o644);
+        assert_eq!(mode("Info.plist"), 0o644);
+        assert_eq!(std::fs::read(dir.join("T")).unwrap(), b"binary");
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A link in the archive can't take a later entry's write out of the app.
+    #[test]
+    fn refuses_to_write_through_a_link_out_of_the_app() {
+        use std::io::Write;
+        let root = std::env::temp_dir().join(format!("isideload-link-{}", uuid::Uuid::new_v4()));
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let ipa = root.join("Link.ipa");
+        let mut zip = zip::ZipWriter::new(File::create(&ipa).unwrap());
+        let options = zip::write::SimpleFileOptions::default();
+        zip.add_symlink("Payload/T.app/out", outside.to_string_lossy(), options).unwrap();
+        // A link that stays inside works as before.
+        zip.add_symlink("Payload/T.app/Current", "Versions/A", options).unwrap();
+        zip.start_file("Payload/T.app/out/Evil/evil.txt", options).unwrap();
+        zip.write_all(b"evil").unwrap();
+        zip.finish().unwrap();
+
+        assert!(Application::new(ipa.clone()).is_err());
+        assert!(!outside.join("Evil").exists());
+        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("Link.ipa_extracted"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

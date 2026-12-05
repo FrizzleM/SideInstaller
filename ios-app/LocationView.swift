@@ -116,23 +116,52 @@ enum DeveloperDiskImage {
         }
         guard !missing.isEmpty else { progress(1); return }
 
-        let baseURL = "https://github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main/PersonalizedImages/\(variant.folder)"
         for (index, name) in missing.enumerated() {
             progress(Double(index) / Double(missing.count))
-            guard let url = URL(string: "\(baseURL)/\(name)") else {
-                throw EngineError.message(L("Couldn't build the download URL for %@.", name))
-            }
-            let (tmp, response) = try await URLSession.shared.download(from: url)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                throw EngineError.message(L("Downloading %@ failed (HTTP %d).", name, code))
-            }
+            let tmp = try await download(name, from: sources(of: name, in: variant))
             let destination = directory.appendingPathComponent(name)
             try? FileManager.default.removeItem(at: destination)
             try FileManager.default.moveItem(at: tmp, to: destination)
             Engine.shared.log("DDI: downloaded \(name) (\(variant.logName)).")
         }
         progress(1)
+    }
+
+    /// Where a file of the mirror is fetched from, in order. github.com hands
+    /// each file on to raw.githubusercontent.com, so that is tried on its own
+    /// next; jsDelivr serves the same repository from its CDN (each file is
+    /// under its 20 MB limit) when GitHub doesn't answer, as with the HTTP 504
+    /// in #179.
+    static func sources(of name: String, in variant: Variant) -> [URL] {
+        let path = "PersonalizedImages/\(variant.folder)/\(name)"
+        return [
+            "https://github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main/\(path)",
+            "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/refs/heads/main/\(path)",
+            "https://cdn.jsdelivr.net/gh/doronz88/DeveloperDiskImage@main/\(path)",
+        ].compactMap(URL.init(string:))
+    }
+
+    /// Downloads `name` from the first of `urls` that hands it over, to a
+    /// temporary file the caller moves. When none does, the error is the
+    /// first one's.
+    private static func download(_ name: String, from urls: [URL]) async throws -> URL {
+        var firstError: Error?
+        for url in urls {
+            do {
+                let (tmp, response) = try await URLSession.shared.download(from: url)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                    try? FileManager.default.removeItem(at: tmp)
+                    let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    throw EngineError.message(L("Downloading %@ failed (HTTP %d).", name, code))
+                }
+                return tmp
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                Engine.shared.log("DDI: \(name) from \(url.host ?? "?") failed: \(error.localizedDescription)")
+                if firstError == nil { firstError = error }
+            }
+        }
+        throw firstError ?? EngineError.message(L("Couldn't build the download URL for %@.", name))
     }
 }
 
