@@ -2,7 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.4.2
 
 ### Added
 - **Tools › Pairing imports a pairing file** (#126). The page that generates and exports the
