@@ -10,18 +10,18 @@
       "iconURL": "https://raw.githubusercontent.com/FrizzleM/SideInstaller/main/ios-app/Assets.xcassets/AppIcon.appiconset/AppIcon~ios-marketing.png",
       "subtitle": "An an app that installs Sidestore on iOS 27, fully on-device",
       "localizedDescription": "Install SideStore and LiveContainer directly on your iPhone. No PC required.",
-      "version": "2.4.1",
-      "versionDate": "2026-12-04T08:36:13Z",
-      "versionDescription": "## v2.4.1 fixes\n\n- Signing in works with an Apple ID typed with a capital letter (Name@icloud.com used to fail as a wrong password).\n- Every custom IPA is kept, one per app, so My apps and Shortcuts can refresh all your custom apps, not only the last one imported (#192, #194). Settings › Downloaded IPAs lists them.\n- SideInstaller shows in My apps after it installs itself (#194).\n- Apps that carry an Apple Watch app install without deleting its folder by hand, and so do IPAs zipped on a Mac (`._` files).\n- The Device IP set under Settings › Advanced is kept between launches, for example a reflector's over Tailscale (#198).\n\n## siboot 2.1.0\n\n- `siboot refresh` refreshes the apps siboot installed, so a Shortcut can keep them going ([how](https://github.com/FrizzleM/siboot/tree/main/ashell#refreshing-from-shortcuts)).\n- Pairing recovers after the Picture in Picture was closed, and the pairing popup lists what to check when \"Pair with siboot\" doesn't show.\n- Apps that carry an Apple Watch app install, as in SideInstaller.",
-      "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.4.1/SideInstaller.ipa",
-      "size": 11996821,
+      "version": "2.4.2",
+      "versionDate": "2026-12-07T09:15:00Z",
+      "versionDescription": "## v2.4.2 fixes\n\n- SideStore's certificate imports again when SideStore sends it with the wrong password (\"MAC tag mismatch\", #130).\n- Tools › Pairing has an **Import pairing file** button, next to generating and exporting one (#126).\n- When Apple asks which certificate to revoke, the one SideInstaller itself is signed with is marked and listed last, since revoking it stops SideInstaller from opening (#133). Tools › Certificates marks it too.\n- JIT and Location spoofing download the developer disk image from raw.githubusercontent.com or jsDelivr when github.com doesn't answer (#179).\n- IPAs whose files carry setuid or setgid bits no longer stop at \"Sign the app\" with \"Operation not permitted\" (#119).",
+      "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.4.2/SideInstaller.ipa",
+      "size": 12014652,
       "versions": [
         {
-          "version": "2.4.1",
-          "date": "2026-12-04T08:36:13Z",
-          "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.4.1/SideInstaller.ipa",
-          "localizedDescription": "## v2.4.1 fixes\n\n- Signing in works with an Apple ID typed with a capital letter (Name@icloud.com used to fail as a wrong password).\n- Every custom IPA is kept, one per app, so My apps and Shortcuts can refresh all your custom apps, not only the last one imported (#192, #194). Settings › Downloaded IPAs lists them.\n- SideInstaller shows in My apps after it installs itself (#194).\n- Apps that carry an Apple Watch app install without deleting its folder by hand, and so do IPAs zipped on a Mac (`._` files).\n- The Device IP set under Settings › Advanced is kept between launches, for example a reflector's over Tailscale (#198).\n\n## siboot 2.1.0\n\n- `siboot refresh` refreshes the apps siboot installed, so a Shortcut can keep them going ([how](https://github.com/FrizzleM/siboot/tree/main/ashell#refreshing-from-shortcuts)).\n- Pairing recovers after the Picture in Picture was closed, and the pairing popup lists what to check when \"Pair with siboot\" doesn't show.\n- Apps that carry an Apple Watch app install, as in SideInstaller.",
-          "size": 11996821
+          "version": "2.4.2",
+          "date": "2026-12-07T09:15:00Z",
+          "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.4.2/SideInstaller.ipa",
+          "localizedDescription": "## v2.4.2 fixes\n\n- SideStore's certificate imports again when SideStore sends it with the wrong password (\"MAC tag mismatch\", #130).\n- Tools › Pairing has an **Import pairing file** button, next to generating and exporting one (#126).\n- When Apple asks which certificate to revoke, the one SideInstaller itself is signed with is marked and listed last, since revoking it stops SideInstaller from opening (#133). Tools › Certificates marks it too.\n- JIT and Location spoofing download the developer disk image from raw.githubusercontent.com or jsDelivr when github.com doesn't answer (#179).\n- IPAs whose files carry setuid or setgid bits no longer stop at \"Sign the app\" with \"Operation not permitted\" (#119).",
+          "size": 12014652
         }
       ]
     },
