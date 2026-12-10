@@ -233,11 +233,15 @@ final class DeviceConnection {
                              deviceIP, Int(port))
                 }
             }
+            if WireGuardServer.status().state == .taken,
+               Loopback.current(deviceIP: deviceIP) == .wireGuard {
+                return Loopback.wireGuardTakenMessage
+            }
             return """
-                Couldn't reach the device at \(deviceIP):\(port) at all. The \
-                loopback VPN is most likely off, or Device IP isn't the address it \
-                carries: in LocalDevVPN that's the one under Settings › Device IP \
-                (10.7.0.1 by default), not the “Connected to” address on its main screen.
+                Couldn't reach the device at \(deviceIP):\(port) at all. \
+                Loopback is most likely off (WireGuard, or LocalDevVPN), \
+                or Device IP isn't the address it carries: 10.7.0.1 by default, \
+                the tunnel's other end, not this iPhone's own.
                 """
         default:
             return """
@@ -271,7 +275,7 @@ final class DeviceConnection {
             ?? fail(String(describing: error))
         return TunnelError(
             kind: TunnelFailureRsdUnreachable,
-            advice: L("iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the “Connected to” address on LocalDevVPN's main screen. Device IP, in Settings › Advanced, has to be the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default. If it already is, turn LocalDevVPN off and on again, then try again.",
+            advice: L("iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.",
                       deviceIP),
             underlying: raw)
     }
@@ -297,8 +301,8 @@ final class DeviceConnection {
     private func lockdownClosed(_ error: Error) -> TunnelError {
         let raw = (error as? FFIError) ?? fail(String(describing: error))
         let advice = Engine.deviceCanSelfPair
-            ? L("This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through LocalDevVPN. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.")
-            : L("This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through LocalDevVPN, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.")
+            ? L("This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.")
+            : L("This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.")
         return TunnelError(kind: TunnelFailureOther, advice: ErrorHelp.explained(advice),
                            underlying: raw, lockdownRouteClosed: true)
     }
@@ -480,10 +484,15 @@ final class DeviceConnection {
             let links = NetworkStatus.links()
             if links.mobileDataOnly {
                 Engine.shared.log("Port \(port) refused, and this iPhone is on mobile data only (\(links.summary)): iOS keeps its remote pairing listener closed then, so its other ports aren't searched.")
+                // WireGuard stops in Airplane Mode, so only Wi-Fi helps it.
+                let wireGuard = Loopback.current(deviceIP: deviceIP) == .wireGuard
                 throw TunnelError(
                     kind: failure.kind,
-                    advice: L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.",
-                              deviceIP, Int(port)),
+                    advice: wireGuard
+                        ? L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.",
+                            deviceIP, Int(port))
+                        : L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.",
+                            deviceIP, Int(port)),
                     underlying: failure.raw,
                     refusedOnMobileData: true)
             }
@@ -590,7 +599,7 @@ final class DeviceConnection {
             // answer a new pairing file either, so nothing pairs again.
             return TunnelError(
                 kind: TunnelFailureRsdUnreachable,
-                advice: L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that LocalDevVPN is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.",
+                advice: L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.",
                           deviceIP, Int(port)),
                 underlying: fail("port \(port) \(said)"))
         case .silent(let said):

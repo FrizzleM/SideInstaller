@@ -1566,7 +1566,7 @@ struct LocationView: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "shield.lefthalf.filled")
                     .foregroundStyle(Theme.negative)
-                Text(L("Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here."))
+                Text(L("Turn on Loopback. Spoofing runs over it, like everything else here."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

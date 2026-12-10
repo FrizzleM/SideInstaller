@@ -1735,9 +1735,50 @@ whether the JIT session's tunnel stays up when Airplane Mode goes off; and
 whether `pdp_ip`'s IPv6 addresses linger in Airplane Mode, which would read as
 mobile data still being on.
 
+## Loopback (WireGuard)
+
+Built on branch `loopback-vpn` (2026-12-10), for 2.5.0. LocalDevVPN was taken
+down from the App Store in December 2026, and sing-box MT, tried first in
+its place, is going too, so the loopback is WireGuard (App Store id
+1441195209) now. LocalDevVPN keeps working where it's installed.
+
+**Why WireGuard needs SideInstaller.** WireGuard only carries packets to a
+peer; it can't hand them back. So SideInstaller is the peer, as SideStore's
+em_proxy is: `rust-core/src/wireguard.rs` answers WireGuard at
+127.0.0.1:51820 (its own Noise IK handshake, ChaCha20-Poly1305 transport, no
+boringtun) and sends each IPv4 packet for 10.7.0.1 back with source and
+destination swapped, ports untouched. Same keys as em_proxy, so
+**Loopback.conf** (`si_wireguard_config`, shared from Settings › Loopback and
+sideinstaller.net/loopback) is SideStore.conf, with the tunnel at
+10.7.0.10/24. siboot 2.3.0 runs the same server in Python.
+
+**How.** `ios-app/Loopback.swift`:
+
+- *Which app.* The route to Device IP goes through the tunnel's own address:
+  10.7.0.10 is WireGuard, 10.7.0.0 or 10.7.1.1 LocalDevVPN, anything else a
+  loopback this can't name (`Loopback.app(source:)`). A packet the server saw
+  in the last 15 s also means WireGuard.
+- *The server.* `WireGuardServer` is on while SideInstaller is in front or
+  works in the background (a run, pairing, a kept location), and lets the port
+  go otherwise, so SideStore's em_proxy (its **EMProxy (WireGuard) Server**
+  toggle) or siboot can have it. When another app holds the port, the server
+  tries again every 3 s and the Turn on Loopback card becomes Close the other
+  app (`Guides.wireGuardTaken`).
+- *The check.* `si_loopback_check` connects to Device IP at a port
+  SideInstaller listens on: the connection arrives only through the loopback.
+- *Mobile Data Mode.* WireGuard pauses while the iPhone is offline, Airplane
+  Mode included, so the mode isn't offered through it: on mobile data only,
+  SideInstaller says to join Wi-Fi. LocalDevVPN still gets the offer.
+
+**Tested.** `cargo test --lib wireguard` against boringtun (Cloudflare's
+WireGuard, what em_proxy and the WireGuard app run on) playing the app with
+SideStore.conf's keys, through siboot's `wgpeer` (`WGPEER=…`): the handshake,
+packets back swapped, a taken port. `ios-tests/LoopbackTests.swift` for the
+address rules and the config. **Not yet run on an iPhone with WireGuard.**
+
 ## Running on a device (what you do)
 
-1. Install LocalDevVPN (App Store id 6755608044), connect it, keep Wi-Fi on.
+1. Install WireGuard (App Store id 1441195209), add Loopback.conf (Settings › Loopback), turn it on, keep Wi-Fi on. LocalDevVPN, where it's still installed, works too.
 2. Build SideInstaller in Xcode (`./build-rust.sh && xcodegen generate`, then
    run on the device with your signing team).
 3. In the app: type your Apple ID email + password and tap **Install

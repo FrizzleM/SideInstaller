@@ -180,6 +180,16 @@ enum NetworkStatus {
         return .fullTunnel(interface: iface.name, source: source)
     }
 
+    /// The tunnel's own address on the route to `deviceIP`, when that route
+    /// goes through a tunnel: what tells the loopback apps apart (`Loopback`).
+    static func tunnelSource(to deviceIP: String) -> String? {
+        guard let source = routeSource(to: deviceIP),
+              let iface = interfaces().first(where: { $0.ipv4 == source }),
+              isTunnelInterface(iface.name)
+        else { return nil }
+        return source
+    }
+
     /// Whether `host:port` answers through the current route: opens a TCP
     /// connection, waits up to `timeout` milliseconds, and closes it without
     /// sending anything. Blocks the calling thread for up to `timeout`, so

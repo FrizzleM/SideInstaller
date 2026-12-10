@@ -160,6 +160,40 @@ int32_t si_probe_pairing_port(const char *device_ip,
                               char **out_summary);
 
 // ---------------------------------------------------------------------------
+// Loopback — the WireGuard app's server, and the loopback's test
+// ---------------------------------------------------------------------------
+
+// The WireGuard app as the loopback VPN: SideInstaller answers it at
+// 127.0.0.1:51820 with em_proxy's keys (SideStore.conf's tunnel) and hands
+// every IPv4 packet for 10.7.0.1 back with its addresses swapped, as
+// LocalDevVPN did. Starts the server on a thread of its own unless it's
+// running, and returns at once. While another app holds the port (SideStore's
+// em_proxy, siboot), it tries again every 3 s.
+void si_wireguard_start(void);
+
+// Stops the server and lets the port go, for SideStore's em_proxy or siboot.
+// Returns once the port is free: within a fifth of a second.
+void si_wireguard_stop(void);
+
+// 0 not running, 1 answering at 127.0.0.1:51820, 2 another app holds the port.
+// `*out_seen_ms` (NULL to skip): milliseconds since a WireGuard packet last
+// came in, or -1 when none has.
+int32_t si_wireguard_status(int64_t *out_seen_ms);
+
+// Loopback.conf: the tunnel the WireGuard app imports (SideStore.conf's, less
+// its PersistentKeepalive). Free with si_string_free().
+char *si_wireguard_config(void);
+
+// Whether a connection to `device_ip` comes back to this iPhone, as the
+// loopback VPN (WireGuard with the server above, or LocalDevVPN) hands
+// it back: listens on a free port, dials device_ip at it, and waits up to
+// `wait_ms` for the connection to arrive from device_ip. BLOCKS for up to
+// wait_ms — run it off the main thread. Returns 0 when it came back, 1 when
+// nothing did in time (or something else took it: a proxy VPN), 2 when the
+// connection failed (refused, no route), -1 when device_ip isn't IPv4.
+int32_t si_loopback_check(const char *device_ip, int32_t wait_ms);
+
+// ---------------------------------------------------------------------------
 // Account — Apple ID sign-in + on-device signing (STEP 3)
 // ---------------------------------------------------------------------------
 

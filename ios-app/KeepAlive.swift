@@ -31,6 +31,10 @@ final class KeepAlive: NSObject {
     /// share the app's one audio session, so only the last to stop lets it go.
     private static var audioHolders = 0
 
+    /// True while a keep-alive plays: something runs in the background that
+    /// may need the tunnel (the WireGuard server stays up for it).
+    static var isHolding: Bool { audioHolders > 0 }
+
     func startAudio() {
         guard !audioRunning else { return }
         guard play() else {

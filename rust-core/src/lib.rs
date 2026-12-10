@@ -18,6 +18,7 @@ mod p12;
 mod pairing;
 mod pairing_port;
 mod team;
+mod wireguard;
 
 use std::ffi::{c_char, c_void};
 
@@ -211,6 +212,58 @@ pub unsafe extern "C" fn si_probe_pairing_port(
     pairing_port::probe_ffi(device_ip, port, out_summary)
 }
 
+
+// ---------------------------------------------------------------------------
+// Loopback — the WireGuard app's server, and the loopback's test
+// ---------------------------------------------------------------------------
+
+/// Start SideInstaller's WireGuard server at 127.0.0.1:51820 on a thread of its
+/// own, unless it's running (see `wireguard`). Returns at once. While another
+/// app holds the port, it tries again every 3 s.
+#[no_mangle]
+pub extern "C" fn si_wireguard_start() {
+    let _ = std::panic::catch_unwind(wireguard::start);
+}
+
+/// Stop the WireGuard server and let the port go, for SideStore's em_proxy or
+/// siboot. Returns once the port is free: within a fifth of a second.
+#[no_mangle]
+pub extern "C" fn si_wireguard_stop() {
+    let _ = std::panic::catch_unwind(wireguard::stop);
+}
+
+/// What the WireGuard server does: 0 not running, 1 answering at
+/// 127.0.0.1:51820, 2 another app holds the port. `*out_seen_ms` (NULL to
+/// skip) is how many milliseconds ago a WireGuard packet last came in, or -1.
+///
+/// # Safety
+/// See `wireguard::status_ffi`.
+#[no_mangle]
+pub unsafe extern "C" fn si_wireguard_status(out_seen_ms: *mut i64) -> i32 {
+    wireguard::status_ffi(out_seen_ms)
+}
+
+/// Loopback.conf, the tunnel the WireGuard app imports to reach the server
+/// above. Free with `si_string_free`.
+#[no_mangle]
+pub extern "C" fn si_wireguard_config() -> *mut c_char {
+    wireguard::config_ffi()
+}
+
+/// Whether a connection to `device_ip` comes back to this iPhone, as the
+/// loopback VPN hands it back: listens on a free port, dials `device_ip` at it
+/// and waits up to `wait_ms` for the connection to arrive from `device_ip`.
+/// Blocks for up to `wait_ms`, so run it off the main thread. Returns 0 when it
+/// came back, 1 when nothing did in time (or something else took it: a proxy),
+/// 2 when the connection failed (refused, no route), and -1 when `device_ip`
+/// isn't an IPv4 address.
+///
+/// # Safety
+/// See `wireguard::check_ffi`.
+#[no_mangle]
+pub unsafe extern "C" fn si_loopback_check(device_ip: *const c_char, wait_ms: i32) -> i32 {
+    wireguard::check_ffi(device_ip, wait_ms)
+}
 
 // ---------------------------------------------------------------------------
 // Account — Apple ID sign-in and signing

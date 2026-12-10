@@ -2,6 +2,27 @@
 
 All notable changes to SideInstaller are documented here.
 
+## 2.5.0
+
+### Changed
+- **Loopback in WireGuard, now that LocalDevVPN is gone.** LocalDevVPN was taken down from the App
+  Store. SideInstaller now works through [WireGuard](https://apps.apple.com/app/id1441195209)
+  with Loopback.conf: SideInstaller answers WireGuard itself, as its server at 127.0.0.1:51820,
+  and hands every packet for 10.7.0.1 back to the iPhone, as SideStore's em_proxy does.
+  **Turn on Loopback** shows how wherever it's off: get WireGuard, tap **Share Loopback.conf**
+  and pick WireGuard, then turn Loopback on. Settings › Loopback has the same steps, shows which
+  app carries it, and keeps LocalDevVPN's controls while it's installed. Loopback.conf is
+  SideStore.conf's tunnel, so SideStore's **EMProxy (WireGuard) Server** answers it too, and
+  [sideinstaller.net/loopback](https://sideinstaller.net/loopback) has the file.
+- WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so **Mobile Data
+  Mode** isn't offered through it; on mobile data alone, SideInstaller says to join Wi-Fi.
+  LocalDevVPN, where it's still installed, keeps working, Mobile Data Mode included.
+- When another app answers WireGuard (SideStore or siboot, left open), SideInstaller says to
+  close it. SideInstaller lets the port go when it's in the background with nothing to do.
+- Side by Side's steps for a friend's iPhone, Shortcuts actions, the problem report (a "Loopback
+  app" line) and every message that named LocalDevVPN now say Loopback. The Shortcuts action
+  Is LocalDevVPN Connected is now **Is Loopback On**.
+
 ## 2.4.2
 
 ### Added

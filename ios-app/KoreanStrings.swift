@@ -188,22 +188,12 @@ let koreanStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "LocalDevVPN 필요",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "LocalDevVPN을 설치하고 연결하세요. 설치는 이 터널을 통해 진행됩니다.",
-    "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
-        "앱을 검색하고 페어링 파일을 넣으려면 LocalDevVPN을 연결하세요. 파일을 넣는 작업도 이 터널을 통해 진행됩니다.",
-    "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
-        "LocalDevVPN을 연결하세요. 위치 변경도 여기 있는 다른 기능처럼 이 터널을 통해 작동합니다.",
     "LocalDevVPN isn't connected. Connect it, then try again.": "LocalDevVPN이 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요.",
-    "Connect LocalDevVPN": "LocalDevVPN 연결",
-    "Install LocalDevVPN from the App Store and open it.": "App Store에서 LocalDevVPN을 설치하고 실행하세요.",
     "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
         "사용 중인 지역에서 GitHub이 차단되어 있다면 트래픽도 대신 전달할 수 있는 VPN을 사용하세요. iOS는 한 번에 VPN을 하나만 실행하므로, 로컬 전용 터널이 켜져 있으면 SideStore를 내려받을 경로가 없습니다.",
 
     // MARK: - Install steps
 
-    "Connect the VPN": "VPN 연결",
     "Get pairing file": "페어링 파일 준비",
     "Open the device link": "기기와 연결",
     "Sign in to Apple ID": "Apple ID로 로그인",
@@ -525,7 +515,6 @@ let koreanStrings: [String: String] = [
 
     // MARK: - Side by Side, step by step
 
-    "Needs LocalDevVPN on their iPhone": "상대방 iPhone에 LocalDevVPN 필요",
     "Couldn't download %@: %@": "%@을(를) 다운로드할 수 없습니다: %@",
     "Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.":
         "상대방 iPhone에는 이미 무료 Apple ID로 서명된 앱이 3개 있습니다. 만료된 앱을 포함해 iOS가 허용하는 최대치입니다. 상대방이 하나를 삭제한 뒤 다시 시도하세요.",
@@ -562,8 +551,6 @@ let koreanStrings: [String: String] = [
     "This iPhone no longer keeps a pairing with theirs.":
         "이 iPhone은 더 이상 상대방 iPhone과의 페어링을 보관하지 않습니다.",
     "Install another app": "다른 앱 설치",
-    "Get LocalDevVPN from the App Store and connect it: SideStore works through it.":
-        "App Store에서 LocalDevVPN을 받아 연결하세요. SideStore는 이를 통해 작동합니다.",
     "Open SideStore and sign in with the same Apple ID. Its pairing file is already in place.":
         "SideStore를 열고 같은 Apple ID로 로그인하세요. 페어링 파일은 이미 들어 있습니다.",
     "Open LiveContainer, go to its Settings tab, and tap “Import Certificate From SideStore”.":
@@ -579,21 +566,14 @@ let koreanStrings: [String: String] = [
     "Sound effects": "효과음",
     "Auto": "자동",
     // The Tunnel section: starting LocalDevVPN from here.
-    "Tunnel": "터널",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic — the device just isn't listening on its pairing port. That port only opens while Developer Mode is on, and iOS asks for it again after every restart: turn it on under Settings › Privacy & Security › Developer Mode, then try again. If it's already on, pair this iPhone again under “Pairing file”.":
         "%@:%d에서 연결을 거부했습니다. 터널은 트래픽을 전달하고 있지만, 기기가 페어링 포트를 열고 있지 않다는 뜻입니다. 이 포트는 개발자 모드가 켜져 있을 때만 열리고, iOS는 재시동할 때마다 다시 켜라고 요청합니다. 설정 › 개인정보 보호 및 보안 › 개발자 모드를 켠 뒤 다시 시도하세요. 이미 켜져 있다면 “페어링 파일”에서 이 iPhone을 다시 페어링하세요.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port: Developer Mode is off. Turn it on under Settings › Privacy & Security › Developer Mode (the iPhone restarts), then try again.":
         "%@:%d에서 연결을 거부했습니다. 터널은 트래픽을 전달하고 있지만, 개발자 모드가 꺼져 있어 이 iPhone이 페어링 포트를 열고 있지 않습니다. 설정 › 개인정보 보호 및 보안 › 개발자 모드를 켠 뒤(iPhone이 재시동됩니다) 다시 시도하세요.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port, although Developer Mode is on. Pair this iPhone again under “Pairing file”, then try again. If it still fails, restart the iPhone.":
         "%@:%d에서 연결을 거부했습니다. 터널은 트래픽을 전달하고 있지만, 개발자 모드가 켜져 있는데도 이 iPhone이 페어링 포트를 열고 있지 않습니다. “페어링 파일”에서 이 iPhone을 다시 페어링한 뒤 다시 시도하세요. 그래도 실패하면 iPhone을 재시동하세요.",
-    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that LocalDevVPN is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
-        "%@:%d에서 연결을 받았지만 이 iPhone의 페어링 포트로 응답하지 않았고, 다른 포트도 그렇게 응답하지 않았습니다. 켜져 있는 VPN이 LocalDevVPN인지, 개발자 모드가 켜져 있는지(설정 › 개인정보 보호 및 보안 › 개발자 모드) 확인한 뒤 다시 시도하세요. 그래도 실패하면 iPhone을 재시동하세요.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.":
-        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 페어링 포트를 닫아 두기 때문에 %@:%d이(가) 연결을 거부했습니다. 에어플레인 모드를 켜고 LocalDevVPN 연결을 유지한 뒤 다시 시도하세요.",
     "Start LocalDevVPN when needed": "필요할 때 LocalDevVPN 시작",
     "Start LocalDevVPN now": "지금 LocalDevVPN 시작",
-    "LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you.":
-        "LocalDevVPN이 설치되어 있지 않습니다. App Store에서 받으면 여기서 실행할 수 있습니다.",
 
     "Downloaded IPAs": "다운로드한 IPA",
     "%@ used": "%@ 사용 중",
@@ -762,8 +742,6 @@ let koreanStrings: [String: String] = [
     "Couldn't register this iPhone%@ with your Apple ID's developer team, so Apple won't issue a provisioning profile. %@ — see the steps above.":
         "이 기기%@를 Apple ID의 개발자 팀에 등록하지 못해서 Apple이 프로비저닝 프로파일을 발급하지 않습니다. %@ — 위의 단계를 참고하세요.",
     "Then come back here — this continues automatically.": "그런 다음 여기로 돌아오세요. 자동으로 이어집니다.",
-    "Tap Connect so the toggle turns on.": "“Connect”를 탭해서 스위치를 켜세요.",
-    "Get LocalDevVPN": "LocalDevVPN 받기",
     "Import an .ipa first": "먼저 .ipa 가져오기",
     "Tap “Import .ipa” above and pick the file — it can live anywhere the Files app can reach, including iCloud Drive or a USB drive.":
         "위의 “.ipa 가져오기”를 탭하고 파일을 선택하세요. 파일 앱에서 접근할 수 있는 곳이면 iCloud Drive나 USB 드라이브에 있어도 됩니다.",
@@ -782,14 +760,10 @@ let koreanStrings: [String: String] = [
         "그래도 설치하려면 신뢰할 수 있는 곳에서 .ipa를 구해 이름을 %@(으)로 바꾸고, 파일 › 나의 iPhone › SideInstaller에 복사하세요.",
     "Then tap Install again — SideInstaller uses your file instead of downloading one.":
         "그런 다음 설치를 다시 탭하세요. SideInstaller가 다운로드하는 대신 그 파일을 사용합니다.",
-    "If you reach GitHub through a VPN or proxy app, turn off LocalDevVPN and turn that one on: iOS runs only one VPN at a time.":
-        "VPN이나 프록시 앱을 통해 GitHub에 접속한다면 LocalDevVPN을 끄고 그 앱을 켜세요. iOS는 한 번에 VPN을 하나만 실행합니다.",
     "Tap “Get the .ipa” below and save the file, or download it on another device and bring it over.":
         "아래의 “.ipa 받기”를 탭하고 파일을 저장하거나, 다른 기기에서 다운로드한 다음 이쪽으로 옮기세요.",
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "SideInstaller로 돌아와 설치에서 “사용자 지정 .ipa”를 선택하고 “.ipa 가져오기”를 탭한 다음 파일을 고르세요. SideInstaller가 %@을(를) 인식하여 직접 다운로드한 경우와 똑같이 설정합니다.",
-    "Turn LocalDevVPN back on, then tap Install.":
-        "LocalDevVPN을 다시 켠 다음 설치를 탭하세요.",
     "Get the .ipa": ".ipa 받기",
     "Pair this iPhone in Settings": "설정에서 이 iPhone 페어링",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
@@ -891,12 +865,8 @@ let koreanStrings: [String: String] = [
     "Come back here, tap “Import pairing file”, and pick it. Everything after that works as it does on iOS %@.":
         "여기로 돌아와 “페어링 파일 가져오기”를 탭하고 그 파일을 선택하세요. 이후는 iOS %@에서와 똑같이 작동합니다.",
     "Get jitterbugpair": "jitterbugpair 받기",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through LocalDevVPN.":
-        "iOS 26.4부터는 원격 페어링 파일이어야 합니다. 이 iPhone은 jitterbugpair가 만든 것 같은 lockdown 방식 파일이 LocalDevVPN을 통해 들어오면 연결을 끊습니다.",
     "Get idevice_pair": "idevice_pair 받기",
     "Make a remote pairing file": "원격 페어링 파일 만들기",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through LocalDevVPN, so it can't connect, and a new one of the same kind won't either.":
-        "가져온 페어링 파일은 lockdown 방식입니다. iOS 26.4부터 이 iPhone은 이런 파일이 LocalDevVPN을 통해 들어오면 연결을 끊으므로 연결할 수 없으며, 같은 방식으로 새로 만들어도 마찬가지입니다.",
     "Come back here, tap “Replace” on the Pairing file card, and pick it.":
         "여기로 돌아와 페어링 파일 카드에서 “교체”를 탭하고 해당 파일을 선택하세요.",
     "On a Mac, Windows PC or Linux box, open idevice_pair, plug this iPhone in, and tap Trust if it asks. Pick it, choose “Remote pairing”, click “Create”, and keep this iPhone unlocked until it's done.":
@@ -950,20 +920,8 @@ let koreanStrings: [String: String] = [
     "Wrong device IP": "기기 IP가 올바르지 않습니다",
     "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
         "설정 › 고급 › 기기 IP의 주소는 이 iPhone이 이미 가지고 있는 주소라서, 반대편에 연결할 대상이 없습니다.",
-    "Set it back to 10.7.0.1, the default. In LocalDevVPN that's the value under Settings › Device IP — not the address on its main screen, which is the tunnel's own end.":
-        "기본값인 10.7.0.1로 되돌리세요. LocalDevVPN에서는 설정 › 기기 IP에 있는 값입니다. 메인 화면에 표시된 주소는 터널의 이 기기 쪽 끝이므로 해당하지 않습니다.",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "LocalDevVPN의 주소를 변경했다면 그 기기 IP를 여기에 복사하세요. /32가 표시된다면 그것도 포함하세요.",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP to the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default, not the “Connected to” address on its main screen.":
-        "기기 IP가 %@인데, 이는 이 iPhone 자체의 주소 중 하나이며 iOS는 앱이 이런 주소에 연결하는 것을 허용하지 않습니다. 설정 › 고급에서 기기 IP를 LocalDevVPN의 설정 › 기기 IP에 있는 주소(기본값 10.7.0.1)로 설정하세요. LocalDevVPN 메인 화면의 “Connected to” 주소가 아닙니다.",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the “Connected to” address on LocalDevVPN's main screen. Device IP, in Settings › Advanced, has to be the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default. If it already is, turn LocalDevVPN off and on again, then try again.":
-        "iOS가 이 iPhone에서 %@ 주소로 향하는 연결을 아무 데이터도 보내기 전에 거부했습니다. LocalDevVPN 메인 화면의 “Connected to” 주소처럼 이 iPhone 자체의 주소에는 이렇게 동작합니다. 설정 › 고급의 기기 IP는 LocalDevVPN의 설정 › 기기 IP에 있는 주소(기본값 10.7.0.1)여야 합니다. 이미 그렇게 설정되어 있다면 LocalDevVPN을 껐다 켠 뒤 다시 시도하세요.",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through LocalDevVPN. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "이 iPhone이 연결이 열리자마자 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 LocalDevVPN을 통해 들어오면 이렇게 동작합니다. 대신 이 iPhone을 자기 자신과 페어링하세요. 도구 › 페어링에서 “다시 생성”을 탭하거나, 먼저 페어링을 진행하는 설치를 탭하세요.",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through LocalDevVPN, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "이 iPhone이 연결이 열리자마자 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 LocalDevVPN을 통해 들어오면 이렇게 동작하므로, 같은 방식으로 새로 만들어도 소용없습니다. 원격 페어링 파일은 계속 사용할 수 있습니다. 컴퓨터에서 idevice_pair를 열고 “Remote pairing”을 선택한 뒤 “Create”를 클릭하고 “Save to file…”을 클릭하세요. 그런 다음 “페어링 파일”에서 그 파일을 가져오세요.",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through LocalDevVPN. See the steps above.":
-        "이 iPhone이 연결을 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 LocalDevVPN을 통해 들어오면 이렇게 동작합니다. 위의 단계를 참고하세요.",
 
     // MARK: - Side by Side tool
 
@@ -1089,8 +1047,6 @@ let koreanStrings: [String: String] = [
         "설정 화면의 “Set up JIT”에서 “In-app with pairing file”을 선택하세요. SideInstaller가 이미 파일을 넣어 두었으니 “Continue”를 탭하면 됩니다.",
     "In its setup, under “Set up JIT”, pick how this iPhone gets JIT.":
         "설정 화면의 “Set up JIT”에서 이 iPhone이 JIT를 얻는 방법을 선택하세요.",
-    "Madeira renews its own signing from now on, when it's open and LocalDevVPN is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
-        "이제부터 Madeira는 앱이 열려 있고 LocalDevVPN이 연결되어 있을 때 스스로 서명을 갱신합니다. 이를 위해 SideInstaller가 로그인 정보를 전달했습니다. 암호가 아니라 Apple 개발자 서비스용 토큰입니다. Madeira의 설정 › Signing에서 삭제할 수 있습니다.",
     "Its signing lasts 7 days. Before they run out, refresh it here under Tools › Sideloaded apps.":
         "서명은 7일 동안 유지됩니다. 만료되기 전에 도구 › 사이드로드한 앱에서 갱신하세요.",
     "This pairing file has no RPPairing record, the only kind %@ reads.":
@@ -1185,8 +1141,6 @@ let koreanStrings: [String: String] = [
     "Look again": "다시 찾기",
     "No crash logs from SideStore, LiveContainer or Madeira in the last %d days.":
         "최근 %d일 동안 SideStore, LiveContainer, Madeira의 충돌 로그가 없습니다.",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through LocalDevVPN.":
-        "SideInstaller 자체의 충돌 정보는 iOS가 다음에 앱을 열 때 전달해 줍니다. SideStore, LiveContainer, Madeira의 충돌 로그는 LocalDevVPN을 통해 이 iPhone에서 읽어 옵니다.",
     "Open a GitHub issue": "GitHub 이슈 열기",
     "Share the report": "보고서 공유",
     "Preview the report": "보고서 미리 보기",
@@ -1253,8 +1207,6 @@ let koreanStrings: [String: String] = [
     "IP address": "IP 주소",
     "Their iPhone runs iOS %@. From iOS 26.4 on, SideInstaller can't use the pairing their iPhone gives over Wi-Fi, so it needs a pairing file made on a computer.":
         "상대방 iPhone은 iOS %@입니다. iOS 26.4부터는 상대방 iPhone이 Wi-Fi로 주는 페어링을 SideInstaller에서 쓸 수 없으므로, 컴퓨터로 만든 페어링 파일이 필요합니다.",
-    "Get LocalDevVPN from the App Store and connect it: SideInstaller works through it.":
-        "App Store에서 LocalDevVPN을 받아 연결하세요. SideInstaller는 이를 통해 작동합니다.",
     "Open SideInstaller. Its pairing file is already in place.": "SideInstaller를 여세요. 페어링 파일은 이미 들어 있습니다.",
     "Open SideInstaller and import a pairing file made on a computer.":
         "SideInstaller를 열고 컴퓨터로 만든 페어링 파일을 가져오세요.",
@@ -1313,8 +1265,6 @@ let koreanStrings: [String: String] = [
         "Apple이 로그인을 마치도록 요청하고 있습니다. SideInstaller에서 계속하여 응답하세요.",
     "LocalDevVPN is connected.":
         "LocalDevVPN이 연결되어 있습니다.",
-    "LocalDevVPN isn't connected. Connect it before this action runs: Shortcuts' Set VPN action can, or turn on “Start LocalDevVPN when needed” in SideInstaller's Settings.":
-        "LocalDevVPN이 연결되어 있지 않습니다. 이 동작이 실행되기 전에 연결하세요. 단축어의 VPN 동작으로 연결할 수 있습니다. 또는 SideInstaller 설정에서 “필요할 때 LocalDevVPN 시작”을 켜세요.",
     "LocalDevVPN isn't connected. Continue in SideInstaller to connect it.":
         "LocalDevVPN이 연결되어 있지 않습니다. 연결하려면 SideInstaller에서 계속하세요.",
     "No route is playing.":
@@ -1446,8 +1396,6 @@ let koreanStrings: [String: String] = [
         "다음으로 Apple이 이 iPhone용 개발자 디스크 이미지에 서명합니다. 여기에는 인터넷이 필요합니다.",
     "Try Mobile Data Mode?":
         "모바일 데이터 모드를 사용해 볼까요?",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from LocalDevVPN then.":
-        "이 iPhone은 Wi-Fi가 아닌 모바일 데이터를 사용 중이며, 이때 iOS는 LocalDevVPN에서 오는 새 연결을 받지 않습니다.",
     "Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when.":
         "모바일 데이터 모드는 에어플레인 모드로 이를 우회합니다. SideInstaller가 연결하는 동안 에어플레인 모드를 켜고, SideInstaller에 인터넷이 필요할 때 다시 끕니다. 언제 해야 하는지는 SideInstaller가 알려 줍니다.",
     "Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.":
@@ -1462,8 +1410,6 @@ let koreanStrings: [String: String] = [
         "SideInstaller가 유지하던 연결이 닫혀서 새 연결이 필요합니다.",
     "Open Control Center: swipe down from the top-right corner of the screen.":
         "제어 센터를 엽니다: 화면 오른쪽 상단 모서리에서 아래로 쓸어내립니다.",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "에어플레인 모드를 탭하여 켭니다. Wi-Fi는 끈 채로, LocalDevVPN은 연결된 채로 둡니다.",
     "Come back to SideInstaller. It carries on by itself.":
         "SideInstaller로 돌아옵니다. 나머지는 알아서 진행됩니다.",
     "Then pair this iPhone with SideInstaller in Settings, as usual.":
@@ -1488,8 +1434,6 @@ let koreanStrings: [String: String] = [
         "SideInstaller는 지금은 에어플레인 모드가 더 필요하지 않으며, 다음 작업을 위해 연결을 유지합니다. 원할 때 에어플레인 모드를 끄세요.",
     "Waiting for Airplane Mode…":
         "에어플레인 모드를 기다리는 중…",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Open it and connect it again.":
-        "에어플레인 모드는 켜졌지만 LocalDevVPN이 연결되어 있지 않습니다. LocalDevVPN을 열고 다시 연결하세요.",
     "Waiting for mobile data…":
         "모바일 데이터를 기다리는 중…",
     "This iPhone is on mobile data. Continue in SideInstaller to use Mobile Data Mode.":
@@ -1510,4 +1454,88 @@ let koreanStrings: [String: String] = [
         "무료 Apple ID의 앱은 7일 동안 사용할 수 있습니다. 갱신하면 7일이 다시 시작됩니다.",
     "Its IPA is gone. Install it again to refresh it.":
         "IPA가 남아 있지 않습니다. 갱신하려면 다시 설치하세요.",
+
+    // MARK: - Loopback: WireGuard, in place of LocalDevVPN
+    "Turn on Loopback": "Loopback 켜기",
+    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
+        "설치는 Loopback을 통해 진행됩니다. Loopback은 WireGuard의 VPN으로, 이 iPhone의 연결을 다시 이 iPhone으로 돌려보냅니다.",
+    "Set up Loopback": "Loopback 설정",
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS가 이 iPhone에서 %@ 주소로 향하는 연결을 아무 데이터도 보내기 전에 거부했습니다. 터널의 이 기기 쪽 끝처럼 이 iPhone 자체의 주소에는 이렇게 동작합니다. 설정 › 고급의 기기 IP는 터널의 반대쪽 끝인 기본값 10.7.0.1이어야 합니다. 이미 그렇게 설정되어 있다면 Loopback을 껐다 켠 뒤 다시 시도하세요.",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "이 iPhone이 연결이 열리자마자 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 Loopback을 통해 들어오면 이렇게 동작합니다. 대신 이 iPhone을 자기 자신과 페어링하세요. 도구 › 페어링에서 “다시 생성”을 탭하거나, 먼저 페어링을 진행하는 설치를 탭하세요.",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "이 iPhone이 연결이 열리자마자 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 Loopback을 통해 들어오면 이렇게 동작하므로, 같은 방식으로 새로 만들어도 소용없습니다. 원격 페어링 파일은 계속 사용할 수 있습니다. 컴퓨터에서 idevice_pair를 열고 “Remote pairing”을 선택한 뒤 “Create”를 클릭하고 “Save to file…”을 클릭하세요. 그런 다음 “페어링 파일”에서 그 파일을 가져오세요.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
+        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 페어링 포트를 닫아 두기 때문에 %@:%d이(가) 연결을 거부했습니다. Wi-Fi에 연결한 뒤 다시 시도하세요. WireGuard는 에어플레인 모드에서 멈추므로, 모바일 데이터에서는 연결을 되돌려 보낼 수 없습니다.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
+        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 페어링 포트를 닫아 두기 때문에 %@:%d이(가) 연결을 거부했습니다. 에어플레인 모드를 켜고 Loopback 연결을 유지한 뒤 다시 시도하세요.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
+        "%@:%d에서 연결을 받았지만 이 iPhone의 페어링 포트로 응답하지 않았고, 다른 포트도 그렇게 응답하지 않았습니다. 켜져 있는 VPN이 Loopback인지, 개발자 모드가 켜져 있는지(설정 › 개인정보 보호 및 보안 › 개발자 모드) 확인한 뒤 다시 시도하세요. 그래도 실패하면 iPhone을 재시동하세요.",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
+        "LocalDevVPN이 설치되어 있지 않고, App Store에서도 내려갔습니다. 대신 WireGuard에서 Loopback을 켜세요. 방법은 SideInstaller의 설정 › Loopback에서 볼 수 있습니다.",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
+        "이 iPhone이 연결을 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 Loopback을 통해 들어오면 이렇게 동작합니다. 위의 단계를 참고하세요.",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "기기 IP가 %@인데, 이는 이 iPhone 자체의 주소 중 하나이며 iOS는 앱이 이런 주소에 연결하는 것을 허용하지 않습니다. 설정 › 고급에서 기기 IP를 기본값인 10.7.0.1로 되돌리세요. 터널의 이 기기 쪽 끝이 아니라 반대쪽 끝입니다.",
+    "Get WireGuard from the App Store.": "App Store에서 WireGuard를 받으세요.",
+    "Add Loopback to it from SideInstaller: Settings › Loopback.":
+        "SideInstaller에서 Loopback을 추가하세요: 설정 › Loopback.",
+    "Turn on Loopback in it. Then come back here — this continues automatically.":
+        "그 앱에서 Loopback을 켜세요. 그런 다음 여기로 돌아오세요. 자동으로 이어집니다.",
+    "Close the other app": "다른 앱 닫기",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't.":
+        "WireGuard가 켜져 있지만 다른 앱(SideStore 또는 siboot)이 응답하고 있어서 SideInstaller가 응답할 수 없습니다.",
+    "Swipe that app away in the App Switcher.": "앱 전환기에서 그 앱을 위로 쓸어 넘겨 닫으세요.",
+    "Set it back to 10.7.0.1, the default: the tunnel's other end, which Loopback hands back to this iPhone. The tunnel's own end is the address the VPN app shows as this iPhone's.":
+        "기본값인 10.7.0.1로 되돌리세요. 이는 터널의 반대쪽 끝으로, Loopback이 이 iPhone으로 되돌려 보냅니다. 터널의 이 기기 쪽 끝은 VPN 앱이 이 iPhone의 주소로 표시하는 주소입니다.",
+    "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
+        "VPN이나 프록시 앱을 통해 GitHub에 접속한다면 Loopback을 끄고 그 앱을 켜세요. iOS는 한 번에 VPN을 하나만 실행합니다.",
+    "Turn Loopback back on, then tap Install.": "Loopback을 다시 켠 다음 설치를 탭하세요.",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
+        "iOS 26.4부터는 원격 페어링 파일이어야 합니다. 이 iPhone은 jitterbugpair가 만든 것 같은 lockdown 방식 파일이 Loopback을 통해 들어오면 연결을 끊습니다.",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
+        "가져온 페어링 파일은 lockdown 방식입니다. iOS 26.4부터 이 iPhone은 이런 파일이 Loopback을 통해 들어오면 연결을 끊으므로 연결할 수 없으며, 같은 방식으로 새로 만들어도 마찬가지입니다.",
+    "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
+        "이제부터 Madeira는 앱이 열려 있고 Loopback이 연결되어 있을 때 스스로 서명을 갱신합니다. 이를 위해 SideInstaller가 로그인 정보를 전달했습니다. 암호가 아니라 Apple 개발자 서비스용 토큰입니다. Madeira의 설정 › Signing에서 삭제할 수 있습니다.",
+    "Turn on Loopback. Spoofing runs over it, like everything else here.":
+        "Loopback을 켜세요. 위치 변경도 여기 있는 다른 기능처럼 Loopback을 통해 작동합니다.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again.":
+        "Loopback이 켜져 있지 않습니다. WireGuard에서 켠 뒤 다시 시도하세요.",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
+        "WireGuard가 켜져 있지만 다른 앱(SideStore 또는 siboot)이 응답하고 있어서 SideInstaller가 응답할 수 없습니다. 그 앱을 닫으세요. 앱 전환기에서 위로 쓸어 넘기면 됩니다. 그런 다음 다시 시도하세요.",
+    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
+        "SideInstaller는 이 iPhone의 연결을 다시 이 iPhone으로 돌려보내는 VPN을 통해 이 iPhone에 접속합니다. 지금까지는 LocalDevVPN이 그 역할을 했지만 App Store에서 내려갔습니다. WireGuard를 사용하세요.",
+    "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
+        "“Loopback.conf 공유”를 탭하고 WireGuard를 고른 다음 VPN 구성을 허용하세요.",
+    "Turn on Loopback in WireGuard, then come back here.": "WireGuard에서 Loopback을 켠 다음 여기로 돌아오세요.",
+    "Share Loopback.conf": "Loopback.conf 공유",
+    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "WireGuard는 SideInstaller가 열려 있는 동안에만 작동하고 에어플레인 모드에서는 멈추므로, 모바일 데이터 모드에서는 사용할 수 없습니다.",
+    "Still have LocalDevVPN? Connecting it works too.": "아직 LocalDevVPN이 있나요? 그것을 연결해도 됩니다.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "이 iPhone은 Wi-Fi가 아닌 모바일 데이터를 사용 중이며, 이때 iOS는 Loopback에서 오는 새 연결을 받지 않습니다. Wi-Fi에 연결하세요. WireGuard는 에어플레인 모드에서 멈추므로 모바일 데이터 모드에서는 사용할 수 없습니다.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
+        "이 iPhone은 Wi-Fi가 아닌 모바일 데이터를 사용 중이며, 이때 iOS는 Loopback에서 오는 새 연결을 받지 않습니다.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
+        "에어플레인 모드를 탭하여 켭니다. Wi-Fi는 끈 채로, Loopback은 연결된 채로 둡니다.",
+    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
+        "에어플레인 모드는 켜졌지만 Loopback이 연결되어 있지 않습니다. 다시 켜세요.",
+    "Turn on Loopback to scan and install. The write runs over it.":
+        "앱을 검색하고 페어링 파일을 넣으려면 Loopback을 켜세요. 파일을 넣는 작업도 Loopback을 통해 진행됩니다.",
+    "Loopback app": "Loopback 앱",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
+        "SideInstaller 자체의 충돌 정보는 iOS가 다음에 앱을 열 때 전달해 줍니다. SideStore, LiveContainer, Madeira의 충돌 로그는 Loopback을 통해 이 iPhone에서 읽어 옵니다.",
+    "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
+        "LocalDevVPN이 열리지 않았으므로 설치되어 있지 않습니다. LocalDevVPN은 App Store에서 내려갔습니다. 대신 WireGuard에서 Loopback을 사용하세요.",
+    "Off": "끔",
+    "On": "켬",
+    "On · %@": "켬 · %@",
+    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
+        "Loopback이 켜져 있지 않습니다. 이 동작이 실행되기 전에 켜세요. 단축어의 VPN 동작으로 WireGuard의 Loopback을 켤 수 있습니다.",
+    "Needs Loopback on their iPhone": "상대방 iPhone에 Loopback 필요",
+    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
+        "App Store에서 WireGuard를 받으세요. SideInstaller는 Loopback을 통해 작동하며, 켜는 방법도 알려 줍니다.",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
+        "App Store에서 WireGuard를 받고 sideinstaller.net/loopback에서 Loopback을 추가하세요. SideStore 설정에서 “EMProxy (WireGuard) Server”를 켜세요. SideStore는 이를 통해 작동합니다.",
 ]

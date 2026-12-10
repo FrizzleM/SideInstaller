@@ -7,7 +7,7 @@
 **Install SideStore and LiveContainer directly on your iPhone. No PC required.**
 
 [![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.4.2-2669ed?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.0-2669ed?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
 [![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
 
@@ -58,7 +58,9 @@ anyone to read, audit, or contribute to, so you can see exactly what's running o
 
 - An iPhone or iPad on iOS 27+ (iOS 17.4+ with a pairing file
   made on a computer; from iOS 26.4, a [remote pairing one](#ios-264-to-26x-a-remote-pairing-file))
-- Wi-Fi (first time only)
+- Wi-Fi
+- [WireGuard](https://apps.apple.com/app/id1441195209), free on the App Store, for
+  [Loopback](#loopback)
 - Your Apple account credentials (not collected)
 
 
@@ -66,15 +68,18 @@ anyone to read, audit, or contribute to, so you can see exactly what's running o
 
 [siboot](https://github.com/FrizzleM/siboot) installs SideInstaller from the iPhone itself, signed
 with your own Apple account: no computer and no certificate. It's one command in a-Shell mini (or
-a-Shell), with LocalDevVPN connected. You need iOS 27 or later, Wi-Fi and Developer Mode on.
+a-Shell), with Loopback on in WireGuard. You need iOS 27 or later, Wi-Fi and Developer Mode on.
 [sideinstaller.net](https://sideinstaller.net/install.html) shows the same steps.
 
 1. **Get the apps.** Install [a-Shell mini](https://apps.apple.com/app/id1543537943) and
-   [LocalDevVPN](https://apps.apple.com/app/id6755608044), both free on the App Store. Full
-   [a-Shell](https://apps.apple.com/app/id1473805438) works too.
+   [WireGuard](https://apps.apple.com/app/id1441195209), both free on the App Store. Full
+   [a-Shell](https://apps.apple.com/app/id1473805438) works too. Add Loopback to WireGuard:
+   download [Loopback.conf](https://sideinstaller.net/loopback), then in WireGuard tap **+** ›
+   **Create from file or archive** and pick it.
 2. **Turn on Developer Mode** in Settings › Privacy & Security › Developer Mode, then restart. Not
    there yet? It appears once siboot is waiting to pair, so turn it on then.
-3. **Run siboot.** Connect LocalDevVPN, then open a-Shell mini, paste this and press Return:
+3. **Run siboot.** Turn on Loopback in WireGuard, then open a-Shell mini, paste this and press
+   Return:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh
@@ -89,8 +94,23 @@ a-Shell), with LocalDevVPN connected. You need iOS 27 or later, Wi-Fi and Develo
    email, password and verification code. The first time, trust your Apple account in **Settings ›
    General › VPN & Device Management**. Keep a-Shell open while siboot works; later, just type
    `siboot` in it.
-4. **Open SideInstaller.** With LocalDevVPN connected, log in with your Apple account and tap
+4. **Open SideInstaller.** With Loopback on, log in with your Apple account and tap
    **Install SideStore** or **Install SideStore + LiveContainer**.
+
+### Loopback
+
+SideInstaller and siboot reach the iPhone through a VPN that hands its connections to 10.7.0.1
+back to it, so the iPhone takes them as a computer's. LocalDevVPN did that until it was taken
+down from the App Store (December 2026); where it's still installed, it works as before.
+Everyone else uses **Loopback in WireGuard**: WireGuard can't hand packets back by itself, so
+SideInstaller (or siboot) answers it, as its WireGuard server at 127.0.0.1:51820, the way
+SideStore's em_proxy does. That means:
+
+- It works only while SideInstaller (or siboot) is open. SideStore can answer the same tunnel:
+  in its settings, turn on **EMProxy (WireGuard) Server**.
+- WireGuard stops in Airplane Mode, so [Mobile Data Mode](CHANGELOG.md#230) needs LocalDevVPN.
+- Loopback.conf is SideStore.conf's tunnel: SideInstaller's Settings › Loopback shares it, and
+  [sideinstaller.net/loopback](https://sideinstaller.net/loopback) has it too.
 
 ### Legacy: enterprise certificates
 
@@ -136,12 +156,12 @@ button or Siri can run them:
   nightly), Install IPA and Install IPA from URL. These open SideInstaller, since an install can
   stop to ask something there.
 - **Pairing and the rest:** Get Pairing File, Import Pairing File, Install Pairing File into Apps,
-  Show Developer Mode in Settings, Is LocalDevVPN Connected, Connect LocalDevVPN and Get Activity
-  Log.
+  Show Developer Mode in Settings, Is Loopback On, Connect LocalDevVPN and Get Activity Log.
 
-The others run in the background, over LocalDevVPN like the app's own pages, so its tunnel has to
-be up: connect it before them (Shortcuts' Set VPN action can), or turn on **Start LocalDevVPN when
-needed**, and the action asks to continue in SideInstaller to connect it. A location set from a
+The others run in the background, over Loopback like the app's own pages, so it has to be on:
+turn it on before them (Shortcuts' Set VPN action can, for WireGuard's Loopback). With
+LocalDevVPN, **Start LocalDevVPN when needed** has the action ask to continue in SideInstaller to
+connect it. A location set from a
 shortcut stays set until Reset Location: SideInstaller keeps running in the background to hold it,
 as it does when you set one in the app. Siri knows “Spoof my location to *saved place* with
 SideInstaller”, “Reset my location with SideInstaller” and “Refresh my apps with SideInstaller”.
@@ -161,7 +181,7 @@ The actions' names are in English; what they say when they run is in SideInstall
 
 Since iOS 26.4, the iPhone hangs up on lockdown pairing files (from jitterbugpair,
 `pymobiledevice3 lockdown pair`, or idevice_pair's **Lockdown**) as soon as they connect through
-LocalDevVPN, so they can't be used on the iPhone any more, however new. A remote pairing (RPPairing)
+Loopback, so they can't be used on the iPhone any more, however new. A remote pairing (RPPairing)
 file still works:
 
 1. On a Mac, Windows PC or Linux computer, open [idevice_pair](https://github.com/jkcoxson/idevice_pair/releases/latest)

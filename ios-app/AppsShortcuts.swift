@@ -112,7 +112,7 @@ extension SideloadedAppsManager {
 struct GetSideloadedAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Get Sideloaded Apps"
     static let description = IntentDescription(
-        "Lists the apps on this iPhone installed with a provisioning profile, each with the day it expires, soonest first, as the Sideloaded apps page does. Runs over LocalDevVPN.",
+        "Lists the apps on this iPhone installed with a provisioning profile, each with the day it expires, soonest first, as the Sideloaded apps page does. Runs over Loopback.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["expire", "expiry", "profile", "apps", "days"])
 
@@ -129,7 +129,7 @@ struct GetSideloadedAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Refresh All Apps"
     static let description = IntentDescription(
-        "Signs every sideloaded app SideInstaller has the IPA of again with your Apple ID and installs it over itself, so its seven days start over, as Refresh all does. The apps keep their data. Runs over LocalDevVPN.",
+        "Signs every sideloaded app SideInstaller has the IPA of again with your Apple ID and installs it over itself, so its seven days start over, as Refresh all does. The apps keep their data. Runs over Loopback.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["refresh", "resign", "renew", "expire", "seven days"])
 
@@ -149,7 +149,7 @@ struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct RefreshAppIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Refresh App"
     static let description = IntentDescription(
-        "Signs one sideloaded app again with your Apple ID and installs it over itself, so its seven days start over. SideInstaller needs the app's IPA for that. Runs over LocalDevVPN.",
+        "Signs one sideloaded app again with your Apple ID and installs it over itself, so its seven days start over. SideInstaller needs the app's IPA for that. Runs over Loopback.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["refresh", "resign", "renew", "expire"])
 

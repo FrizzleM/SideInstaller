@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var confirmingCancel = false
     /// Text in the IPA download-link field.
     @State private var ipaLink = ""
+    /// True while the Turn on Loopback sheet is up, from the card asking for it.
+    @State private var showLoopbackSetup = false
     @FocusState private var linkFieldFocused: Bool
 
     var body: some View {
@@ -99,6 +101,7 @@ struct ContentView: View {
             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showReleaseNotes) { ReleaseNotesView() }
+            .sheet(isPresented: $showLoopbackSetup) { LoopbackSetupSheet() }
             .sheet(isPresented: $showImporter) {
                 FileImporterRepresentableView(allowedContentTypes: [.ipa]) { urls in
                     guard let url = urls.first else { return }   // empty means cancelled
@@ -821,8 +824,8 @@ struct ContentView: View {
 
     // MARK: Loopback-VPN requirement
 
-    /// Shown while the tunnel is off. Names LocalDevVPN, though any loopback VPN
-    /// works.
+    /// Shown while the tunnel is off: Loopback in WireGuard,
+    /// though any loopback VPN works.
     private var vpnRequirement: some View {
         PanelCard {
             HStack(alignment: .top, spacing: 12) {
@@ -831,21 +834,19 @@ struct ContentView: View {
                     .foregroundStyle(Theme.negative)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L("LocalDevVPN required"))
+                    Text(L("Turn on Loopback"))
                         .font(.subheadline.weight(.medium))
-                    Text(L("Install LocalDevVPN and connect it. The install runs over its tunnel."))
+                    Text(L("The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let label = Guides.vpn.actionLabel, let url = Guides.vpn.actionURL {
-                        Button { openURL(url) } label: {
-                            Label(label, systemImage: "arrow.up.right")
-                                .font(.footnote.weight(.medium))
-                        }
-                        .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                        .controlSize(.small)
-                        .padding(.top, 8)
+                    Button { showLoopbackSetup = true } label: {
+                        Label(L("Set up Loopback"), systemImage: "link")
+                            .font(.footnote.weight(.medium))
                     }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .controlSize(.small)
+                    .padding(.top, 8)
                 }
             }
         }
@@ -1078,13 +1079,17 @@ struct InstallPopup: View {
         PopupCard(title: guide.title, systemImage: guide.systemImage, tint: Theme.accent,
                   onClose: close) {
             VStack(alignment: .leading, spacing: 16) {
-                NumberedSteps(steps: guide.steps)
-                if let label = guide.actionLabel, let url = guide.actionURL {
-                    Button { openURL(url) } label: {
-                        Label(label, systemImage: "arrow.up.right")
-                            .font(.subheadline.weight(.medium))
+                if guide.showsLoopbackSetup {
+                    LoopbackSetup()
+                } else {
+                    NumberedSteps(steps: guide.steps)
+                    if let label = guide.actionLabel, let url = guide.actionURL {
+                        Button { openURL(url) } label: {
+                            Label(label, systemImage: "arrow.up.right")
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                     }
-                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 }
             }
         }

@@ -5,8 +5,8 @@ import UIKit
 // MARK: - Mobile Data Mode (beta)
 //
 // While this iPhone is on mobile data and not on Wi-Fi, iOS keeps its remote
-// pairing listener closed, so every new tunnel LocalDevVPN would carry to it is
-// refused, on every port (`NetworkStatus.Links.mobileDataOnly`). In Airplane
+// pairing listener closed, so every new tunnel the loopback would carry to it
+// is refused, on every port (`NetworkStatus.Links.mobileDataOnly`). In Airplane
 // Mode the listener is open, and a tunnel opened then keeps working once mobile
 // data is back (iPhone 16, iOS 27.2.1, 2026-11-26), as StikDebug's Airplane
 // Mode hint relies on.
@@ -20,6 +20,9 @@ import UIKit
 // Only what the user starts asks (`MobileDataMode.run`). A page's own quiet
 // attempts never do, and fail as they would without it. Every step is logged
 // under "Mobile Data Mode:", to tell which features it works for.
+//
+// Not with WireGuard as the loopback: it pauses while the iPhone is offline,
+// so in Airplane Mode nothing comes back through it. LocalDevVPN keeps going.
 
 /// What the user started, for the log.
 enum MobileDataFeature: String {
@@ -127,8 +130,8 @@ final class MobileDataMode {
     /// What a popup is waiting for, shown under its steps.
     enum Waiting: Equatable {
         case airplaneMode
-        /// Airplane Mode is on, but LocalDevVPN's tunnel isn't.
-        case localDevVPN
+        /// Airplane Mode is on, but the loopback's tunnel isn't.
+        case loopback
         case mobileData
     }
 
@@ -216,6 +219,10 @@ final class MobileDataMode {
             return false
         }
         guard let action = MobileDataAction.current, !action.ended else { return false }
+        if links.mobileData, Loopback.current(deviceIP: engine.deviceHost) == .wireGuard {
+            log("not offered for \(action.feature.rawValue): WireGuard stops in Airplane Mode.")
+            throw EngineError.message(L("This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it."))
+        }
         if !links.mobileData {
             // Airplane Mode is on already: the tunnel opens as it is.
             guard isOn else { return false }
@@ -242,7 +249,7 @@ final class MobileDataMode {
                                    Date().timeIntervalSince(started), links.summary))
                         return
                     }
-                    waiting = .localDevVPN
+                    waiting = .loopback
                 } else {
                     waiting = .airplaneMode
                 }
@@ -477,7 +484,7 @@ struct MobileDataPopup: View {
                       tint: Theme.accent, onClose: { mode.close() }) {
                 VStack(alignment: .leading, spacing: 16) {
                     BetaBadge()
-                    paragraph(L("This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from LocalDevVPN then."))
+                    paragraph(L("This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then."))
                     paragraph(L("Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when."),
                               secondary: true)
                     Label {
@@ -511,7 +518,7 @@ struct MobileDataPopup: View {
                     }
                     NumberedSteps(steps: [
                         L("Open Control Center: swipe down from the top-right corner of the screen."),
-                        L("Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected."),
+                        L("Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected."),
                         L("Come back to SideInstaller. It carries on by itself."),
                     ])
                     if pairing {
@@ -570,7 +577,7 @@ struct MobileDataPopup: View {
                     .controlSize(.small)
                 Text(text(for: waiting))
                     .font(.footnote)
-                    .foregroundStyle(waiting == .localDevVPN ? AnyShapeStyle(Theme.warning)
+                    .foregroundStyle(waiting == .loopback ? AnyShapeStyle(Theme.warning)
                                                              : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -580,7 +587,7 @@ struct MobileDataPopup: View {
     private func text(for waiting: MobileDataMode.Waiting) -> String {
         switch waiting {
         case .airplaneMode: L("Waiting for Airplane Mode…")
-        case .localDevVPN:  L("Airplane Mode is on, but LocalDevVPN isn't connected. Open it and connect it again.")
+        case .loopback:     L("Airplane Mode is on, but Loopback isn't connected. Turn it on again.")
         case .mobileData:   L("Waiting for mobile data…")
         }
     }

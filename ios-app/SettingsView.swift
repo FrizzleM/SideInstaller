@@ -39,6 +39,7 @@ struct SettingsView: View {
     @State private var developerModeNote: DeveloperModeNote?
     /// Set when “Start LocalDevVPN now” opened nothing: how a missing
     /// LocalDevVPN shows inside LiveContainer, where `canOpenURL` can't tell.
+    /// Its controls go then.
     @State private var localDevVPNDidntOpen = false
     /// Set while the restart warning is up, before Developer Mode is turned on.
     @State private var confirmEnableDeveloperMode = false
@@ -242,32 +243,53 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Tunnel
+    // MARK: Loopback
 
-    /// LocalDevVPN controls: start it whenever something needs the tunnel, or
-    /// start it now. Uses LocalDevVPN's `localdevvpn://enable` URL, which
-    /// connects and then returns to this app.
+    /// The loopback: whether it's on and what carries it, how to set it up in
+    /// WireGuard, and LocalDevVPN's controls where it's still
+    /// installed: start it whenever something needs the tunnel, or now. Those
+    /// use its `localdevvpn://enable` URL, which connects and returns here.
     @ViewBuilder
     private var tunnelSection: some View {
         Section {
-            Toggle(L("Start LocalDevVPN when needed"), isOn: Bindable(engine).autoStartVPN)
-            Button {
-                Task {
-                    let opened = await engine.startLocalDevVPN()
-                    localDevVPNDidntOpen = !opened
+            LabeledContent(L("Loopback"), value: loopbackStatus)
+            NavigationLink {
+                ScrollView {
+                    LoopbackSetup()
+                        .padding(20)
                 }
+                .navigationTitle(L("Turn on Loopback"))
+                .navigationBarTitleDisplayMode(.inline)
             } label: {
-                Label(L("Start LocalDevVPN now"), systemImage: "bolt.horizontal.circle")
+                Label(L("Set up Loopback"), systemImage: "link")
             }
-            .disabled(!engine.localDevVPNInstalled)
+            if engine.localDevVPNInstalled, !localDevVPNDidntOpen {
+                Toggle(L("Start LocalDevVPN when needed"), isOn: Bindable(engine).autoStartVPN)
+                Button {
+                    Task {
+                        let opened = await engine.startLocalDevVPN()
+                        localDevVPNDidntOpen = !opened
+                    }
+                } label: {
+                    Label(L("Start LocalDevVPN now"), systemImage: "bolt.horizontal.circle")
+                }
+            }
         } header: {
-            Text(L("Tunnel"))
+            Text(L("Loopback"))
         } footer: {
-            // Explain why the button is disabled, or why it did nothing.
-            if !engine.localDevVPNInstalled || localDevVPNDidntOpen {
-                Text(L("LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you."))
+            if engine.wireGuardTaken {
+                Text(Loopback.wireGuardTakenMessage)
+            } else if localDevVPNDidntOpen {
+                Text(L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead."))
             }
         }
+    }
+
+    /// Off, on, or on through the app that carries it.
+    private var loopbackStatus: String {
+        guard engine.vpnConnected else { return L("Off") }
+        guard let app = engine.loopbackApp else { return L("On") }
+        return L("On · %@", app.name)
     }
 
     // MARK: Developer Mode
