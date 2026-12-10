@@ -1083,7 +1083,7 @@ final class JITManager: ObservableObject {
         // without them.
         try requireDeveloperMode()
         guard await engine.tunnelUp() else {
-            throw EngineError.message(L("LocalDevVPN isn't connected. Connect it, then try again."))
+            throw EngineError.message(Loopback.notOnMessage(deviceIP: engine.deviceHost))
         }
         engine.log("JIT: no pairing file yet, so pairing this iPhone with itself …")
         isPairing = true

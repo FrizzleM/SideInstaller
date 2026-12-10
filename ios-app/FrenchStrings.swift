@@ -189,24 +189,13 @@ let frenchStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "LocalDevVPN requis",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "Installe LocalDevVPN et connecte-le. L'installation passe par son tunnel.",
-    "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
-        "Connecte LocalDevVPN pour chercher et installer. L'écriture passe par son tunnel.",
-    "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
-        "Connecte LocalDevVPN. La simulation passe par son tunnel, comme tout le reste ici.",
     "LocalDevVPN isn't connected. Connect it, then try again.":
         "LocalDevVPN n'est pas connecté. Connecte-le, puis réessaie.",
-    "Connect LocalDevVPN": "Connecte LocalDevVPN",
-    "Install LocalDevVPN from the App Store and open it.":
-        "Installe LocalDevVPN depuis l'App Store et ouvre-le.",
     "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
         "Si GitHub est bloqué là où tu es, utilise un VPN qui peut aussi acheminer ton trafic : iOS n'exécute qu'un VPN à la fois, donc un tunnel purement local ne laisse rien pour télécharger SideStore.",
 
     // MARK: - Install steps
 
-    "Connect the VPN": "Connecter le VPN",
     "Get pairing file": "Obtenir le fichier de jumelage",
     "Open the device link": "Ouvrir la liaison avec l'appareil",
     "Sign in to Apple ID": "Se connecter à l'Apple ID",
@@ -609,7 +598,6 @@ let frenchStrings: [String: String] = [
 
     // MARK: - Side by Side, step by step
 
-    "Needs LocalDevVPN on their iPhone": "Nécessite LocalDevVPN sur leur iPhone",
     "Couldn't download %@: %@": "Impossible de télécharger %@ : %@",
     "Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.":
         "Leur iPhone a déjà trois apps signées avec un Apple ID gratuit, le maximum autorisé par iOS, apps expirées comprises. Ils doivent en supprimer une, puis vous pourrez réessayer.",
@@ -651,8 +639,6 @@ let frenchStrings: [String: String] = [
     "This iPhone no longer keeps a pairing with theirs.":
         "Cet iPhone ne garde plus de jumelage avec le leur.",
     "Install another app": "Installer une autre app",
-    "Get LocalDevVPN from the App Store and connect it: SideStore works through it.":
-        "Installez LocalDevVPN depuis l'App Store et connectez-le : SideStore passe par lui.",
     "Open SideStore and sign in with the same Apple ID. Its pairing file is already in place.":
         "Ouvrez SideStore et connectez-vous avec le même Apple ID. Son fichier de jumelage est déjà en place.",
     "Open LiveContainer, go to its Settings tab, and tap “Import Certificate From SideStore”.":
@@ -668,21 +654,14 @@ let frenchStrings: [String: String] = [
     "Sound effects": "Effets sonores",
     "Auto": "Automatique",
     // The Tunnel section: starting LocalDevVPN from here.
-    "Tunnel": "Tunnel",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic — the device just isn't listening on its pairing port. That port only opens while Developer Mode is on, and iOS asks for it again after every restart: turn it on under Settings › Privacy & Security › Developer Mode, then try again. If it's already on, pair this iPhone again under “Pairing file”.":
         "Quelque chose sur %@:%d a refusé la connexion : le tunnel fonctionne donc, c'est l'appareil qui n'écoute pas sur son port de jumelage. Ce port ne s'ouvre qu'avec le mode développeur activé, et iOS le redemande après chaque redémarrage : activez-le dans Réglages › Confidentialité et sécurité › Mode développeur, puis réessayez. S'il est déjà activé, jumelez de nouveau cet iPhone depuis « Fichier de jumelage ».",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port: Developer Mode is off. Turn it on under Settings › Privacy & Security › Developer Mode (the iPhone restarts), then try again.":
         "Quelque chose sur %@:%d a refusé la connexion : le tunnel fonctionne donc, mais cet iPhone n'écoute pas sur son port de jumelage, car le mode développeur est désactivé. Activez-le dans Réglages › Confidentialité et sécurité › Mode développeur (l'iPhone redémarre), puis réessayez.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port, although Developer Mode is on. Pair this iPhone again under “Pairing file”, then try again. If it still fails, restart the iPhone.":
         "Quelque chose sur %@:%d a refusé la connexion : le tunnel fonctionne donc, mais cet iPhone n'écoute pas sur son port de jumelage, bien que le mode développeur soit activé. Jumelez de nouveau cet iPhone depuis « Fichier de jumelage », puis réessayez. Si ça échoue encore, redémarrez l'iPhone.",
-    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that LocalDevVPN is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
-        "Quelque chose sur %@:%d a accepté la connexion mais n'a pas répondu comme le port de jumelage de cet iPhone, et aucun autre port n'a répondu comme tel non plus. Vérifiez que le VPN activé est bien LocalDevVPN et que le mode développeur est activé (Réglages › Confidentialité et sécurité › Mode développeur), puis réessayez. Si ça échoue encore, redémarrez l'iPhone.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.":
-        "Cet iPhone utilise les données cellulaires, et iOS garde alors son port de jumelage fermé : %@:%d a donc refusé la connexion. Activez le mode Avion, laissez LocalDevVPN connecté, puis réessayez.",
     "Start LocalDevVPN when needed": "Lancer LocalDevVPN au besoin",
     "Start LocalDevVPN now": "Lancer LocalDevVPN maintenant",
-    "LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you.":
-        "LocalDevVPN n'est pas installé. Téléchargez-le sur l'App Store et SideInstaller pourra le lancer pour vous.",
 
     "Downloaded IPAs": "IPA téléchargés",
     "%@ used": "%@ utilisés",
@@ -853,8 +832,6 @@ let frenchStrings: [String: String] = [
         "Impossible d'enregistrer cet iPhone%@ auprès de l'équipe de développement de votre Apple ID, Apple ne délivrera donc pas de profil de provisionnement. %@ — voir les étapes ci-dessus.",
     "Then come back here — this continues automatically.":
         "Revenez ensuite ici : la suite se fait toute seule.",
-    "Tap Connect so the toggle turns on.": "Touchez Connect pour que l'interrupteur s'active.",
-    "Get LocalDevVPN": "Obtenir LocalDevVPN",
     "Import an .ipa first": "Importez d'abord un .ipa",
     "Tap “Import .ipa” above and pick the file — it can live anywhere the Files app can reach, including iCloud Drive or a USB drive.":
         "Touchez « Importer un .ipa » ci-dessus et choisissez le fichier : il peut se trouver partout où l'app Fichiers a accès, y compris iCloud Drive ou une clé USB.",
@@ -873,14 +850,10 @@ let frenchStrings: [String: String] = [
         "Pour l'installer quand même, récupérez son .ipa auprès d'une source de confiance, nommez-le %@ et copiez-le dans Fichiers › Sur mon iPhone › SideInstaller.",
     "Then tap Install again — SideInstaller uses your file instead of downloading one.":
         "Touchez ensuite à nouveau Installer — SideInstaller utilise votre fichier au lieu d'en télécharger un.",
-    "If you reach GitHub through a VPN or proxy app, turn off LocalDevVPN and turn that one on: iOS runs only one VPN at a time.":
-        "Si vous accédez à GitHub via une app VPN ou proxy, désactivez LocalDevVPN et activez celle-ci : iOS n'exécute qu'un seul VPN à la fois.",
     "Tap “Get the .ipa” below and save the file, or download it on another device and bring it over.":
         "Touchez « Obtenir le .ipa » ci-dessous et enregistrez le fichier, ou téléchargez-le sur un autre appareil et transférez-le ici.",
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "De retour dans SideInstaller, choisissez IPA personnalisé sous Installer, touchez « Importer un .ipa » et sélectionnez le fichier. SideInstaller reconnaît %@ et le configure comme s'il l'avait téléchargé lui-même.",
-    "Turn LocalDevVPN back on, then tap Install.":
-        "Réactivez LocalDevVPN, puis touchez Installer.",
     "Get the .ipa": "Obtenir le .ipa",
     "Pair this iPhone in Settings": "Jumelez cet iPhone dans Réglages",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
@@ -984,12 +957,8 @@ let frenchStrings: [String: String] = [
     "Come back here, tap “Import pairing file”, and pick it. Everything after that works as it does on iOS %@.":
         "Revenez ici, touchez « Importer le fichier de jumelage » et choisissez-le. Ensuite, tout fonctionne comme sur iOS %@.",
     "Get jitterbugpair": "Télécharger jitterbugpair",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through LocalDevVPN.":
-        "Depuis iOS 26.4, ce doit être un fichier « Remote pairing » : cet iPhone coupe la connexion avec les fichiers lockdown, comme celui de jitterbugpair, quand ils passent par LocalDevVPN.",
     "Get idevice_pair": "Télécharger idevice_pair",
     "Make a remote pairing file": "Créer un fichier « Remote pairing »",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through LocalDevVPN, so it can't connect, and a new one of the same kind won't either.":
-        "Le fichier de jumelage que vous avez importé est de type lockdown. Depuis iOS 26.4, cet iPhone coupe la connexion avec ces fichiers quand ils passent par LocalDevVPN : il ne peut donc pas se connecter, et un nouveau fichier du même type non plus.",
     "Come back here, tap “Replace” on the Pairing file card, and pick it.":
         "Revenez ici, touchez « Remplacer » sur la carte « Fichier de jumelage » et choisissez-le.",
     "On a Mac, Windows PC or Linux box, open idevice_pair, plug this iPhone in, and tap Trust if it asks. Pick it, choose “Remote pairing”, click “Create”, and keep this iPhone unlocked until it's done.":
@@ -1044,20 +1013,8 @@ let frenchStrings: [String: String] = [
     "Wrong device IP": "Mauvaise IP d’appareil",
     "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
         "L’adresse indiquée dans Réglages › Avancé › IP de l’appareil est déjà celle de cet iPhone : il n’y a donc rien à l’autre bout auquel se connecter.",
-    "Set it back to 10.7.0.1, the default. In LocalDevVPN that's the value under Settings › Device IP — not the address on its main screen, which is the tunnel's own end.":
-        "Remettez-la à 10.7.0.1, la valeur par défaut. Dans LocalDevVPN, c’est la valeur sous Réglages › Device IP, et non l’adresse de l’écran principal, qui est l’extrémité du tunnel lui-même.",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "Si vous avez modifié les adresses de LocalDevVPN, copiez ici son Device IP — y compris le /32, s'il en affiche un.",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP to the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default, not the “Connected to” address on its main screen.":
-        "L’IP de l’appareil est %@, l’une des adresses de cet iPhone, et iOS ne laisse aucune app s’y connecter. Dans Réglages › Avancé, indiquez comme IP de l’appareil l’adresse sous Réglages › Device IP dans LocalDevVPN (10.7.0.1 par défaut), et non celle qui suit « Connecté à » sur son écran principal.",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the “Connected to” address on LocalDevVPN's main screen. Device IP, in Settings › Advanced, has to be the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default. If it already is, turn LocalDevVPN off and on again, then try again.":
-        "iOS a refusé la connexion à %@ sur cet iPhone, avant que quoi que ce soit ne soit envoyé. Il le fait pour les adresses de cet iPhone lui-même, comme celle qui suit « Connecté à » sur l’écran principal de LocalDevVPN. L’IP de l’appareil, dans Réglages › Avancé, doit être l’adresse sous Réglages › Device IP dans LocalDevVPN (10.7.0.1 par défaut). Si c’est déjà le cas, désactivez puis réactivez LocalDevVPN, puis réessayez.",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through LocalDevVPN. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "Cet iPhone a coupé la connexion dès son ouverture. Depuis iOS 26.4, il le fait avec les fichiers de jumelage lockdown, comme celui-ci, quand ils passent par LocalDevVPN. Jumelez plutôt cet iPhone avec lui-même : touchez « Régénérer » dans Outils › Jumelage, ou touchez Installer, qui le jumelle d'abord.",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through LocalDevVPN, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "Cet iPhone a coupé la connexion dès son ouverture. Depuis iOS 26.4, il le fait avec les fichiers de jumelage lockdown, comme celui-ci, quand ils passent par LocalDevVPN : en refaire un du même type n'y changera rien. Un fichier de jumelage « Remote pairing » fonctionne toujours : sur un ordinateur, ouvrez idevice_pair, choisissez « Remote pairing », cliquez sur « Create » puis sur « Save to file… », et importez le fichier dans « Fichier de jumelage ».",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through LocalDevVPN. See the steps above.":
-        "Cet iPhone a coupé la connexion : depuis iOS 26.4, il le fait avec les fichiers de jumelage lockdown comme celui-ci quand ils passent par LocalDevVPN. Voir les étapes ci-dessus.",
 
     // MARK: - About
 
@@ -1122,8 +1079,6 @@ let frenchStrings: [String: String] = [
         "Dans sa configuration, sous « Set up JIT », choisissez « In-app with pairing file » : SideInstaller y a déjà placé le fichier, touchez donc « Continue ».",
     "In its setup, under “Set up JIT”, pick how this iPhone gets JIT.":
         "Dans sa configuration, sous « Set up JIT », choisissez comment cet iPhone obtient le JIT.",
-    "Madeira renews its own signing from now on, when it's open and LocalDevVPN is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
-        "Désormais, Madeira renouvelle lui-même sa signature, quand il est ouvert et que LocalDevVPN est connecté. SideInstaller lui a donné une connexion pour cela : un jeton pour le service développeur d'Apple, pas votre mot de passe. Madeira peut l'oublier dans Settings › Signing.",
     "Its signing lasts 7 days. Before they run out, refresh it here under Tools › Sideloaded apps.":
         "Sa signature dure 7 jours. Avant qu'ils ne soient écoulés, renouvelez-la ici dans Outils › Apps sideloadées.",
     "This pairing file has no RPPairing record, the only kind %@ reads.":
@@ -1221,8 +1176,6 @@ let frenchStrings: [String: String] = [
     "Look again": "Chercher à nouveau",
     "No crash logs from SideStore, LiveContainer or Madeira in the last %d days.":
         "Aucun rapport de plantage de SideStore, LiveContainer ou Madeira ces %d derniers jours.",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through LocalDevVPN.":
-        "iOS transmet à SideInstaller ses propres plantages à sa prochaine ouverture. Les rapports de plantage de SideStore, LiveContainer et Madeira sont lus sur cet iPhone via LocalDevVPN.",
     "Open a GitHub issue": "Ouvrir un ticket GitHub",
     "Share the report": "Partager le rapport",
     "Preview the report": "Aperçu du rapport",
@@ -1289,8 +1242,6 @@ let frenchStrings: [String: String] = [
     "IP address": "Adresse IP",
     "Their iPhone runs iOS %@. From iOS 26.4 on, SideInstaller can't use the pairing their iPhone gives over Wi-Fi, so it needs a pairing file made on a computer.":
         "Leur iPhone est sous iOS %@. À partir d'iOS 26.4, SideInstaller ne peut pas utiliser le jumelage que leur iPhone donne via le Wi-Fi ; il lui faut donc un fichier de jumelage créé sur un ordinateur.",
-    "Get LocalDevVPN from the App Store and connect it: SideInstaller works through it.":
-        "Installez LocalDevVPN depuis l'App Store et connectez-le : SideInstaller passe par lui.",
     "Open SideInstaller. Its pairing file is already in place.":
         "Ouvrez SideInstaller. Son fichier de jumelage est déjà en place.",
     "Open SideInstaller and import a pairing file made on a computer.":
@@ -1352,8 +1303,6 @@ let frenchStrings: [String: String] = [
         "Apple vous demande de terminer la connexion. Continuez dans SideInstaller pour y répondre.",
     "LocalDevVPN is connected.":
         "LocalDevVPN est connecté.",
-    "LocalDevVPN isn't connected. Connect it before this action runs: Shortcuts' Set VPN action can, or turn on “Start LocalDevVPN when needed” in SideInstaller's Settings.":
-        "LocalDevVPN n'est pas connecté. Connectez-le avant que cette action ne s'exécute : l'action VPN de Raccourcis peut le faire. Sinon, activez « Lancer LocalDevVPN au besoin » dans les Réglages de SideInstaller.",
     "LocalDevVPN isn't connected. Continue in SideInstaller to connect it.":
         "LocalDevVPN n'est pas connecté. Continuez dans SideInstaller pour le connecter.",
     "No route is playing.":
@@ -1487,8 +1436,6 @@ let frenchStrings: [String: String] = [
         "Apple va maintenant signer l'image disque développeur pour cet iPhone, ce qui demande Internet.",
     "Try Mobile Data Mode?":
         "Essayer le Mode données cellulaires ?",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from LocalDevVPN then.":
-        "Cet iPhone utilise les données cellulaires, pas le Wi-Fi, et iOS n'accepte alors aucune nouvelle connexion venant de LocalDevVPN.",
     "Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when.":
         "Le Mode données cellulaires contourne cela avec le mode Avion : vous l'activez pendant que SideInstaller se connecte, puis le désactivez quand SideInstaller a besoin d'Internet. SideInstaller vous dit quand.",
     "Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.":
@@ -1503,8 +1450,6 @@ let frenchStrings: [String: String] = [
         "La connexion que SideInstaller gardait s'est fermée, il lui en faut donc une nouvelle.",
     "Open Control Center: swipe down from the top-right corner of the screen.":
         "Ouvrez le centre de contrôle : balayez vers le bas depuis le coin supérieur droit de l'écran.",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "Touchez Mode Avion pour l'activer. Laissez le Wi-Fi désactivé et LocalDevVPN connecté.",
     "Come back to SideInstaller. It carries on by itself.":
         "Revenez dans SideInstaller. Il continue tout seul.",
     "Then pair this iPhone with SideInstaller in Settings, as usual.":
@@ -1529,8 +1474,6 @@ let frenchStrings: [String: String] = [
         "SideInstaller n'a plus besoin du mode Avion pour l'instant et garde sa connexion pour la suite. Désactivez le mode Avion quand vous voulez.",
     "Waiting for Airplane Mode…":
         "En attente du mode Avion…",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Open it and connect it again.":
-        "Le mode Avion est activé, mais LocalDevVPN n'est pas connecté. Ouvrez-le et reconnectez-le.",
     "Waiting for mobile data…":
         "En attente des données cellulaires…",
     "This iPhone is on mobile data. Continue in SideInstaller to use Mobile Data Mode.":
@@ -1551,4 +1494,91 @@ let frenchStrings: [String: String] = [
         "Les apps d'un Apple ID gratuit durent sept jours. En renouveler une fait repartir ses sept jours.",
     "Its IPA is gone. Install it again to refresh it.":
         "Son IPA n'est plus là. Réinstallez-la pour la renouveler.",
+
+    // MARK: - Loopback: WireGuard, in place of LocalDevVPN
+    "Turn on Loopback": "Activer Loopback",
+    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
+        "L'installation passe par Loopback : un VPN dans WireGuard qui renvoie à cet iPhone ses propres connexions.",
+    "Set up Loopback": "Configurer Loopback",
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS a refusé la connexion à %@ sur cet iPhone, avant que quoi que ce soit ne soit envoyé. Il le fait pour les adresses de cet iPhone lui-même, comme l’extrémité du tunnel côté iPhone. L’IP de l’appareil, dans Réglages › Avancé, doit être l’autre extrémité du tunnel : 10.7.0.1, la valeur par défaut. Si c’est déjà le cas, désactivez puis réactivez Loopback, puis réessayez.",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "Cet iPhone a coupé la connexion dès son ouverture. Depuis iOS 26.4, il le fait avec les fichiers de jumelage lockdown, comme celui-ci, quand ils passent par Loopback. Jumelez plutôt cet iPhone avec lui-même : touchez « Régénérer » dans Outils › Jumelage, ou touchez Installer, qui le jumelle d'abord.",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "Cet iPhone a coupé la connexion dès son ouverture. Depuis iOS 26.4, il le fait avec les fichiers de jumelage lockdown, comme celui-ci, quand ils passent par Loopback : en refaire un du même type n'y changera rien. Un fichier de jumelage « Remote pairing » fonctionne toujours : sur un ordinateur, ouvrez idevice_pair, choisissez « Remote pairing », cliquez sur « Create » puis sur « Save to file… », et importez le fichier dans « Fichier de jumelage ».",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
+        "Cet iPhone utilise les données cellulaires, et iOS garde alors son port de jumelage fermé : %@:%d a donc refusé la connexion. Connectez-vous au Wi-Fi, puis réessayez : WireGuard s'arrête en mode Avion, il ne peut donc pas renvoyer la connexion avec les données cellulaires.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
+        "Cet iPhone utilise les données cellulaires, et iOS garde alors son port de jumelage fermé : %@:%d a donc refusé la connexion. Activez le mode Avion, laissez Loopback connecté, puis réessayez.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
+        "Quelque chose sur %@:%d a accepté la connexion mais n'a pas répondu comme le port de jumelage de cet iPhone, et aucun autre port n'a répondu comme tel non plus. Vérifiez que le VPN activé est bien Loopback et que le mode développeur est activé (Réglages › Confidentialité et sécurité › Mode développeur), puis réessayez. Si ça échoue encore, redémarrez l'iPhone.",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
+        "LocalDevVPN n'est pas installé, et il a été retiré de l'App Store. Activez plutôt Loopback dans WireGuard : Réglages › Loopback, dans SideInstaller, explique comment.",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
+        "Cet iPhone a coupé la connexion : depuis iOS 26.4, il le fait avec les fichiers de jumelage lockdown comme celui-ci quand ils passent par Loopback. Voir les étapes ci-dessus.",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "L’IP de l’appareil est %@, l’une des adresses de cet iPhone, et iOS ne laisse aucune app s’y connecter. Dans Réglages › Avancé, remettez l’IP de l’appareil à 10.7.0.1, la valeur par défaut : l’autre extrémité du tunnel, pas celle de cet iPhone.",
+    "Get WireGuard from the App Store.": "Installez WireGuard depuis l'App Store.",
+    "Add Loopback to it from SideInstaller: Settings › Loopback.":
+        "Ajoutez-y Loopback depuis SideInstaller : Réglages › Loopback.",
+    "Turn on Loopback in it. Then come back here — this continues automatically.":
+        "Activez Loopback dans l'app. Revenez ensuite ici : la suite se fait toute seule.",
+    "Close the other app": "Fermer l'autre app",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't.":
+        "WireGuard est activé, mais une autre app lui répond (SideStore ou siboot), donc SideInstaller ne peut pas le faire.",
+    "Swipe that app away in the App Switcher.":
+        "Balayez cette app vers le haut dans le sélecteur d'apps.",
+    "Set it back to 10.7.0.1, the default: the tunnel's other end, which Loopback hands back to this iPhone. The tunnel's own end is the address the VPN app shows as this iPhone's.":
+        "Remettez-la à 10.7.0.1, la valeur par défaut : l’autre extrémité du tunnel, que Loopback renvoie à cet iPhone. L’extrémité du tunnel lui-même est l’adresse que l’app VPN affiche comme celle de cet iPhone.",
+    "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
+        "Si vous accédez à GitHub via une app VPN ou proxy, désactivez Loopback et activez celle-ci : iOS n'exécute qu'un seul VPN à la fois.",
+    "Turn Loopback back on, then tap Install.": "Réactivez Loopback, puis touchez Installer.",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
+        "Depuis iOS 26.4, ce doit être un fichier « Remote pairing » : cet iPhone coupe la connexion avec les fichiers lockdown, comme celui de jitterbugpair, quand ils passent par Loopback.",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
+        "Le fichier de jumelage que vous avez importé est de type lockdown. Depuis iOS 26.4, cet iPhone coupe la connexion avec ces fichiers quand ils passent par Loopback : il ne peut donc pas se connecter, et un nouveau fichier du même type non plus.",
+    "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
+        "Désormais, Madeira renouvelle lui-même sa signature, quand il est ouvert et que Loopback est connecté. SideInstaller lui a donné une connexion pour cela : un jeton pour le service développeur d'Apple, pas votre mot de passe. Madeira peut l'oublier dans Settings › Signing.",
+    "Turn on Loopback. Spoofing runs over it, like everything else here.":
+        "Activez Loopback. La simulation passe par lui, comme tout le reste ici.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again.":
+        "Loopback n'est pas activé. Activez-le dans WireGuard, puis réessayez.",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
+        "WireGuard est activé, mais une autre app lui répond (SideStore ou siboot), donc SideInstaller ne peut pas le faire. Fermez cette app : balayez-la vers le haut dans le sélecteur d'apps. Puis réessayez.",
+    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
+        "SideInstaller atteint cet iPhone par un VPN qui lui renvoie ses propres connexions. LocalDevVPN le faisait, et il a été retiré de l'App Store : utilisez WireGuard.",
+    "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
+        "Touchez Partager Loopback.conf, choisissez WireGuard, puis autorisez la configuration VPN.",
+    "Turn on Loopback in WireGuard, then come back here.":
+        "Activez Loopback dans WireGuard, puis revenez ici.",
+    "Share Loopback.conf": "Partager Loopback.conf",
+    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "WireGuard ne fonctionne que lorsque SideInstaller est ouvert, et s'arrête en mode Avion : le Mode données cellulaires ne peut donc pas l'utiliser.",
+    "Still have LocalDevVPN? Connecting it works too.":
+        "Vous avez encore LocalDevVPN ? Le connecter fonctionne aussi.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "Cet iPhone utilise les données cellulaires, pas le Wi-Fi, et iOS n'accepte alors aucune nouvelle connexion venant de Loopback. Connectez-vous au Wi-Fi : WireGuard s'arrête en mode Avion, le Mode données cellulaires ne peut donc pas l'utiliser.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
+        "Cet iPhone utilise les données cellulaires, pas le Wi-Fi, et iOS n'accepte alors aucune nouvelle connexion venant de Loopback.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
+        "Touchez Mode Avion pour l'activer. Laissez le Wi-Fi désactivé et Loopback connecté.",
+    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
+        "Le mode Avion est activé, mais Loopback n'est pas connecté. Réactivez-le.",
+    "Turn on Loopback to scan and install. The write runs over it.":
+        "Activez Loopback pour chercher et installer. L'écriture passe par lui.",
+    "Loopback app": "App de Loopback",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
+        "iOS transmet à SideInstaller ses propres plantages à sa prochaine ouverture. Les rapports de plantage de SideStore, LiveContainer et Madeira sont lus sur cet iPhone via Loopback.",
+    "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
+        "LocalDevVPN ne s'est pas ouvert : il n'est donc pas installé. Il a été retiré de l'App Store : utilisez plutôt Loopback dans WireGuard.",
+    "Off": "Désactivé",
+    "On": "Activé",
+    "On · %@": "Activé · %@",
+    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
+        "Loopback n'est pas activé. Activez-le avant que cette action ne s'exécute : dans Raccourcis, l'action VPN peut activer le Loopback de WireGuard.",
+    "Needs Loopback on their iPhone": "Nécessite Loopback sur leur iPhone",
+    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
+        "Installez WireGuard depuis l'App Store : SideInstaller passe par Loopback, et montre comment l'activer.",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
+        "Installez WireGuard depuis l'App Store et ajoutez Loopback depuis sideinstaller.net/loopback. Dans les réglages de SideStore, activez EMProxy (WireGuard) Server : SideStore passe par lui.",
 ]

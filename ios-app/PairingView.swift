@@ -171,7 +171,7 @@ struct PairingView: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "shield.lefthalf.filled")
                 .foregroundStyle(Theme.negative)
-            Text(L("Connect LocalDevVPN to scan and install. The write runs over its tunnel."))
+            Text(L("Turn on Loopback to scan and install. The write runs over it."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

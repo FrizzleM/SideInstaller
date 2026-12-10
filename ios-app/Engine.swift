@@ -13,7 +13,7 @@ enum Step: Int, CaseIterable, Identifiable {
     /// Checklist label for this step, naming the chosen build.
     func title(for source: InstallSource) -> String {
         switch self {
-        case .network:      return L("Connect the VPN")
+        case .network:      return L("Turn on Loopback")
         case .pair:         return L("Get pairing file")
         case .connect:      return L("Open the device link")
         case .signIn:       return L("Sign in to Apple ID")
@@ -42,6 +42,9 @@ struct Guide: Hashable {
     var steps: [String]
     var actionLabel: String?
     var actionURLString: String?
+    /// Draws `LoopbackSetup` in place of the steps and action: the guide is
+    /// for turning on Loopback.
+    var showsLoopbackSetup = false
 
     var actionURL: URL? { actionURLString.flatMap(URL.init(string:)) }
 }
@@ -213,7 +216,8 @@ final class Engine {
             }
         }
     }
-    /// Device IP's default: LocalDevVPN's far end of the tunnel.
+    /// Device IP's default: the far end of the loopback's tunnel, in
+    /// WireGuard's Loopback.conf and LocalDevVPN.
     static let defaultDeviceIP = "10.7.0.1"
     static let deviceIPKey = "deviceIP"
     /// `deviceIP` normalized to a dialable host, e.g. `10.7.0.1/32` → `10.7.0.1`.
@@ -262,6 +266,11 @@ final class Engine {
 
     /// Loopback-tunnel state, polled by `startStatusMonitor`.
     var vpnConnected: Bool = false
+    /// What carries the loopback while it's up, when that can be told.
+    var loopbackApp: Loopback.App?
+    /// WireGuard carries it, and another app holds the port SideInstaller
+    /// answers it on.
+    var wireGuardTaken = false
     /// Wi-Fi (`en0`) state, polled alongside the tunnel.
     var wifiConnected: Bool = false
     var vpnStatus: String = "unknown"
@@ -570,6 +579,8 @@ final class Engine {
         // Show the tunnel/Wi-Fi status on launch, then keep it live.
         checkVPNAndWifi()
         startStatusMonitor()
+        // WireGuard as the loopback: SideInstaller answers it while in use.
+        Task { @MainActor in WireGuardServer.shared.begin() }
         // Refresh the anisette server picker from the live community list.
         loadAnisetteServers()
         // Reflect an IPA imported in an earlier run.
@@ -931,6 +942,8 @@ final class Engine {
         // With “Start LocalDevVPN when needed” on, a missing tunnel is started
         // now; if it still doesn't come up, the wait below asks for it.
         _ = await tunnelUp()
+        // Said once each: WireGuard's port taken, nothing back through it.
+        var wireGuardSaid: WireGuardProblem?
         // The blocker last logged, so each one is announced once.
         var announced: String?
         while true {
@@ -947,6 +960,18 @@ final class Engine {
                     setGuide(Guides.deviceIPMismatch)
                     throw EngineError.message(L("Wrong device IP"))
                 }
+                // WireGuard is up by its route alone; only an answer at
+                // 127.0.0.1:51820 brings anything back.
+                if let problem = await wireGuardProblem() {
+                    setStep(.network, .waiting)
+                    if wireGuardSaid != problem {
+                        log(problem.logText)
+                        wireGuardSaid = problem
+                    }
+                    setGuide(problem == .portTaken ? Guides.wireGuardTaken : Guides.vpn)
+                    try await Task.sleep(nanoseconds: 1_500_000_000)
+                    continue
+                }
                 log("Network OK: \(detail)")
                 setStep(.network, .done)
                 setGuide(nil)
@@ -954,7 +979,7 @@ final class Engine {
             }
             setStep(.network, .waiting)
             if announced != "vpn" {
-                log("Waiting for the loopback tunnel… connect LocalDevVPN, ClashMi, or whichever VPN app you use.")
+                log("Waiting for the loopback tunnel… turn on Loopback in WireGuard (or LocalDevVPN, whichever loopback VPN you use).")
                 announced = "vpn"
             }
             setGuide(Guides.vpn)
@@ -996,7 +1021,7 @@ final class Engine {
             let lockdownClosed = (error as? DeviceConnection.TunnelError)?.lockdownRouteClosed == true
             if lockdownClosed, !canSelfPair {
                 setGuide(Guides.remotePairingNeeded)
-                throw EngineError.message(ErrorHelp.explained(L("This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through LocalDevVPN. See the steps above.")))
+                throw EngineError.message(ErrorHelp.explained(L("This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.")))
             }
             // A reused pairing file may be stale: re-pair once and retry.
             // Only possible when this iPhone can self-pair (iOS 27+).
@@ -1008,7 +1033,7 @@ final class Engine {
                 throw error
             }
             log(lockdownClosed
-                ? "The pairing file holds only a lockdown record, and lockdownd hangs up on those through LocalDevVPN from iOS 26.4 on. Pairing this iPhone with itself instead, for an RPPairing record…"
+                ? "The pairing file holds only a lockdown record, and lockdownd hangs up on those through the loopback from iOS 26.4 on. Pairing this iPhone with itself instead, for an RPPairing record…"
                 : "Saved pairing didn't work (\(short(error))). Pairing fresh…")
             // Pairing has the user type a code into Settings. Let a sign-in that
             // may be asking for a 2FA code finish first, so the two never overlap.
@@ -2727,7 +2752,8 @@ final class Engine {
                        vpnText: vpn ? "tunnel up" : "no tunnel (start a loopback VPN)")
         log("Network: \(detail)")
         log("VPN(loopback)=\(vpnStatus), Wi-Fi=\(wifiStatus). RSD target \(deviceHost):\(DeviceConnection.rsdPort).")
-        if !vpn { log("⚠️ No tunnel on \(deviceHost)'s subnet — connect a loopback VPN (LocalDevVPN, ClashMi, …).") }
+        if !vpn { log("⚠️ No tunnel on \(deviceHost)'s subnet — turn on Loopback (WireGuard, LocalDevVPN, …).") }
+        if vpn, let app = Loopback.current(deviceIP: deviceHost) { log("Loopback: \(app.name).") }
     }
 
     /// Poll the interface list so the readouts track the tunnel while the app is
@@ -2747,6 +2773,9 @@ final class Engine {
         let (vpn, wifi, _) = readNetwork()
         publishNetwork(vpn: vpn, wifi: wifi,
                        vpnText: vpn ? "tunnel up" : "no tunnel (start a loopback VPN)")
+        // This poll runs only while the app does: in the background, the
+        // WireGuard server stops once nothing needs it.
+        WireGuardServer.shared.keepUp()
     }
 
     /// `refreshNetworkStatus`, but waiting for a full-tunnel VPN's probe when
@@ -2754,6 +2783,9 @@ final class Engine {
     /// for any other route.
     @MainActor
     func settleNetworkStatus() async {
+        // What settles is about to use the tunnel, which WireGuard brings
+        // back only through SideInstaller's server.
+        WireGuardServer.shared.start()
         let (vpn, wifi, _) = await readNetworkSettled()
         publishNetwork(vpn: vpn, wifi: wifi,
                        vpnText: vpn ? "tunnel up" : "no tunnel (start a loopback VPN)")
@@ -2858,6 +2890,10 @@ final class Engine {
     /// Publish only what changed, so the poll doesn't redraw every view.
     private func publishNetwork(vpn: Bool, wifi: Bool, vpnText: String) {
         let wifiText = wifi ? "on" : "off"
+        let app = vpn ? Loopback.current(deviceIP: deviceHost) : nil
+        if loopbackApp != app { loopbackApp = app }
+        let taken = app == .wireGuard && WireGuardServer.status().state == .taken
+        if wireGuardTaken != taken { wireGuardTaken = taken }
         if vpnConnected != vpn { vpnConnected = vpn }
         if wifiConnected != wifi { wifiConnected = wifi }
         if vpnStatus != vpnText { vpnStatus = vpnText }
@@ -2903,7 +2939,7 @@ final class Engine {
         // `canOpenURL` needs no Info.plist entry.
         guard await UIApplication.shared.open(url) else {
             lastVPNStartAttempt = nil
-            log("⛔️ LocalDevVPN didn't open, so it isn't installed. Get it from the App Store.")
+            log("⛔️ LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: turn on Loopback in WireGuard instead.")
             return false
         }
         return true
@@ -2924,7 +2960,12 @@ final class Engine {
         // A full-tunnel VPN that loops Device IP back is already the tunnel, so
         // its probe answers before LocalDevVPN is opened over it.
         await settleNetworkStatus()
-        guard !vpnConnected, startsVPNWhenNeeded else { return vpnConnected }
+        if vpnConnected {
+            guard let problem = await wireGuardProblem() else { return true }
+            log(problem.logText)
+            return false
+        }
+        guard startsVPNWhenNeeded else { return false }
         // A handover a moment ago is still under way: wait for it, don't
         // open LocalDevVPN again.
         let handingOver = lastVPNStartAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false
@@ -2948,6 +2989,34 @@ final class Engine {
         return false
     }
 
+    /// Why WireGuard, up by its route, brings nothing back.
+    enum WireGuardProblem: Equatable {
+        /// Another app holds 127.0.0.1:51820 and doesn't answer.
+        case portTaken
+        /// The server answers, but nothing comes back: another tunnel.
+        case nothingBack
+
+        var logText: String {
+            switch self {
+            case .portTaken:
+                "⚠️ WireGuard is on, but another app holds 127.0.0.1:51820 (SideStore or siboot), so SideInstaller can't answer it, and nothing comes back. Close that app."
+            case .nothingBack:
+                "⚠️ WireGuard is on, but nothing comes back through it: its tunnel has to be Loopback.conf (or SideStore.conf), whose server SideInstaller is."
+            }
+        }
+    }
+
+    /// With WireGuard carrying the loopback, whether something keeps a
+    /// connection from coming back through it; nil otherwise, and when one
+    /// does. Waits for up to 3 s: a handshake comes first.
+    @MainActor
+    func wireGuardProblem() async -> WireGuardProblem? {
+        guard Loopback.current(deviceIP: deviceHost) == .wireGuard else { return nil }
+        await WireGuardServer.shared.ready()
+        if await Loopback.loopsBack(deviceHost, wait: 3000) { return nil }
+        return WireGuardServer.status().state == .taken ? .portTaken : .nothingBack
+    }
+
     /// False when Device IP is one of this iPhone's own addresses, which iOS
     /// won't let an app connect to (EPERM). LocalDevVPN shows one on its main
     /// screen: “Connected to 10.7.1.1/32” is its own end of the tunnel, while
@@ -2961,7 +3030,7 @@ final class Engine {
         let fallback = Self.defaultDeviceIP
         if host != fallback, !NetworkStatus.isOwnAddress(fallback),
            NetworkStatus.loopbackTunnelUp(deviceIP: fallback) {
-            log("Device IP \(host) is one of this iPhone's own addresses (LocalDevVPN's “Connected to” address is its own end of the tunnel), and iOS won't let an app connect to those. Using \(fallback), the address the tunnel carries.")
+            log("Device IP \(host) is one of this iPhone's own addresses (the tunnel's own end, like LocalDevVPN's “Connected to” address), and iOS won't let an app connect to those. Using \(fallback), the address the tunnel carries.")
             deviceIP = fallback
             return true
         }
@@ -3145,8 +3214,8 @@ final class Engine {
         } else if !kind.hasRemotePairing {
             // Nothing stops the import: the connect explains it with advice.
             log(Self.deviceCanSelfPair
-                ? "⚠️ That file holds only a lockdown record, and from iOS 26.4 on lockdownd hangs up on those through LocalDevVPN. Install pairs this iPhone with itself instead."
-                : "⚠️ That file holds only a lockdown record, and from iOS 26.4 on lockdownd hangs up on those through LocalDevVPN, so it won't connect. Make a remote pairing file instead: idevice_pair › Remote pairing › Create › Save to file…, or iLoader's exported file.")
+                ? "⚠️ That file holds only a lockdown record, and from iOS 26.4 on lockdownd hangs up on those through the loopback. Install pairs this iPhone with itself instead."
+                : "⚠️ That file holds only a lockdown record, and from iOS 26.4 on lockdownd hangs up on those through the loopback, so it won't connect. Make a remote pairing file instead: idevice_pair › Remote pairing › Create › Save to file…, or iLoader's exported file.")
         }
     }
 
@@ -3485,11 +3554,11 @@ final class Engine {
     private func ensurePairingConnection() async throws {
         // No Wi-Fi check: this all runs over the loopback tunnel.
         guard await tunnelUp() else {
-            throw EngineError.message(L("LocalDevVPN isn't connected. Connect it, then try again."))
+            throw EngineError.message(Loopback.notOnMessage(deviceIP: deviceHost))
         }
         // Install checks this before it starts; every other page comes here.
         guard deviceIPIsUsable() else {
-            throw EngineError.message(ErrorHelp.explained(L("Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP to the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default, not the “Connected to” address on its main screen.",
+            throw EngineError.message(ErrorHelp.explained(L("Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.",
                                                             deviceHost)))
         }
         let path = pairingFilePath ?? PairingController.pairingFilePath()
@@ -4002,7 +4071,7 @@ final class Engine {
             if let cached = CompositePairingFile.cachedLockdownRecord(forUDID: udid) {
                 lockdown = cached
             } else if !Self.canMintLockdownRecord {
-                log("Handing over the RPPairing record on its own: from iOS 26.4 on, lockdownd hangs up on lockdown records through LocalDevVPN, so no app could use one. StikDebug (sideloaded) and SideStore nightlies from 20 September 2026 on read the RPPairing record.")
+                log("Handing over the RPPairing record on its own: from iOS 26.4 on, lockdownd hangs up on lockdown records through the loopback, so no app could use one. StikDebug (sideloaded) and SideStore nightlies from 20 September 2026 on read the RPPairing record.")
                 return rpPairingPath
             } else {
                 log("Pairing with lockdown as well, so AltStore-family apps can read the file. Tap Trust if this iPhone asks, and unlock it if it's locked …")
@@ -4246,20 +4315,36 @@ final class Engine {
 
 /// Computed so text is localized when read and follows language changes.
 enum Guides {
-    /// Shown when no tunnel is up. Recommends LocalDevVPN, but any VPN on the
-    /// device subnet works.
+    /// Shown when no tunnel is up: Loopback in WireGuard
+    /// (`LoopbackSetup`, drawn in place of the steps), though any VPN that
+    /// loops Device IP back works. The steps are for where only text goes: a
+    /// Shortcuts error, the Live Activity.
     static var vpn: Guide {
         Guide(
-            title: L("Connect LocalDevVPN"),
-            systemImage: "network",
+            title: L("Turn on Loopback"),
+            systemImage: "link",
             steps: [
-                L("Install LocalDevVPN from the App Store and open it."),
+                L("Get WireGuard from the App Store."),
+                L("Add Loopback to it from SideInstaller: Settings › Loopback."),
                 L("If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through."),
-                L("Tap Connect so the toggle turns on."),
+                L("Turn on Loopback in it. Then come back here — this continues automatically."),
+            ],
+            actionLabel: nil, actionURLString: nil,
+            showsLoopbackSetup: true)
+    }
+
+    /// Shown when WireGuard is the loopback but another app holds the port
+    /// SideInstaller answers it on, and doesn't answer.
+    static var wireGuardTaken: Guide {
+        Guide(
+            title: L("Close the other app"),
+            systemImage: "xmark.app",
+            steps: [
+                L("WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't."),
+                L("Swipe that app away in the App Switcher."),
                 L("Then come back here — this continues automatically."),
             ],
-            actionLabel: L("Get LocalDevVPN"),
-            actionURLString: "https://apps.apple.com/app/id6755608044")
+            actionLabel: nil, actionURLString: nil)
     }
 
     /// Shown when Device IP holds an address this iPhone already has, usually
@@ -4270,7 +4355,7 @@ enum Guides {
             systemImage: "arrow.triangle.branch",
             steps: [
                 L("The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to."),
-                L("Set it back to 10.7.0.1, the default. In LocalDevVPN that's the value under Settings › Device IP — not the address on its main screen, which is the tunnel's own end."),
+                L("Set it back to 10.7.0.1, the default: the tunnel's other end, which Loopback hands back to this iPhone. The tunnel's own end is the address the VPN app shows as this iPhone's."),
                 L("If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one."),
             ],
             actionLabel: nil, actionURLString: nil)
@@ -4392,7 +4477,7 @@ enum Guides {
 
     /// Shown when the build couldn't be downloaded because GitHub can't be
     /// reached from here: blocked, filtered or cut off. Where a VPN app is the
-    /// way to GitHub, it can't carry the download, since LocalDevVPN holds the
+    /// way to GitHub, it can't carry the download, since Loopback holds the
     /// one VPN iOS runs. A copy fetched another way goes in as a custom IPA,
     /// which SideInstaller recognizes and sets up like its own download.
     static func githubUnreachable(source: InstallSource, link: URL) -> Guide {
@@ -4400,11 +4485,11 @@ enum Guides {
             title: L("Bring the .ipa yourself"),
             systemImage: "tray.and.arrow.down",
             steps: [
-                L("If you reach GitHub through a VPN or proxy app, turn off LocalDevVPN and turn that one on: iOS runs only one VPN at a time."),
+                L("If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time."),
                 L("Tap “Get the .ipa” below and save the file, or download it on another device and bring it over."),
                 L("Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.",
                   source.displayName),
-                L("Turn LocalDevVPN back on, then tap Install."),
+                L("Turn Loopback back on, then tap Install."),
             ],
             actionLabel: L("Get the .ipa"), actionURLString: link.absoluteString)
     }
@@ -4444,7 +4529,7 @@ enum Guides {
                 title: L("Import a pairing file"),
                 systemImage: "lock.doc",
                 steps: [first,
-                        L("From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through LocalDevVPN.")]
+                        L("From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.")]
                     + remotePairingSteps + [last],
                 actionLabel: L("Get idevice_pair"),
                 actionURLString: idevicePairURL)
@@ -4469,7 +4554,7 @@ enum Guides {
         Guide(
             title: L("Make a remote pairing file"),
             systemImage: "lock.doc",
-            steps: [L("The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through LocalDevVPN, so it can't connect, and a new one of the same kind won't either.")]
+            steps: [L("The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.")]
                 + remotePairingSteps
                 + [L("Come back here, tap “Replace” on the Pairing file card, and pick it.")],
             actionLabel: L("Get idevice_pair"),
@@ -4554,7 +4639,7 @@ enum Guides {
             ? L("In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.")
             : L("In its setup, under “Set up JIT”, pick how this iPhone gets JIT."))
         guide.steps.append(handoff.signIn
-            ? L("Madeira renews its own signing from now on, when it's open and LocalDevVPN is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.")
+            ? L("Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.")
             : L("Its signing lasts 7 days. Before they run out, refresh it here under Tools › Sideloaded apps."))
         return guide
     }

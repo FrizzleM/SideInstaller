@@ -160,22 +160,12 @@ let turkishStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "LocalDevVPN gerekli",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "LocalDevVPN'i yükle ve bağla. Yükleme onun tüneli üzerinden çalışır.",
-    "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
-        "Taramak ve yüklemek için LocalDevVPN'e bağlan. Yazma işlemi onun tüneli üzerinden yapılır.",
-    "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
-        "LocalDevVPN'e bağlan. Konum taklidi de buradaki her şey gibi onun tüneli üzerinden çalışır.",
     "LocalDevVPN isn't connected. Connect it, then try again.": "LocalDevVPN bağlı değil. Bağlan, sonra yeniden dene.",
-    "Connect LocalDevVPN": "LocalDevVPN'e bağlan",
-    "Install LocalDevVPN from the App Store and open it.": "LocalDevVPN'i App Store'dan yükle ve aç.",
     "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
         "Bulunduğun yerde GitHub engelleniyorsa, trafiği de vekilleyebilen bir VPN kullan: iOS aynı anda tek VPN çalıştırır; yalnızca yerel bir tünel SideStore indirmeye yetmez.",
 
     // MARK: - Install steps
 
-    "Connect the VPN": "VPN'e bağlan",
     "Get pairing file": "Eşleme dosyasını al",
     "Open the device link": "Cihaz bağlantısını aç",
     "Sign in to Apple ID": "Apple kimliği ile oturum aç",
@@ -572,21 +562,14 @@ let turkishStrings: [String: String] = [
     "Auto": "Otomatik",
     // The Tunnel section: starting LocalDevVPN from here.
 
-    "Tunnel": "Tünel",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic — the device just isn't listening on its pairing port. That port only opens while Developer Mode is on, and iOS asks for it again after every restart: turn it on under Settings › Privacy & Security › Developer Mode, then try again. If it's already on, pair this iPhone again under “Pairing file”.":
         "%@:%d adresindeki bir şey bağlantıyı reddetti; tünel trafik taşıyor — cihaz yalnızca eşleme bağlantı noktasında dinlemiyor. Bu bağlantı noktası yalnızca Geliştirici Modu açıkken açılır ve iOS her yeniden başlatmadan sonra yeniden ister: Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu'ndan aç, sonra yeniden dene. Zaten açıksa “Eşleme dosyası” altında bu iPhone'u yeniden eşle.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port: Developer Mode is off. Turn it on under Settings › Privacy & Security › Developer Mode (the iPhone restarts), then try again.":
         "%@:%d adresindeki bir şey bağlantıyı reddetti; yani tünel trafik taşıyor, ama bu iPhone eşleme bağlantı noktasını dinlemiyor: Geliştirici Modu kapalı. Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu'ndan aç (iPhone yeniden başlar), sonra yeniden dene.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port, although Developer Mode is on. Pair this iPhone again under “Pairing file”, then try again. If it still fails, restart the iPhone.":
         "%@:%d adresindeki bir şey bağlantıyı reddetti; yani tünel trafik taşıyor, ama Geliştirici Modu açık olduğu hâlde bu iPhone eşleme bağlantı noktasını dinlemiyor. “Eşleme dosyası” altında bu iPhone'u yeniden eşle, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat.",
-    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that LocalDevVPN is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
-        "%@:%d adresindeki bir şey bağlantıyı kabul etti ama bu iPhone'un eşleme bağlantı noktası gibi yanıt vermedi, başka hiçbir bağlantı noktası da öyle yanıt vermedi. Açık olan VPN'in LocalDevVPN olduğunu ve Geliştirici Modu'nun açık olduğunu (Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu) denetle, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.":
-        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Uçak Modu'nu aç, LocalDevVPN'i bağlı tut, sonra yeniden dene.",
     "Start LocalDevVPN when needed": "Gerektiğinde LocalDevVPN'i başlat",
     "Start LocalDevVPN now": "LocalDevVPN'i şimdi başlat",
-    "LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you.":
-        "LocalDevVPN yüklü değil. App Store'dan al; bu senin için başlatabilir.",
     "Downloaded IPAs": "İndirilen IPA'lar",
     "%@ used": "%@ kullanıldı",
     "imported": "içe aktarıldı",
@@ -744,8 +727,6 @@ let turkishStrings: [String: String] = [
     "Couldn't register this iPhone%@ with your Apple ID's developer team, so Apple won't issue a provisioning profile. %@ — see the steps above.":
         "Bu iPhone%@ Apple kimliğinin geliştirici ekibine kaydedilemedi; Apple sağlama profili vermiyor. %@ — yukarıdaki adımlara bak.",
     "Then come back here — this continues automatically.": "Sonra buraya dön — bu otomatik devam eder.",
-    "Tap Connect so the toggle turns on.": "Anahtarın açılması için Connect'e dokun.",
-    "Get LocalDevVPN": "LocalDevVPN al",
     "Import an .ipa first": "Önce bir .ipa içe aktar",
     "Tap “Import .ipa” above and pick the file — it can live anywhere the Files app can reach, including iCloud Drive or a USB drive.":
         "Yukarıda “.ipa içe aktar”a dokun ve dosyayı seç — Dosyalar uygulamasının erişebildiği her yerde olabilir; iCloud Drive veya USB sürücü dahil.",
@@ -764,13 +745,10 @@ let turkishStrings: [String: String] = [
         "Yine de yüklemek için .ipa'sını güvendiğin bir yerden al, adını %@ koy ve Dosyalar › iPhone'umda › SideInstaller'a kopyala.",
     "Then tap Install again — SideInstaller uses your file instead of downloading one.":
         "Sonra Yükle'ye yeniden dokun — SideInstaller indirmek yerine senin dosyanı kullanır.",
-    "If you reach GitHub through a VPN or proxy app, turn off LocalDevVPN and turn that one on: iOS runs only one VPN at a time.":
-        "GitHub'a bir VPN veya proxy uygulamasıyla ulaşıyorsan LocalDevVPN'i kapat ve onu aç: iOS aynı anda yalnızca bir VPN çalıştırır.",
     "Tap “Get the .ipa” below and save the file, or download it on another device and bring it over.":
         "Aşağıda “.ipa'yı al”a dokunup dosyayı kaydet veya başka cihazda indirip buraya getir.",
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "SideInstaller'a dön, Yükle altında Özel .ipa'yı seç, “.ipa içe aktar”a dokun ve dosyayı seç. SideInstaller %@ olarak tanır ve kendi indirmesi gibi kurar.",
-    "Turn LocalDevVPN back on, then tap Install.": "LocalDevVPN'i yeniden aç, sonra Yükle'ye dokun.",
     "Get the .ipa": ".ipa'yı al",
     "Pair this iPhone in Settings": "Bu iPhone'u Ayarlar'da eşle",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
@@ -865,12 +843,8 @@ let turkishStrings: [String: String] = [
     "Come back here, tap “Import pairing file”, and pick it. Everything after that works as it does on iOS %@.":
         "Buraya dön, “Eşleme dosyasını içe aktar”a dokun ve dosyayı seç. Ondan sonrası iOS %@ üzerindeki gibi çalışır.",
     "Get jitterbugpair": "jitterbugpair al",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through LocalDevVPN.":
-        "iOS 26.4'ten itibaren uzaktan eşleme dosyası olmalı: bu iPhone, jitterbugpair'inki gibi lockdown dosyaları LocalDevVPN üzerinden geldiğinde bağlantıyı keser.",
     "Get idevice_pair": "idevice_pair al",
     "Make a remote pairing file": "Uzaktan eşleme dosyası oluştur",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through LocalDevVPN, so it can't connect, and a new one of the same kind won't either.":
-        "İçe aktardığın eşleme dosyası bir lockdown dosyası. iOS 26.4'ten beri bu iPhone, LocalDevVPN üzerinden gelen bu tür dosyalarda bağlantıyı keser; bağlanamaz ve aynı türden yenisi de işe yaramaz.",
     "Come back here, tap “Replace” on the Pairing file card, and pick it.":
         "Buraya dön, Eşleme dosyası kartında “Değiştir”e dokun ve dosyayı seç.",
     "On a Mac, Windows PC or Linux box, open idevice_pair, plug this iPhone in, and tap Trust if it asks. Pick it, choose “Remote pairing”, click “Create”, and keep this iPhone unlocked until it's done.":
@@ -917,20 +891,8 @@ let turkishStrings: [String: String] = [
     "Wrong device IP": "Yanlış cihaz IP'si",
     "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
         "Ayarlar › Gelişmiş › Cihaz IP'deki adres bu iPhone'un zaten sahip olduğu bir adres; diğer uçta bağlanacak bir şey yok.",
-    "Set it back to 10.7.0.1, the default. In LocalDevVPN that's the value under Settings › Device IP — not the address on its main screen, which is the tunnel's own end.":
-        "Varsayılan 10.7.0.1 değerine geri al. LocalDevVPN'de bu, Ayarlar › Cihaz IP altındaki değerdir — ana ekrandaki adres değil; o tünelin kendi ucudur.",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "LocalDevVPN adreslerini değiştirdiysen, Cihaz IP'sini buraya kopyala — /32 gösteriyorsa onu da ekle.",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP to the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default, not the “Connected to” address on its main screen.":
-        "Cihaz IP %@ — bu iPhone'un kendi adreslerinden biri ve iOS bir uygulamanın bunlara bağlanmasına izin vermez. Ayarlar › Gelişmiş'te Cihaz IP'yi LocalDevVPN'in Ayarlar › Cihaz IP altındaki adresine ayarla: varsayılan 10.7.0.1; ana ekrandaki “Bağlı” adresi değil.",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the “Connected to” address on LocalDevVPN's main screen. Device IP, in Settings › Advanced, has to be the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default. If it already is, turn LocalDevVPN off and on again, then try again.":
-        "iOS, bu iPhone'da %@ adresine bağlantıyı bir şey gönderilmeden reddetti. Bunu bu iPhone'un kendi adresleri için yapar; örneğin LocalDevVPN ana ekranındaki “Bağlı” adresi. Ayarlar › Gelişmiş'teki Cihaz IP, LocalDevVPN'in Ayarlar › Cihaz IP altındaki adres olmalı: varsayılan 10.7.0.1. Zaten öyleyse LocalDevVPN'i kapatıp aç, sonra yeniden dene.",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through LocalDevVPN. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyaları LocalDevVPN üzerinden geldiğinde bunu yapar. Bunun yerine bu iPhone'u kendisiyle eşle: Araçlar › Eşleme altında “Yeniden oluştur”a dokun ya da önce eşlemeyi yapan Yükle'ye dokun.",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through LocalDevVPN, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "Bu iPhone bağlantı açılır açılmaz kesti. iOS 26.4'ten beri LocalDevVPN üzerinden gelen lockdown eşleme dosyalarında (bunun gibi) bunu yapar; aynı türden yenisi yardımcı olmaz. Uzaktan eşleme dosyası hâlâ çalışır: bilgisayarda idevice_pair'i aç, “Remote pairing” seç, “Create” sonra “Save to file…”e tıkla ve dosyayı “Eşleme dosyası” altında içe aktar.",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through LocalDevVPN. See the steps above.":
-        "Bu iPhone bağlantıyı kesti: iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyaları LocalDevVPN üzerinden geldiğinde bunu yapar. Yukarıdaki adımlara bak.",
 
     // MARK: - About
 
@@ -987,8 +949,6 @@ let turkishStrings: [String: String] = [
         "Kurulumunda “Set up JIT” altında “In-app with pairing file” seç: SideInstaller dosyayı zaten oraya koydu, “Continue”e dokun.",
     "In its setup, under “Set up JIT”, pick how this iPhone gets JIT.":
         "Kurulumunda “Set up JIT” altında bu iPhone'un JIT'i nasıl alacağını seç.",
-    "Madeira renews its own signing from now on, when it's open and LocalDevVPN is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
-        "Madeira bundan sonra kendi imzasını yeniler; açıkken ve LocalDevVPN bağlıyken. SideInstaller bunun için bir oturum verdi: Apple'ın geliştirici hizmeti için jeton, parolan değil. Madeira Ayarlar › İmzalama altında bunu unutabilir.",
     "Its signing lasts 7 days. Before they run out, refresh it here under Tools › Sideloaded apps.":
         "İmzası 7 gün geçerli. Süre dolmadan burada, Araçlar › Yan yüklenen uygulamalar altında yenile.",
     "This pairing file has no RPPairing record, the only kind %@ reads.":
@@ -1083,8 +1043,6 @@ let turkishStrings: [String: String] = [
     "Look again": "Yeniden ara",
     "No crash logs from SideStore, LiveContainer or Madeira in the last %d days.":
         "Son %d günde SideStore, LiveContainer veya Madeira'dan çökme günlüğü yok.",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through LocalDevVPN.":
-        "iOS, SideInstaller'ın kendi çökmelerini bir sonraki açılışta iletir. SideStore, LiveContainer ve Madeira çökme günlükleri LocalDevVPN üzerinden bu iPhone'dan okunur.",
     "Open a GitHub issue": "GitHub sorunu aç",
     "Share the report": "Raporu paylaş",
     "Preview the report": "Raporu önizle",
@@ -1144,8 +1102,6 @@ let turkishStrings: [String: String] = [
     "IP address": "IP adresi",
     "Their iPhone runs iOS %@. From iOS 26.4 on, SideInstaller can't use the pairing their iPhone gives over Wi-Fi, so it needs a pairing file made on a computer.":
         "Diğer iPhone iOS %@ kullanıyor. iOS 26.4'ten itibaren SideInstaller, diğer iPhone'un Wi-Fi üzerinden verdiği eşlemeyi kullanamaz, bu yüzden bilgisayarda yapılmış bir eşleme dosyası gerekir.",
-    "Get LocalDevVPN from the App Store and connect it: SideInstaller works through it.":
-        "App Store'dan LocalDevVPN'i indir ve bağla: SideInstaller onun üzerinden çalışır.",
     "Open SideInstaller. Its pairing file is already in place.":
         "SideInstaller'ı aç. Eşleme dosyası zaten yerinde.",
     "Open SideInstaller and import a pairing file made on a computer.":
@@ -1207,8 +1163,6 @@ let turkishStrings: [String: String] = [
         "Apple oturum açmayı bitirmeni istiyor. Yanıtlamak için SideInstaller'da devam et.",
     "LocalDevVPN is connected.":
         "LocalDevVPN bağlı.",
-    "LocalDevVPN isn't connected. Connect it before this action runs: Shortcuts' Set VPN action can, or turn on “Start LocalDevVPN when needed” in SideInstaller's Settings.":
-        "LocalDevVPN bağlı değil. Bu eylem çalışmadan önce bağla: Kestirmeler'deki VPN eylemi bunu yapabilir. Ya da SideInstaller'ın Ayarlar'ında “Gerektiğinde LocalDevVPN'i başlat”ı aç.",
     "LocalDevVPN isn't connected. Continue in SideInstaller to connect it.":
         "LocalDevVPN bağlı değil. Bağlamak için SideInstaller'da devam et.",
     "No route is playing.":
@@ -1342,8 +1296,6 @@ let turkishStrings: [String: String] = [
         "Sırada Apple'ın geliştirici disk görüntüsünü bu iPhone için imzalaması var; bunun için internet gerekir.",
     "Try Mobile Data Mode?":
         "Mobil Veri Modu denensin mi?",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from LocalDevVPN then.":
-        "Bu iPhone Wi-Fi yerine mobil veri kullanıyor ve iOS bu durumda LocalDevVPN'den gelen yeni bağlantıları kabul etmiyor.",
     "Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when.":
         "Mobil Veri Modu bunu Uçak Modu ile aşar: SideInstaller bağlanırken Uçak Modu'nu açarsın, SideInstaller'ın internete ihtiyacı olunca yeniden kapatırsın. Ne zaman olduğunu SideInstaller söyler.",
     "Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.":
@@ -1358,8 +1310,6 @@ let turkishStrings: [String: String] = [
         "SideInstaller'ın açık tuttuğu bağlantı kapandı, bu yüzden yeni bir bağlantı gerekiyor.",
     "Open Control Center: swipe down from the top-right corner of the screen.":
         "Denetim Merkezi'ni aç: ekranın sağ üst köşesinden aşağı kaydır.",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "Açmak için Uçak Modu'na dokun. Wi-Fi'ı kapalı, LocalDevVPN'i bağlı bırak.",
     "Come back to SideInstaller. It carries on by itself.":
         "SideInstaller'a geri dön. Kendiliğinden devam eder.",
     "Then pair this iPhone with SideInstaller in Settings, as usual.":
@@ -1384,8 +1334,6 @@ let turkishStrings: [String: String] = [
         "SideInstaller'ın şimdilik Uçak Modu'na ihtiyacı kalmadı ve sonraki işlerin için bağlantısını koruyor. Uçak Modu'nu istediğin zaman kapat.",
     "Waiting for Airplane Mode…":
         "Uçak Modu bekleniyor…",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Open it and connect it again.":
-        "Uçak Modu açık ama LocalDevVPN bağlı değil. Onu aç ve yeniden bağla.",
     "Waiting for mobile data…":
         "Mobil veri bekleniyor…",
     "This iPhone is on mobile data. Continue in SideInstaller to use Mobile Data Mode.":
@@ -1406,4 +1354,91 @@ let turkishStrings: [String: String] = [
         "Ücretsiz bir Apple kimliğindeki uygulamalar yedi gün çalışır. Birini yenilemek yedi gününü yeniden başlatır.",
     "Its IPA is gone. Install it again to refresh it.":
         "IPA'sı artık yok. Yenilemek için yeniden yükleyin.",
+
+    // MARK: - Loopback: WireGuard, in place of LocalDevVPN
+    "Turn on Loopback": "Loopback'i aç",
+    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
+        "Yükleme Loopback üzerinden çalışır: WireGuard'da, bu iPhone'un bağlantılarını ona geri veren bir VPN.",
+    "Set up Loopback": "Loopback'i kur",
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS, bu iPhone'da %@ adresine bağlantıyı bir şey gönderilmeden reddetti. Bunu bu iPhone'un kendi adresleri için yapar; örneğin tünelin kendi ucu. Ayarlar › Gelişmiş'teki Cihaz IP, tünelin öbür ucu olmalı: varsayılan 10.7.0.1. Zaten öyleyse Loopback'i kapatıp aç, sonra yeniden dene.",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyaları Loopback üzerinden geldiğinde bunu yapar. Bunun yerine bu iPhone'u kendisiyle eşle: Araçlar › Eşleme altında “Yeniden oluştur”a dokun ya da önce eşlemeyi yapan Yükle'ye dokun.",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "Bu iPhone bağlantı açılır açılmaz kesti. iOS 26.4'ten beri Loopback üzerinden gelen lockdown eşleme dosyalarında (bunun gibi) bunu yapar; aynı türden yenisi yardımcı olmaz. Uzaktan eşleme dosyası hâlâ çalışır: bilgisayarda idevice_pair'i aç, “Remote pairing” seç, “Create” sonra “Save to file…”e tıkla ve dosyayı “Eşleme dosyası” altında içe aktar.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
+        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Wi-Fi'a bağlan, sonra yeniden dene: WireGuard Uçak Modu'nda durur, bu yüzden mobil veride bağlantıyı geri döndüremez.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
+        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Uçak Modu'nu aç, Loopback'i bağlı tut, sonra yeniden dene.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
+        "%@:%d adresindeki bir şey bağlantıyı kabul etti ama bu iPhone'un eşleme bağlantı noktası gibi yanıt vermedi, başka hiçbir bağlantı noktası da öyle yanıt vermedi. Açık olan VPN'in Loopback olduğunu ve Geliştirici Modu'nun açık olduğunu (Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu) denetle, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat.",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
+        "LocalDevVPN yüklü değil ve App Store'dan kaldırıldı. Bunun yerine WireGuard'da Loopback'i aç: SideInstaller'ın Ayarlar › Loopback bölümü nasıl yapılacağını gösterir.",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
+        "Bu iPhone bağlantıyı kesti: iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyaları Loopback üzerinden geldiğinde bunu yapar. Yukarıdaki adımlara bak.",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "Cihaz IP %@ — bu iPhone'un kendi adreslerinden biri ve iOS bir uygulamanın bunlara bağlanmasına izin vermez. Ayarlar › Gelişmiş'te Cihaz IP'yi varsayılan 10.7.0.1 değerine geri al: tünelin kendi ucu değil, öbür ucu.",
+    "Get WireGuard from the App Store.": "App Store'dan WireGuard'ı indir.",
+    "Add Loopback to it from SideInstaller: Settings › Loopback.":
+        "SideInstaller'dan ona Loopback'i ekle: Ayarlar › Loopback.",
+    "Turn on Loopback in it. Then come back here — this continues automatically.":
+        "Orada Loopback'i aç. Sonra buraya dön — bu otomatik devam eder.",
+    "Close the other app": "Diğer uygulamayı kapat",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't.":
+        "WireGuard açık ama ona başka bir uygulama (SideStore ya da siboot) yanıt veriyor, bu yüzden SideInstaller veremiyor.",
+    "Swipe that app away in the App Switcher.":
+        "Uygulama değiştiricide o uygulamayı yukarı kaydırarak kapat.",
+    "Set it back to 10.7.0.1, the default: the tunnel's other end, which Loopback hands back to this iPhone. The tunnel's own end is the address the VPN app shows as this iPhone's.":
+        "Varsayılan 10.7.0.1 değerine geri al: tünelin öbür ucu; Loopback onu bu iPhone'a geri verir. Tünelin kendi ucu, VPN uygulamasının bu iPhone'un adresi olarak gösterdiği adrestir.",
+    "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
+        "GitHub'a bir VPN veya proxy uygulamasıyla ulaşıyorsan Loopback'i kapat ve onu aç: iOS aynı anda yalnızca bir VPN çalıştırır.",
+    "Turn Loopback back on, then tap Install.": "Loopback'i yeniden aç, sonra Yükle'ye dokun.",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
+        "iOS 26.4'ten itibaren uzaktan eşleme dosyası olmalı: bu iPhone, jitterbugpair'inki gibi lockdown dosyaları Loopback üzerinden geldiğinde bağlantıyı keser.",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
+        "İçe aktardığın eşleme dosyası bir lockdown dosyası. iOS 26.4'ten beri bu iPhone, Loopback üzerinden gelen bu tür dosyalarda bağlantıyı keser; bağlanamaz ve aynı türden yenisi de işe yaramaz.",
+    "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
+        "Madeira bundan sonra kendi imzasını yeniler; açıkken ve Loopback bağlıyken. SideInstaller bunun için bir oturum verdi: Apple'ın geliştirici hizmeti için jeton, parolan değil. Madeira Ayarlar › İmzalama altında bunu unutabilir.",
+    "Turn on Loopback. Spoofing runs over it, like everything else here.":
+        "Loopback'i aç. Konum taklidi de buradaki her şey gibi onun üzerinden çalışır.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again.":
+        "Loopback açık değil. WireGuard'da aç, sonra yeniden dene.",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
+        "WireGuard açık ama ona başka bir uygulama (SideStore ya da siboot) yanıt veriyor, bu yüzden SideInstaller veremiyor. O uygulamayı kapat: uygulama değiştiricide yukarı kaydır. Sonra yeniden dene.",
+    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
+        "SideInstaller bu iPhone'a, bağlantılarını ona geri veren bir VPN üzerinden ulaşır. Bunu LocalDevVPN yapıyordu ve App Store'dan kaldırıldı: WireGuard'ı kullan.",
+    "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
+        "Loopback.conf'u paylaş'a dokun, WireGuard'ı seç ve VPN yapılandırmasına izin ver.",
+    "Turn on Loopback in WireGuard, then come back here.":
+        "WireGuard'da Loopback'i aç, sonra buraya dön.",
+    "Share Loopback.conf": "Loopback.conf'u paylaş",
+    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "WireGuard yalnızca SideInstaller açıkken çalışır ve Uçak Modu'nda durur, bu yüzden Mobil Veri Modu onu kullanamaz.",
+    "Still have LocalDevVPN? Connecting it works too.":
+        "LocalDevVPN hâlâ sende mi? Onu bağlamak da işe yarar.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "Bu iPhone Wi-Fi yerine mobil veri kullanıyor ve iOS bu durumda Loopback'ten gelen yeni bağlantıları kabul etmiyor. Wi-Fi'a bağlan: WireGuard Uçak Modu'nda durur, bu yüzden Mobil Veri Modu onu kullanamaz.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
+        "Bu iPhone Wi-Fi yerine mobil veri kullanıyor ve iOS bu durumda Loopback'ten gelen yeni bağlantıları kabul etmiyor.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
+        "Açmak için Uçak Modu'na dokun. Wi-Fi'ı kapalı, Loopback'i bağlı bırak.",
+    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
+        "Uçak Modu açık ama Loopback bağlı değil. Yeniden aç.",
+    "Turn on Loopback to scan and install. The write runs over it.":
+        "Taramak ve yüklemek için Loopback'i aç. Yazma işlemi onun üzerinden yapılır.",
+    "Loopback app": "Loopback uygulaması",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
+        "iOS, SideInstaller'ın kendi çökmelerini bir sonraki açılışta iletir. SideStore, LiveContainer ve Madeira çökme günlükleri Loopback üzerinden bu iPhone'dan okunur.",
+    "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
+        "LocalDevVPN açılmadı, yani yüklü değil. App Store'dan kaldırıldı: bunun yerine WireGuard'da Loopback'i kullan.",
+    "Off": "Kapalı",
+    "On": "Açık",
+    "On · %@": "Açık · %@",
+    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
+        "Loopback açık değil. Bu eylem çalışmadan önce aç: Kestirmeler'deki VPN eylemi WireGuard'ın Loopback'ini açabilir.",
+    "Needs Loopback on their iPhone": "Onların iPhone'unda Loopback gerekir",
+    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
+        "App Store'dan WireGuard'ı indir: SideInstaller Loopback üzerinden çalışır ve onu nasıl açacağını gösterir.",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
+        "App Store'dan WireGuard'ı indir ve sideinstaller.net/loopback'ten Loopback'i ekle. SideStore'un ayarlarında EMProxy (WireGuard) Server'ı aç: SideStore onun üzerinden çalışır.",
 ]

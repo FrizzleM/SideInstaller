@@ -189,24 +189,13 @@ let vietnameseStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "Cần LocalDevVPN",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "Cài LocalDevVPN và kết nối. Quá trình cài đặt chạy qua đường hầm của nó.",
-    "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
-        "Kết nối LocalDevVPN để quét và cài đặt. Việc ghi tệp chạy qua đường hầm của nó.",
-    "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
-        "Kết nối LocalDevVPN. Việc giả lập chạy qua đường hầm của nó, như mọi thứ khác ở đây.",
     "LocalDevVPN isn't connected. Connect it, then try again.":
         "LocalDevVPN chưa được kết nối. Hãy kết nối rồi thử lại.",
-    "Connect LocalDevVPN": "Kết nối LocalDevVPN",
-    "Install LocalDevVPN from the App Store and open it.":
-        "Cài LocalDevVPN từ App Store rồi mở ứng dụng.",
     "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
         "Nếu GitHub bị chặn ở nơi bạn ở, hãy dùng một VPN cũng có thể định tuyến lưu lượng của bạn: iOS chỉ chạy một VPN tại một thời điểm, nên đường hầm chỉ nội bộ sẽ không còn đường nào để tải SideStore.",
 
     // MARK: - Install steps
 
-    "Connect the VPN": "Kết nối VPN",
     "Get pairing file": "Lấy tệp ghép nối",
     "Open the device link": "Mở liên kết tới thiết bị",
     "Sign in to Apple ID": "Đăng nhập Apple ID",
@@ -604,7 +593,6 @@ let vietnameseStrings: [String: String] = [
 
     // MARK: - Side by Side, step by step
 
-    "Needs LocalDevVPN on their iPhone": "Cần LocalDevVPN trên iPhone của họ",
     "Couldn't download %@: %@": "Không tải được %@: %@",
     "Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.":
         "iPhone của họ đã có ba ứng dụng được ký bằng Apple ID miễn phí, mức tối đa iOS cho phép, tính cả ứng dụng đã hết hạn. Họ cần xóa một ứng dụng, rồi bạn có thể thử lại.",
@@ -645,8 +633,6 @@ let vietnameseStrings: [String: String] = [
     "This iPhone no longer keeps a pairing with theirs.":
         "iPhone này không còn giữ phần ghép nối với iPhone của họ.",
     "Install another app": "Cài ứng dụng khác",
-    "Get LocalDevVPN from the App Store and connect it: SideStore works through it.":
-        "Tải LocalDevVPN từ App Store và kết nối: SideStore hoạt động thông qua nó.",
     "Open SideStore and sign in with the same Apple ID. Its pairing file is already in place.":
         "Mở SideStore và đăng nhập bằng cùng Apple ID đó. Tệp ghép nối đã có sẵn trong đó.",
     "Open LiveContainer, go to its Settings tab, and tap “Import Certificate From SideStore”.":
@@ -662,21 +648,14 @@ let vietnameseStrings: [String: String] = [
     "Sound effects": "Hiệu ứng âm thanh",
     "Auto": "Tự động",
     // The Tunnel section: starting LocalDevVPN from here.
-    "Tunnel": "Đường hầm",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic — the device just isn't listening on its pairing port. That port only opens while Developer Mode is on, and iOS asks for it again after every restart: turn it on under Settings › Privacy & Security › Developer Mode, then try again. If it's already on, pair this iPhone again under “Pairing file”.":
         "Có thứ gì đó ở %@:%d đã từ chối kết nối, nghĩa là đường hầm vẫn thông — chỉ là thiết bị không lắng nghe trên cổng ghép nối của nó. Cổng đó chỉ mở khi bật Chế độ nhà phát triển, và iOS hỏi lại sau mỗi lần khởi động lại: hãy bật trong Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển rồi thử lại. Nếu đã bật, hãy ghép nối lại iPhone này trong “Tệp ghép nối”.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port: Developer Mode is off. Turn it on under Settings › Privacy & Security › Developer Mode (the iPhone restarts), then try again.":
         "Có thứ gì đó ở %@:%d đã từ chối kết nối, nghĩa là đường hầm vẫn thông, nhưng iPhone này không lắng nghe trên cổng ghép nối: Chế độ nhà phát triển đang tắt. Hãy bật trong Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển (iPhone sẽ khởi động lại) rồi thử lại.",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port, although Developer Mode is on. Pair this iPhone again under “Pairing file”, then try again. If it still fails, restart the iPhone.":
         "Có thứ gì đó ở %@:%d đã từ chối kết nối, nghĩa là đường hầm vẫn thông, nhưng iPhone này không lắng nghe trên cổng ghép nối dù Chế độ nhà phát triển đang bật. Hãy ghép nối lại iPhone này trong “Tệp ghép nối” rồi thử lại. Nếu vẫn lỗi, hãy khởi động lại iPhone.",
-    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that LocalDevVPN is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
-        "Có thứ gì đó ở %@:%d đã nhận kết nối nhưng không trả lời như cổng ghép nối của iPhone này, và cũng không có cổng nào khác trả lời như vậy. Hãy kiểm tra rằng VPN đang bật là LocalDevVPN và Chế độ nhà phát triển đang bật (Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển) rồi thử lại. Nếu vẫn lỗi, hãy khởi động lại iPhone.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.":
-        "iPhone này đang dùng dữ liệu di động, và khi đó iOS đóng cổng ghép nối của nó, nên %@:%d đã từ chối kết nối. Hãy bật Chế độ máy bay, giữ LocalDevVPN kết nối rồi thử lại.",
     "Start LocalDevVPN when needed": "Khởi động LocalDevVPN khi cần",
     "Start LocalDevVPN now": "Khởi động LocalDevVPN ngay",
-    "LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you.":
-        "Chưa cài LocalDevVPN. Hãy tải từ App Store, rồi SideInstaller có thể khởi động giúp bạn.",
 
     "Downloaded IPAs": "Tệp IPA đã tải",
     "%@ used": "Đã dùng %@",
@@ -846,8 +825,6 @@ let vietnameseStrings: [String: String] = [
         "Không thể đăng ký iPhone này%@ vào nhóm phát triển của Apple ID, nên Apple sẽ không cấp hồ sơ cấp phép. %@ — xem các bước ở trên.",
     "Then come back here — this continues automatically.":
         "Sau đó quay lại đây: quá trình sẽ tự tiếp tục.",
-    "Tap Connect so the toggle turns on.": "Chạm vào Connect để công tắc bật lên.",
-    "Get LocalDevVPN": "Tải LocalDevVPN",
     "Import an .ipa first": "Hãy nhập một .ipa trước",
     "Tap “Import .ipa” above and pick the file — it can live anywhere the Files app can reach, including iCloud Drive or a USB drive.":
         "Chạm “Nhập .ipa” ở trên và chọn tệp — tệp có thể nằm ở bất kỳ đâu mà app Tệp truy cập được, kể cả iCloud Drive hay ổ USB.",
@@ -866,14 +843,10 @@ let vietnameseStrings: [String: String] = [
         "Để vẫn cài được, hãy lấy tệp .ipa của nó từ một nguồn bạn tin cậy, đặt tên là %@ rồi chép vào Tệp › Trên iPhone của tôi › SideInstaller.",
     "Then tap Install again — SideInstaller uses your file instead of downloading one.":
         "Sau đó chạm vào Cài ứng dụng lần nữa — SideInstaller sẽ dùng tệp của bạn thay vì tải về.",
-    "If you reach GitHub through a VPN or proxy app, turn off LocalDevVPN and turn that one on: iOS runs only one VPN at a time.":
-        "Nếu bạn vào GitHub qua một ứng dụng VPN hoặc proxy, hãy tắt LocalDevVPN rồi bật ứng dụng đó: iOS chỉ chạy một VPN tại một thời điểm.",
     "Tap “Get the .ipa” below and save the file, or download it on another device and bring it over.":
         "Chạm vào “Lấy tệp .ipa” bên dưới và lưu tệp, hoặc tải tệp trên thiết bị khác rồi chuyển sang đây.",
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "Quay lại SideInstaller, chọn IPA tùy chọn trong mục Cài ứng dụng, chạm vào “Nhập .ipa” rồi chọn tệp. SideInstaller nhận ra %@ và thiết lập nó y như bản tự tải về.",
-    "Turn LocalDevVPN back on, then tap Install.":
-        "Bật lại LocalDevVPN, rồi chạm vào Cài ứng dụng.",
     "Get the .ipa": "Lấy tệp .ipa",
     "Pair this iPhone in Settings": "Ghép nối iPhone này trong Cài đặt",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
@@ -976,12 +949,8 @@ let vietnameseStrings: [String: String] = [
     "Come back here, tap “Import pairing file”, and pick it. Everything after that works as it does on iOS %@.":
         "Quay lại đây, chạm “Nhập tệp ghép nối” và chọn tệp. Sau đó mọi thứ hoạt động giống như trên iOS %@.",
     "Get jitterbugpair": "Tải jitterbugpair",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through LocalDevVPN.":
-        "Từ iOS 26.4, đó phải là tệp “Remote pairing”: iPhone này ngắt kết nối với các tệp lockdown, như tệp của jitterbugpair, khi chúng đi qua LocalDevVPN.",
     "Get idevice_pair": "Tải idevice_pair",
     "Make a remote pairing file": "Tạo một tệp “Remote pairing”",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through LocalDevVPN, so it can't connect, and a new one of the same kind won't either.":
-        "Tệp ghép nối bạn đã nhập là loại lockdown. Từ iOS 26.4, iPhone này ngắt kết nối với các tệp đó khi chúng đi qua LocalDevVPN, nên tệp này không kết nối được, và một tệp mới cùng loại cũng vậy.",
     "Come back here, tap “Replace” on the Pairing file card, and pick it.":
         "Quay lại đây, chạm “Thay” trên thẻ “Tệp ghép nối” và chọn tệp đó.",
     "On a Mac, Windows PC or Linux box, open idevice_pair, plug this iPhone in, and tap Trust if it asks. Pick it, choose “Remote pairing”, click “Create”, and keep this iPhone unlocked until it's done.":
@@ -1035,20 +1004,8 @@ let vietnameseStrings: [String: String] = [
     "Wrong device IP": "Sai IP thiết bị",
     "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
         "Địa chỉ trong Cài đặt › Nâng cao › IP thiết bị là địa chỉ mà iPhone này đã có, nên không có gì ở đầu bên kia để kết nối.",
-    "Set it back to 10.7.0.1, the default. In LocalDevVPN that's the value under Settings › Device IP — not the address on its main screen, which is the tunnel's own end.":
-        "Đặt lại thành 10.7.0.1, giá trị mặc định. Trong LocalDevVPN đó là giá trị ở Cài đặt › Device IP — không phải địa chỉ trên màn hình chính, vốn là đầu của chính đường hầm.",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "Nếu bạn đã đổi địa chỉ của LocalDevVPN, hãy sao chép Device IP của nó vào đây — kể cả phần /32, nếu có hiển thị.",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP to the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default, not the “Connected to” address on its main screen.":
-        "IP thiết bị đang là %@, một trong các địa chỉ của chính iPhone này, và iOS không cho ứng dụng kết nối tới các địa chỉ đó. Trong Cài đặt › Nâng cao, hãy đặt IP thiết bị thành địa chỉ ở Cài đặt › Device IP của LocalDevVPN (mặc định là 10.7.0.1), không phải địa chỉ sau “Connected to” trên màn hình chính của nó.",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the “Connected to” address on LocalDevVPN's main screen. Device IP, in Settings › Advanced, has to be the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default. If it already is, turn LocalDevVPN off and on again, then try again.":
-        "iOS đã từ chối kết nối tới %@ ngay trên iPhone này, trước khi bất cứ thứ gì được gửi đi. iOS làm vậy với các địa chỉ của chính iPhone này, như địa chỉ sau “Connected to” trên màn hình chính của LocalDevVPN. IP thiết bị, trong Cài đặt › Nâng cao, phải là địa chỉ ở Cài đặt › Device IP của LocalDevVPN (mặc định là 10.7.0.1). Nếu đã đúng như vậy, hãy tắt rồi bật lại LocalDevVPN, sau đó thử lại.",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through LocalDevVPN. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "iPhone này đã ngắt kết nối ngay khi nó vừa mở. Từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown, như tệp này, khi chúng đi qua LocalDevVPN. Thay vào đó, hãy ghép nối iPhone này với chính nó: chạm “Tạo lại” trong Công cụ › Ghép nối, hoặc chạm Cài ứng dụng, thao tác này sẽ ghép nối trước.",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through LocalDevVPN, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "iPhone này đã ngắt kết nối ngay khi nó vừa mở. Từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown, như tệp này, khi chúng đi qua LocalDevVPN, nên tạo một tệp mới cùng loại cũng không giúp được gì. Tệp ghép nối “Remote pairing” vẫn dùng được: trên máy tính, mở idevice_pair, chọn “Remote pairing”, bấm “Create”, rồi “Save to file…”, và nhập tệp đó trong “Tệp ghép nối”.",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through LocalDevVPN. See the steps above.":
-        "iPhone này đã ngắt kết nối: từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown như tệp này khi chúng đi qua LocalDevVPN. Xem các bước ở trên.",
 
     // MARK: - About
 
@@ -1113,8 +1070,6 @@ let vietnameseStrings: [String: String] = [
         "Trong phần thiết lập của nó, ở mục “Set up JIT”, chọn “In-app with pairing file”: SideInstaller đã đặt sẵn tệp ở đó, nên hãy chạm vào “Continue”.",
     "In its setup, under “Set up JIT”, pick how this iPhone gets JIT.":
         "Trong phần thiết lập của nó, ở mục “Set up JIT”, chọn cách iPhone này có JIT.",
-    "Madeira renews its own signing from now on, when it's open and LocalDevVPN is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
-        "Từ giờ Madeira tự gia hạn chữ ký của mình, khi nó đang mở và LocalDevVPN đang kết nối. SideInstaller đã cấp cho nó một phiên đăng nhập để làm việc đó: một token cho dịch vụ nhà phát triển của Apple, không phải mật khẩu của bạn. Madeira có thể xoá nó trong Settings › Signing.",
     "Its signing lasts 7 days. Before they run out, refresh it here under Tools › Sideloaded apps.":
         "Chữ ký của nó có hiệu lực 7 ngày. Trước khi hết hạn, hãy gia hạn tại đây trong Công cụ › Ứng dụng sideload.",
     "This pairing file has no RPPairing record, the only kind %@ reads.":
@@ -1212,8 +1167,6 @@ let vietnameseStrings: [String: String] = [
     "Look again": "Tìm lại",
     "No crash logs from SideStore, LiveContainer or Madeira in the last %d days.":
         "Không có nhật ký sự cố nào của SideStore, LiveContainer hoặc Madeira trong %d ngày qua.",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through LocalDevVPN.":
-        "iOS chuyển các sự cố của chính SideInstaller cho ứng dụng vào lần mở tiếp theo. Nhật ký sự cố của SideStore, LiveContainer và Madeira được đọc từ iPhone này qua LocalDevVPN.",
     "Open a GitHub issue": "Mở issue trên GitHub",
     "Share the report": "Chia sẻ báo cáo",
     "Preview the report": "Xem trước báo cáo",
@@ -1280,8 +1233,6 @@ let vietnameseStrings: [String: String] = [
     "IP address": "Địa chỉ IP",
     "Their iPhone runs iOS %@. From iOS 26.4 on, SideInstaller can't use the pairing their iPhone gives over Wi-Fi, so it needs a pairing file made on a computer.":
         "iPhone của họ đang chạy iOS %@. Từ iOS 26.4 trở đi, SideInstaller không dùng được kiểu ghép nối mà iPhone của họ cấp qua Wi-Fi, nên cần tệp ghép nối tạo trên máy tính.",
-    "Get LocalDevVPN from the App Store and connect it: SideInstaller works through it.":
-        "Tải LocalDevVPN từ App Store và kết nối: SideInstaller hoạt động thông qua nó.",
     "Open SideInstaller. Its pairing file is already in place.":
         "Mở SideInstaller. Tệp ghép nối đã có sẵn trong đó.",
     "Open SideInstaller and import a pairing file made on a computer.":
@@ -1343,8 +1294,6 @@ let vietnameseStrings: [String: String] = [
         "Apple đang yêu cầu bạn hoàn tất đăng nhập. Hãy tiếp tục trong SideInstaller để trả lời.",
     "LocalDevVPN is connected.":
         "LocalDevVPN đã được kết nối.",
-    "LocalDevVPN isn't connected. Connect it before this action runs: Shortcuts' Set VPN action can, or turn on “Start LocalDevVPN when needed” in SideInstaller's Settings.":
-        "LocalDevVPN chưa được kết nối. Hãy kết nối trước khi tác vụ này chạy: tác vụ VPN trong Phím tắt làm được việc đó. Hoặc bật “Khởi động LocalDevVPN khi cần” trong Cài đặt của SideInstaller.",
     "LocalDevVPN isn't connected. Continue in SideInstaller to connect it.":
         "LocalDevVPN chưa được kết nối. Hãy tiếp tục trong SideInstaller để kết nối.",
     "No route is playing.":
@@ -1478,8 +1427,6 @@ let vietnameseStrings: [String: String] = [
         "Tiếp theo, Apple ký ảnh đĩa nhà phát triển cho iPhone này, việc này cần internet.",
     "Try Mobile Data Mode?":
         "Thử Chế độ dữ liệu di động?",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from LocalDevVPN then.":
-        "iPhone này đang dùng dữ liệu di động, không phải Wi-Fi, và khi đó iOS không nhận kết nối mới từ LocalDevVPN.",
     "Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when.":
         "Chế độ dữ liệu di động vượt qua điều đó bằng Chế độ máy bay: bạn bật nó khi SideInstaller kết nối và tắt lại khi SideInstaller cần internet. SideInstaller sẽ báo cho bạn khi nào.",
     "Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.":
@@ -1494,8 +1441,6 @@ let vietnameseStrings: [String: String] = [
         "Kết nối SideInstaller giữ lại đã đóng, nên cần một kết nối mới.",
     "Open Control Center: swipe down from the top-right corner of the screen.":
         "Mở Trung tâm điều khiển: vuốt xuống từ góc trên cùng bên phải màn hình.",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "Chạm vào Chế độ máy bay để bật. Để Wi-Fi tắt và LocalDevVPN vẫn kết nối.",
     "Come back to SideInstaller. It carries on by itself.":
         "Quay lại SideInstaller. Nó sẽ tự tiếp tục.",
     "Then pair this iPhone with SideInstaller in Settings, as usual.":
@@ -1520,8 +1465,6 @@ let vietnameseStrings: [String: String] = [
         "Hiện SideInstaller không cần Chế độ máy bay nữa, và vẫn giữ kết nối cho việc bạn làm tiếp theo. Tắt Chế độ máy bay bất cứ lúc nào bạn muốn.",
     "Waiting for Airplane Mode…":
         "Đang chờ Chế độ máy bay…",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Open it and connect it again.":
-        "Chế độ máy bay đã bật, nhưng LocalDevVPN chưa kết nối. Hãy mở nó và kết nối lại.",
     "Waiting for mobile data…":
         "Đang chờ dữ liệu di động…",
     "This iPhone is on mobile data. Continue in SideInstaller to use Mobile Data Mode.":
@@ -1542,4 +1485,91 @@ let vietnameseStrings: [String: String] = [
         "Ứng dụng trên Apple ID miễn phí dùng được bảy ngày. Gia hạn một ứng dụng sẽ tính lại bảy ngày từ đầu.",
     "Its IPA is gone. Install it again to refresh it.":
         "Tệp IPA của ứng dụng này không còn nữa. Hãy cài lại để gia hạn.",
+
+    // MARK: - Loopback: WireGuard, in place of LocalDevVPN
+    "Turn on Loopback": "Bật Loopback",
+    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
+        "Quá trình cài đặt chạy qua Loopback: một VPN trong WireGuard, trả các kết nối của iPhone này về lại chính nó.",
+    "Set up Loopback": "Thiết lập Loopback",
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS đã từ chối kết nối tới %@ ngay trên iPhone này, trước khi bất cứ thứ gì được gửi đi. iOS làm vậy với các địa chỉ của chính iPhone này, như đầu đường hầm phía iPhone. IP thiết bị, trong Cài đặt › Nâng cao, phải là đầu bên kia của đường hầm: 10.7.0.1, giá trị mặc định. Nếu đã đúng như vậy, hãy tắt rồi bật lại Loopback, sau đó thử lại.",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "iPhone này đã ngắt kết nối ngay khi nó vừa mở. Từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown, như tệp này, khi chúng đi qua Loopback. Thay vào đó, hãy ghép nối iPhone này với chính nó: chạm “Tạo lại” trong Công cụ › Ghép nối, hoặc chạm Cài ứng dụng, thao tác này sẽ ghép nối trước.",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "iPhone này đã ngắt kết nối ngay khi nó vừa mở. Từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown, như tệp này, khi chúng đi qua Loopback, nên tạo một tệp mới cùng loại cũng không giúp được gì. Tệp ghép nối “Remote pairing” vẫn dùng được: trên máy tính, mở idevice_pair, chọn “Remote pairing”, bấm “Create”, rồi “Save to file…”, và nhập tệp đó trong “Tệp ghép nối”.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
+        "iPhone này đang dùng dữ liệu di động, và khi đó iOS đóng cổng ghép nối của nó, nên %@:%d đã từ chối kết nối. Hãy kết nối Wi-Fi rồi thử lại: WireGuard dừng trong Chế độ máy bay, nên khi dùng dữ liệu di động nó không trả kết nối về được.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
+        "iPhone này đang dùng dữ liệu di động, và khi đó iOS đóng cổng ghép nối của nó, nên %@:%d đã từ chối kết nối. Hãy bật Chế độ máy bay, giữ Loopback kết nối rồi thử lại.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
+        "Có thứ gì đó ở %@:%d đã nhận kết nối nhưng không trả lời như cổng ghép nối của iPhone này, và cũng không có cổng nào khác trả lời như vậy. Hãy kiểm tra rằng VPN đang bật là Loopback và Chế độ nhà phát triển đang bật (Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển) rồi thử lại. Nếu vẫn lỗi, hãy khởi động lại iPhone.",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
+        "Chưa cài LocalDevVPN, và nó đã bị gỡ khỏi App Store. Thay vào đó, hãy bật Loopback trong WireGuard: Cài đặt › Loopback trong SideInstaller hướng dẫn cách làm.",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
+        "iPhone này đã ngắt kết nối: từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown như tệp này khi chúng đi qua Loopback. Xem các bước ở trên.",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "IP thiết bị đang là %@, một trong các địa chỉ của chính iPhone này, và iOS không cho ứng dụng kết nối tới các địa chỉ đó. Trong Cài đặt › Nâng cao, hãy đặt lại IP thiết bị thành 10.7.0.1, giá trị mặc định: đầu bên kia của đường hầm, không phải đầu của chính iPhone này.",
+    "Get WireGuard from the App Store.": "Tải WireGuard từ App Store.",
+    "Add Loopback to it from SideInstaller: Settings › Loopback.":
+        "Thêm Loopback vào đó từ SideInstaller: Cài đặt › Loopback.",
+    "Turn on Loopback in it. Then come back here — this continues automatically.":
+        "Bật Loopback trong ứng dụng đó. Sau đó quay lại đây: quá trình sẽ tự tiếp tục.",
+    "Close the other app": "Đóng ứng dụng kia",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't.":
+        "WireGuard đang bật, nhưng một ứng dụng khác (SideStore hoặc siboot) đang trả lời nó, nên SideInstaller không thể.",
+    "Swipe that app away in the App Switcher.":
+        "Vuốt ứng dụng đó lên để đóng trong Bộ chuyển đổi ứng dụng.",
+    "Set it back to 10.7.0.1, the default: the tunnel's other end, which Loopback hands back to this iPhone. The tunnel's own end is the address the VPN app shows as this iPhone's.":
+        "Đặt lại thành 10.7.0.1, giá trị mặc định: đầu bên kia của đường hầm, mà Loopback trả lại cho iPhone này. Đầu của chính đường hầm là địa chỉ mà ứng dụng VPN hiển thị là của iPhone này.",
+    "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
+        "Nếu bạn vào GitHub qua một ứng dụng VPN hoặc proxy, hãy tắt Loopback rồi bật ứng dụng đó: iOS chỉ chạy một VPN tại một thời điểm.",
+    "Turn Loopback back on, then tap Install.": "Bật lại Loopback, rồi chạm vào Cài ứng dụng.",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
+        "Từ iOS 26.4, đó phải là tệp “Remote pairing”: iPhone này ngắt kết nối với các tệp lockdown, như tệp của jitterbugpair, khi chúng đi qua Loopback.",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
+        "Tệp ghép nối bạn đã nhập là loại lockdown. Từ iOS 26.4, iPhone này ngắt kết nối với các tệp đó khi chúng đi qua Loopback, nên tệp này không kết nối được, và một tệp mới cùng loại cũng vậy.",
+    "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
+        "Từ giờ Madeira tự gia hạn chữ ký của mình, khi nó đang mở và Loopback đang kết nối. SideInstaller đã cấp cho nó một phiên đăng nhập để làm việc đó: một token cho dịch vụ nhà phát triển của Apple, không phải mật khẩu của bạn. Madeira có thể xoá nó trong Settings › Signing.",
+    "Turn on Loopback. Spoofing runs over it, like everything else here.":
+        "Bật Loopback. Việc giả lập chạy qua nó, như mọi thứ khác ở đây.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again.":
+        "Loopback chưa bật. Hãy bật nó trong WireGuard rồi thử lại.",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
+        "WireGuard đang bật, nhưng một ứng dụng khác (SideStore hoặc siboot) đang trả lời nó, nên SideInstaller không thể. Hãy đóng ứng dụng đó: vuốt nó lên trong Bộ chuyển đổi ứng dụng. Rồi thử lại.",
+    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
+        "SideInstaller kết nối tới iPhone này qua một VPN trả các kết nối của iPhone về lại chính nó. Trước đây LocalDevVPN làm việc đó, nhưng nó đã bị gỡ khỏi App Store: hãy dùng WireGuard.",
+    "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
+        "Chạm Chia sẻ Loopback.conf, chọn WireGuard, rồi cho phép cấu hình VPN.",
+    "Turn on Loopback in WireGuard, then come back here.":
+        "Bật Loopback trong WireGuard, rồi quay lại đây.",
+    "Share Loopback.conf": "Chia sẻ Loopback.conf",
+    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "WireGuard chỉ hoạt động khi SideInstaller đang mở, và dừng trong Chế độ máy bay, nên Chế độ dữ liệu di động không dùng được nó.",
+    "Still have LocalDevVPN? Connecting it works too.":
+        "Vẫn còn LocalDevVPN? Kết nối nó cũng được.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "iPhone này đang dùng dữ liệu di động, không phải Wi-Fi, và khi đó iOS không nhận kết nối mới từ Loopback. Hãy kết nối Wi-Fi: WireGuard dừng trong Chế độ máy bay, nên Chế độ dữ liệu di động không dùng được nó.",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
+        "iPhone này đang dùng dữ liệu di động, không phải Wi-Fi, và khi đó iOS không nhận kết nối mới từ Loopback.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
+        "Chạm vào Chế độ máy bay để bật. Để Wi-Fi tắt và Loopback vẫn kết nối.",
+    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
+        "Chế độ máy bay đã bật, nhưng Loopback chưa kết nối. Hãy bật lại.",
+    "Turn on Loopback to scan and install. The write runs over it.":
+        "Bật Loopback để quét và cài đặt. Việc ghi tệp chạy qua nó.",
+    "Loopback app": "Ứng dụng Loopback",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
+        "iOS chuyển các sự cố của chính SideInstaller cho ứng dụng vào lần mở tiếp theo. Nhật ký sự cố của SideStore, LiveContainer và Madeira được đọc từ iPhone này qua Loopback.",
+    "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
+        "LocalDevVPN không mở được, nên nó chưa được cài. Nó đã bị gỡ khỏi App Store: hãy dùng Loopback trong WireGuard thay thế.",
+    "Off": "Tắt",
+    "On": "Bật",
+    "On · %@": "Bật · %@",
+    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
+        "Loopback chưa bật. Hãy bật nó trước khi tác vụ này chạy: trong Phím tắt, tác vụ VPN có thể bật Loopback của WireGuard.",
+    "Needs Loopback on their iPhone": "Cần Loopback trên iPhone của họ",
+    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
+        "Tải WireGuard từ App Store: SideInstaller hoạt động thông qua Loopback, và sẽ chỉ cách bật nó.",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
+        "Tải WireGuard từ App Store và thêm Loopback từ sideinstaller.net/loopback. Trong cài đặt của SideStore, hãy bật EMProxy (WireGuard) Server: SideStore hoạt động thông qua nó.",
 ]

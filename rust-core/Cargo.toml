@@ -82,6 +82,17 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "fs", "
 # the tree via tokio.
 libc = "0.2"
 
+# SideInstaller's WireGuard server (`wireguard.rs`), the loopback when the
+# WireGuard app carries it: X25519, ChaCha20-Poly1305, BLAKE2s and HMAC-BLAKE2s,
+# as the WireGuard protocol has them. x25519-dalek, chacha20poly1305, hmac and
+# getrandom are already in the tree via idevice's pairing at these versions;
+# blake2 is RustCrypto's, on the digest 0.10 that hmac 0.12 is built on.
+x25519-dalek = { version = "2.0.1", features = ["static_secrets"] }
+chacha20poly1305 = "0.10.1"
+blake2 = "0.10.6"
+hmac = "0.12.1"
+getrandom = "0.2"
+
 # Serialize the certificate list across the FFI boundary as JSON (decoded by
 # Swift). Both are already in the tree via isideload, so this adds no new deps.
 serde = { version = "1", features = ["derive"] }

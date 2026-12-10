@@ -52,7 +52,8 @@ struct ProblemReport {
                                   shown: failed.title(for: source)))
         }
         details += [
-            connection("LocalDevVPN", engine.vpnConnected),
+            connection("Loopback", engine.vpnConnected),
+            Detail(label: "Loopback app", value: engine.loopbackApp?.name ?? "–"),
             connection("Wi-Fi", engine.wifiConnected),
             connection("Mobile data", NetworkStatus.links().mobileData),
             Detail(label: "Mobile Data Mode", value: MobileDataMode.shared.isOn ? "on" : "off",

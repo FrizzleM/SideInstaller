@@ -57,9 +57,11 @@ EXTRA_KEY_SETS = [r"\bisideloadErrors\s*:\s*Set<String>\s*=\s*\["]
 # Names that read the same in every language, so a table needn't repeat them.
 SAME_IN_EVERY_LANGUAGE = {
     "Anisette",
+    "App Store",
     "Discord",
     "JIT",
     "LocalDevVPN",
+    "Loopback",
     "SideInstaller",
     "Wi-Fi",
     "iOS",

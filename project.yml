@@ -4,7 +4,7 @@ options:
   # tied to an Apple Developer account (DEVELOPMENT_TEAM stays empty below).
   bundleIdPrefix: com.frizzle
   # iOS 27 is what pairs itself; 17.4 is what the rest of the pipeline needs
-  # (CoreDeviceProxy over LocalDevVPN, and the Rust core's minos), and an older
+  # (CoreDeviceProxy over Loopback, and the Rust core's minos), and an older
   # iPhone gets there by importing a pairing file made on a computer.
   deploymentTarget:
     iOS: "17.4"

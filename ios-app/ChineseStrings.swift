@@ -186,22 +186,12 @@ let chineseStrings: [String: String] = [
 
     // MARK: - LocalDevVPN
 
-    "LocalDevVPN required": "需要 LocalDevVPN",
-    "Install LocalDevVPN and connect it. The install runs over its tunnel.":
-        "安装 LocalDevVPN 并连接。安装过程走它的隧道。",
-    "Connect LocalDevVPN to scan and install. The write runs over its tunnel.":
-        "连接 LocalDevVPN 以扫描和安装。写入走它的隧道。",
-    "Connect LocalDevVPN. Spoofing runs over its tunnel, like everything else here.":
-        "连接 LocalDevVPN。和这里的其他功能一样，模拟也走它的隧道。",
     "LocalDevVPN isn't connected. Connect it, then try again.": "LocalDevVPN 未连接。请先连接，然后重试。",
-    "Connect LocalDevVPN": "连接 LocalDevVPN",
-    "Install LocalDevVPN from the App Store and open it.": "从 App Store 安装 LocalDevVPN 并打开它。",
     "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
         "如果你所在的地区无法访问 GitHub，请使用同时能代理流量的 VPN：iOS 一次只能运行一个 VPN，仅限本地的隧道会让 SideStore 无法下载。",
 
     // MARK: - Install steps
 
-    "Connect the VPN": "连接 VPN",
     "Get pairing file": "获取配对文件",
     "Open the device link": "打开设备连接",
     "Sign in to Apple ID": "登录 Apple ID",
@@ -585,7 +575,6 @@ let chineseStrings: [String: String] = [
 
     // MARK: - Side by Side, step by step
 
-    "Needs LocalDevVPN on their iPhone": "对方的 iPhone 需要 LocalDevVPN",
     "Couldn't download %@: %@": "无法下载 %@：%@",
     "Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.":
         "对方的 iPhone 上已有三个用免费 Apple ID 签名的 App（已过期的也算），这是 iOS 允许的上限。请对方先删除一个，然后再试。",
@@ -621,8 +610,6 @@ let chineseStrings: [String: String] = [
     "Finish on their iPhone": "在对方的 iPhone 上完成",
     "This iPhone no longer keeps a pairing with theirs.": "这台 iPhone 不再保留与对方 iPhone 的配对。",
     "Install another app": "安装另一个 App",
-    "Get LocalDevVPN from the App Store and connect it: SideStore works through it.":
-        "从 App Store 获取 LocalDevVPN 并连接：SideStore 要通过它工作。",
     "Open SideStore and sign in with the same Apple ID. Its pairing file is already in place.":
         "打开 SideStore，用同一个 Apple ID 登录。它的配对文件已经放好了。",
     "Open LiveContainer, go to its Settings tab, and tap “Import Certificate From SideStore”.":
@@ -638,21 +625,14 @@ let chineseStrings: [String: String] = [
     "Sound effects": "音效",
     "Auto": "自动",
     // The Tunnel section: starting LocalDevVPN from here.
-    "Tunnel": "隧道",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic — the device just isn't listening on its pairing port. That port only opens while Developer Mode is on, and iOS asks for it again after every restart: turn it on under Settings › Privacy & Security › Developer Mode, then try again. If it's already on, pair this iPhone again under “Pairing file”.":
         "%@:%d 上有东西拒绝了连接，说明隧道是通的，只是设备没有在它的配对端口上监听。该端口只有在开启开发者模式时才会打开，而且每次重启后 iOS 都会再次要求确认：请在 设置 › 隐私与安全性 › 开发者模式 中打开它，然后重试。如果已经打开，请在“配对文件”中重新配对这台 iPhone。",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port: Developer Mode is off. Turn it on under Settings › Privacy & Security › Developer Mode (the iPhone restarts), then try again.":
         "%@:%d 上有东西拒绝了连接，说明隧道是通的，但这台 iPhone 没有在配对端口上监听：开发者模式已关闭。请在 设置 › 隐私与安全性 › 开发者模式 中打开它（iPhone 会重启），然后重试。",
     "Something at %@:%d refused the connection, so the tunnel is carrying traffic, but this iPhone isn't listening on its pairing port, although Developer Mode is on. Pair this iPhone again under “Pairing file”, then try again. If it still fails, restart the iPhone.":
         "%@:%d 上有东西拒绝了连接，说明隧道是通的，但尽管开发者模式已打开，这台 iPhone 仍没有在配对端口上监听。请在“配对文件”中重新配对这台 iPhone，然后重试。如果仍然失败，请重启 iPhone。",
-    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that LocalDevVPN is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
-        "%@:%d 上有东西接受了连接，但没有像这台 iPhone 的配对端口那样应答，其他端口也没有。请确认当前打开的 VPN 是 LocalDevVPN，并且开发者模式已打开（设置 › 隐私与安全性 › 开发者模式），然后重试。如果仍然失败，请重启 iPhone。",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep LocalDevVPN connected, then try again.":
-        "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请打开飞行模式，保持 LocalDevVPN 连接，然后重试。",
     "Start LocalDevVPN when needed": "需要时打开 LocalDevVPN",
     "Start LocalDevVPN now": "立即启动 LocalDevVPN",
-    "LocalDevVPN isn't installed. Get it from the App Store, and this can start it for you.":
-        "未安装 LocalDevVPN。请从 App Store 获取，SideInstaller 就能为你启动它。",
 
     "Downloaded IPAs": "已下载的 IPA",
     "%@ used": "已用 %@",
@@ -819,8 +799,6 @@ let chineseStrings: [String: String] = [
     "Couldn't register this iPhone%@ with your Apple ID's developer team, so Apple won't issue a provisioning profile. %@ — see the steps above.":
         "无法将此 iPhone%@ 注册到你 Apple ID 的开发者团队，因此 Apple 不会签发描述文件。%@ —— 请参见上面的步骤。",
     "Then come back here — this continues automatically.": "然后回到这里 —— 接下来会自动继续。",
-    "Tap Connect so the toggle turns on.": "轻点 Connect，让开关打开。",
-    "Get LocalDevVPN": "获取 LocalDevVPN",
     "Import an .ipa first": "请先导入一个 .ipa",
     "Tap “Import .ipa” above and pick the file — it can live anywhere the Files app can reach, including iCloud Drive or a USB drive.":
         "轻点上方的“导入 .ipa”并选择文件 —— 文件可以放在“文件”App 能访问的任何位置，包括 iCloud 云盘或 U 盘。",
@@ -839,13 +817,10 @@ let chineseStrings: [String: String] = [
         "如果仍想安装，请从你信任的来源取得它的 .ipa，命名为 %@，然后复制到 文件 › 我的 iPhone › SideInstaller。",
     "Then tap Install again — SideInstaller uses your file instead of downloading one.":
         "然后再次轻点“安装”—— SideInstaller 会使用你的文件，而不再下载。",
-    "If you reach GitHub through a VPN or proxy app, turn off LocalDevVPN and turn that one on: iOS runs only one VPN at a time.":
-        "如果你需要通过 VPN 或代理 App 才能访问 GitHub，请关闭 LocalDevVPN，再打开那个 App：iOS 一次只能运行一个 VPN。",
     "Tap “Get the .ipa” below and save the file, or download it on another device and bring it over.":
         "轻点下方的“获取 .ipa”并保存文件，或者在另一台设备上下载后再传到这台 iPhone。",
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "回到 SideInstaller，在“安装”下选择“自定义 .ipa”，轻点“导入 .ipa”并选取该文件。SideInstaller 会识别出 %@，并像它自己下载的版本一样完成设置。",
-    "Turn LocalDevVPN back on, then tap Install.": "重新打开 LocalDevVPN，然后轻点“安装”。",
     "Get the .ipa": "获取 .ipa",
     "Pair this iPhone in Settings": "在 设置 中配对此 iPhone",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
@@ -947,12 +922,8 @@ let chineseStrings: [String: String] = [
     "Come back here, tap “Import pairing file”, and pick it. Everything after that works as it does on iOS %@.":
         "回到这里，点按“导入配对文件”并选中它。之后的步骤与 iOS %@ 上完全一致。",
     "Get jitterbugpair": "获取 jitterbugpair",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through LocalDevVPN.":
-        "从 iOS 26.4 起，必须使用“Remote pairing”配对文件：通过 LocalDevVPN 连接时，这台 iPhone 会断开 lockdown 配对文件（例如 jitterbugpair 生成的）的连接。",
     "Get idevice_pair": "获取 idevice_pair",
     "Make a remote pairing file": "生成“Remote pairing”配对文件",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through LocalDevVPN, so it can't connect, and a new one of the same kind won't either.":
-        "你导入的配对文件是 lockdown 类型。从 iOS 26.4 起，这类文件通过 LocalDevVPN 连接时，这台 iPhone 会断开连接，所以它无法连接，重新生成一个同类文件也一样。",
     "Come back here, tap “Replace” on the Pairing file card, and pick it.":
         "回到这里，在“配对文件”卡片上轻点“更换”，然后选中它。",
     "On a Mac, Windows PC or Linux box, open idevice_pair, plug this iPhone in, and tap Trust if it asks. Pick it, choose “Remote pairing”, click “Create”, and keep this iPhone unlocked until it's done.":
@@ -1006,20 +977,8 @@ let chineseStrings: [String: String] = [
     "Wrong device IP": "设备 IP 有误",
     "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
         "“设置 › 高级 › 设备 IP”中填的地址是本机已有的地址，另一端没有可连接的对象。",
-    "Set it back to 10.7.0.1, the default. In LocalDevVPN that's the value under Settings › Device IP — not the address on its main screen, which is the tunnel's own end.":
-        "改回默认值 10.7.0.1。在 LocalDevVPN 中，它是“设置 › Device IP”里的值，而不是主界面上显示的地址——那是隧道自己的一端。",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "若你改过 LocalDevVPN 的地址，请把它的 Device IP 复制到这里——如果末尾带 /32，一并保留即可。",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP to the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default, not the “Connected to” address on its main screen.":
-        "设备 IP 填的是 %@，这是本机自己的地址之一，iOS 不允许 App 连接到这类地址。请在“设置 › 高级”中，把设备 IP 改为 LocalDevVPN“设置 › Device IP”里的地址（默认是 10.7.0.1），而不是它主界面上“Connected to”（或“已連接至”）后面的地址。",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the “Connected to” address on LocalDevVPN's main screen. Device IP, in Settings › Advanced, has to be the address under LocalDevVPN's Settings › Device IP: 10.7.0.1 by default. If it already is, turn LocalDevVPN off and on again, then try again.":
-        "iOS 在本机上拒绝了到 %@ 的连接，还没有发出任何数据。iOS 会拒绝连接本机自己的地址，比如 LocalDevVPN 主界面上“Connected to”（或“已連接至”）后面的那个地址。“设置 › 高级”中的设备 IP 必须是 LocalDevVPN“设置 › Device IP”里的地址（默认是 10.7.0.1）。如果已经是了，请把 LocalDevVPN 关掉再打开，然后重试。",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through LocalDevVPN. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "这台 iPhone 在连接刚建立时就把它断开了。从 iOS 26.4 起，通过 LocalDevVPN 连接的 lockdown 配对文件（比如这个）都会被这样断开。请改为让这台 iPhone 与自身配对：在 工具 › 配对 中轻点“重新生成”，或者轻点“安装”，它会先完成配对。",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through LocalDevVPN, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "这台 iPhone 在连接刚建立时就把它断开了。从 iOS 26.4 起，通过 LocalDevVPN 连接的 lockdown 配对文件（比如这个）都会被这样断开，所以重新生成一个同类文件也没用。“Remote pairing”配对文件仍然可用：在电脑上打开 idevice_pair，选择“Remote pairing”，点击“Create”，再点击“Save to file…”，然后在“配对文件”中导入这个文件。",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through LocalDevVPN. See the steps above.":
-        "这台 iPhone 断开了连接：从 iOS 26.4 起，通过 LocalDevVPN 连接的 lockdown 配对文件（比如这个）都会被这样断开。请参见上面的步骤。",
 
     // MARK: - About
 
@@ -1081,8 +1040,6 @@ let chineseStrings: [String: String] = [
         "在它的设置流程中，在“Set up JIT”下选择“In-app with pairing file”：SideInstaller 已经把文件放进去了，轻点“Continue”即可。",
     "In its setup, under “Set up JIT”, pick how this iPhone gets JIT.":
         "在它的设置流程中，在“Set up JIT”下选择这台 iPhone 获得 JIT 的方式。",
-    "Madeira renews its own signing from now on, when it's open and LocalDevVPN is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
-        "从现在起，只要 Madeira 处于打开状态且 LocalDevVPN 已连接，它就会自行续签。为此 SideInstaller 给了它一个登录凭据：用于 Apple 开发者服务的令牌，而不是你的密码。可以在 Madeira 的 Settings › Signing 中将其移除。",
     "Its signing lasts 7 days. Before they run out, refresh it here under Tools › Sideloaded apps.":
         "它的签名有效期为 7 天。到期前，请在这里的“工具 › 侧载应用”中续签。",
     "This pairing file has no RPPairing record, the only kind %@ reads.":
@@ -1176,8 +1133,6 @@ let chineseStrings: [String: String] = [
     "Look again": "重新查找",
     "No crash logs from SideStore, LiveContainer or Madeira in the last %d days.":
         "最近 %d 天内没有 SideStore、LiveContainer 或 Madeira 的崩溃日志。",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through LocalDevVPN.":
-        "SideInstaller 自身的崩溃会在下次打开时由 iOS 交给它。SideStore、LiveContainer 和 Madeira 的崩溃日志通过 LocalDevVPN 从此 iPhone 读取。",
     "Open a GitHub issue": "在 GitHub 上新建 Issue",
     "Share the report": "分享报告",
     "Preview the report": "预览报告",
@@ -1241,8 +1196,6 @@ let chineseStrings: [String: String] = [
     "IP address": "IP 地址",
     "Their iPhone runs iOS %@. From iOS 26.4 on, SideInstaller can't use the pairing their iPhone gives over Wi-Fi, so it needs a pairing file made on a computer.":
         "对方的 iPhone 运行 iOS %@。从 iOS 26.4 起，SideInstaller 无法使用对方 iPhone 通过 Wi-Fi 给出的配对，所以需要用电脑制作的配对文件。",
-    "Get LocalDevVPN from the App Store and connect it: SideInstaller works through it.":
-        "从 App Store 获取 LocalDevVPN 并连接：SideInstaller 要通过它工作。",
     "Open SideInstaller. Its pairing file is already in place.": "打开 SideInstaller。它的配对文件已经放好了。",
     "Open SideInstaller and import a pairing file made on a computer.": "打开 SideInstaller，导入用电脑制作的配对文件。",
     "%@ is an address this iPhone already holds. Side by Side installs onto someone else's iPhone, so use theirs. To install on this one, use the Install tab.":
@@ -1299,8 +1252,6 @@ let chineseStrings: [String: String] = [
         "Apple 要求你完成登录。请在 SideInstaller 中继续操作。",
     "LocalDevVPN is connected.":
         "LocalDevVPN 已连接。",
-    "LocalDevVPN isn't connected. Connect it before this action runs: Shortcuts' Set VPN action can, or turn on “Start LocalDevVPN when needed” in SideInstaller's Settings.":
-        "LocalDevVPN 未连接。请在此操作运行前连接它：“快捷指令”的 VPN 操作可以做到；也可以在 SideInstaller 的设置中打开“需要时打开 LocalDevVPN”。",
     "LocalDevVPN isn't connected. Continue in SideInstaller to connect it.":
         "LocalDevVPN 未连接。请在 SideInstaller 中继续以连接它。",
     "No route is playing.":
@@ -1432,8 +1383,6 @@ let chineseStrings: [String: String] = [
         "接下来要由 Apple 为这台 iPhone 签名开发者磁盘映像，这需要联网。",
     "Try Mobile Data Mode?":
         "试试蜂窝数据模式？",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from LocalDevVPN then.":
-        "这台 iPhone 正在使用蜂窝数据而不是 Wi-Fi，此时 iOS 不接受来自 LocalDevVPN 的新连接。",
     "Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when.":
         "蜂窝数据模式借助飞行模式绕过这个限制：SideInstaller 连接时打开飞行模式，需要联网时再关闭。SideInstaller 会告诉你什么时候操作。",
     "Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.":
@@ -1448,8 +1397,6 @@ let chineseStrings: [String: String] = [
         "SideInstaller 保留的连接已关闭，需要建立新的连接。",
     "Open Control Center: swipe down from the top-right corner of the screen.":
         "打开控制中心：从屏幕右上角向下轻扫。",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "轻点飞行模式将它打开。保持 Wi-Fi 关闭，LocalDevVPN 保持连接。",
     "Come back to SideInstaller. It carries on by itself.":
         "回到 SideInstaller，它会自行继续。",
     "Then pair this iPhone with SideInstaller in Settings, as usual.":
@@ -1474,8 +1421,6 @@ let chineseStrings: [String: String] = [
         "SideInstaller 目前不再需要飞行模式，并会为你接下来的操作保持连接。你可以随时关闭飞行模式。",
     "Waiting for Airplane Mode…":
         "正在等待飞行模式…",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Open it and connect it again.":
-        "飞行模式已打开，但 LocalDevVPN 没有连接。请打开它并重新连接。",
     "Waiting for mobile data…":
         "正在等待蜂窝数据…",
     "This iPhone is on mobile data. Continue in SideInstaller to use Mobile Data Mode.":
@@ -1496,4 +1441,87 @@ let chineseStrings: [String: String] = [
         "免费 Apple ID 的应用可用七天。续签后，七天重新开始计算。",
     "Its IPA is gone. Install it again to refresh it.":
         "它的 IPA 已不在了。重新安装后才能续签。",
+
+    // MARK: - Loopback: WireGuard, in place of LocalDevVPN
+    "Turn on Loopback": "打开 Loopback",
+    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
+        "安装过程走 Loopback：它是 WireGuard 里的一个 VPN，会把这台 iPhone 发出的连接交还给它自己。",
+    "Set up Loopback": "设置 Loopback",
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS 在本机上拒绝了到 %@ 的连接，还没有发出任何数据。iOS 会拒绝连接本机自己的地址，比如隧道在本机这一端的地址。“设置 › 高级”中的设备 IP 必须是隧道的另一端：默认值 10.7.0.1。如果已经是了，请把 Loopback 关掉再打开，然后重试。",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "这台 iPhone 在连接刚建立时就把它断开了。从 iOS 26.4 起，通过 Loopback 连接的 lockdown 配对文件（比如这个）都会被这样断开。请改为让这台 iPhone 与自身配对：在 工具 › 配对 中轻点“重新生成”，或者轻点“安装”，它会先完成配对。",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "这台 iPhone 在连接刚建立时就把它断开了。从 iOS 26.4 起，通过 Loopback 连接的 lockdown 配对文件（比如这个）都会被这样断开，所以重新生成一个同类文件也没用。“Remote pairing”配对文件仍然可用：在电脑上打开 idevice_pair，选择“Remote pairing”，点击“Create”，再点击“Save to file…”，然后在“配对文件”中导入这个文件。",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
+        "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请连接 Wi-Fi，然后重试：WireGuard 在飞行模式下会停止，所以使用蜂窝数据时它无法把连接交还回来。",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
+        "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请打开飞行模式，保持 Loopback 连接，然后重试。",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
+        "%@:%d 上有东西接受了连接，但没有像这台 iPhone 的配对端口那样应答，其他端口也没有。请确认当前打开的 VPN 是 Loopback，并且开发者模式已打开（设置 › 隐私与安全性 › 开发者模式），然后重试。如果仍然失败，请重启 iPhone。",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
+        "未安装 LocalDevVPN，而且它已从 App Store 下架。请改为在 WireGuard 中打开 Loopback：SideInstaller 的“设置 › Loopback”里有说明。",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
+        "这台 iPhone 断开了连接：从 iOS 26.4 起，通过 Loopback 连接的 lockdown 配对文件（比如这个）都会被这样断开。请参见上面的步骤。",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "设备 IP 填的是 %@，这是本机自己的地址之一，iOS 不允许 App 连接到这类地址。请在“设置 › 高级”中，把设备 IP 改回默认值 10.7.0.1：隧道的另一端，而不是本机这一端。",
+    "Get WireGuard from the App Store.": "从 App Store 获取 WireGuard。",
+    "Add Loopback to it from SideInstaller: Settings › Loopback.":
+        "从 SideInstaller 把 Loopback 添加进去：设置 › Loopback。",
+    "Turn on Loopback in it. Then come back here — this continues automatically.":
+        "在该 App 中打开 Loopback。然后回到这里 —— 接下来会自动继续。",
+    "Close the other app": "关闭另一个 App",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't.":
+        "WireGuard 已打开，但另一个 App（SideStore 或 siboot）在应答它，所以 SideInstaller 无法应答。",
+    "Swipe that app away in the App Switcher.": "在 App 切换器中把那个 App 向上轻扫关闭。",
+    "Set it back to 10.7.0.1, the default: the tunnel's other end, which Loopback hands back to this iPhone. The tunnel's own end is the address the VPN app shows as this iPhone's.":
+        "改回默认值 10.7.0.1：隧道的另一端，Loopback 会把发往它的连接交还给这台 iPhone。隧道自己的一端是 VPN App 显示为本机地址的那个地址。",
+    "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
+        "如果你需要通过 VPN 或代理 App 才能访问 GitHub，请关闭 Loopback，再打开那个 App：iOS 一次只能运行一个 VPN。",
+    "Turn Loopback back on, then tap Install.": "重新打开 Loopback，然后轻点“安装”。",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
+        "从 iOS 26.4 起，必须使用“Remote pairing”配对文件：通过 Loopback 连接时，这台 iPhone 会断开 lockdown 配对文件（例如 jitterbugpair 生成的）的连接。",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
+        "你导入的配对文件是 lockdown 类型。从 iOS 26.4 起，这类文件通过 Loopback 连接时，这台 iPhone 会断开连接，所以它无法连接，重新生成一个同类文件也一样。",
+    "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
+        "从现在起，只要 Madeira 处于打开状态且 Loopback 已连接，它就会自行续签。为此 SideInstaller 给了它一个登录凭据：用于 Apple 开发者服务的令牌，而不是你的密码。可以在 Madeira 的 Settings › Signing 中将其移除。",
+    "Turn on Loopback. Spoofing runs over it, like everything else here.":
+        "打开 Loopback。和这里的其他功能一样，模拟也走它。",
+    "Loopback isn't on. Turn it on in WireGuard, then try again.":
+        "Loopback 没有打开。请在 WireGuard 中打开它，然后重试。",
+    "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
+        "WireGuard 已打开，但另一个 App（SideStore 或 siboot）在应答它，所以 SideInstaller 无法应答。请关闭那个 App：在 App 切换器中把它向上轻扫关闭。然后重试。",
+    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
+        "SideInstaller 通过一个 VPN 连接到这台 iPhone，这个 VPN 会把 iPhone 发出的连接交还给它自己。以前由 LocalDevVPN 负责，但它已从 App Store 下架：请使用 WireGuard。",
+    "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
+        "轻点“分享 Loopback.conf”，选择 WireGuard，然后允许添加 VPN 配置。",
+    "Turn on Loopback in WireGuard, then come back here.": "在 WireGuard 中打开 Loopback，然后回到这里。",
+    "Share Loopback.conf": "分享 Loopback.conf",
+    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "WireGuard 只在 SideInstaller 打开时可用，而且在飞行模式下会停止，所以蜂窝数据模式无法使用它。",
+    "Still have LocalDevVPN? Connecting it works too.": "还装着 LocalDevVPN？连接它也可以。",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
+        "这台 iPhone 正在使用蜂窝数据而不是 Wi-Fi，此时 iOS 不接受来自 Loopback 的新连接。请连接 Wi-Fi：WireGuard 在飞行模式下会停止，所以蜂窝数据模式无法使用它。",
+    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
+        "这台 iPhone 正在使用蜂窝数据而不是 Wi-Fi，此时 iOS 不接受来自 Loopback 的新连接。",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
+        "轻点飞行模式将它打开。保持 Wi-Fi 关闭，Loopback 保持连接。",
+    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
+        "飞行模式已打开，但 Loopback 没有连接。请重新打开它。",
+    "Turn on Loopback to scan and install. The write runs over it.": "打开 Loopback 以扫描和安装。写入也走它。",
+    "Loopback app": "Loopback 所用的 App",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
+        "SideInstaller 自身的崩溃会在下次打开时由 iOS 交给它。SideStore、LiveContainer 和 Madeira 的崩溃日志通过 Loopback 从此 iPhone 读取。",
+    "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
+        "LocalDevVPN 没有打开，说明它没有安装。它已从 App Store 下架：请改用 WireGuard 中的 Loopback。",
+    "Off": "关闭",
+    "On": "打开",
+    "On · %@": "打开 · %@",
+    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
+        "Loopback 没有打开。请在此操作运行前打开它：在“快捷指令”中，VPN 操作可以打开 WireGuard 的 Loopback。",
+    "Needs Loopback on their iPhone": "对方的 iPhone 需要 Loopback",
+    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
+        "从 App Store 获取 WireGuard：SideInstaller 要通过 Loopback 工作，并会告诉你如何打开它。",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
+        "从 App Store 获取 WireGuard，并从 sideinstaller.net/loopback 添加 Loopback。在 SideStore 的设置中打开“EMProxy (WireGuard) Server”：SideStore 要通过它工作。",
 ]

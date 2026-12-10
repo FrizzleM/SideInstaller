@@ -70,20 +70,24 @@ enum Shortcuts {
 
     // MARK: Tunnel
 
-    /// Makes sure the LocalDevVPN tunnel can be used. In the background
-    /// nothing else can be opened, so when the tunnel is down and “Start
-    /// LocalDevVPN when needed” is on, it asks to bring SideInstaller forward;
-    /// what runs next opens LocalDevVPN and comes back. With that setting off
-    /// the action stops and says how to connect it.
+    /// Makes sure the loopback can be used. In the background nothing else
+    /// can be opened, so when the tunnel is down and “Start LocalDevVPN when
+    /// needed” is on, it asks to bring SideInstaller forward; what runs next
+    /// opens LocalDevVPN and comes back. Otherwise the action stops and says
+    /// how to turn Loopback on. WireGuard is up by its route alone, so it's
+    /// asked whether anything comes back through it.
     static func ensureTunnel<Intent: ForegroundContinuableIntent>(for intent: Intent) async throws {
         let engine = Engine.shared
         await engine.settleNetworkStatus()
         guard !engine.vpnConnected else {
+            if await engine.wireGuardProblem() != nil {
+                throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost))
+            }
             try await offerMobileDataMode(for: intent)
             return
         }
         guard engine.startsVPNWhenNeeded else {
-            throw ShortcutError(ErrorHelp.explained(L("LocalDevVPN isn't connected. Connect it before this action runs: Shortcuts' Set VPN action can, or turn on “Start LocalDevVPN when needed” in SideInstaller's Settings.")))
+            throw ShortcutError(ErrorHelp.explained(L("Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.")))
         }
         guard !isInForeground else { return }
         try await intent.requestToContinueInForeground(

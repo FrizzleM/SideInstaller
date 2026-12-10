@@ -148,7 +148,7 @@ struct ReportProblemView: View {
         } header: {
             Text(L("Crash logs"))
         } footer: {
-            Text(L("iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through LocalDevVPN."))
+            Text(L("iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback."))
         }
     }
 
