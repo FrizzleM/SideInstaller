@@ -1353,6 +1353,7 @@ let koreanStrings: [String: String] = [
 
     // MARK: - JIT
 
+    "JIT": "JIT",
     "%@ has the JIT memory it asked for, so SideInstaller let go of it. JIT stays on until it quits.":
         "요청한 JIT 메모리를 %@에 준비했으므로 SideInstaller가 분리되었습니다. 앱을 종료할 때까지 JIT가 켜져 있습니다.",
     "%@ of JIT memory prepared": "JIT 메모리 %@ 준비됨",
@@ -1456,6 +1457,7 @@ let koreanStrings: [String: String] = [
         "IPA가 남아 있지 않습니다. 갱신하려면 다시 설치하세요.",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
+    "Loopback": "Loopback",
     "Turn on Loopback": "Loopback 켜기",
     "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
         "설치는 Loopback을 통해 진행됩니다. Loopback은 WireGuard의 VPN으로, 이 iPhone의 연결을 다시 이 iPhone으로 돌려보냅니다.",
@@ -1478,6 +1480,7 @@ let koreanStrings: [String: String] = [
         "이 iPhone이 연결을 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일이 Loopback을 통해 들어오면 이렇게 동작합니다. 위의 단계를 참고하세요.",
     "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
         "기기 IP가 %@인데, 이는 이 iPhone 자체의 주소 중 하나이며 iOS는 앱이 이런 주소에 연결하는 것을 허용하지 않습니다. 설정 › 고급에서 기기 IP를 기본값인 10.7.0.1로 되돌리세요. 터널의 이 기기 쪽 끝이 아니라 반대쪽 끝입니다.",
+    "App Store": "App Store",
     "Get WireGuard from the App Store.": "App Store에서 WireGuard를 받으세요.",
     "Add Loopback to it from SideInstaller: Settings › Loopback.":
         "SideInstaller에서 Loopback을 추가하세요: 설정 › Loopback.",
