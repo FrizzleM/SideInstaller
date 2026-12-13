@@ -18,12 +18,11 @@ struct AboutView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if MultiAppearanceStore.shared.selection == .graphite {
-                        MultiPageHeading(title: "About", subtitle: "The people behind the project", icon: "person.crop.circle")
                         modernIdentity
                         summary
-                        DisclosureGroup("Project links") { links }.padding(14).cardSurface(in: RoundedRectangle(cornerRadius: 20))
+                        links
                         thanks
-                        DisclosureGroup("Open-source libraries") { builtWith }.padding(14).cardSurface(in: RoundedRectangle(cornerRadius: 20))
+                        builtWith
                     } else {
                         header.cascadeItem(0)
                         summary.cascadeItem(1)
@@ -32,10 +31,12 @@ struct AboutView: View {
                         builtWith.cascadeItem(4)
                     }
                 }
-                .padding(20)
+                .padding(MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
                 .pageColumn()
             }
             .background(AppBackground())
+            .navigationTitle(MultiAppearanceStore.shared.selection == .graphite ? L("About") : "")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showCrypto) { CryptoDonationsView() }
@@ -49,17 +50,15 @@ struct AboutView: View {
             HStack(spacing: 14) {
                 Image("AppLogo").logoArt().frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 17))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("SideInstaller Multi").font(.title2.weight(.bold))
+                    Text("SideInstaller Multi").font(.headline)
+                    Text("Developed by Kush-009").font(.subheadline).foregroundStyle(.secondary)
                     Text(versionText).font(.caption.monospaced()).foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 0)
             }
-            Divider()
-            MultiDirectoryRow(title: "Kush-009", detail: "Multi fork developer", icon: "person.crop.circle", showsChevron: false)
-            MultiDirectoryRow(title: "Frizzle (FrizzleM)", detail: "Original SideInstaller creator", icon: "heart", showsChevron: false)
         }
-        .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24))
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
     // MARK: Header
 

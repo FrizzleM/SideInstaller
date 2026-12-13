@@ -92,7 +92,7 @@ struct MyAppsView: View {
                         list
                     }
                 }
-                .padding(20)
+                .padding(MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
                 .pageColumn()
                 .animation(.smooth(duration: 0.35), value: manager.entries)
                 .animation(.smooth(duration: 0.3), value: manager.isWorking)
@@ -100,6 +100,7 @@ struct MyAppsView: View {
                 .animation(.smooth(duration: 0.35), value: manager.refreshable)
             }
             .background(AppBackground())
+            .navigationTitle(MultiAppearanceStore.shared.selection == .graphite ? L("My apps") : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
             .sheet(isPresented: $showSettings) { SettingsView() }
@@ -127,12 +128,15 @@ struct MyAppsView: View {
              item.app.name.localizedCaseInsensitiveContains(search.trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         return VStack(alignment: .leading, spacing: 16) {
-            MultiPageHeading(title: "App library", subtitle: "Manage and renew your apps", icon: "square.stack")
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 MultiStat(value: manager.hasLoaded ? String(mine.count) : "—", title: "Installed", icon: "square.grid.2x2", color: Theme.accent)
+                Divider().frame(height: 34)
                 MultiStat(value: manager.hasLoaded ? String(expiring.count) : "—", title: "Needs refresh", icon: "clock", color: Theme.warning)
+                Divider().frame(height: 34)
                 MultiStat(value: String(manager.mineRefreshable.count), title: "Refreshable", icon: "arrow.clockwise", color: Theme.positive)
             }
+            .padding(.vertical, 4)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             actions
             MultiSearchField(text: $search, placeholder: "Search your apps")
             Picker("Filter apps", selection: $expiringOnly) {
@@ -143,9 +147,14 @@ struct MyAppsView: View {
                 if mine.isEmpty { emptyState }
                 else { Text("No matching apps").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding() }
             } else {
-                VStack(spacing: 8) {
-                    ForEach(visible, id: \.id) { item in row(item) }
+                VStack(spacing: 0) {
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
+                        row(item)
+                        if index < visible.count - 1 { Divider().padding(.leading, 60) }
+                    }
                 }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
         }
     }
@@ -193,6 +202,10 @@ struct MyAppsView: View {
                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 .controlSize(.large)
             } else if manager.hasLoaded && !refreshable.isEmpty {
+                let layout = MultiAppearanceStore.shared.selection == .classic
+                    ? AnyLayout(VStackLayout(spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                layout {
                 Button { confirmRefresh = true } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.triangle.2.circlepath")
@@ -207,18 +220,21 @@ struct MyAppsView: View {
                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 .controlSize(.large)
                 .disabled(manager.isWorking)
+                }
             } else {
                 Button { manager.load() } label: { loadLabel(spinner: .white) }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(manager.isWorking)
             }
             // How the last refresh went, once one has.
-            Text((manager.isRefreshing ? nil : manager.refreshSummary)
-                 ?? L("Apps on a free Apple ID last seven days. Refreshing one starts its seven days again."))
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if MultiAppearanceStore.shared.selection == .classic || manager.refreshSummary != nil {
+                Text((manager.isRefreshing ? nil : manager.refreshSummary)
+                     ?? L("Apps on a free Apple ID last seven days. Refreshing one starts its seven days again."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -257,8 +273,7 @@ struct MyAppsView: View {
         let urgency = ExpiryUrgency.of(profile)
         let job = manager.jobs.first { $0.bundleID == status.id }
         let refreshable = manager.job(for: status.id) != nil
-        return PanelCard {
-            VStack(alignment: .leading, spacing: 8) {
+        let content = VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
                     if status.id == Bundle.main.bundleIdentifier {
                         Image("AppLogo").logoArt().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -269,7 +284,8 @@ struct MyAppsView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(status.app.name)
                                 .font(.subheadline.weight(.medium))
-                                .lineLimit(1)
+                                .lineLimit(2)
+                                .layoutPriority(1)
                             if let version = status.app.version, !version.isEmpty {
                                 Text(version)
                                     .font(.caption)
@@ -281,7 +297,7 @@ struct MyAppsView: View {
                             Image(systemName: urgency.symbol)
                             Text(ExpiryUrgency.text(for: profile))
                         }
-                        .font(.caption.weight(.medium))
+                        .font(.caption)
                         .foregroundStyle(urgency.color)
                     }
                     Spacer(minLength: 8)
@@ -298,6 +314,12 @@ struct MyAppsView: View {
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+        }
+        return Group {
+            if MultiAppearanceStore.shared.selection == .graphite {
+                content.padding(.horizontal, 12).padding(.vertical, 11)
+            } else {
+                PanelCard { content }
             }
         }
     }
