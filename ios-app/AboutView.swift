@@ -38,8 +38,8 @@ struct AboutView: View {
     // MARK: Header
 
     private var header: some View {
-        BrandHeader(icon: "info.circle", image: "AppLogo", title: "SideInstaller",
-                    subtitle: L("an app by Frizzle")) {
+        BrandHeader(icon: "info.circle", image: "AppLogo", title: "SideInstaller Multi",
+                    subtitle: "Developed by Kush-009") {
             Text(versionText)
                 .font(.footnote.monospaced())
                 .foregroundStyle(Theme.muted)
@@ -59,7 +59,7 @@ struct AboutView: View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 sectionTitle(L("About"), systemImage: "info.circle")
-                Text(L("SideInstaller installs SideStore and LiveContainer straight onto your iPhone, with no PC involved."))
+                Text("SideInstaller Multi is a community fork of SideInstaller, developed by Kush-009. It adds multi-account refreshing and an expanded iOS utility toolbox to the original on-device sideloading experience.")
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -78,7 +78,7 @@ struct AboutView: View {
                          action: { showReleaseNotes = true })
                 AboutRow(systemImage: "chevron.left.forwardslash.chevron.right",
                          title: L("Source code"),
-                         urlString: "https://github.com/FrizzleM/SideInstaller/tree/main")
+                         urlString: "https://github.com/Kush-009/Sideinstaller-multi/tree/multi-account-refresh")
                 AboutRow(systemImage: "exclamationmark.bubble",
                          title: L("Report a problem"),
                          detail: L("Opens a GitHub issue with this app's details, its log and crash logs."),
@@ -87,11 +87,11 @@ struct AboutView: View {
                          title: L("Discord"),
                          urlString: "https://discord.gg/sQ5Y8vbYJS")
                 AboutRow(systemImage: "cup.and.saucer",
-                         title: L("Support the project"),
+                         title: "Support the original SideInstaller project",
                          urlString: "https://ko-fi.com/frizzlem")
                 AboutRow(systemImage: "bitcoinsign.circle",
-                         title: L("Crypto"),
-                         detail: L("Donation wallets for Bitcoin, Ethereum and Solana."),
+                         title: "Original developer donations",
+                         detail: "Donation wallets belonging to Frizzle, the original SideInstaller developer.",
                          action: { showCrypto = true })
             }
         }
@@ -102,7 +102,11 @@ struct AboutView: View {
     private var thanks: some View {
         PanelCard {
             VStack(alignment: .leading, spacing: 16) {
-                sectionTitle(L("Special thanks"), systemImage: "heart")
+                sectionTitle("Credits & special thanks", systemImage: "heart")
+                AboutRow(systemImage: "person.crop.circle.badge.checkmark",
+                         title: "Frizzle (FrizzleM)",
+                         detail: "Original creator and developer of SideInstaller. SideInstaller Multi is based on their original project.",
+                         urlString: "https://github.com/FrizzleM/SideInstaller")
                 AboutRow(systemImage: "hammer",
                          title: "jkcoxson",
                          detail: L("For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it."),
