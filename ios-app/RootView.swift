@@ -123,7 +123,8 @@ struct RootView: View {
         // When the active Apple ID changes, drop all four cached Apple sessions
         // (Side by Side's included) so none is reused for the new account.
         .onChange(of: accounts.revision) { _, _ in
-            engine.forgetAppleSession()
+            // Refresh uses an explicit account and clears its session when done.
+            if !appsManager.isRefreshing { engine.forgetAppleSession() }
             certManager.signOut()
             entitlementsManager.signOut()
             sideBySideManager.signOut()

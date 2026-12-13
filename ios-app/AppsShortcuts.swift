@@ -129,16 +129,20 @@ struct GetSideloadedAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Refresh All Apps"
     static let description = IntentDescription(
-        "Signs every sideloaded app SideInstaller has the IPA of again with your Apple ID and installs it over itself, so its seven days start over, as Refresh all does. The apps keep their data. Runs over Loopback.",
+        "Signs sideloaded apps using their matching saved Apple accounts and installs them over themselves. Optionally refresh only apps expiring within three days. Runs over Loopback.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["refresh", "resign", "renew", "expire", "seven days"])
+
+    @Parameter(title: "Only apps expiring within 3 days", default: false)
+    var onlyExpiring: Bool
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let outcome = try await Shortcuts.run("Refresh All Apps") {
             try await Shortcuts.ensureTunnel(for: self)
             return try await Shortcuts.answeringSignIn(for: self) {
-                try await SideloadedAppsManager.shared.refreshForShortcut()
+                try await SideloadedAppsManager.shared.refreshForShortcut(
+                    expiringWithinDays: onlyExpiring ? 3 : nil)
             }
         }
         let report = try Shortcuts.report(outcome)
@@ -149,7 +153,7 @@ struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct RefreshAppIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Refresh App"
     static let description = IntentDescription(
-        "Signs one sideloaded app again with your Apple ID and installs it over itself, so its seven days start over. SideInstaller needs the app's IPA for that. Runs over Loopback.",
+        "Signs one sideloaded app again with its matching saved Apple account and installs it over itself, so its seven days start over. SideInstaller needs the app's IPA for that. Runs over Loopback.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["refresh", "resign", "renew", "expire"])
 
@@ -179,6 +183,7 @@ extension Shortcuts {
     /// Throws it when nothing was refreshed.
     static func report(_ outcome: SideloadedAppsManager.RefreshOutcome) throws -> String {
         let jobs = outcome.jobs
+        if jobs.isEmpty && outcome.failure == nil { return "No refreshable apps are due for renewal." }
         let refreshed = outcome.refreshed
         let headline = jobs.count == 1
             ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")

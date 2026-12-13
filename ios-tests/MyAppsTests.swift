@@ -43,6 +43,32 @@ struct MyAppsTests {
         #expect(MyApps.select(entries, recorded: [], refreshable: [job("com.example.Feather", team: nil)]).isEmpty)
     }
 
+    @Test("Refresh uses verified matching accounts before unknown accounts")
+    func accountRouting() {
+        let first = UUID(), second = UUID(), third = UUID()
+        let ids = [first, second, third]
+        #expect(RefreshRouting.candidates(ids, team: "BBBBBBBBBB",
+                    verified: [first: "AAAAAAAAAA", third: "BBBBBBBBBB"], unavailable: []) == [third, second])
+        #expect(RefreshRouting.candidates(ids, team: "BBBBBBBBBB",
+                    verified: [first: "AAAAAAAAAA"], unavailable: [second]) == [third])
+    }
+
+    @Test("The installer itself is refreshed last")
+    func selfLast() {
+        let own = job("installer", team: "AAAAAAAAAA")
+        let other = job("other", team: "BBBBBBBBBB")
+        #expect(RefreshRouting.ordered([own, other], selfID: "installer").map(\.bundleID) == ["other", "installer"])
+    }
+
+    @Test("Three-day automatic refresh includes expired and unknown expirations")
+    func expiryFilter() {
+        let now = Date(timeIntervalSince1970: 100_000)
+        #expect(RefreshRouting.due(now.addingTimeInterval(-1), now: now, withinDays: 3))
+        #expect(RefreshRouting.due(now.addingTimeInterval(3 * 86_400), now: now, withinDays: 3))
+        #expect(!RefreshRouting.due(now.addingTimeInterval(3 * 86_400 + 1), now: now, withinDays: 3))
+        #expect(RefreshRouting.due(nil, now: now, withinDays: 3))
+    }
+
     @Test("An app's icon comes from its bundle ID")
     func icons() {
         #expect(MyApps.source(of: "com.SideStore.SideStore.ABCDE12345") == .sideStore)

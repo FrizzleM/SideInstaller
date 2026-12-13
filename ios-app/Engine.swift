@@ -678,7 +678,7 @@ final class Engine {
     /// has answered.
     @MainActor
     func runOneClick(afterProbe: Bool = false) {
-        guard !isRunning else { return }
+        guard !isRunning, !SideloadedAppsManager.shared.isRefreshing else { return }
         // Nothing downstream works on an older iOS.
         guard osSupported else {
             log("⛔️ iOS \(osVersionText) isn't supported — SideInstaller needs iOS \(Engine.minimumTunnelOSText) or later.")
@@ -1214,18 +1214,24 @@ final class Engine {
     /// background sign-in; see `finishedRuns`.
     @MainActor
     private func signIn(updatingChecklist: Bool = true, run: Int? = nil,
-                        purpose: AppleSignInPurpose = .install) async throws {
+                        purpose: AppleSignInPurpose = .install,
+                        account: SavedAccount? = nil) async throws {
+        guard account != nil || !SideloadedAppsManager.shared.isRefreshing else {
+            throw EngineError.message("An app refresh is running.")
+        }
         if signSession != nil {
             log("Already signed in this session — skipping.")
             if updatingChecklist { setStep(.signIn, .done) }
             return
         }
-        guard !normalizedAppleID.isEmpty, !applePassword.isEmpty else {
+        let id = account?.normalized ?? normalizedAppleID
+        let pw = account.map { AccountStore.shared.password(for: $0) } ?? applePassword
+        guard !id.isEmpty, !pw.isEmpty else {
             throw EngineError.message(L("No Apple ID saved. Add one in Settings › Account."))
         }
         if updatingChecklist { setStep(.signIn, .active) }
 
-        let id = normalizedAppleID, pw = applePassword, dir = storageDir
+        let dir = storageDir
         let ticket = try await appleSignIns.waitForTurn(purpose, appleID: id, run: run)
         defer { appleSignIns.finished(ticket) }
         // A sign-in that went first may have signed this session in.
@@ -1263,7 +1269,8 @@ final class Engine {
                     try self.performSignIn(id: id, pw: pw, ani: ani, dir: dir, team: team, ticket: ticket)
                 }
                 anisetteSignedIn(ani)
-                AccountStore.shared.signedIn(id, withTeam: Self.teamID(inSummary: summary))
+                signingTeamID = Self.teamID(inSummary: summary)
+                AccountStore.shared.signedIn(id, withTeam: signingTeamID)
                 signInStatus = "signed in (\(summary))"
                 if updatingChecklist { setStep(.signIn, .done) }
                 return
@@ -3084,12 +3091,14 @@ final class Engine {
 
     func signIPA() {
         Task { @MainActor in
+            guard !SideloadedAppsManager.shared.isRefreshing else { return }
             do { try await signApp() } catch { log("Sign FAILED: \(short(error))") }
         }
     }
 
     func installSideStore() {
         Task { @MainActor in
+            guard !SideloadedAppsManager.shared.isRefreshing else { return }
             do { try await install() } catch { log("Install FAILED: \(short(error))") }
         }
     }
@@ -3728,25 +3737,46 @@ final class Engine {
     /// Prepares for a refresh: checks iOS and credentials, opens the device link
     /// (which provides the UDID for signing), and signs in.
     @MainActor
-    func prepareRefresh() async throws {
+    func prepareRefresh(account: SavedAccount) async throws {
         guard osSupported else {
             throw EngineError.message(L("iOS %@ isn't supported — SideInstaller needs iOS %@ or later.",
                                         osVersionText, Engine.minimumTunnelOSText))
         }
-        guard !normalizedAppleID.isEmpty, !applePassword.isEmpty else {
-            throw EngineError.message(L("No Apple ID saved. Add one in Settings › Account."))
+        // Switch only the refresh session, not the user's selected account.
+        await finishRefreshSession()
+        guard AccountStore.shared.accounts.contains(where: { $0.id == account.id && $0.normalized == account.normalized }) else {
+            throw EngineError.message("This saved Apple account is no longer available.")
         }
         try await ensurePairingConnection()
         try await MobileDataMode.shared.requireInternet(.signIn)
-        try await signIn(updatingChecklist: false, purpose: .refresh)
+        try await signIn(updatingChecklist: false, purpose: .refresh, account: account)
+        guard signingTeamID != nil else {
+            throw EngineError.message("The signing team could not be verified.")
+        }
+    }
+
+    /// Drain the signing queue before changing identities; don't leave a
+    /// refresh account cached for the next normal Install action.
+    @MainActor
+    func finishRefreshSession() async {
+        _ = try? await onSignQueue {
+            if let session = self.signSession { si_sign_session_free(session) }
+            self.signSession = nil
+        }
+        signingTeamID = nil
+        signInStatus = "signed out"
     }
 
     /// Re-signs `ipaPath` (issuing a new provisioning profile) and installs it
     /// over the existing copy. Bundle ID, team and certificate are unchanged, so
     /// installd treats it as an upgrade and app data is kept.
     @MainActor
-    func refreshInstalledApp(named name: String, ipaPath: String) async throws {
+    func refreshInstalledApp(named name: String, ipaPath: String,
+                             expectedBundleID: String, expectedTeamID: String) async throws {
         guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
+        guard signingTeamID == expectedTeamID else {
+            throw EngineError.message("The signing team does not match the installed app.")
+        }
         let udid = deviceUDID ?? ""
         let device = deviceName ?? ""
         log("=== Refreshing \(name) from \((ipaPath as NSString).lastPathComponent) ===")
@@ -3766,6 +3796,12 @@ final class Engine {
             throw EngineError.message(L("Apple won't issue a signing certificate for this Apple ID: it reports that one already exists (error 7460). Under Tools › Certificates, use SideStore's certificate or revoke that one, then refresh again."))
         }
         defer { Self.discardSignedBundle(at: signed) }
+        let plistURL = URL(fileURLWithPath: signed).appendingPathComponent("Info.plist")
+        let plistData = try Data(contentsOf: plistURL)
+        let plist = try PropertyListSerialization.propertyList(from: plistData, options: [], format: nil)
+        guard (plist as? [String: Any])?["CFBundleIdentifier"] as? String == expectedBundleID else {
+            throw EngineError.message("The newly signed bundle ID differs from the installed app. Installation was skipped.")
+        }
         installProgress = 0
         let ip = deviceHost
         // iOS may drop the tunnel during signing and `isConnected` doesn't
