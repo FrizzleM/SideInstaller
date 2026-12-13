@@ -195,11 +195,11 @@ struct UtilityBatteryView: View {
                     LabeledContent("Low Power Mode", value: ProcessInfo.processInfo.isLowPowerModeEnabled ? "On" : "Off")
                     LabeledContent("Thermal state", value: UtilityBattery.thermal)
                 }
-                Section("Advanced information") {
-                    LabeledContent("Maximum capacity", value: "Not exposed")
-                    LabeledContent("Cycle count", value: "Not exposed")
-                    LabeledContent("Battery temperature", value: "Not exposed")
-                    Text("iOS does not provide these readings to ordinary apps. Check Battery in the Settings app for battery health. Thermal state is not a temperature measurement.")
+                Section("Power diagnostics") {
+                    LabeledContent("Power source", value: UIDevice.current.batteryState == .unplugged ? "Battery" : UIDevice.current.batteryState == .unknown ? "Unknown" : "External power")
+                    LabeledContent("System uptime", value: UtilityInfo.duration(ProcessInfo.processInfo.systemUptime))
+                    LabeledContent("Active CPU cores", value: String(ProcessInfo.processInfo.activeProcessorCount))
+                    Text("Check Settings > Battery > Battery Health for maximum capacity and, on supported models, cycle count. Exact battery temperature is not available through the public iOS battery API.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -261,6 +261,15 @@ struct UtilityNetworkView: View {
 // authorizes one selected file and one temporary incoming file per session.
 @MainActor
 final class UtilityLANServer: ObservableObject {
+    static let web = UtilityLANServer()
+    static let transfer = UtilityLANServer()
+    static func handleScenePhase(_ phase: ScenePhase) {
+        for server in [web, transfer] {
+            if phase == .background || phase == .inactive { server.beginBackgroundAllowance() }
+            else if phase == .active { server.endBackgroundAllowance() }
+        }
+    }
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     static let limit = 20 * 1024 * 1024
     @Published private(set) var address: String?
     @Published private(set) var status = "Stopped"
@@ -321,7 +330,23 @@ final class UtilityLANServer: ObservableObject {
             next.start(queue: queue)
         } catch { stop(); status = error.localizedDescription }
     }
+    private func beginBackgroundAllowance() {
+        guard listener != nil, backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Local transfer session") { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.stop()
+                self.status = "iOS ended background execution. Start a new session."
+            }
+        }
+    }
+    private func endBackgroundAllowance() {
+        let task = backgroundTask
+        backgroundTask = .invalid
+        if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+    }
     func stop() {
+        endBackgroundAllowance()
         listener?.cancel()
         listener = nil
         for connection in clients.values { connection.cancel() }
@@ -437,10 +462,14 @@ final class UtilityLANServer: ObservableObject {
     }
 }
 
+@MainActor
 struct UtilityServerView: View {
     let transfers: Bool
-    @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var server = UtilityLANServer()
+    @ObservedObject private var server: UtilityLANServer
+    init(transfers: Bool) {
+        self.transfers = transfers
+        _server = ObservedObject(wrappedValue: transfers ? UtilityLANServer.transfer : UtilityLANServer.web)
+    }
     @State private var html = "<h1>Hello from my iPhone</h1>\n<p>Hosted by SideInstaller Multi.</p>"
     @State private var file: URL?
     @State private var picker = false
@@ -448,13 +477,16 @@ struct UtilityServerView: View {
     var body: some View {
         List {
             Section("Local network") {
-                Text("Use a trusted Wi-Fi network. HTTP is not encrypted; do not send private or sensitive files. The private session link grants access. Keep the app open.")
+                Text("Use a trusted Wi-Fi network. HTTP is not encrypted; do not send private or sensitive files. The private session link grants access. You can switch apps briefly; iOS may suspend or end the server in the background. Keep SideInstaller open for long transfers.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Text(server.status)
                 if let address = server.address {
                     Text(address).textSelection(.enabled).font(.footnote.monospaced())
                     ShareLink(item: address) { Label("Share session link", systemImage: "square.and.arrow.up") }
                     Button("Copy link") { UIPasteboard.general.string = address }
+                    if let url = URL(string: address) {
+                        Link("Open in browser", destination: url)
+                    }
                     Button("Stop server", role: .destructive) { server.stop() }
                 } else {
                     Button("Start server") { server.start(html: html, file: file, transfers: transfers) }
@@ -500,12 +532,10 @@ struct UtilityServerView: View {
                 error = ""
             } catch let failure { error = failure.localizedDescription }
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .background { server.stop() } }
         .onDisappear {
-            server.stop()
+            // The server owns the selected bytes until the user stops it.
             if let file { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             file = nil
-            server.clearReceived()
         }
     }
 }
@@ -540,7 +570,7 @@ struct UtilityConsoleView: View {
             }.padding(.horizontal)
             Button("Import text file") { picker = true }.padding(.bottom)
         }
-        .navigationTitle("Console")
+        .navigationTitle("iOS Terminal")
         .fileImporter(isPresented: $picker, allowedContentTypes: [.plainText]) { result in
             do {
                 let url = try result.get()

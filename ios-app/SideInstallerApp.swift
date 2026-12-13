@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SideInstallerApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     // The one engine, handed to every screen through the environment.
     @State private var engine = Engine.shared
     // Checks GitHub for a newer release and drives the update banner.
@@ -55,6 +56,9 @@ struct SideInstallerApp: App {
             .animation(.smooth(duration: 0.5), value: hasCompletedAccountSetup)
             // Every switch in the app clicks on and off.
             .toggleStyle(SoundingToggleStyle())
+            .onChange(of: scenePhase) { _, phase in
+                UtilityLANServer.handleScenePhase(phase)
+            }
             .tint(Theme.accent)
             // Files opened in the app (share sheet, "Open with", other apps), as
             // an alternative to the document picker, and `sideinstaller://`
