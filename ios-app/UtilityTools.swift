@@ -81,12 +81,13 @@ private enum UtilityInfo {
         } catch { return error.localizedDescription }
     }
     static func cpuTicks() -> [UInt32]? {
-        var info = host_cpu_load_info()
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+        var info = host_cpu_load_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
         let host = mach_host_self()
         defer { mach_port_deallocate(mach_task_self_, host) }
+        let capacity = Int(count)
         let code = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: capacity) {
                 host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
             }
         }
@@ -94,17 +95,18 @@ private enum UtilityInfo {
         return [info.cpu_ticks.0, info.cpu_ticks.1, info.cpu_ticks.2, info.cpu_ticks.3]
     }
     static func cpuPercent(_ before: [UInt32], _ after: [UInt32]) -> Double? {
-        let changes = zip(before, after).map { UInt64($1 &- $0) }
+        let changes = zip(before, after).map { pair in UInt64(pair.1 &- pair.0) }
         guard changes.count == 4 else { return nil }
         let total = changes.reduce(0, +)
         guard total > 0 else { return nil }
         return Double(total - changes[2]) * 100 / Double(total)
     }
     static func appMemory() -> UInt64? {
-        var info = mach_task_basic_info()
-        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)
+        var info = mach_task_basic_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let capacity = Int(count)
         let code = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: capacity) {
                 task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
             }
         }
