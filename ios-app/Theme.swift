@@ -36,20 +36,20 @@ enum Theme {
     /// The page behind everything: a navy so deep it reads as black until a
     /// card sits on it.
     static var page: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 5 / 255, green: 11 / 255, blue: 24 / 255) : Color(red: 15 / 255, green: 14 / 255, blue: 20 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 5 / 255, green: 11 / 255, blue: 24 / 255) : Color(red: 13 / 255, green: 15 / 255, blue: 19 / 255)
     }
     /// A card on the page.
     static var card: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255) : Color(red: 25 / 255, green: 23 / 255, blue: 34 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255) : Color(red: 23 / 255, green: 26 / 255, blue: 32 / 255)
     }
     /// One step above a card: popups, which float over the dimmed app.
     static var raised: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 20 / 255, green: 30 / 255, blue: 49 / 255) : Color(red: 35 / 255, green: 32 / 255, blue: 47 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 20 / 255, green: 30 / 255, blue: 49 / 255) : Color(red: 32 / 255, green: 36 / 255, blue: 43 / 255)
     }
     /// The pale blue that controls and edges are drawn in, faintly, so they
     /// stay in the ramp's hue instead of greying it.
     static var ice: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 185 / 255, green: 211 / 255, blue: 249 / 255) : Color(red: 221 / 255, green: 210 / 255, blue: 250 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 185 / 255, green: 211 / 255, blue: 249 / 255) : Color(red: 205 / 255, green: 217 / 255, blue: 233 / 255)
     }
     /// A control's fill, a step up from whatever it sits on.
     static var control: Color { ice.opacity(0.07) }
@@ -58,7 +58,7 @@ enum Theme {
     /// Captions, meta and quiet icons: a slate blue, at least 4.5:1 on a
     /// popup and more on a card.
     static var muted: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 127 / 255, green: 141 / 255, blue: 165 / 255) : Color(red: 164 / 255, green: 155 / 255, blue: 182 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 127 / 255, green: 141 / 255, blue: 165 / 255) : Color(red: 153 / 255, green: 163 / 255, blue: 179 / 255)
     }
 
     // MARK: Colour
@@ -66,17 +66,17 @@ enum Theme {
     /// The deep blue of the logo art's patterns, and of the wash at the top
     /// of every page.
     static var navy: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 9 / 255, green: 50 / 255, blue: 143 / 255) : Color(red: 67 / 255, green: 37 / 255, blue: 120 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 9 / 255, green: 50 / 255, blue: 143 / 255) : Color(red: 18 / 255, green: 43 / 255, blue: 90 / 255)
     }
     /// The filled blue: the main button and a ticked box. White on it reads
     /// at 4.8:1.
     static var blue: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 38 / 255, green: 105 / 255, blue: 237 / 255) : Color(red: 113 / 255, green: 69 / 255, blue: 199 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 38 / 255, green: 105 / 255, blue: 237 / 255) : Color(red: 37 / 255, green: 99 / 255, blue: 206 / 255)
     }
     /// The light blue drawn on the dark: progress, the selection, links and
     /// a card's label icon. At least 6:1 on every surface above.
     static var accent: Color {
-        MultiAppearanceStore.shared.selection == .classic ? Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255) : Color(red: 190 / 255, green: 159 / 255, blue: 255 / 255)
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255) : Color(red: 109 / 255, green: 167 / 255, blue: 249 / 255)
     }
     /// Done, connected, granted.
     static let positive = Color(red: 76 / 255, green: 195 / 255, blue: 138 / 255)
@@ -88,11 +88,11 @@ enum Theme {
     // MARK: Shape
 
     /// Corner radius of a control: a field, a button, a row.
-    static var controlRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 12 : 14 }
+    static var controlRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 12 : 9 }
     /// Corner radius of a card.
-    static var cardRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 20 : 16 }
+    static var cardRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 20 : 12 }
     /// Corner radius of a popup.
-    static var popupRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 24 : 20 }
+    static var popupRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 24 : 16 }
 
     /// The widest a page's column grows, its padding included. A phone is
     /// narrower than this; a wider window, such as an open iPhone Duo (about
@@ -125,9 +125,11 @@ struct AppBackground: View {
     var body: some View {
         Theme.page
             .overlay(alignment: .top) {
-                EllipticalGradient(colors: [Theme.navy.opacity(0.4), Theme.navy.opacity(0)],
-                                   center: .top, startRadiusFraction: 0, endRadiusFraction: 1)
-                    .frame(height: 480)
+                if MultiAppearanceStore.shared.selection == .classic {
+                    EllipticalGradient(colors: [Theme.navy.opacity(0.4), Theme.navy.opacity(0)],
+                                       center: .top, startRadiusFraction: 0, endRadiusFraction: 1)
+                        .frame(height: 480)
+                }
             }
             .overlay {
                 if snow && MultiAppearanceStore.shared.selection == .graphite {
@@ -165,7 +167,7 @@ struct PanelCard<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .padding(MultiAppearanceStore.shared.selection == .classic ? 20 : 14)
             .cardSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 }
@@ -180,7 +182,7 @@ private struct CardSurface<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(shape.fill(Theme.card.opacity(shown ? 1 : 0)))
-            .overlay(shape.strokeBorder(Theme.hairline.opacity(shown ? 1 : 0), lineWidth: 1))
+            .overlay(shape.strokeBorder(Theme.hairline.opacity(shown && MultiAppearanceStore.shared.selection == .classic ? 1 : 0), lineWidth: 1))
     }
 }
 

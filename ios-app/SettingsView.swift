@@ -59,8 +59,6 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 if appearance.selection == .graphite {
-                    MultiPageHeading(title: "Preferences", subtitle: "Make SideInstaller yours", icon: "gearshape")
-                        .listRowBackground(Color.clear)
                     appearanceSection
                     accountSection
                 } else {
@@ -242,9 +240,9 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         HStack(spacing: 3) {
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(choice == .graphite ? Color(red: 25 / 255, green: 23 / 255, blue: 34 / 255) : Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255))
+                                .fill(choice == .graphite ? Color(red: 23 / 255, green: 26 / 255, blue: 32 / 255) : Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255))
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(choice == .graphite ? Color(red: 190 / 255, green: 159 / 255, blue: 1) : Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255))
+                                .fill(choice == .graphite ? Color(red: 109 / 255, green: 167 / 255, blue: 249 / 255) : Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255))
                         }
                         .frame(width: 42, height: 30)
                         VStack(alignment: .leading, spacing: 3) {
