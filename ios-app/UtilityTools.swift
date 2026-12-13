@@ -138,6 +138,7 @@ struct UtilityDeviceView: View {
             }
             Text("CPU is sampled from host ticks when available. RAM usage refers to this app, not system-wide used RAM.").font(.footnote).foregroundStyle(.secondary)
         }
+        .multiUtilityAppearance()
         .navigationTitle("Device monitor")
         .task {
             while !Task.isCancelled {
@@ -203,6 +204,7 @@ struct UtilityBatteryView: View {
                 }
             }
         }
+        .multiUtilityAppearance()
         .navigationTitle("Battery diagnostics")
         .onAppear { enabledBefore = UIDevice.current.isBatteryMonitoringEnabled; UIDevice.current.isBatteryMonitoringEnabled = true }
         .onDisappear { UIDevice.current.isBatteryMonitoringEnabled = enabledBefore }
@@ -230,6 +232,7 @@ struct UtilityNetworkView: View {
                 if !output.isEmpty { Text(output).monospaced().textSelection(.enabled) }
             }
         }
+        .multiUtilityAppearance()
         .navigationTitle("Network tools")
         .onAppear {
             let m = NWPathMonitor()
@@ -479,6 +482,7 @@ struct UtilityServerView: View {
                 }
             }
         }
+        .multiUtilityAppearance()
         .navigationTitle(transfers ? "File transfer" : "Local web server")
         .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
             do {
@@ -588,5 +592,13 @@ struct UtilityConsoleView: View {
             Task { append(name == "dns" ? await UtilityInfo.dns(arg) : await UtilityInfo.http(arg)); busy = false }
         default: append("Unknown command. This is an iOS sandbox console, not a root shell. Type help.")
         }
+    }
+}
+
+private extension View {
+    func multiUtilityAppearance() -> some View {
+        let isClassic = MultiAppearanceStore.shared.selection == .classic
+        return scrollContentBackground(isClassic ? .automatic : .hidden)
+            .background { if !isClassic { AppBackground() } }
     }
 }

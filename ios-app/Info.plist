@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>SideInstaller</string>
+	<string>SideInstaller Multi</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

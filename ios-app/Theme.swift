@@ -1,4 +1,25 @@
 import SwiftUI
+import Observation
+
+/// Appearance is independent of signing, accounts, and navigation state.
+enum MultiAppearance: String, CaseIterable, Identifiable {
+    case graphite, classic
+    var id: String { rawValue }
+    var label: String { self == .graphite ? "Graphite Purple" : "Original Blue" }
+}
+
+@Observable
+final class MultiAppearanceStore {
+    static let shared = MultiAppearanceStore()
+    private static let key = "multi.appearance.v1"
+    var selection: MultiAppearance {
+        didSet { UserDefaults.standard.set(selection.rawValue, forKey: Self.key) }
+    }
+    private init() {
+        selection = UserDefaults.standard.string(forKey: Self.key)
+            .flatMap(MultiAppearance.init(rawValue:)) ?? .graphite
+    }
+}
 
 /// The app's shared visual language: a ramp of night blues, three blues
 /// with a job each, and the cards, buttons and headers every screen is
@@ -14,33 +35,49 @@ enum Theme {
 
     /// The page behind everything: a navy so deep it reads as black until a
     /// card sits on it.
-    static let page = Color(red: 5 / 255, green: 11 / 255, blue: 24 / 255)
+    static var page: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 5 / 255, green: 11 / 255, blue: 24 / 255) : Color(red: 15 / 255, green: 14 / 255, blue: 20 / 255)
+    }
     /// A card on the page.
-    static let card = Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255)
+    static var card: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255) : Color(red: 25 / 255, green: 23 / 255, blue: 34 / 255)
+    }
     /// One step above a card: popups, which float over the dimmed app.
-    static let raised = Color(red: 20 / 255, green: 30 / 255, blue: 49 / 255)
+    static var raised: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 20 / 255, green: 30 / 255, blue: 49 / 255) : Color(red: 35 / 255, green: 32 / 255, blue: 47 / 255)
+    }
     /// The pale blue that controls and edges are drawn in, faintly, so they
     /// stay in the ramp's hue instead of greying it.
-    static let ice = Color(red: 185 / 255, green: 211 / 255, blue: 249 / 255)
+    static var ice: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 185 / 255, green: 211 / 255, blue: 249 / 255) : Color(red: 221 / 255, green: 210 / 255, blue: 250 / 255)
+    }
     /// A control's fill, a step up from whatever it sits on.
-    static let control = ice.opacity(0.07)
+    static var control: Color { ice.opacity(0.07) }
     /// The edge of a card or control.
-    static let hairline = ice.opacity(0.1)
+    static var hairline: Color { ice.opacity(0.1) }
     /// Captions, meta and quiet icons: a slate blue, at least 4.5:1 on a
     /// popup and more on a card.
-    static let muted = Color(red: 127 / 255, green: 141 / 255, blue: 165 / 255)
+    static var muted: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 127 / 255, green: 141 / 255, blue: 165 / 255) : Color(red: 164 / 255, green: 155 / 255, blue: 182 / 255)
+    }
 
     // MARK: Colour
 
     /// The deep blue of the logo art's patterns, and of the wash at the top
     /// of every page.
-    static let navy = Color(red: 9 / 255, green: 50 / 255, blue: 143 / 255)
+    static var navy: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 9 / 255, green: 50 / 255, blue: 143 / 255) : Color(red: 67 / 255, green: 37 / 255, blue: 120 / 255)
+    }
     /// The filled blue: the main button and a ticked box. White on it reads
     /// at 4.8:1.
-    static let blue = Color(red: 38 / 255, green: 105 / 255, blue: 237 / 255)
+    static var blue: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 38 / 255, green: 105 / 255, blue: 237 / 255) : Color(red: 113 / 255, green: 69 / 255, blue: 199 / 255)
+    }
     /// The light blue drawn on the dark: progress, the selection, links and
     /// a card's label icon. At least 6:1 on every surface above.
-    static let accent = Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255)
+    static var accent: Color {
+        MultiAppearanceStore.shared.selection == .classic ? Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255) : Color(red: 190 / 255, green: 159 / 255, blue: 255 / 255)
+    }
     /// Done, connected, granted.
     static let positive = Color(red: 76 / 255, green: 195 / 255, blue: 138 / 255)
     /// Something needs the user, or will soon.
@@ -51,11 +88,11 @@ enum Theme {
     // MARK: Shape
 
     /// Corner radius of a control: a field, a button, a row.
-    static let controlRadius: CGFloat = 12
+    static var controlRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 12 : 14 }
     /// Corner radius of a card.
-    static let cardRadius: CGFloat = 20
+    static var cardRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 20 : 24 }
     /// Corner radius of a popup.
-    static let popupRadius: CGFloat = 24
+    static var popupRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 24 : 28 }
 
     /// The widest a page's column grows, its padding included. A phone is
     /// narrower than this; a wider window, such as an open iPhone Duo (about

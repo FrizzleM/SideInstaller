@@ -55,6 +55,7 @@ struct SideInstallerApp: App {
             .animation(.smooth(duration: 0.5), value: hasCompletedAccountSetup)
             // Every switch in the app clicks on and off.
             .toggleStyle(SoundingToggleStyle())
+            .tint(Theme.accent)
             // Files opened in the app (share sheet, "Open with", other apps), as
             // an alternative to the document picker, and `sideinstaller://`
             // links, which ask before doing anything.

@@ -47,6 +47,7 @@ struct SettingsView: View {
     @State private var showReport = false
     /// Buttons, switches and messages make sounds; see `SoundEffects`.
     @AppStorage(SoundEffects.enabledKey) private var soundEffects = true
+    @State private var appearance = MultiAppearanceStore.shared
 
     private struct DeveloperModeNote {
         let text: String
@@ -57,6 +58,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 accountSection
+                appearanceSection
                 languageSection
                 soundsSection
                 tunnelSection
@@ -65,7 +67,10 @@ struct SettingsView: View {
                 anisetteSection
                 advancedSection
                 logSection
+                multiAboutSection
             }
+            .scrollContentBackground(appearance.selection == .classic ? .automatic : .hidden)
+            .background { if appearance.selection == .graphite { AppBackground() } }
             .sheet(item: $editorTarget) { AccountEditor(target: $0) }
             .sheet(isPresented: $showReport) { ReportProblemView() }
             // Attached to the Form, apart from the download alert below, so the
@@ -216,6 +221,60 @@ struct SettingsView: View {
         }
         .foregroundStyle(.primary)
         .contentShape(Rectangle())
+    }
+
+    // MARK: Appearance and fork credits
+
+    private var appearanceSection: some View {
+        Section {
+            ForEach(MultiAppearance.allCases) { choice in
+                Button {
+                    appearance.selection = choice
+                } label: {
+                    HStack(spacing: 12) {
+                        HStack(spacing: 3) {
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(choice == .graphite ? Color(red: 25 / 255, green: 23 / 255, blue: 34 / 255) : Color(red: 13 / 255, green: 21 / 255, blue: 36 / 255))
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(choice == .graphite ? Color(red: 190 / 255, green: 159 / 255, blue: 1) : Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255))
+                        }
+                        .frame(width: 42, height: 30)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(choice.label).foregroundStyle(.primary)
+                            Text(choice == .graphite ? "New default theme" : "Original SideInstaller appearance")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if appearance.selection == choice {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Theme.accent)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(appearance.selection == choice ? .isSelected : [])
+            }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Switch themes anytime. Your accounts, apps and settings stay unchanged.")
+        }
+    }
+
+    private var multiAboutSection: some View {
+        Section {
+            LabeledContent("App", value: "SideInstaller Multi")
+            LabeledContent("Fork developer", value: "Kush-009")
+            LabeledContent("Original developer", value: "Frizzle (FrizzleM)")
+            if let url = URL(string: "https://github.com/Kush-009/Sideinstaller-multi") {
+                Link("SideInstaller Multi source", destination: url)
+            }
+            if let url = URL(string: "https://github.com/FrizzleM/SideInstaller") {
+                Link("Original SideInstaller", destination: url)
+            }
+        } header: {
+            Text("About SideInstaller Multi")
+        }
     }
 
     // MARK: Language
