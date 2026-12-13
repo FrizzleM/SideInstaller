@@ -90,9 +90,9 @@ enum Theme {
     /// Corner radius of a control: a field, a button, a row.
     static var controlRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 12 : 14 }
     /// Corner radius of a card.
-    static var cardRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 20 : 24 }
+    static var cardRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 20 : 16 }
     /// Corner radius of a popup.
-    static var popupRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 24 : 28 }
+    static var popupRadius: CGFloat { MultiAppearanceStore.shared.selection == .classic ? 24 : 20 }
 
     /// The widest a page's column grows, its padding included. A phone is
     /// narrower than this; a wider window, such as an open iPhone Duo (about
@@ -119,6 +119,9 @@ extension View {
 /// the top, where each page's logo tile and title sit, gone by the middle of
 /// a phone's screen. Still: nothing in it moves.
 struct AppBackground: View {
+    @AppStorage("multi.winter.snow") private var snow = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         Theme.page
             .overlay(alignment: .top) {
@@ -126,7 +129,30 @@ struct AppBackground: View {
                                    center: .top, startRadiusFraction: 0, endRadiusFraction: 1)
                     .frame(height: 480)
             }
+            .overlay {
+                if snow && MultiAppearanceStore.shared.selection == .graphite {
+                    TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || scenePhase != .active)) { timeline in
+                        Canvas { context, size in
+                            let t = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+                            for i in 0..<32 {
+                                let seed = Double(i + 1)
+                                let x = (seed * 0.61803398875).truncatingRemainder(dividingBy: 1)
+                                let y = (seed * 0.41421356237).truncatingRemainder(dividingBy: 1)
+                                let speed = 9 + Double(i % 5) * 4
+                                let px = CGFloat(x) * size.width + CGFloat(sin(t * 0.18 + seed)) * 9
+                                let py = (CGFloat(y) * size.height + CGFloat(t * speed)).truncatingRemainder(dividingBy: max(1, size.height))
+                                let r = CGFloat(0.8 + Double(i % 4) * 0.45)
+                                context.fill(Path(ellipseIn: CGRect(x: px, y: py, width: r * 2, height: r * 2)),
+                                             with: .color(.white.opacity(0.15 + Double(i % 4) * 0.06)))
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 }
 
@@ -920,5 +946,12 @@ private struct CascadeItem: ViewModifier {
 
 extension View {
     /// Give an object its place in the entrance cascade (0 appears first).
-    func cascadeItem(_ index: Int) -> some View { modifier(CascadeItem(index: index)) }
+    @ViewBuilder
+    func cascadeItem(_ index: Int) -> some View {
+        if MultiAppearanceStore.shared.selection == .classic {
+            modifier(CascadeItem(index: index))
+        } else {
+            self
+        }
+    }
 }

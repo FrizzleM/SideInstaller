@@ -48,6 +48,7 @@ struct SettingsView: View {
     /// Buttons, switches and messages make sounds; see `SoundEffects`.
     @AppStorage(SoundEffects.enabledKey) private var soundEffects = true
     @State private var appearance = MultiAppearanceStore.shared
+    @AppStorage("multi.winter.snow") private var winterSnow = true
 
     private struct DeveloperModeNote {
         let text: String
@@ -261,6 +262,8 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(appearance.selection == choice ? .isSelected : [])
             }
+            Toggle("Winter snowfall", isOn: $winterSnow)
+                .disabled(appearance.selection == .classic)
         } header: {
             Text("Appearance")
         } footer: {

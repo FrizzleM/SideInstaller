@@ -100,6 +100,7 @@ struct MyAppsView: View {
                 .animation(.smooth(duration: 0.35), value: manager.refreshable)
             }
             .background(AppBackground())
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .onAppear { manager.autoLoadMine() }
@@ -259,7 +260,11 @@ struct MyAppsView: View {
         return PanelCard {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
-                    AppIconTile(source: MyApps.source(of: status.id), side: MultiAppearanceStore.shared.selection == .graphite ? 36 : 44)
+                    if status.id == Bundle.main.bundleIdentifier {
+                        Image("AppLogo").logoArt().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 12))
+                    } else {
+                        AppIconTile(source: MyApps.source(of: status.id), side: 44)
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(status.app.name)
