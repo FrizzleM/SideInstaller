@@ -5,17 +5,12 @@ struct MultiPageHeading: View {
     var subtitle: String
     var icon: String
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(subtitle.uppercased()).font(.caption2.weight(.semibold)).tracking(1.5).foregroundStyle(Theme.accent)
-                Text(title).font(.largeTitle.weight(.bold)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: icon).font(.system(size: 25, weight: .medium))
-                .foregroundStyle(Theme.accent).frame(width: 54, height: 54)
-                .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 18))
-                .accessibilityHidden(true)
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.title.weight(.semibold)).foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 struct MultiStepHeading: View {
@@ -52,8 +47,7 @@ struct MultiStat: View {
     var color: Color
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: icon).font(.caption).foregroundStyle(color)
-            Text(value).font(.title2.weight(.bold)).monospacedDigit()
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(color)
             Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
@@ -65,11 +59,21 @@ struct MultiDirectoryRow: View {
     var detail: String
     var icon: String
     var showsChevron = true
+    var image: String? = nil
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium))
-                .foregroundStyle(Theme.accent).frame(width: 42, height: 42)
-                .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
+            Group {
+                if let image {
+                    Image(image).logoArt()
+                } else {
+                    Image(systemName: icon).font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.raised)
+                }
+            }
+            .frame(width: 42, height: 42)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
