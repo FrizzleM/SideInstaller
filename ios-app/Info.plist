@@ -78,7 +78,7 @@
 		<string>_remotepairing._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SideInstaller advertises an on-device pairing service so this iPhone can pair with it, and connects to the local lockdown daemon to install apps.</string>
+	<string>SideInstaller uses the local network for device pairing, app installation and optional Wi-Fi webpage and file sharing sessions.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>SideInstaller can use location to keep running while you approve pairing in Settings.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

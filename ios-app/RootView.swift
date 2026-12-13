@@ -638,6 +638,42 @@ struct ToolsView: View {
                         }
                         .buttonStyle(.plain, sound: .tick)
                         .cascadeItem(rowIndex(7))
+                        NavigationLink {
+                            UtilityDeviceView()
+                        } label: {
+                            ToolTile(icon: "waveform.path.ecg", title: "Device monitor", beta: true)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
+                        NavigationLink {
+                            UtilityBatteryView()
+                        } label: {
+                            ToolTile(icon: "battery.100", title: "Battery diagnostics", beta: true)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
+                        NavigationLink {
+                            UtilityNetworkView()
+                        } label: {
+                            ToolTile(icon: "wifi", title: "Network tools", beta: true)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
+                        NavigationLink {
+                            UtilityServerView(transfers: false)
+                        } label: {
+                            ToolTile(icon: "server.rack", title: "Local web server", beta: true)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
+                        NavigationLink {
+                            UtilityServerView(transfers: true)
+                        } label: {
+                            ToolTile(icon: "arrow.left.arrow.right", title: "File transfer", beta: true)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
+                        NavigationLink {
+                            UtilityConsoleView()
+                        } label: {
+                            ToolTile(icon: "terminal", title: "Console", beta: true)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
                     }
                 }
                 // No bottom padding: the tab bar's inset already clears the last
