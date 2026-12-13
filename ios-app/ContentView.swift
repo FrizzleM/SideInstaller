@@ -35,10 +35,13 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    header.cascadeItem(0)
+                    if MultiAppearanceStore.shared.selection == .graphite {
+                        modernInstallHeader
+                    } else { header.cascadeItem(0) }
                     if updateChecker.showBanner {
                         updateBanner.transition(.cardAppear)
                     }
+                    if MultiAppearanceStore.shared.selection == .graphite { MultiStepHeading(number: "01", title: "Choose your app") }
                     appCard.cascadeItem(1)
                     // Below iOS 27 a pairing file must be imported, so show the
                     // import card.
@@ -56,6 +59,7 @@ struct ContentView: View {
                             vpnRequirement.cascadeItem(cascade(2))
                         }
                     }
+                    if MultiAppearanceStore.shared.selection == .graphite { MultiStepHeading(number: "02", title: "Sign and install") }
                     // The Install button, which grows into the run's progress.
                     // Drawn over what follows, so the button below tucks in
                     // under it.
@@ -163,13 +167,37 @@ struct ContentView: View {
     // MARK: Header
 
     private var header: some View {
-        BrandHeader(icon: "arrow.down.app", image: "AppLogo", title: "SideInstaller") {
+        BrandHeader(icon: "arrow.down.app", image: "AppLogo", title: "SideInstaller Multi") {
             statusDot
                 .transition(.opacity)
                 .id(statusDotID)
         }
     }
 
+    private var modernInstallHeader: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            MultiPageHeading(title: "Install", subtitle: "SideInstaller Multi", icon: "arrow.down.to.line")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("DEVICE STATUS").font(.caption.weight(.semibold)).tracking(1.4)
+                    Spacer()
+                    Image(systemName: "iphone").font(.title3)
+                }.foregroundStyle(Theme.accent)
+                Text(engine.deviceSummary ?? (engine.vpnConnected ? "Tunnel connected" : "Connection required"))
+                    .font(.title2.weight(.semibold))
+                statusDot
+                Divider()
+                HStack {
+                    Label(engine.osSupported ? "Supported iOS" : "Check iOS version", systemImage: "checkmark.shield")
+                    Spacer()
+                    Label(engine.wifiConnected ? "Wi-Fi" : "No Wi-Fi", systemImage: "wifi")
+                }.font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(18)
+            .background(LinearGradient(colors: [Theme.navy.opacity(0.65), Theme.card], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.hairline))
+        }
+    }
     /// A stable identity so the dot cross-fades when its meaning changes.
     private var statusDotID: String {
         engine.deviceSummary ?? (engine.vpnConnected ? "up" : "down")
@@ -193,7 +221,7 @@ struct ContentView: View {
 
     /// A quiet brand credit at the foot of the screen.
     private var footer: some View {
-        Text(L("an app by Frizzle"))
+        Text("Developed by Kush-009 · Based on SideInstaller by Frizzle")
             .font(.caption)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity)

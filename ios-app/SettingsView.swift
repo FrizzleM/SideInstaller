@@ -57,8 +57,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                accountSection
-                appearanceSection
+                if appearance.selection == .graphite {
+                    MultiPageHeading(title: "Preferences", subtitle: "Make SideInstaller yours", icon: "gearshape")
+                        .listRowBackground(Color.clear)
+                    appearanceSection
+                    accountSection
+                } else {
+                    accountSection
+                    appearanceSection
+                }
                 languageSection
                 soundsSection
                 tunnelSection
@@ -241,7 +248,7 @@ struct SettingsView: View {
                         .frame(width: 42, height: 30)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(choice.label).foregroundStyle(.primary)
-                            Text(choice == .graphite ? "New default theme" : "Original SideInstaller appearance")
+                            Text(choice == .graphite ? "Redesigned navigation and layouts" : "Original SideInstaller interface")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()

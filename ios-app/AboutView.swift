@@ -17,11 +17,20 @@ struct AboutView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    header.cascadeItem(0)
-                    summary.cascadeItem(1)
-                    links.cascadeItem(2)
-                    thanks.cascadeItem(3)
-                    builtWith.cascadeItem(4)
+                    if MultiAppearanceStore.shared.selection == .graphite {
+                        MultiPageHeading(title: "About", subtitle: "The people behind the project", icon: "person.crop.circle")
+                        modernIdentity
+                        summary
+                        DisclosureGroup("Project links") { links }.padding(14).cardSurface(in: RoundedRectangle(cornerRadius: 20))
+                        thanks
+                        DisclosureGroup("Open-source libraries") { builtWith }.padding(14).cardSurface(in: RoundedRectangle(cornerRadius: 20))
+                    } else {
+                        header.cascadeItem(0)
+                        summary.cascadeItem(1)
+                        links.cascadeItem(2)
+                        thanks.cascadeItem(3)
+                        builtWith.cascadeItem(4)
+                    }
                 }
                 .padding(20)
                 .pageColumn()
@@ -35,6 +44,23 @@ struct AboutView: View {
         }
     }
 
+    private var modernIdentity: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                Image("AppLogo").logoArt().frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 17))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("SideInstaller Multi").font(.title2.weight(.bold))
+                    Text(versionText).font(.caption.monospaced()).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            Divider()
+            MultiDirectoryRow(title: "Kush-009", detail: "Multi fork developer", icon: "person.crop.circle", showsChevron: false)
+            MultiDirectoryRow(title: "Frizzle (FrizzleM)", detail: "Original SideInstaller creator", icon: "heart", showsChevron: false)
+        }
+        .padding(16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24))
+    }
     // MARK: Header
 
     private var header: some View {

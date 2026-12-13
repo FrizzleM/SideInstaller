@@ -77,14 +77,20 @@ struct MyAppsView: View {
 
     @State private var showSettings = false
     @State private var confirmRefresh = false
+    @State private var search = ""
+    @State private var expiringOnly = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    header.cascadeItem(0)
-                    actions.cascadeItem(1)
-                    list
+                    if MultiAppearanceStore.shared.selection == .graphite {
+                        modernLibrary
+                    } else {
+                        header.cascadeItem(0)
+                        actions.cascadeItem(1)
+                        list
+                    }
                 }
                 .padding(20)
                 .pageColumn()
@@ -111,6 +117,37 @@ struct MyAppsView: View {
         }
     }
 
+    private var modernLibrary: some View {
+        let mine = manager.mine
+        let expiring = mine.filter { [.expired, .critical].contains(ExpiryUrgency.of($0.current)) }
+        let visible = mine.filter { item in
+            (!expiringOnly || [.expired, .critical].contains(ExpiryUrgency.of(item.current))) &&
+            (search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+             item.app.name.localizedCaseInsensitiveContains(search.trimmingCharacters(in: .whitespacesAndNewlines)))
+        }
+        return VStack(alignment: .leading, spacing: 16) {
+            MultiPageHeading(title: "App library", subtitle: "Manage and renew your apps", icon: "square.stack")
+            HStack(spacing: 8) {
+                MultiStat(value: manager.hasLoaded ? String(mine.count) : "—", title: "Installed", icon: "square.grid.2x2", color: Theme.accent)
+                MultiStat(value: manager.hasLoaded ? String(expiring.count) : "—", title: "Needs refresh", icon: "clock", color: Theme.warning)
+                MultiStat(value: String(manager.mineRefreshable.count), title: "Refreshable", icon: "arrow.clockwise", color: Theme.positive)
+            }
+            actions
+            MultiSearchField(text: $search, placeholder: "Search your apps")
+            Picker("Filter apps", selection: $expiringOnly) {
+                Text("All apps").tag(false)
+                Text("Needs refresh").tag(true)
+            }.pickerStyle(.segmented)
+            if visible.isEmpty && manager.hasLoaded && !manager.isWorking {
+                if mine.isEmpty { emptyState }
+                else { Text("No matching apps").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding() }
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(visible, id: \.id) { item in row(item) }
+                }
+            }
+        }
+    }
     // MARK: Header
 
     private var header: some View {
@@ -222,7 +259,7 @@ struct MyAppsView: View {
         return PanelCard {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
-                    AppIconTile(source: MyApps.source(of: status.id), side: 44)
+                    AppIconTile(source: MyApps.source(of: status.id), side: MultiAppearanceStore.shared.selection == .graphite ? 36 : 44)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(status.app.name)

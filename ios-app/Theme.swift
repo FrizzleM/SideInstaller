@@ -5,7 +5,7 @@ import Observation
 enum MultiAppearance: String, CaseIterable, Identifiable {
     case graphite, classic
     var id: String { rawValue }
-    var label: String { self == .graphite ? "Graphite Purple" : "Original Blue" }
+    var label: String { self == .graphite ? "Multi Studio" : "Original Classic" }
 }
 
 @Observable

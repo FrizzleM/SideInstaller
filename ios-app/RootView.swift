@@ -74,6 +74,7 @@ struct RootView: View {
     /// slides away after the sign-in clears it.
     @State private var shownSignInSheet: SignInSheet?
     @State private var page: Page = .install
+    @State private var appearance = MultiAppearanceStore.shared
 
     var body: some View {
         // `.tabItem`/`.tag` rather than iOS 18's `Tab`, to keep iOS 17.
@@ -81,9 +82,11 @@ struct RootView: View {
             ContentView()
                 .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
                 .tag(Page.install)
+                .toolbar(appearance.selection == .graphite ? .hidden : .visible, for: .tabBar)
             MyAppsView(manager: appsManager)
                 .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
                 .tag(Page.myApps)
+                .toolbar(appearance.selection == .graphite ? .hidden : .visible, for: .tabBar)
             ToolsView(pairingManager: pairingManager,
                       certManager: certManager,
                       locationManager: locationManager,
@@ -94,9 +97,14 @@ struct RootView: View {
                       jitManager: jitManager)
                 .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
                 .tag(Page.tools)
+                .toolbar(appearance.selection == .graphite ? .hidden : .visible, for: .tabBar)
             AboutView()
                 .tabItem { Label(L("About"), systemImage: "info.circle") }
                 .tag(Page.about)
+                .toolbar(appearance.selection == .graphite ? .hidden : .visible, for: .tabBar)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if appearance.selection == .graphite { modernNavigation }
         }
         // A link's install or pairing file ends up on the Install tab, so its
         // popup comes up over that.
@@ -167,6 +175,37 @@ struct RootView: View {
         }
     }
 
+    private var modernNavigation: some View {
+        HStack(spacing: 5) {
+            modernTab(.install, title: "Install", icon: "arrow.down.to.line")
+            modernTab(.myApps, title: "Library", icon: "square.stack")
+            modernTab(.tools, title: "Tools", icon: "slider.horizontal.3")
+            modernTab(.about, title: "About", icon: "person.crop.circle")
+        }
+        .padding(6)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.hairline))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .background(Theme.page)
+    }
+    private func modernTab(_ target: Page, title: String, icon: String) -> some View {
+        let selected = page == target
+        return Button {
+            tabSelection.wrappedValue = target
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 20, weight: selected ? .semibold : .regular))
+                Text(title).font(.caption2.weight(.medium)).lineLimit(1)
+            }
+            .foregroundStyle(selected ? Theme.accent : Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: 49)
+            .background(selected ? Theme.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
     /// The sign-in sheet's content now. The team question comes once the code
     /// has gone through, so it takes the sheet over.
     private var signInSheet: SignInSheet? {
@@ -570,11 +609,15 @@ struct ToolsView: View {
     @ObservedObject var jitManager: JITManager
 
     @State private var showSettings = false
+    @State private var query = ""
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    if MultiAppearanceStore.shared.selection == .graphite {
+                        modernDirectory
+                    } else {
                     header.cascadeItem(0)
                     LazyVGrid(columns: Self.columns, spacing: 12) {
                         NavigationLink {
@@ -675,6 +718,7 @@ struct ToolsView: View {
                         }
                         .buttonStyle(.plain, sound: .tick)
                     }
+                    }
                 }
                 // No bottom padding: the tab bar's inset already clears the last
                 // row of tiles, and the extra 20pt would make a page that fits scroll.
@@ -689,6 +733,53 @@ struct ToolsView: View {
         }
     }
 
+    private var modernDirectory: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            MultiPageHeading(title: "Toolbox", subtitle: "Utilities for your iPhone", icon: "slider.horizontal.3")
+            MultiSearchField(text: $query, placeholder: "Find a tool")
+            toolGroup("App & signing") {
+                toolLink("Side by Side", "Manage separate app copies", "square.on.square") { SideBySideView(manager: sideBySideManager) }
+                toolLink("Certificates", "Manage signing certificates", "checkmark.seal") { CertsView(manager: certManager) }
+                toolLink("Entitlements", "Inspect app capabilities", "list.bullet.rectangle") { EntitlementsView(manager: entitlementsManager) }
+                toolLink("Sideloaded apps", "Inspect installed apps", "square.grid.2x2") { AppsView(manager: appsManager) }
+                toolLink("Sources", "Browse app sources", "shippingbox") { SourcesView(manager: sourcesManager, appsManager: appsManager) }
+            }
+            toolGroup("Device & development") {
+                if Engine.deviceCanSelfPair {
+                    toolLink("Pairing", "Manage device pairing", "link") { PairingView(manager: pairingManager) }
+                }
+                toolLink("JIT", "Manage JIT sessions", "bolt") { JITView(manager: jitManager) }
+                toolLink("Location spoofing", "Location simulation tools", "location") { LocationView(manager: locationManager) }
+                toolLink("Device monitor", "CPU, RAM, storage and uptime", "waveform.path.ecg") { UtilityDeviceView() }
+                toolLink("Battery diagnostics", "Charge and thermal status", "battery.100") { UtilityBatteryView() }
+                toolLink("Console", "Sandbox command interface", "terminal") { UtilityConsoleView() }
+            }
+            toolGroup("Network & sharing") {
+                toolLink("Network tools", "DNS and HTTPS diagnostics", "wifi") { UtilityNetworkView() }
+                toolLink("Local web server", "Host a static HTML page", "server.rack") { UtilityServerView(transfers: false) }
+                toolLink("File transfer", "Send or receive over Wi-Fi", "arrow.left.arrow.right") { UtilityServerView(transfers: true) }
+            }
+        }
+    }
+    private func toolGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased()).font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.muted)
+            VStack(spacing: 1) { content() }
+                .background(Theme.hairline, in: RoundedRectangle(cornerRadius: 20))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+        }
+    }
+    @ViewBuilder
+    private func toolLink<Destination: View>(_ title: String, _ detail: String, _ icon: String,
+                                             @ViewBuilder destination: () -> Destination) -> some View {
+        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            (title + " " + detail).localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            NavigationLink { destination() } label: {
+                MultiDirectoryRow(title: title, detail: detail, icon: icon)
+            }
+            .buttonStyle(.plain, sound: .tick)
+        }
+    }
     /// Two square tiles to a row.
     private static let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
 
