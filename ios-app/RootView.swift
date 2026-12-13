@@ -590,7 +590,6 @@ struct ToolsView: View {
                     if !gridLayout {
                         modernDirectory
                     } else {
-                    header.cascadeItem(0)
                     LazyVGrid(columns: Self.columns, spacing: 12) {
                         NavigationLink {
                             SideBySideView(manager: sideBySideManager)
@@ -694,12 +693,14 @@ struct ToolsView: View {
                 }
                 // No bottom padding: the tab bar's inset already clears the last
                 // row of tiles, and the extra 20pt would make a page that fits scroll.
-                .padding([.horizontal, .top], 20)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 .pageColumn()
             }
             // Still unless the tiles don't all fit on the screen.
             .scrollBounceBehavior(.always)
             .background(AppBackground())
+            .navigationTitle(L("Tools"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
             .sheet(isPresented: $showSettings) { SettingsView() }
@@ -708,8 +709,7 @@ struct ToolsView: View {
 
     private var modernDirectory: some View {
         VStack(alignment: .leading, spacing: 20) {
-            MultiPageHeading(title: "Toolbox", subtitle: "Utilities for your iPhone", icon: "slider.horizontal.3")
-            MultiSearchField(text: $query, placeholder: "Find a tool")
+            MultiSearchField(text: $query, placeholder: "Search tools")
             toolGroup("App & signing") {
                 toolLink("Side by Side", "Manage separate app copies", "square.on.square", image: "SideBySideLogo") { SideBySideView(manager: sideBySideManager) }
                 toolLink("Certificates", "Manage signing certificates", "checkmark.seal", image: "CertsLogo") { CertsView(manager: certManager) }
@@ -736,10 +736,11 @@ struct ToolsView: View {
     }
     private func toolGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased()).font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.muted)
-            VStack(spacing: 1) { content() }
-                .background(Theme.hairline, in: RoundedRectangle(cornerRadius: 20))
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 4)
+            VStack(spacing: 0) { content() }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
     @ViewBuilder
@@ -750,7 +751,8 @@ struct ToolsView: View {
             NavigationLink { destination() } label: {
                 MultiDirectoryRow(title: title, detail: detail, icon: icon, image: image)
             }
-            .buttonStyle(.plain, sound: .tick)
+            .buttonStyle(PlainButtonStyle())
+            Divider().padding(.leading, 66)
         }
     }
     /// Two square tiles to a row.
@@ -825,12 +827,7 @@ private struct ToolTile: View {
             Image(image)
                 .logoArt()
         } else {
-            ZStack {
-                Rectangle().fill(Theme.raised)
-                Image(systemName: icon ?? "questionmark")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.secondary)
-            }
+            MultiToolArtwork(symbol: icon ?? "questionmark")
         }
     }
 }
