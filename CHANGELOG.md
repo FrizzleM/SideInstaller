@@ -2,9 +2,26 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.6.0
 
 ### Added
+- **Customize an app before it's signed**, as Feather does. Installing a custom .ipa opens
+  **Customize** first: change its icon, name, identifier and version; leave out frameworks,
+  extensions and libraries it injects; set Info.plist switches (appearance, minimum iOS, files in
+  Files, document browser, ProMotion, Game Mode, iPad full screen, URL schemes, Liquid Glass).
+  Choices are kept per app, so a refresh or a newer copy is signed the same way.
+- **Tweaks**: add a .deb, .dylib or .framework under Customize › Modify › Tweaks. Its libraries
+  are copied into the app, which loads them when it opens; a tweak that hooks with Substrate gets
+  [ElleKit](https://github.com/evelyneee/ellekit) added in its place, which on an iPhone that
+  isn't jailbroken can hook only a few functions. Extensions can load the tweaks too.
+- **Entitlements from a file**: pick a .plist or .entitlements file under Customize › Modify ›
+  Entitlements, and its entitlements are signed in on top of the provisioning profile's. The App
+  ID and team still come from the profile, and one the profile doesn't allow stops the install.
+- **Customize SideStore, LiveContainer + SideStore, Madeira and AltStore** from a button under
+  Advanced on the Install tab. What's saved there applies to installs and refreshes of that app
+  until Reset.
+- **Side by Side** offers Customize for a custom .ipa picked for another iPhone, kept with that
+  IPA rather than this iPhone's choices.
 - **iLoader 2 (Mac ADI)**, iLoader's second anisette server (ani2.iloader.app, added in iLoader
   2.4.4). It runs Apple's macOS library and takes the other macOS servers' anisette identities,
   so a saved sign-in carries over to it. Auto tries it after StikStore's.
