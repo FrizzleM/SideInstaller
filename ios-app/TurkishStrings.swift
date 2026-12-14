@@ -292,6 +292,10 @@ let turkishStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller zaten “%@” ile imzalıyor.",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "Bu sertifika bu Apple kimliğine ait değil: iptal edilmiş veya başka bir Apple kimliğine ait (SideStore farklı bir hesapla oturum açmış olabilir). Hiçbir şey değişmedi.",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "siboot'un bıraktığı sertifika bu Apple kimliğine ait değil: iptal edilmiş veya siboot başka bir Apple kimliğiyle oturum açmış. Hiçbir şey değişmedi.",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "siboot'un bıraktığı sertifika, onunla bıraktığı parolayla açılamadı. Hiçbir şey değişmedi. Aynı sertifikayla imzalamak için SideInstaller'ı siboot ile yeniden yükle.",
     "Couldn't use that certificate: %@": "Bu sertifika kullanılamadı: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "Bu iPhone'da SideStore yüklü değil, bu yüzden ondan alınacak sertifika yok.",
@@ -550,6 +554,53 @@ let turkishStrings: [String: String] = [
         "Diğer iPhone'da: Ayarlar › Genel › VPN ve Aygıt Yönetimi.",
     "Tap the Apple ID under “Developer App”, then tap Trust.":
         "“Geliştirici Uygulaması” altındaki Apple kimliğine dokun, sonra Güven'e dokun.",
+
+    // MARK: - Side by Side, step by step
+
+    "Couldn't download %@: %@": "%@ indirilemedi: %@",
+    "Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.":
+        "Diğer iPhone'da ücretsiz Apple kimliğiyle imzalanmış üç uygulama var — iOS'un izin verdiği en fazla, süresi dolmuşlar dahil. Birinin silinmesi gerekiyor, sonra yeniden deneyebilirsin.",
+    "%@ is on their iPhone, but its pairing file couldn't be added (%@). Run Side by Side again, or import a pairing file in %@.":
+        "%@ diğer iPhone'da, ancak eşleme dosyası eklenemedi (%@). Side by Side'ı yeniden çalıştır veya %@ içinde bir eşleme dosyasını içe aktar.",
+    "Get started": "Başla",
+    "What should go on their iPhone?": "Diğer iPhone'a ne yüklensin?",
+    "Pick one. You can come back for another one later.":
+        "Birini seç. Başka biri için sonra geri gelebilirsin.",
+    "Which Apple ID signs it?": "Hangi Apple kimliği imzalasın?",
+    "The app is signed with it, and needs it again every 7 days to keep opening. Use the iPhone owner's.":
+        "Uygulama bununla imzalanır ve açılmaya devam etmesi için her 7 günde bir yeniden gerekir. iPhone sahibininkini kullan.",
+    "Their Apple ID": "iPhone sahibinin Apple kimliği",
+    "Recommended: they keep their apps signed with it.":
+        "Önerilen: iPhone sahibi uygulamalarını bununla imzalı tutar.",
+    "My Apple ID": "Benim Apple kimliğim",
+    "Only if you'll keep their apps signed yourself: they won't have this Apple ID's password.":
+        "Yalnızca uygulamalarını sen imzalı tutacaksan: iPhone sahibi bu Apple kimliğinin parolasını bilmeyecek.",
+    "Used for this install only, and never saved.":
+        "Yalnızca bu yükleme için kullanılır ve hiç kaydedilmez.",
+    "Apple may send a code to their devices, so keep their iPhone close.":
+        "Apple, iPhone sahibinin cihazlarına bir kod gönderebilir, bu yüzden diğer iPhone'u yanında tut.",
+    "Get their iPhone ready": "Diğer iPhone'u hazırla",
+    "Do this on their iPhone, then start.": "Bunu diğer iPhone'da yap, sonra başla.",
+    "Connect their iPhone to the same Wi-Fi network as this one.":
+        "Diğer iPhone'u bununla aynı Wi-Fi ağına bağla.",
+    "Turn on Developer Mode under Settings › Privacy & Security › Developer Mode, and confirm it after the restart.":
+        "Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu'ndan Geliştirici Modu'nu aç ve yeniden başlatmadan sonra onayla.",
+    "Unlock their iPhone and keep it next to this one.":
+        "Diğer iPhone'un kilidini aç ve onu bu iPhone'un yanında tut.",
+    "Installing %@ on their iPhone": "%@ diğer iPhone'a yükleniyor",
+    "Waiting for their iPhone…": "Diğer iPhone bekleniyor…",
+    "Looking for their iPhone…": "Diğer iPhone aranıyor…",
+    "Handing over the pairing file…": "Eşleme dosyası aktarılıyor…",
+    "Change details": "Ayrıntıları değiştir",
+    "%@ is on their iPhone": "%@ diğer iPhone'da",
+    "Finish on their iPhone": "Diğer iPhone'da bitir",
+    "This iPhone no longer keeps a pairing with theirs.":
+        "Bu iPhone artık diğer iPhone ile eşleme tutmuyor.",
+    "Install another app": "Başka bir uygulama yükle",
+    "Open SideStore and sign in with the same Apple ID. Its pairing file is already in place.":
+        "SideStore'u aç ve aynı Apple kimliğiyle oturum aç. Eşleme dosyası zaten yerinde.",
+    "Open LiveContainer, go to its Settings tab, and tap “Import Certificate From SideStore”.":
+        "LiveContainer'ı aç, Ayarlar sekmesine git ve “Sertifikayı SideStore'dan içe aktar”a dokun.",
 
     // MARK: - Settings
 

@@ -271,7 +271,7 @@ final class Engine {
     /// WireGuard carries it, and another app holds the port SideInstaller
     /// answers it on.
     var wireGuardTaken = false
-    /// Wi-Fi (`en0`) state, polled alongside the tunnel.
+    /// Wi-Fi state (`NetworkStatus.isLAN`), polled alongside the tunnel.
     var wifiConnected: Bool = false
     var vpnStatus: String = "unknown"
     var wifiStatus: String = "unknown"

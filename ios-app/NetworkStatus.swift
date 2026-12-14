@@ -2,7 +2,8 @@ import Foundation
 import Darwin
 import Network
 
-/// Detects the loopback tunnel (a `utun*` interface) and Wi-Fi (`en0`) by
+/// Detects the loopback tunnel (a `utun*` interface) and Wi-Fi (`en0`, or
+/// another `en` interface: `isLAN`) by
 /// scanning the active interfaces and asking the routing table. The answer
 /// gates Install, the Pairing and Location pages, and whether LocalDevVPN is
 /// started, though a successful connect is still the real test.
@@ -125,7 +126,7 @@ enum NetworkStatus {
         }
         return Scan(route: route,
                     fallbackMatch: fallbackMatch,
-                    wifi: ifs.contains { $0.name == "en0" },
+                    wifi: ifs.contains { isLAN(name: $0.name, ipv4: $0.ipv4) },
                     detail: ifs.map { "\($0.name)=\($0.ipv4)" }.joined(separator: ", "),
                     probeTarget: probeTarget)
     }
@@ -308,7 +309,8 @@ enum NetworkStatus {
 
     /// Whether this iPhone is on Wi-Fi and on mobile data right now.
     struct Links: Equatable {
-        /// `en0` has an IPv4 address, as `Scan.wifi` reads it.
+        /// A Wi-Fi interface (`isLAN`) has an IPv4 address, as `Scan.wifi`
+        /// reads it.
         let wifi: Bool
         /// A `pdp_ip` interface is up with an IPv4 address, or an IPv6 one
         /// that isn't link-local: an IPv6-only carrier gives it no IPv4.
@@ -343,7 +345,11 @@ enum NetworkStatus {
                   let addr = cur.pointee.ifa_addr else { continue }
             let name = String(cString: cur.pointee.ifa_name)
             let family = Int32(addr.pointee.sa_family)
-            if name == "en0", family == AF_INET { wifi = true }
+            if family == AF_INET, !wifi, name.hasPrefix("en"),
+               let host = numericHost(addr, length: socklen_t(addr.pointee.sa_len)),
+               isLAN(name: name, ipv4: host) {
+                wifi = true
+            }
             guard name.hasPrefix("pdp_ip") else { continue }
             if family == AF_INET {
                 mobileData = true
@@ -357,14 +363,40 @@ enum NetworkStatus {
     }
 
     /// Extra local addresses to try when the device's tunnel listener gives a
-    /// port but no host. Wi-Fi (`en0`) first, since remote pairing runs over it.
-    /// Loopback and tunnel interfaces are excluded; they're already tried.
+    /// port but no host. Wi-Fi first (`lanFirst`), since remote pairing runs
+    /// over it. Loopback and tunnel interfaces are excluded; they're already
+    /// tried.
     static func tunnelHostCandidates() -> [String] {
         let ifs = interfaces().filter {
             !isTunnelInterface($0.name) && !$0.ipv4.hasPrefix("127.")
         }
-        return (ifs.filter { $0.name == "en0" } + ifs.filter { $0.name != "en0" })
-            .map(\.ipv4)
+        return lanFirst(ifs).map(\.ipv4)
+    }
+
+    /// Whether an interface with this name and IPv4 address is this iPhone's
+    /// Wi-Fi. That is usually `en0`, but interface names aren't API: a user's
+    /// iPhone14,5 had its Wi-Fi address on `en2` and none on `en0` (siboot X,
+    /// iamgasgass/sibootX 0ad6910). So `en0` counts as before, and any other
+    /// `en` interface (Wi-Fi, or Ethernet through an adapter) when its address
+    /// isn't link-local, as the iPhone's USB link to a computer has. Pure, so
+    /// tests can feed it names.
+    static func isLAN(name: String, ipv4: String) -> Bool {
+        guard name.hasPrefix("en"), name.count > 2,
+              name.dropFirst(2).allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
+        return name == "en0" || !ipv4.hasPrefix("169.254.")
+    }
+
+    /// `ifs` with the Wi-Fi interfaces (`isLAN`) first, `en0` ahead of them,
+    /// and the rest after in their order.
+    static func lanFirst(_ ifs: [Interface]) -> [Interface] {
+        let lan = ifs.filter { isLAN(name: $0.name, ipv4: $0.ipv4) }
+        return lan.filter { $0.name == "en0" } + lan.filter { $0.name != "en0" }
+            + ifs.filter { !isLAN(name: $0.name, ipv4: $0.ipv4) }
+    }
+
+    /// This iPhone's Wi-Fi address (`lanFirst`), or nil off Wi-Fi.
+    static func wifiAddress() -> String? {
+        lanFirst(interfaces()).first { isLAN(name: $0.name, ipv4: $0.ipv4) }?.ipv4
     }
 
     private static func isTunnelInterface(_ name: String) -> Bool {

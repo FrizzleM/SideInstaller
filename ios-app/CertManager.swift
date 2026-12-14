@@ -316,6 +316,112 @@ final class CertManager: ObservableObject {
                   notOnTeam: L("That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed."))
     }
 
+    // MARK: The certificate siboot hands over
+
+    /// The certificate siboot leaves in this container when it installs
+    /// SideInstaller (its `handoff.py`): the one it signed SideInstaller with.
+    /// On a free Apple ID there's room for one, so without it SideInstaller
+    /// would stop on error 7460, and revoking siboot's would stop SideInstaller
+    /// itself from opening. Names as iLoader X and siboot X use them
+    /// (iamgasgass/iLoaderX 64c1ad7, 03e0b91).
+    static var handoffCertificateURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("handoff_certificate.p12")
+    }
+    /// The password, as siboot also leaves it in this app's preferences.
+    static let handoffCertificatePasswordKey = "handoffCertificatePassword"
+    /// The password as a file beside the .p12: read first, since UserDefaults
+    /// can hand back an earlier install's password that iOS's preferences
+    /// daemon still has cached ("MAC tag mismatch" on iLoader X).
+    static var handoffCertificatePasswordURL: URL {
+        handoffCertificateURL.deletingPathExtension().appendingPathExtension("password")
+    }
+
+    /// Every password the handed-over certificate may have: the file beside
+    /// it, the preferences file on disk (what siboot wrote, past any cache)
+    /// and UserDefaults. Duplicates dropped, order kept.
+    static func handoffCertificatePasswords() -> [String] {
+        var found: [String] = []
+        func add(_ value: String?) {
+            guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !value.isEmpty, !found.contains(value) else { return }
+            found.append(value)
+        }
+        if let data = try? Data(contentsOf: handoffCertificatePasswordURL) {
+            add(String(data: data, encoding: .utf8))
+        }
+        if let bundleID = Bundle.main.bundleIdentifier,
+           let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first,
+           let data = try? Data(contentsOf: library.appendingPathComponent("Preferences/\(bundleID).plist")),
+           let prefs = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            add(prefs[handoffCertificatePasswordKey] as? String)
+        }
+        add(UserDefaults.standard.string(forKey: handoffCertificatePasswordKey))
+        return found
+    }
+
+    /// Removes the handed-over certificate, its password file and key.
+    static func removeHandedOverCertificate() {
+        try? FileManager.default.removeItem(at: handoffCertificateURL)
+        try? FileManager.default.removeItem(at: handoffCertificatePasswordURL)
+        UserDefaults.standard.removeObject(forKey: handoffCertificatePasswordKey)
+    }
+
+    /// Tried this launch already, so a failure doesn't come back as a popup.
+    private var triedHandoffCertificate = false
+
+    /// Imports the certificate siboot handed over, once an Apple ID is saved:
+    /// from then on both sign with one certificate. Removed once imported, or
+    /// when it isn't this Apple ID's or none of its passwords opens it; kept
+    /// after any other failure, for the next launch. Runs at launch and when
+    /// the Apple ID changes (`RootView`).
+    @MainActor
+    func importHandedOverCertificate() {
+        let url = Self.handoffCertificateURL
+        guard !triedHandoffCertificate, !isBusy,
+              let data = try? Data(contentsOf: url),
+              !engine.normalizedAppleID.isEmpty, !engine.applePassword.isEmpty
+        else { return }
+        let passwords = Self.handoffCertificatePasswords()
+        triedHandoffCertificate = true
+        guard !passwords.isEmpty, LinkedCertificate.isPlausibleArchive(data) else {
+            Self.removeHandedOverCertificate()
+            engine.log("Certificates: the certificate siboot left has no password or isn't a .p12; it is removed.")
+            return
+        }
+        engine.log("Certificates: siboot left the certificate it signed SideInstaller with; importing it (\(passwords.count) password(s) to try).")
+        let candidates = passwords.map {
+            ImportCandidate(certificate: LinkedCertificate(data: data, password: $0, fromSideStore: false),
+                            source: "siboot's certificate")
+        }
+        runImport(candidates, title: "siboot's certificate", retryInstall: false,
+                  notOnTeam: L("The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed."),
+                  passOverWrongPassword: true) { [weak self] outcome in
+            switch outcome {
+            case .imported, .notOnTeam:
+                Self.removeHandedOverCertificate()
+                self?.engine.log("Certificates: siboot's certificate was \(outcome == .imported ? "imported" : "not this Apple ID's"); its file is removed.")
+            case .wrongPassword:
+                // It can never open, so it goes, and the popup doesn't come back.
+                Self.removeHandedOverCertificate()
+                self?.lastError = L("The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.")
+                self?.engine.log("Certificates: no password siboot left opened its certificate; its file is removed.")
+            case .failed:
+                break
+            }
+        }
+    }
+
+    /// The Rust core's error for a .p12 that doesn't open: a wrong password
+    /// (MAC tag mismatch) reads the same as a damaged file.
+    static func isWrongPassword(_ error: Error) -> Bool {
+        let text = String(describing: error) + " " + error.localizedDescription
+        return text.contains("couldn't open the PKCS#12 archive") || text.contains("MAC tag mismatch")
+    }
+
+    /// How an import ended, for whoever started it.
+    enum ImportOutcome { case imported, notOnTeam, wrongPassword, failed }
+
     /// A certificate to check, and where it came from, for the log.
     private struct ImportCandidate {
         let certificate: LinkedCertificate
@@ -324,13 +430,18 @@ final class CertManager: ObservableObject {
 
     /// Signs with the first of `candidates` that the Apple ID's own
     /// certificates include. `notOnTeam` is the error when none is.
+    /// `passOverWrongPassword` is for one archive tried with several
+    /// passwords; `onDone` hears how it ended.
     @MainActor
     private func runImport(_ candidates: [ImportCandidate], title: String,
-                           retryInstall: Bool, notOnTeam: String) {
+                           retryInstall: Bool, notOnTeam: String,
+                           passOverWrongPassword: Bool = false,
+                           onDone: ((ImportOutcome) -> Void)? = nil) {
         guard !isImporting, !candidates.isEmpty else { return }
         let id = engine.normalizedAppleID, pw = engine.applePassword
         guard !id.isEmpty, !pw.isEmpty else {
             lastError = ErrorHelp.explained(L("No Apple ID saved. Add one in Settings › Account."))
+            onDone?(.failed)
             return
         }
         isImporting = true
@@ -341,7 +452,7 @@ final class CertManager: ObservableObject {
             defer { isImporting = false }
             do {
                 if session == nil { try await signIn(id: id, pw: pw) }
-                let result = try await importFirstOnTeam(candidates)
+                let result = try await importFirstOnTeam(candidates, passOverWrongPassword: passOverWrongPassword)
                 let name = result.certificate.machineLabel ?? result.certificate.displayName
                 engine.log(result.replacedKey
                     ? "Certificates: signing with \(name) (\(result.certificate.serialNumber)) from now on; nothing was revoked."
@@ -358,27 +469,41 @@ final class CertManager: ObservableObject {
                         ? L("SideInstaller signs with “%@” from now on. Nothing was revoked, so the apps already signed with it keep working.", name)
                         : L("SideInstaller already signs with “%@”.", name)
                 }
+                onDone?(.imported)
             } catch {
                 lastError = error is ImportNotOnTeam ? notOnTeam : short(error)
                 engine.log("⛔️ Certificates: \(lastError ?? "import failed")")
+                onDone?(error is ImportNotOnTeam ? .notOnTeam
+                        : Self.isWrongPassword(error) ? .wrongPassword : .failed)
             }
         }
     }
 
     /// Imports the first of `candidates` that is one of the Apple ID's
     /// certificates. One that isn't is passed over while others are left; any
-    /// other failure stops.
+    /// other failure stops. With `passOverWrongPassword` the candidates are
+    /// one archive under several passwords: one that doesn't open it is passed
+    /// over instead, and one that isn't the Apple ID's stops, since the rest
+    /// would open the same certificate.
     @MainActor
-    private func importFirstOnTeam(_ candidates: [ImportCandidate]) async throws -> CertImportResult {
+    private func importFirstOnTeam(_ candidates: [ImportCandidate],
+                                   passOverWrongPassword: Bool = false) async throws -> CertImportResult {
         for (index, candidate) in candidates.enumerated() {
-            if candidates.count > 1 { engine.log("Certificates: trying \(candidate.source) …") }
+            let last = index == candidates.count - 1
+            if candidates.count > 1 {
+                engine.log(passOverWrongPassword
+                    ? "Certificates: trying password \(index + 1) of \(candidates.count) …"
+                    : "Certificates: trying \(candidate.source) …")
+            }
             do {
                 return try await onQueue {
                     try self.performImport(p12: candidate.certificate.data,
                                            password: candidate.certificate.password)
                 }
-            } catch is ImportNotOnTeam where index < candidates.count - 1 {
+            } catch is ImportNotOnTeam where !last && !passOverWrongPassword {
                 engine.log("Certificates: \(candidate.source) isn't one of this Apple ID's.")
+            } catch let error where !last && passOverWrongPassword && Self.isWrongPassword(error) {
+                engine.log("Certificates: password \(index + 1) of \(candidates.count) didn't open \(candidate.source).")
             }
         }
         throw ImportNotOnTeam()
@@ -400,6 +525,7 @@ final class CertManager: ObservableObject {
     /// No-op if not signed in.
     @MainActor
     func signOut() {
+        triedHandoffCertificate = false
         guard let session else { return }
         si_cert_session_free(session)
         self.session = nil

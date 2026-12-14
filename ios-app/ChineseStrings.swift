@@ -317,6 +317,10 @@ let chineseStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller 已经在使用“%@”签名。",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "该证书不属于此 Apple ID：它已被吊销，或属于另一个 Apple ID（SideStore 可能登录了其他 Apple ID）。未做任何更改。",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "siboot 留下的证书不属于此 Apple ID：它已被吊销，或 siboot 登录的是另一个 Apple ID。未做任何更改。",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "无法用 siboot 一同留下的密码打开它留下的证书。未做任何更改。要用同一证书签名，请用 siboot 重新安装 SideInstaller。",
     "Couldn't use that certificate: %@": "无法使用该证书：%@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "这台 iPhone 上没有安装 SideStore，因此无法从中获取证书。",

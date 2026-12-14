@@ -255,6 +255,66 @@ final class KeepAlive: NSObject {
         stopAudio()
         stopLocation()
     }
+
+    // MARK: A debug session (JIT)
+
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    private var audioCheck: Timer?
+    private var debugSessionRunning = false
+
+    /// What StikDebug holds a debug session with (its DebugKeepAliveLease), as
+    /// iLoader X found (iamgasgass/iLoaderX 2cec6eb): the silent audio, looked
+    /// at every 2 s and taken back when an app's own audio has it (a game's
+    /// can hold it without iOS ever saying the interruption ended); background
+    /// location, where SideInstaller already has access (it isn't asked for
+    /// here); and a background task. A debugger that iOS suspends leaves the
+    /// app it's attached to frozen at its next JIT request.
+    func startDebugSession() {
+        guard !debugSessionRunning else { return }
+        debugSessionRunning = true
+        startAudio()
+        switch location.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            startLocation()
+        default:
+            log("Keep-alive: SideInstaller has no location access, so the debugger stays up on audio alone.")
+        }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "SideInstaller JIT") { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.log("Keep-alive: the debugger's background task ran out; audio and location go on.")
+                self.endBackgroundTask()
+            }
+        }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reclaimAudio() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        audioCheck = timer
+    }
+
+    func stopDebugSession() {
+        guard debugSessionRunning else { return }
+        debugSessionRunning = false
+        audioCheck?.invalidate()
+        audioCheck = nil
+        endBackgroundTask()
+        stopAll()
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    /// Plays the silent audio again if it stopped, interrupted or not, as
+    /// StikDebug's health check does.
+    private func reclaimAudio() {
+        guard audioRunning, !isPlaying else { return }
+        interrupted = false
+        _ = restart(after: "another app took the audio")
+    }
 }
 
 extension KeepAlive: CLLocationManagerDelegate {

@@ -132,10 +132,14 @@ fn hmac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
 fn kdf<const N: usize>(key: &[u8; 32], data: &[u8]) -> [[u8; 32]; N] {
     let t0 = hmac(key, &[data]);
     let mut out = [[0u8; 32]; N];
-    let mut last: &[u8] = &[];
-    for i in 0..N {
-        out[i] = hmac(&t0, &[last, &[i as u8 + 1]]);
-        last = &out[i];
+    let mut last = [0u8; 32];
+    // T1 = HMAC(t0, 0x01), then Ti = HMAC(t0, Ti-1 || i). Without indexing
+    // `out` in the loop, which clippy's needless_range_loop refuses (as
+    // iLoader X wrote it, iamgasgass/iLoaderX 853093e).
+    for (i, slot) in out.iter_mut().enumerate() {
+        let prev: &[u8] = if i == 0 { &[] } else { &last };
+        *slot = hmac(&t0, &[prev, &[i as u8 + 1]]);
+        last = *slot;
     }
     out
 }

@@ -450,7 +450,7 @@ final class SideBySideManager: ObservableObject {
 
     /// This iPhone's Wi-Fi address, shown as an example of what theirs looks like.
     var ownWiFiAddress: String? {
-        NetworkStatus.interfaces().first { $0.name == "en0" }?.ipv4
+        NetworkStatus.wifiAddress()
     }
 
     /// True when the Apple ID saved on this iPhone is the one picked, and
