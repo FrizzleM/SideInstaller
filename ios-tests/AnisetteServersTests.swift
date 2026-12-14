@@ -46,6 +46,20 @@ struct AnisetteServerTests {
         #expect(order.contains(windows))
     }
 
+    /// It took the identities of mac-ani.jkcoxson.com and ani.iloader.app, and
+    /// they took its (2026-12-14).
+    @Test("iLoader's second server is on the macOS library, before the two iLoader dropped")
+    func iLoaderSecondServer() {
+        let ani2 = "https://ani2.iloader.app"
+        #expect(servers.contains { $0.address == ani2 })
+        #expect(AnisetteServer.library(of: ani2) == .mac)
+        let order = AnisetteServer.candidates(pick: jkcoxsonMac, servers: servers)
+        let at = order.firstIndex(of: ani2)!
+        #expect(at > order.firstIndex(of: "https://ani3.stikstore.app")!)
+        #expect(at < order.firstIndex(of: "https://ani.jkcoxson.com")!)
+        #expect(at < order.firstIndex(of: lillq)!)
+    }
+
     @Test("Any other pick goes first, then lillq")
     func otherPicks() {
         for pick in [android, windows] {

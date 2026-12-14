@@ -2,6 +2,19 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Added
+- **iLoader 2 (Mac ADI)**, iLoader's second anisette server (ani2.iloader.app, added in iLoader
+  2.4.4). It runs Apple's macOS library and takes the other macOS servers' anisette identities,
+  so a saved sign-in carries over to it. Auto tries it after StikStore's.
+
+### Fixed
+- **A code by text message no longer ends the sign-in when Apple sent it to another number.**
+  Asked to text a number, Apple can answer that it already has a code out to another of the
+  account's numbers, and the sign-in stopped there. SideInstaller now asks for that number's
+  code, the one Apple already sent. iLoader 2.4.4 fixed the same failure (isideload #32).
+
 ## 2.5.0
 
 ### Changed
