@@ -58,6 +58,11 @@ scripts/check_translations.py   # every L("…") string against each *Strings.sw
 | idevice (jkcoxson) | rev `7bd551c16c6dd2e058740d85a2d9399a51a776e9` | `remote_pairing tunnel_tcp_stack rsd tcp xpc core_device_proxy installation_proxy installcoordination_proxy afc house_arrest misagent heartbeat mobile_image_mounter pair usbmuxd aws-lc` |
 | idevice-ffi (vendored) | same rev, `vendor/idevice-ffi` | `full aws-lc` |
 | isideload (nab138, vendored) | rev `e319d93`, `vendor/isideload` | `fs-storage` (no keyring, no `install`) |
+| apple-codesign-quick (Dadoum, vendored) | 0.1.0 = `91fad87`, `vendor/apple-codesign-quick` | (isideload's signer, via `[patch.crates-io]`) |
+
+idevice itself is vendored too (`vendor/idevice`, the same rev), through
+`[patch."https://github.com/jkcoxson/idevice.git"]`. How the vendored copies are
+kept: "Vendored crates" below.
 
 The idevice rev matches StikPair's (RPPairing host) and StikDebug's
 (`tunnel_create_rppairing` loopback connection), so both replicated mechanisms
@@ -86,6 +91,75 @@ FFI directly from `DeviceConnection.swift`, exactly as StikDebug does.
 
 The generated `idevice.h` (8948 lines, cbindgen, plist.h appended) is copied to
 `rust-core/include/idevice.h`.
+
+## Vendored crates
+
+`rust-core/vendor/` holds patched copies of four crates. Since 2026-11-09 each
+is generated from a fork branch instead of being edited by hand:
+
+| vendor folder | fork, branch `sideinstaller` | folder in the fork | upstream base |
+|---|---|---|---|
+| `idevice` | [FrizzleM/idevice](https://github.com/FrizzleM/idevice) | `idevice/` | jkcoxson/idevice `7bd551c` |
+| `idevice-ffi` | same fork and branch | `ffi/` | same |
+| `isideload` | [FrizzleM/isideload](https://github.com/FrizzleM/isideload) | `isideload/` | nab138/isideload `e319d93` |
+| `apple-codesign-quick` | [FrizzleM/apple-crates](https://github.com/FrizzleM/apple-crates) | `apple-codesign-quick/` | Dadoum/apple-crates `91fad87` (crates.io 0.1.0) |
+
+Each branch is the upstream base plus one commit per numbered change in that
+folder's README (`isideload change 7: …`), plus a vendor-layout commit where the
+copy needs one (isideload's `readme` path, apple-codesign-quick's
+crates.io manifest). `rust-core/vendor/forks.txt` records the fork commit each
+folder was made from. The build only reads `vendor/`, so it needs no fork and
+nothing from GitHub: with `Cargo.lock` in place, `cargo tree --offline` resolves
+with an empty `~/.cargo/git` (checked 2026-11-09). ish-bootstrap's path
+dependency on `vendor/idevice` keeps working for the same reason.
+
+The forks are cloned next to the main checkout, in `~/Desktop/SideInstaller-forks`
+(or `$SIDEINSTALLER_FORKS`), with `origin` = the FrizzleM fork and `upstream` =
+the original. `scripts/vendor-forks.sh` does the rest:
+
+- `fetch`: clone missing forks, fetch `origin` and `upstream`.
+- `status`: recorded commit, branch tip, and whether `vendor/` matches.
+- `check [crate]`: fails, listing the files, if a folder differs from its
+  recorded commit. Run it before committing anything under `vendor/`.
+- `sync [crate]`: copy the branch tip into `vendor/`, touching only the files
+  that differ, record the commit in `forks.txt`, and tag it
+  `vendored/<hash>` in the fork so it stays reachable after a rebase.
+
+Each vendor folder keeps a few files of its own, which `sync` never touches:
+the README (the change list), and for idevice-ffi the `idevice.h` its build
+writes and an unused old `Cargo.lock`. idevice-ffi also leaves out upstream's
+C `examples/`.
+
+**Changing a vendored crate.** Work in the fork, not in `vendor/`:
+
+1. In `~/Desktop/SideInstaller-forks/<repo>`, on `sideinstaller`, commit the
+   change. A fix to an existing change belongs in that change's commit:
+   `git commit --fixup=<its hash>`, then
+   `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <base>`. A new change
+   gets its own commit, `<crate> change N: …`, with the next free number.
+2. `scripts/vendor-forks.sh sync <crate>`, build (`./build-rust.sh`), and run
+   the crate's tests from `rust-core/` (`cargo test -p isideload --lib`).
+3. Describe the change in the vendor README under the same number.
+4. Commit `vendor/<crate>`, `forks.txt` and the README together. Push the fork
+   branch (`git push --force-with-lease origin sideinstaller` after a rebase)
+   and its tags (`git push origin --tags`).
+
+Editing `vendor/` directly to try something is fine; before committing, move
+the edit into the fork and `sync`, or `check` will fail.
+
+**Moving to a newer upstream.** In the fork: `git fetch upstream`, then
+`git rebase --onto <new rev> <old base> sideinstaller`. Drop each commit
+upstream now has, and shrink the ones it partly has (each README's last section
+lists what upstream had merged when it was last checked). Fix conflicts commit
+by commit, and check every commit still builds. Then update the `base` column
+in `forks.txt`, `sync`, and move the pins to the new revision: for idevice, the
+`rev` in `rust-core/Cargo.toml` and in idevice-ffi change 2, which have to stay
+equal. apple-codesign-quick's upstream moved to tangled.org
+(`https://tangled.org/dadoum.zone/apple-crates`); its README says how to rebase
+onto a release there.
+
+`git log --oneline <base>..sideinstaller` in a fork lists its changes; this
+replaces diffing `vendor/` against cargo's checkout of the pinned revision.
 
 ## Environment limits (important, honest)
 

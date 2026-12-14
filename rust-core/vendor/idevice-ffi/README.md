@@ -11,12 +11,25 @@ them directly.
 Upstream's README for this crate is a two-line note about maintenance; this file
 replaces it.
 
+This folder is generated. It is the `ffi/` folder of the `sideinstaller`
+branch of [FrizzleM/idevice](https://github.com/FrizzleM/idevice), the same
+branch as `vendor/idevice`: the pinned revision plus one commit per change
+below (`idevice-ffi change N: …`). `rust-core/vendor/forks.txt` records the
+fork commit, `scripts/vendor-forks.sh check idevice-ffi` confirms this copy
+matches it, and `scripts/vendor-forks.sh sync idevice-ffi` copies the branch
+here (NOTES.md, "Vendored crates"). The copy leaves out upstream's `examples/`
+(C programs with their own CMake build) and keeps three files of its own: this
+README, `idevice.h` (written by `build.rs` on every build, gitignored upstream)
+and an old standalone `Cargo.lock`, which cargo ignores for a path dependency.
+
 ## Local changes
 
 `Cargo.toml`, `build.rs`, `src/lib.rs` and `src/tunnel_provider.rs` differ from
 upstream, `src/cryptexd.rs` is upstream's from a later revision, and `idevice.h`
-is generated here. To list them again:
-`diff -rq ~/.cargo/git/checkouts/idevice-*/7bd551c/ffi rust-core/vendor/idevice-ffi`.
+is generated here. The fork branch (`forks.txt`) has changes 1–4; changes 5–7
+are in this folder only until they're committed there too. To list them again:
+`git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- ffi`,
+or `diff -rq ~/.cargo/git/checkouts/idevice-*/7bd551c/ffi rust-core/vendor/idevice-ffi`.
 
 **1. `Cargo.toml` — `crate-type = ["rlib"]`.**
 
@@ -96,10 +109,10 @@ here makes that run resolve `vendor/idevice` too. In rust-core's build only the
 workspace root's patches count, and they name the same folder, so nothing else
 changes. `Cargo.lock` here follows: `idevice` from the path, jktcp 0.1.8.
 
-## Re-vendoring
+## Moving to a newer upstream
 
 None of changes 1–4 is upstream as of `master` @ `8970209` (2026-10-27); 5 and 6
-are from `master` @ `c8fff6d` (2026-11-22). Re-vendor from the same revision as
-`vendor/idevice`, keep changes 1, 2 and 7 or the build breaks, and carry change
+are from `master` @ `c8fff6d` (2026-11-22). They move with `vendor/idevice`, in
+the same rebase of the fork branch (NOTES.md, "Vendored crates"). Keep changes 1, 2 and 7 or the build breaks, and carry change
 4 over or the Swift side stops compiling. Regenerate `idevice.h` and copy it to
 `rust-core/include/` afterwards.
