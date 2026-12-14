@@ -367,6 +367,9 @@ pub unsafe fn apple_signin(
 /// IPA is AltStore, its RPPairing record goes into the bundle, as AltServer
 /// does (see [`altstore_pairing_file`]). Empty or NULL bundles none.
 ///
+/// `entitlements_path` is a plist of entitlements the user picked, signed in
+/// on top of the profile's (isideload change 18). Empty or NULL adds none.
+///
 /// # Safety
 /// `session` must be a valid pointer from `apple_signin`; out pointers valid.
 #[allow(clippy::too_many_arguments)]
@@ -378,6 +381,7 @@ pub unsafe fn sign_ipa(
     pairing_file_path: *const c_char,
     memory_limit: MemoryLimit,
     app_group: bool,
+    entitlements_path: *const c_char,
     out_signed_path: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
@@ -390,6 +394,22 @@ pub unsafe fn sign_ipa(
     let udid = opt(udid, "");
     let device_name = opt(device_name, "");
     let pairing_file = altstore_pairing_file(&opt(pairing_file_path, ""));
+    let entitlements_path = opt(entitlements_path, "");
+    let extra_entitlements = if entitlements_path.is_empty() {
+        None
+    } else {
+        match plist::Value::from_file(&entitlements_path).map(plist::Value::into_dictionary) {
+            Ok(Some(dict)) => Some(dict),
+            Ok(None) => {
+                *out_error = cstr("the entitlements file isn't a dictionary of entitlements");
+                return 1;
+            }
+            Err(e) => {
+                *out_error = cstr(format!("couldn't read the entitlements file: {e}"));
+                return 1;
+            }
+        }
+    };
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         session.rt.block_on(async {
@@ -421,6 +441,7 @@ pub unsafe fn sign_ipa(
                     app_group,
                     device,
                     pairing_file.as_deref(),
+                    extra_entitlements.as_ref(),
                 )
                 .await
                 .map_err(|e| {

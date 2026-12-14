@@ -1520,4 +1520,120 @@ let portugueseStrings: [String: String] = [
         "Dados celulares",
     "Mobile Data Mode":
         "Modo Dados Celulares",
+
+    // MARK: - Customize: tweaks and entitlements
+    "Customize %@":
+        "Personalizar %@",
+    "Change its name, icon or identifier, inject tweaks or add entitlements before it's signed.":
+        "Mude o nome, o ícone ou o identificador, injete tweaks ou adicione entitlements antes da assinatura.",
+    "Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.":
+        "Instalações e atualizações são assinadas com as suas alterações. Abra e toque em Redefinir para voltar à versão publicada.",
+    "%@ has no room left for another library to load.":
+        "%@ não tem mais espaço para carregar outra biblioteca.",
+    "%@ has no tweak library in it.": "%@ não contém nenhuma biblioteca de tweak.",
+    "%@ isn't a .deb, .dylib or .framework.": "%@ não é um .deb, .dylib nem .framework.",
+    "%@ isn't a list of entitlements.": "%@ não é uma lista de entitlements.",
+    "%@ isn't built for this iPhone (arm64).": "%@ não foi compilado para este iPhone (arm64).",
+    "%d items": "%d itens",
+    "1 item": "1 item",
+    "%d keys": "%d chaves",
+    "1 key": "1 chave",
+    "A .deb, .dylib or .framework. Its libraries are copied into the app, which loads them when it opens. Tweaks that hook with Substrate get ElleKit added, which can hook only a few functions on an iPhone that isn't jailbroken.":
+        "Um .deb, .dylib ou .framework. As bibliotecas dele são copiadas para o app, que as carrega ao abrir. Tweaks que fazem hook com Substrate recebem o ElleKit, que num iPhone sem jailbreak só consegue fazer hook em poucas funções.",
+    "Add a tweak": "Adicionar um tweak",
+    "Brings %d more libraries": "Traz mais %d bibliotecas",
+    "Brings 1 more library": "Traz mais uma biblioteca",
+    "Changed": "Alterado",
+    "Choose an entitlements file": "Escolher um arquivo de entitlements",
+    "Choose another file": "Escolher outro arquivo",
+    "Couldn't unpack %@: %@": "Não foi possível extrair %@: %@",
+    "From a file": "De um arquivo",
+    "Hooks with Substrate, so ElleKit is added":
+        "Faz hook com Substrate, então o ElleKit é adicionado",
+    "In this file": "Neste arquivo",
+    "Inject into extensions too": "Injetar também nas extensões",
+    "Its entitlements are signed in on top of the ones your provisioning profile gives, replacing any with the same name. The App ID and team always come from the profile. One the profile doesn't allow stops the app installing, and a free Apple ID allows few.":
+        "Os entitlements dele são assinados por cima dos que o seu perfil de provisionamento dá, substituindo os de mesmo nome. O App ID e a equipe sempre vêm do perfil. Um que o perfil não permite impede a instalação, e um ID Apple gratuito permite poucos.",
+    "Loads %@": "Carrega %@",
+    "Needs %@, which no tweak here adds, so the app may not open.":
+        "Precisa de %@, que nenhum tweak aqui adiciona, então o app pode não abrir.",
+    "Reading…": "Lendo…",
+    "SideInstaller's copy of ElleKit is missing, so a tweak that needs Substrate can't be added.":
+        "A cópia do ElleKit do SideInstaller está faltando, então não dá para adicionar um tweak que precisa do Substrate.",
+    "Signed with the Apple ID as you customized it, without a pairing file.":
+        "Assinado com o ID Apple do jeito que você personalizou, sem arquivo de pareamento.",
+    "Tweaks": "Tweaks",
+    "Widgets, share sheets and the app's other extensions load the tweaks as well.":
+        "Widgets, menus de compartilhamento e as outras extensões do app também carregam os tweaks.",
+
+    // MARK: - Customize (custom .ipa)
+
+    "%d of %d": "%d de %d",
+    "%d system libraries aren't shown.": "%d bibliotecas do sistema não são mostradas.",
+    "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
+        "Um novo identificador instala uma cópia separada do app, com seus próprios dados, e usa um dos App IDs do seu Apple ID.",
+    "A new name is written over the app's translated names as well, which the Home Screen shows first.":
+        "O novo nome também substitui os nomes traduzidos do app, que a Tela de Início mostra primeiro.",
+    "Alternate icons": "Ícones alternativos",
+    "App features": "Recursos do app",
+    "Appearance": "Aparência",
+    "Change icon": "Alterar ícone",
+    "Choose from Files": "Escolher em Arquivos",
+    "Choose from Photos": "Escolher em Fotos",
+    "Couldn't change %@ before signing: %@": "Não foi possível alterar %@ antes da assinatura: %@",
+    "Couldn't save the changes": "Não foi possível salvar as alterações",
+    "Couldn't unpack %@ to change it: %@": "Não foi possível descompactar %@ para alterá-lo: %@",
+    "Customization": "Personalização",
+    "Customize": "Personalizar",
+    "Dark": "Escuro",
+    "Default": "Padrão",
+    "Default (%@)": "Padrão (%@)",
+    "Document browser": "Navegador de documentos",
+    "Existing dylibs": "Dylibs existentes",
+    "Experiments": "Experimentos",
+    "Frameworks": "Frameworks",
+    "Frameworks & PlugIns": "Frameworks e PlugIns",
+    "Game Mode": "Modo Jogo",
+    "General": "Geral",
+    "Hidden": "Ocultas",
+    "Identifier": "Identificador",
+    "Install as it is": "Instalar como está",
+    "Lasts 7 days": "Dura 7 dias",
+    "Lasts a year": "Dura um ano",
+    "Light": "Claro",
+    "Links meant for the app stop opening it.": "Links destinados ao app deixam de abri-lo.",
+    "Liquid Glass": "Liquid Glass",
+    "Minimum iOS": "iOS mínimo",
+    "Modify": "Modificar",
+    "No Apple ID": "Nenhum Apple ID",
+    "Off": "Desativado",
+    "Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes.":
+        "Desativado mantém a aparência de antes do iOS 26. Ativado faz o app declarar o SDK do iOS 26, assim o iOS o desenha com Liquid Glass; nem todo app aguenta.",
+    "On": "Ativado",
+    "PlugIns": "PlugIns",
+    "ProMotion (120 Hz)": "ProMotion (120 Hz)",
+    "Properties": "Propriedades",
+    "Removal": "Remoção",
+    "Remove URL schemes": "Remover esquemas de URL",
+    "Rename translations too": "Renomear as traduções também",
+    "Reset": "Redefinir",
+    "Show its files in Files": "Mostrar seus arquivos no Arquivos",
+    "SideInstaller can't read this IPA's app, so there's nothing to change. It can still try to install it as it is.":
+        "O SideInstaller não consegue ler o app deste IPA, então não há nada para alterar. Ele ainda pode tentar instalá-lo como está.",
+    "Signing": "Assinatura",
+    "Signing adds your team ID to the end, as with every app SideInstaller installs.":
+        "A assinatura adiciona seu ID da equipe ao final, como em todo app que o SideInstaller instala.",
+    "Signing adds your team ID, so it installs as %@.":
+        "A assinatura adiciona seu ID da equipe, então ele é instalado como %@.",
+    "The app has no Info.plist to change.": "O app não tem um Info.plist para alterar.",
+    "The app loads nothing of its own.": "O app não carrega nada próprio.",
+    "This app has no frameworks or extensions.": "Este app não tem frameworks nem extensões.",
+    "Turn one off and the app stops loading it: that's how to take out a tweak injected into it. Turning off one the app needs keeps it from opening.":
+        "Desative uma e o app deixa de carregá-la: é assim que se tira um tweak injetado. Desativar uma de que o app precisa impede que ele abra.",
+    "Turn one off to leave it out of the app. Widgets, share sheets and other extensions can go without harm; an app won't open without a framework it needs.":
+        "Desative um para deixá-lo fora do app. Widgets, menus de compartilhamento e outras extensões podem sair sem problema; um app não abre sem um framework de que precisa.",
+    "Unknown": "Desconhecida",
+    "Use the app's own icon": "Usar o ícone do app",
+    "Use the app's own: %@": "Usar o original: %@",
+    "iPad full screen": "Tela cheia no iPad",
 ]

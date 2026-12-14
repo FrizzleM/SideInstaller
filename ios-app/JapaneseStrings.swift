@@ -1492,4 +1492,117 @@ let japaneseStrings: [String: String] = [
         "モバイルデータ通信",
     "Mobile Data Mode":
         "モバイルデータモード",
+
+    // MARK: - Customize: tweaks and entitlements
+    "Customize %@":
+        "%@ をカスタマイズ",
+    "Change its name, icon or identifier, inject tweaks or add entitlements before it's signed.":
+        "署名の前に名前、アイコン、識別子を変更したり、tweak を注入したり、エンタイトルメントを追加したりできます。",
+    "Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.":
+        "インストールと更新は変更内容で署名されます。開いて「リセット」をタップすると、公開されたままのビルドに戻ります。",
+    "%@ has no room left for another library to load.": "%@ には別のライブラリを読み込む余地がありません。",
+    "%@ has no tweak library in it.": "%@ に tweak ライブラリが含まれていません。",
+    "%@ isn't a .deb, .dylib or .framework.": "%@ は .deb、.dylib、.framework のいずれでもありません。",
+    "%@ isn't a list of entitlements.": "%@ はエンタイトルメントの一覧ではありません。",
+    "%@ isn't built for this iPhone (arm64).": "%@ はこの iPhone（arm64）用にビルドされていません。",
+    "%d items": "%d 項目",
+    "1 item": "1 項目",
+    "%d keys": "%d 個のキー",
+    "1 key": "1 個のキー",
+    "A .deb, .dylib or .framework. Its libraries are copied into the app, which loads them when it opens. Tweaks that hook with Substrate get ElleKit added, which can hook only a few functions on an iPhone that isn't jailbroken.":
+        ".deb、.dylib、.framework のいずれか。中のライブラリが App にコピーされ、App の起動時に読み込まれます。Substrate でフックする tweak には ElleKit が追加されますが、脱獄していない iPhone ではごく一部の関数しかフックできません。",
+    "Add a tweak": "tweak を追加",
+    "Brings %d more libraries": "ほかに %d 個のライブラリを含む",
+    "Brings 1 more library": "ほかに 1 個のライブラリを含む",
+    "Changed": "変更済み",
+    "Choose an entitlements file": "エンタイトルメントファイルを選択",
+    "Choose another file": "別のファイルを選択",
+    "Couldn't unpack %@: %@": "%@ を展開できませんでした：%@",
+    "From a file": "ファイルから",
+    "Hooks with Substrate, so ElleKit is added": "Substrate でフックするため、ElleKit を追加します",
+    "In this file": "このファイルの内容",
+    "Inject into extensions too": "拡張機能にも注入",
+    "Its entitlements are signed in on top of the ones your provisioning profile gives, replacing any with the same name. The App ID and team always come from the profile. One the profile doesn't allow stops the app installing, and a free Apple ID allows few.":
+        "このファイルのエンタイトルメントは、プロビジョニングプロファイルのものに上乗せして署名され、同じ名前のものは置き換えられます。App ID とチームは常にプロファイルのものです。プロファイルが許可しないものがあると App はインストールできず、無料の Apple アカウントで許可されるものはわずかです。",
+    "Loads %@": "%@ を読み込む",
+    "Needs %@, which no tweak here adds, so the app may not open.":
+        "%@ が必要ですが、ここにある tweak はどれも追加しないため、App が開かない可能性があります。",
+    "Reading…": "読み込み中…",
+    "SideInstaller's copy of ElleKit is missing, so a tweak that needs Substrate can't be added.":
+        "SideInstaller 内蔵の ElleKit が見つからないため、Substrate が必要な tweak は追加できません。",
+    "Signed with the Apple ID as you customized it, without a pairing file.":
+        "カスタマイズした内容で Apple アカウントで署名し、ペアリングファイルなしでインストールします。",
+    "Tweaks": "tweak",
+    "Widgets, share sheets and the app's other extensions load the tweaks as well.":
+        "ウィジェット、共有シート、その他の App の拡張機能も tweak を読み込みます。",
+
+    // MARK: - Customize (custom .ipa)
+
+    "%d of %d": "%d / %d",
+    "%d system libraries aren't shown.": "システムライブラリ %d 件は表示されていません。",
+    "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
+        "新しい識別子にすると、独自のデータを持つ別のアプリとしてインストールされ、Apple ID の App ID を 1 つ使います。",
+    "A new name is written over the app's translated names as well, which the Home Screen shows first.":
+        "新しい名前はアプリの各言語の名前にも上書きされます。ホーム画面ではそちらが優先して表示されるためです。",
+    "Alternate icons": "代替アイコン",
+    "App features": "アプリの機能",
+    "Appearance": "外観",
+    "Change icon": "アイコンを変更",
+    "Choose from Files": "“ファイル”から選択",
+    "Choose from Photos": "“写真”から選択",
+    "Couldn't change %@ before signing: %@": "署名前に %@ を変更できませんでした: %@",
+    "Couldn't save the changes": "変更を保存できませんでした",
+    "Couldn't unpack %@ to change it: %@": "変更のために %@ を展開できませんでした: %@",
+    "Customization": "カスタマイズ",
+    "Customize": "カスタマイズ",
+    "Dark": "ダーク",
+    "Default": "デフォルト",
+    "Default (%@)": "デフォルト（%@）",
+    "Document browser": "ドキュメントブラウザ",
+    "Existing dylibs": "既存の dylib",
+    "Experiments": "実験的機能",
+    "Frameworks": "フレームワーク",
+    "Frameworks & PlugIns": "フレームワークとプラグイン",
+    "Game Mode": "ゲームモード",
+    "General": "一般",
+    "Hidden": "非表示",
+    "Identifier": "識別子",
+    "Install as it is": "そのままインストール",
+    "Lasts 7 days": "7 日間有効",
+    "Lasts a year": "1 年間有効",
+    "Light": "ライト",
+    "Links meant for the app stop opening it.": "アプリ宛てのリンクでアプリが開かなくなります。",
+    "Liquid Glass": "Liquid Glass",
+    "Minimum iOS": "最低 iOS バージョン",
+    "Modify": "変更",
+    "No Apple ID": "Apple ID なし",
+    "Off": "オフ",
+    "Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes.":
+        "オフにすると iOS 26 より前の外観のままになります。オンにするとアプリが iOS 26 SDK を名乗り、iOS が Liquid Glass で描画します。対応できないアプリもあります。",
+    "On": "オン",
+    "PlugIns": "プラグイン",
+    "ProMotion (120 Hz)": "ProMotion（120 Hz）",
+    "Properties": "プロパティ",
+    "Removal": "削除",
+    "Remove URL schemes": "URL スキームを削除",
+    "Rename translations too": "翻訳名も変更",
+    "Reset": "リセット",
+    "Show its files in Files": "“ファイル”にファイルを表示",
+    "SideInstaller can't read this IPA's app, so there's nothing to change. It can still try to install it as it is.":
+        "SideInstaller はこの IPA のアプリを読み取れないため、変更できる項目はありません。そのままインストールを試すことはできます。",
+    "Signing": "署名",
+    "Signing adds your team ID to the end, as with every app SideInstaller installs.":
+        "署名時に、SideInstaller がインストールするすべてのアプリと同様、末尾にチーム ID が付きます。",
+    "Signing adds your team ID, so it installs as %@.": "署名時にチーム ID が付くため、%@ としてインストールされます。",
+    "The app has no Info.plist to change.": "このアプリには変更できる Info.plist がありません。",
+    "The app loads nothing of its own.": "このアプリは独自のライブラリを読み込んでいません。",
+    "This app has no frameworks or extensions.": "このアプリにはフレームワークも拡張機能もありません。",
+    "Turn one off and the app stops loading it: that's how to take out a tweak injected into it. Turning off one the app needs keeps it from opening.":
+        "オフにするとアプリはそれを読み込まなくなります。注入された tweak はこうして取り除けます。アプリに必要なものをオフにすると開かなくなります。",
+    "Turn one off to leave it out of the app. Widgets, share sheets and other extensions can go without harm; an app won't open without a framework it needs.":
+        "オフにするとアプリから取り除かれます。ウィジェットや共有シートなどの拡張機能は問題なく外せますが、必要なフレームワークがないとアプリは開きません。",
+    "Unknown": "不明",
+    "Use the app's own icon": "アプリ本来のアイコンを使用",
+    "Use the app's own: %@": "元の値を使用: %@",
+    "iPad full screen": "iPad でフルスクリーン",
 ]

@@ -25,12 +25,16 @@ use crate::{
 /// and no entitlements, so each extension is listed, ExtensionKit ones in
 /// `Extensions` too (change 14). Frameworks and dylibs get neither, as Xcode
 /// signs them.
+///
+/// `extra` are entitlements the user picked, signed in on top of the
+/// profile's for the app and its extensions alike (change 18).
 pub fn sign(
     app: &mut Application,
     cert_identity: &CertificateIdentity,
     provisioning_profile: &Profile,
     special: &Option<SpecialApp>,
     team: &DeveloperTeam,
+    extra: Option<&Dictionary>,
 ) -> Result<(), Report> {
     let profile_der: &[u8] = provisioning_profile.encoded_profile.as_ref();
     let profile =
@@ -44,7 +48,11 @@ pub fn sign(
         certificate_chain,
     );
 
-    let entitlements = entitlements(&profile, special, team);
+    let mut entitlements = entitlements(&profile, special, team);
+    if let Some(extra) = extra {
+        let changed = merge_extra_entitlements(&mut entitlements, extra, &team.team_id);
+        info!("Signing with {} entitlement(s) from the user's file: {}", changed.len(), changed.join(", "));
+    }
 
     clear_old_signatures(app)?;
 
@@ -142,6 +150,53 @@ fn entitlements(
     entitlements
 }
 
+/// Keys the profile alone decides: an app signed with another App ID or team
+/// than its profile names doesn't install.
+const PROFILE_ONLY: [&str; 2] = ["application-identifier", "com.apple.developer.team-identifier"];
+
+/// Writes `extra`'s keys over `base`, the profile's entitlements, except the
+/// App ID and team (change 18). Team prefixes in its values become `team_id`:
+/// Xcode's `$(AppIdentifierPrefix)` and `$(TeamIdentifierPrefix)`, and
+/// another team's ID at the start of a value ("ABCDE12345.com.example"), as
+/// in an entitlements file taken from someone else's app. Returns the keys it
+/// wrote.
+///
+/// An entitlement the profile doesn't grant stops the app installing; that's
+/// for the user to weigh, so nothing else is filtered.
+pub fn merge_extra_entitlements(base: &mut Dictionary, extra: &Dictionary, team_id: &str) -> Vec<String> {
+    let mut written = Vec::new();
+    for (key, value) in extra {
+        if PROFILE_ONLY.contains(&key.as_str()) {
+            continue;
+        }
+        base.insert(key.clone(), retarget(value, team_id));
+        written.push(key.clone());
+    }
+    written
+}
+
+/// `value` with each string's team prefix moved to `team_id`.
+fn retarget(value: &plist::Value, team_id: &str) -> plist::Value {
+    match value {
+        plist::Value::String(s) => {
+            let prefix = format!("{team_id}.");
+            let s = s
+                .replace("$(AppIdentifierPrefix)", &prefix)
+                .replace("$(TeamIdentifierPrefix)", &prefix);
+            let bytes = s.as_bytes();
+            let foreign_team = bytes.len() > 11
+                && bytes[10] == b'.'
+                && bytes[..10].iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
+            plist::Value::String(if foreign_team { format!("{prefix}{}", &s[11..]) } else { s })
+        }
+        plist::Value::Array(items) => plist::Value::Array(items.iter().map(|v| retarget(v, team_id)).collect()),
+        plist::Value::Dictionary(dict) => plist::Value::Dictionary(
+            dict.iter().map(|(k, v)| (k.clone(), retarget(v, team_id))).collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,6 +223,47 @@ mod tests {
                 "com.zarz.mornye.TEAMID1234.LinkNowPlaying",
                 "com.zarz.mornye.TEAMID1234.PlayerWidget",
             ]
+        );
+    }
+
+    /// The user's keys go over the profile's, but never its App ID or team,
+    /// and team prefixes move to the signing team (change 18).
+    #[test]
+    fn extra_entitlements_merge_over_the_profile() {
+        use plist::Value;
+        let mut base = Dictionary::new();
+        base.insert("application-identifier".into(), Value::String("TEAMID1234.com.example.app".into()));
+        base.insert("get-task-allow".into(), Value::Boolean(true));
+        base.insert("keychain-access-groups".into(), Value::Array(vec![Value::String("TEAMID1234.*".into())]));
+
+        let mut extra = Dictionary::new();
+        extra.insert("application-identifier".into(), Value::String("OTHER12345.com.example.app".into()));
+        extra.insert("get-task-allow".into(), Value::Boolean(false));
+        extra.insert(
+            "keychain-access-groups".into(),
+            Value::Array(vec![
+                Value::String("$(AppIdentifierPrefix)com.example.shared".into()),
+                Value::String("ABCDE12345.com.example.other".into()),
+                Value::String("com.apple.token".into()),
+            ]),
+        );
+        extra.insert("com.apple.security.application-groups".into(), Value::Array(vec![Value::String("group.com.example".into())]));
+
+        let written = merge_extra_entitlements(&mut base, &extra, "TEAMID1234");
+        assert_eq!(written.len(), 3);
+        assert_eq!(base["application-identifier"], Value::String("TEAMID1234.com.example.app".into()));
+        assert_eq!(base["get-task-allow"], Value::Boolean(false));
+        assert_eq!(
+            base["keychain-access-groups"],
+            Value::Array(vec![
+                Value::String("TEAMID1234.com.example.shared".into()),
+                Value::String("TEAMID1234.com.example.other".into()),
+                Value::String("com.apple.token".into()),
+            ])
+        );
+        assert_eq!(
+            base["com.apple.security.application-groups"],
+            Value::Array(vec![Value::String("group.com.example".into())])
         );
     }
 }

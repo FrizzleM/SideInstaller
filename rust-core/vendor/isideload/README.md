@@ -812,6 +812,34 @@ an install on an iPhone, and whether iOS runs an ExtensionKit extension signed
 with the main app's profile and entitlements, the arrangement `PlugIns/`
 extensions get (changes 1 and 12).
 
+**18. `src/sideload/sideloader.rs`, `sign.rs` — sign with extra entitlements
+from the caller.**
+
+(Numbered 18 because `main` on GitHub already has a change 16 and 17 that this
+checkout doesn't yet.)
+
+`Sideloader::sign_app` takes one more argument, `extra_entitlements:
+Option<&plist::Dictionary>`, passed on to `sign::sign`. SideInstaller's
+Customize sheet fills it from an entitlements file the person picked, as
+Feather does with zsign's `-e`. `install_app` passes `None`.
+
+`sign::merge_extra_entitlements` lays the extra dictionary over the profile's
+entitlements, key by key, for the app and every extension alike. Two keys
+always stay the profile's: `application-identifier` and
+`com.apple.developer.team-identifier`, since iOS refuses an app whose App ID
+doesn't match its profile. In the values that are taken, `$(AppIdentifierPrefix)`
+and `$(TeamIdentifierPrefix)` (an Xcode `.entitlements` file) become the
+signing team's ID and a dot, and a leading 10-character team ID followed by a
+dot (an entitlements dump from another team's build, such as
+`ABCDE12345.com.example.shared` in `keychain-access-groups`) moves to the
+signing team, inside arrays and dictionaries too. What it changed is logged.
+
+An entitlement the profile doesn't grant still goes in: the person asked for
+it, and installd's refusal names it. Checked with
+`cargo test --no-default-features --features fs-storage --lib sign::`
+(`extra_entitlements_merge_over_the_profile`). **Not verified:** a signed
+install on an iPhone.
+
 ## Re-vendoring
 
 Upstream's `sign_app` and `install_app` take `increased_memory_limit: bool`, and
