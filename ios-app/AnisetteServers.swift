@@ -36,13 +36,14 @@ extension AnisetteServer {
 
     /// Servers on Apple's macOS ADI library that aren't on the community list,
     /// added to it. lillq comes first, as the default; iLoader lists
-    /// StikStore's next to jkcoxson's, and isideload defaults to its own since
-    /// 2026-10-22.
+    /// StikStore's next to jkcoxson's, isideload defaults to its own since
+    /// 2026-10-22, and iLoader added its second one in 2.4.4 (2026-12-03).
     static let extras: [AnisetteServer] = [
         fallback,
         AnisetteServer(name: "StikStore (Mac ADI)", address: "https://ani3.stikstore.app"),
         AnisetteServer(name: "StikStore 2 (Mac ADI)", address: "https://ani2.stikstore.app"),
         AnisetteServer(name: "iLoader (Mac ADI)", address: "https://ani.iloader.app"),
+        AnisetteServer(name: "iLoader 2 (Mac ADI)", address: "https://ani2.iloader.app"),
     ]
 
     /// Snapshot of the community list, shown on launch and used when the live
@@ -141,9 +142,12 @@ extension AnisetteServer {
     /// `<MacBookPro13,3> <Mac OS X;10.12.6;16G29>` and take each other's
     /// identities (checked 2026-10-16; ani3.stikstore.app 2026-10-19;
     /// ani.iloader.app, and ani.jkcoxson.com and ani2.stikstore.app, which ran
-    /// the Windows library until about 2026-10-22, on 2026-10-23).
+    /// the Windows library until about 2026-10-22, on 2026-10-23;
+    /// ani2.iloader.app, both ways, on 2026-12-14). iLoader has stopped
+    /// offering the last two, so they're tried last.
     static let macADIOrder = ["new.ani.sidestore.io", "mac-ani.jkcoxson.com", "ani.iloader.app",
-                              "ani3.stikstore.app", "ani.jkcoxson.com", "ani2.stikstore.app"]
+                              "ani3.stikstore.app", "ani2.iloader.app", "ani.jkcoxson.com",
+                              "ani2.stikstore.app"]
     static let macADIHosts = Set(macADIOrder)
 
     /// Hosts of the servers known to run Apple's Windows ADI library.

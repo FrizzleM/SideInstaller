@@ -487,6 +487,15 @@ On top of the port, all local:
   refused call can fall back to a text.
 - `secondaryAuth` still starts from id 1, but switches to the first real trusted
   number when 1 isn't one; a failed trusted-number lookup is logged, not fatal.
+- A 412 whose live challenge is for another number than the one asked for
+  (`SmsSendOutcome::OtherNumber`) no longer fails the sign-in. This covers id 1
+  when the lookup failed, or another of the account's numbers. The request is
+  sent once more for Apple's number, which lands on the code Apple already sent,
+  as siboot does. If Apple doesn't list its own number, or names another one
+  again, it's `NeedsUnknown2FA` with Apple's list. Upstream fixed the same
+  failure in isideload #32 (`001673e`, 2026-12-03) by always asking the user to
+  pick again. Only the classification is tested; the case has not been seen
+  from Apple.
 - The login loop allows 30 steps instead of 15, since every resend and change
   of method is one.
 - Upstream's contract tests from `f560857` (removed there in `c7e1bc4`) are kept,

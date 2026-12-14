@@ -133,6 +133,13 @@ pub struct SMSTwoFactorError {
 enum SmsSendOutcome {
     Sent,
     ActiveChallenge,
+    /// Apple has a live challenge for another number than the one asked for,
+    /// `id`, or doesn't list the one asked for: the account's numbers as Apple
+    /// sent them with it (isideload #32).
+    OtherNumber {
+        id: u32,
+        numbers: Vec<TrustedNumber>,
+    },
     ServiceError(SMSTwoFactorError),
 }
 
@@ -536,59 +543,95 @@ impl AppleAccount {
             .context("Failed to get anisette data for 2FA")?;
 
         let mode = self.phone_mode;
-        let send_body = serde_json::json!({
-            "phoneNumber": {
-                "id": id
-            },
-            "mode": mode.as_str()
-        });
-
         let headers = self.build_2fa_headers(&anisette_data).await?;
-        let (status, text) = self
-            .send_auth(
-                reqwest::Method::PUT,
-                "https://gsa.apple.com/auth/verify/phone",
-                true,
-                headers,
-                Some(send_body.to_string()),
-            )
-            .await
-            .context("Failed to request phone 2FA code")?;
+        let mut id = id;
+        let mut moved = false;
+        loop {
+            let send_body = serde_json::json!({
+                "phoneNumber": {
+                    "id": id
+                },
+                "mode": mode.as_str()
+            });
 
-        // A bare 403 here even as a Mac: Apple asked for a code by text and
-        // then refused to send one, as it did through the macOS-ADI servers on
-        // 2026-10-16. The trusted devices are tried instead, as SideStore lets
-        // the user pick them whatever Apple asked for.
-        if Self::refuses_client(status.as_u16(), &text) {
-            warn!("Apple turned the phone-code request away (bare 403); sending the code to the trusted devices instead");
-            self.last_error = Some(PHONE_CODE_REFUSED.to_string());
-            return Ok(LoginState::NeedsDevice2FA);
-        }
+            let (status, text) = self
+                .send_auth(
+                    reqwest::Method::PUT,
+                    "https://gsa.apple.com/auth/verify/phone",
+                    true,
+                    headers.clone(),
+                    Some(send_body.to_string()),
+                )
+                .await
+                .context("Failed to request phone 2FA code")?;
 
-        match Self::classify_sms_send_response(status.as_u16(), &text, id, mode)? {
-            SmsSendOutcome::Sent => {
-                info!("Phone 2FA code requested ({})", mode.as_str());
+            // A bare 403 here even as a Mac: Apple asked for a code by text and
+            // then refused to send one, as it did through the macOS-ADI servers on
+            // 2026-10-16. The trusted devices are tried instead, as SideStore lets
+            // the user pick them whatever Apple asked for.
+            if Self::refuses_client(status.as_u16(), &text) {
+                warn!("Apple turned the phone-code request away (bare 403); sending the code to the trusted devices instead");
+                self.last_error = Some(PHONE_CODE_REFUSED.to_string());
+                return Ok(LoginState::NeedsDevice2FA);
             }
-            SmsSendOutcome::ActiveChallenge => {
-                info!("Phone 2FA challenge already active, proceeding to verification");
-            }
-            SmsSendOutcome::ServiceError(error) => {
-                warn!("{} - {} ({})", error.title, error.message, error.code);
-                self.last_error = format!("{} - {}", error.title, error.message).into();
-                if matches!(error.code.as_str(), "-22979" | "-22981") {
-                    // Apple refused to send a new code, but the last one sent is
-                    // still valid: keep the selected number and let the user
-                    // enter it without triggering another send.
-                    return Ok(LoginState::NeedsSMS2FAVerification(id));
+
+            match Self::classify_sms_send_response(status.as_u16(), &text, id, mode)? {
+                SmsSendOutcome::Sent => {
+                    info!("Phone 2FA code requested ({})", mode.as_str());
                 }
-                // -28248 means this method isn't available. Upstream fails the
-                // sign-in on any other refusal; offering the other routes instead
-                // matters here because a call may be refused where a text isn't.
-                return Ok(LoginState::NeedsUnknown2FA);
+                SmsSendOutcome::ActiveChallenge => {
+                    info!("Phone 2FA challenge already active, proceeding to verification");
+                }
+                SmsSendOutcome::OtherNumber { id: theirs, numbers } => {
+                    // The number asked for isn't the one Apple has a code out
+                    // to: 1 when /auth listed no numbers (`secondaryAuth` names
+                    // none, and an account's numbers needn't start at 1), or
+                    // another of the account's. Upstream failed the sign-in here
+                    // until isideload #32 (2026-12-03), which asks the user to
+                    // pick again with Apple's list. Asking once for Apple's own
+                    // number, as siboot does, lands on the code it already sent.
+                    if !numbers.is_empty() {
+                        self.trusted_phone_numbers = Some(numbers);
+                    }
+                    let listed = self
+                        .trusted_phone_numbers
+                        .as_deref()
+                        .unwrap_or_default()
+                        .iter()
+                        .any(|n| n.id == theirs);
+                    if !moved && listed && theirs != id {
+                        warn!(
+                            "Apple's phone-code challenge is for trusted number {} rather than {}; asking for that one",
+                            theirs, id
+                        );
+                        id = theirs;
+                        moved = true;
+                        continue;
+                    }
+                    warn!(
+                        "Apple's phone-code challenge is for number {}, not {}; choose another way",
+                        theirs, id
+                    );
+                    return Ok(LoginState::NeedsUnknown2FA);
+                }
+                SmsSendOutcome::ServiceError(error) => {
+                    warn!("{} - {} ({})", error.title, error.message, error.code);
+                    self.last_error = format!("{} - {}", error.title, error.message).into();
+                    if matches!(error.code.as_str(), "-22979" | "-22981") {
+                        // Apple refused to send a new code, but the last one sent is
+                        // still valid: keep the selected number and let the user
+                        // enter it without triggering another send.
+                        return Ok(LoginState::NeedsSMS2FAVerification(id));
+                    }
+                    // -28248 means this method isn't available. Upstream fails the
+                    // sign-in on any other refusal; offering the other routes instead
+                    // matters here because a call may be refused where a text isn't.
+                    return Ok(LoginState::NeedsUnknown2FA);
+                }
             }
-        }
 
-        Ok(LoginState::NeedsSMS2FAVerification(id))
+            return Ok(LoginState::NeedsSMS2FAVerification(id));
+        }
     }
 
     async fn verify_sms_2fa(&mut self, code: String, id: u32) -> Result<LoginState, Report> {
@@ -660,18 +703,24 @@ impl AppleAccount {
             && challenge.mode == requested_mode.as_str()
             && challenge.challenge_type == "verification"
             && challenge.authentication_type == "hsa2"
-            && challenge.trusted_phone_number.id == requested_number_id
-            && challenge
-                .trusted_phone_numbers
-                .iter()
-                .any(|number| number.id == requested_number_id)
             && challenge.security_code.length == 6
             && !challenge.security_code.too_many_codes_sent
             && !challenge.security_code.too_many_codes_validated
             && !challenge.security_code.security_code_locked
             && !challenge.security_code.security_code_cooldown
         {
-            return Ok(SmsSendOutcome::ActiveChallenge);
+            if challenge.trusted_phone_number.id == requested_number_id
+                && challenge
+                    .trusted_phone_numbers
+                    .iter()
+                    .any(|number| number.id == requested_number_id)
+            {
+                return Ok(SmsSendOutcome::ActiveChallenge);
+            }
+            return Ok(SmsSendOutcome::OtherNumber {
+                id: challenge.trusted_phone_number.id,
+                numbers: challenge.trusted_phone_numbers,
+            });
         }
 
         bail!(
@@ -1279,11 +1328,39 @@ mod sms_send_response_tests {
     }
 
     #[test]
-    fn rejects_an_active_challenge_for_a_different_phone_number() {
+    fn names_the_number_an_active_challenge_is_for() {
         let body = active_challenge().to_string();
-        let error = classify(412, &body, 3);
+        let outcome =
+            AppleAccount::classify_sms_send_response(412, &body, 3, PhoneCodeMode::Sms).unwrap();
 
-        assert!(error.to_string().contains("http status 412"));
+        match outcome {
+            SmsSendOutcome::OtherNumber { id, numbers } => {
+                assert_eq!(id, 2);
+                assert_eq!(numbers.iter().map(|n| n.id).collect::<Vec<_>>(), [2]);
+            }
+            other => panic!("expected the challenge's own number, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_challenge_for_a_number_it_does_not_list_is_another_number() {
+        let mut challenge = active_challenge();
+        challenge["trustedPhoneNumbers"][0]["id"] = json!(4);
+        let outcome = AppleAccount::classify_sms_send_response(
+            412,
+            &challenge.to_string(),
+            2,
+            PhoneCodeMode::Sms,
+        )
+        .unwrap();
+
+        match outcome {
+            SmsSendOutcome::OtherNumber { id, numbers } => {
+                assert_eq!(id, 2);
+                assert_eq!(numbers.iter().map(|n| n.id).collect::<Vec<_>>(), [4]);
+            }
+            other => panic!("expected another number, got {other:?}"),
+        }
     }
 
     #[test]
