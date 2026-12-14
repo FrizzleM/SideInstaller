@@ -129,6 +129,15 @@ rsa = "0.9.10"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 
+# Unpacking tweak .debs for the Customize sheet (`deb.rs`): an ar archive whose
+# data.tar comes gzip-, xz-, lzma-, bzip2- or zstd-compressed, depending on
+# what built it. All pure Rust; flate2 was already in the tree via zip.
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+lzma-rs = "0.3"
+ruzstd = "0.9"
+bzip2 = "0.6"  # its default backend, libbz2-rs-sys, is pure Rust too
+
 # idevice's OPACK decoder rejects the back-reference tags (0xA0-0xC4) that a
 # device emits when a pair record repeats a string — an iPad reporting `name`
 # equal to `model` sends 0xAB, and pairing died on "unsupported OPACK tag: 0xab"

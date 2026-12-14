@@ -18,6 +18,8 @@ struct ContentView: View {
     /// When false, the Advanced section under the Install button shows only its
     /// title.
     @State private var advancedExpanded = false
+    /// Bumped when the Customize sheet closes, so Advanced reads its choices again.
+    @State private var customizeRevision = 0
     /// When false, the timeline shows only the current step.
     @State private var stepsExpanded = false
     /// True while the Install button is held down. Its surface is drawn outside
@@ -108,6 +110,9 @@ struct ContentView: View {
                     Task { await engine.importCustomIPA(from: url) }
                 }
                 .ignoresSafeArea()
+            }
+            .sheet(item: Bindable(engine).customizeRequest, onDismiss: { customizeRevision += 1 }) { request in
+                CustomizeView(request: request)
             }
             .sheet(isPresented: $showPairingImporter) {
                 FileImporterRepresentableView(allowedContentTypes: UTType.pairingFileTypes) { urls in
@@ -262,7 +267,7 @@ struct ContentView: View {
             Label(L("From the website"), systemImage: "safari")
         }
         Button {
-            if let url = URL(string: UpdateChecker.releaseIPAURL) { engine.installLinkedIPA(url) }
+            if let url = URL(string: UpdateChecker.releaseIPAURL) { engine.installLinkedIPA(url, customize: false) }
         } label: {
             Label(L("Sign it with your Apple ID"), systemImage: "signature")
         }
@@ -545,7 +550,7 @@ struct ContentView: View {
     /// run is going, so nothing waits on the animation.
     private func startInstall() {
         installPressed = false
-        engine.runOneClick()
+        engine.runOneClick(customize: true)
     }
 
     /// The button under a run's progress once it has ended.
@@ -727,6 +732,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     if engine.installSource != .custom {
                         versionOption
+                        customizeOption
                     }
                     if engine.canSelfPair {
                         pairingFileOption
@@ -809,6 +815,60 @@ struct ContentView: View {
     }
 
     /// The optional pairing-file import (iOS 27 and above).
+    /// Customize for SideStore, LiveContainer + SideStore, Madeira and AltStore:
+    /// the same changes as a custom IPA's sheet, saved for the build and
+    /// applied when it's signed. A custom IPA gets the sheet when it's installed.
+    private var customizeOption: some View {
+        let source = engine.installSource
+        let changed = engine.hasBuildCustomization(for: source)
+        return VStack(alignment: .leading, spacing: 12) {
+            Label(L("Customize %@", source.shortName), systemImage: "paintbrush")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+            Button {
+                Task { await engine.customizeSelectedBuild() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "slider.horizontal.3")
+                        .foregroundStyle(Theme.accent)
+                    Text(L("Customize"))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    if engine.isPreparingBuildCustomize {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        if changed {
+                            Text(L("Changed"))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Theme.accent)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .fieldBackground()
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain, sound: .tap)
+            .disabled(engine.isRunning || engine.isPreparingBuildCustomize)
+            .id(customizeRevision)
+            Text(changed
+                 ? L("Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.")
+                 : L("Change its name, icon or identifier, inject tweaks or add entitlements before it's signed."))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(customizeRevision)
+            if let error = engine.buildCustomizeError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private var pairingFileOption: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(L("Pairing file"), systemImage: "lock.doc")

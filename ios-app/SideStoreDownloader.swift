@@ -2074,7 +2074,8 @@ extension IPALibrary {
     static func installable() -> [(entry: Entry, info: AppInfo)] {
         var seen = Set<String>()
         return scan().compactMap { entry in
-            guard let info = appInfo(at: entry.url),
+            // As the Customize sheet's saved choices install it.
+            guard let info = appInfo(at: entry.url).map({ IPACustomizationStore.forInstall(of: entry.url).effectiveInfo(of: $0, ipa: entry.url) }),
                   seen.insert(info.bundleID).inserted else { return nil }
             return (entry, info)
         }
@@ -2156,6 +2157,61 @@ extension IPALibrary {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         return contents(of: file.entry, handle, maxSize: 1 << 30)
+    }
+
+    /// Up to the first `maxBytes` uncompressed bytes of a file, without
+    /// inflating the rest: enough to read a large executable's load commands.
+    /// Nil when they can't be read.
+    static func prefix(of file: ArchiveFile, in url: URL, maxBytes: Int) -> Data? {
+        let entry = file.entry
+        guard maxBytes > 0, entry.compressedSize > 0,
+              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let start = dataOffset(of: entry, handle),
+              (try? handle.seek(toOffset: UInt64(start))) != nil else { return nil }
+        let wanted = min(maxBytes, entry.uncompressedSize)
+        switch entry.method {
+        case 0:
+            guard let raw = try? handle.read(upToCount: wanted), raw.count == wanted else { return nil }
+            return raw
+        case 8:
+            return inflatePrefix(entry.compressedSize, from: handle, wanted: wanted)
+        default:
+            return nil
+        }
+    }
+
+    /// Inflates the next `count` bytes of `input` until `wanted` bytes have
+    /// come out, reading only as much as that takes.
+    private static func inflatePrefix(_ count: Int, from input: FileHandle, wanted: Int) -> Data? {
+        let chunkSize = 256 << 10
+        let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
+        defer { stream.deallocate() }
+        guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB)
+                == COMPRESSION_STATUS_OK else { return nil }
+        defer { compression_stream_destroy(stream) }
+        var out = Data(count: wanted)
+        var produced = 0, left = count
+        while produced < wanted, left > 0 {
+            guard let chunk = try? input.read(upToCount: min(left, chunkSize)), !chunk.isEmpty
+            else { return nil }
+            left -= chunk.count
+            let flags = left == 0 ? Int32(COMPRESSION_STREAM_FINALIZE.rawValue) : 0
+            let status: compression_status = chunk.withUnsafeBytes { raw in
+                out.withUnsafeMutableBytes { dst in
+                    stream.pointee.src_ptr = raw.bindMemory(to: UInt8.self).baseAddress!
+                    stream.pointee.src_size = raw.count
+                    stream.pointee.dst_ptr = dst.bindMemory(to: UInt8.self).baseAddress! + produced
+                    stream.pointee.dst_size = wanted - produced
+                    let status = compression_stream_process(stream, flags)
+                    produced = wanted - stream.pointee.dst_size
+                    return status
+                }
+            }
+            if status == COMPRESSION_STATUS_END { break }
+            guard status == COMPRESSION_STATUS_OK else { return nil }
+        }
+        return produced == wanted ? out : nil
     }
 
     /// One entry of the archive's central directory.
@@ -2490,6 +2546,14 @@ enum PrivateStore {
 
     private static var peerSignInsDirectory: URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("peer-sign-ins", isDirectory: true)
+    }
+
+    /// What the user changed about each custom .ipa before signing it, one
+    /// JSON file (and icon) per bundle ID (`IPACustomizationStore`).
+    static var customizations: URL {
+        let url = directory.appendingPathComponent("ipa-customizations", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
     }
 
     /// isideload's `FsStorage` root, created on demand as isideload expects.

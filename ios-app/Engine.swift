@@ -536,6 +536,9 @@ final class Engine {
     private(set) var customIPAName: String?
     /// The build of SideInstaller's own that the imported IPA is, if it is one.
     private(set) var customIPABuild: InstallSource?
+    /// A custom IPA's install waiting on the Customize sheet: its icon, name,
+    /// bundle ID and the rest, changed before signing (`CustomizeView`).
+    var customizeRequest: CustomizeRequest?
     /// True while a picked IPA is being copied in.
     private(set) var isImportingIPA = false
     /// Download progress of a link import (0…1); nil for file imports.
@@ -675,9 +678,11 @@ final class Engine {
 
     /// Run every install step in order, stopping at the first failure.
     /// `afterProbe` is set on the second pass, once a full-tunnel VPN's probe
-    /// has answered.
+    /// has answered. `customize` opens the Customize sheet first for a custom
+    /// IPA, once nothing else stands in the way; its Install starts the run.
+    /// Retries and Shortcuts leave it off and sign with the saved choices.
     @MainActor
-    func runOneClick(afterProbe: Bool = false) {
+    func runOneClick(afterProbe: Bool = false, customize: Bool = false) {
         guard !isRunning else { return }
         // Nothing downstream works on an older iOS.
         guard osSupported else {
@@ -721,7 +726,7 @@ final class Engine {
             if !afterProbe, awaitsFullTunnelProbe() {
                 Task { @MainActor in
                     await self.settleNetworkStatus()
-                    self.runOneClick(afterProbe: true)
+                    self.runOneClick(afterProbe: true, customize: customize)
                 }
                 return
             }
@@ -732,6 +737,13 @@ final class Engine {
         // A tunnel pointed at this iPhone's own address can never connect.
         guard deviceIPIsUsable() else {
             setGuide(Guides.deviceIPMismatch)
+            return
+        }
+        // SideInstaller's own builds are set up like their download, so only
+        // other apps are offered the sheet.
+        if customize, installSource == .custom, let ipa = IPALibrary.customImport()?.url,
+           IPALibrary.knownSource(ofIPAAt: ipa) == nil {
+            customizeRequest = CustomizeRequest(ipa: ipa)
             return
         }
         resetRun()
@@ -805,6 +817,67 @@ final class Engine {
             InstallActivity.shared.runEnded(outcome)
           }
         }
+    }
+
+    /// True while Advanced › Customize fetches the selected build to show it.
+    var isPreparingBuildCustomize = false
+    /// Why Advanced › Customize couldn't open, shown under it.
+    var buildCustomizeError: String?
+
+    /// Advanced › Customize for SideStore, LiveContainer + SideStore, Madeira
+    /// or AltStore: opens the Customize sheet on the selected build, fetching
+    /// it first when no copy is at hand. Its choices are saved for that app
+    /// (`IPACustomizationStore.knownBuilds`) and applied when it's signed, by
+    /// Install and by refreshes alike.
+    @MainActor
+    func customizeSelectedBuild() async {
+        let src = installSource
+        guard src != .custom, !isRunning, !isPreparingBuildCustomize else { return }
+        let channel = selectedChannel
+        let version = selectedVersion
+        isPreparingBuildCustomize = true
+        buildCustomizeError = nil
+        defer { isPreparingBuildCustomize = false }
+        let url: URL
+        if let p = downloadedIPAPath, downloadedSource == src, downloadedChannel == channel,
+           downloadedVersion == version?.tag, FileManager.default.fileExists(atPath: p) {
+            url = URL(fileURLWithPath: p)
+        } else if version == nil, let onDisk = IPALibrary.entry(source: src, channel: channel) {
+            url = onDisk.url
+        } else if let version, let cached = IPALibrary.pickedDownload(version.tag, source: src, channel: channel) {
+            url = cached
+        } else {
+            do {
+                log("Customize: fetching \(buildName(src, channel, version)) to show it …")
+                let path = try await downloadBuild(source: src, channel: channel, version: version)
+                url = URL(fileURLWithPath: path)
+                // The next install takes this copy rather than fetching it again.
+                adopt(url, source: src, channel: channel, version: version?.tag)
+            } catch {
+                if Task.isCancelled { return }
+                buildCustomizeError = L("Couldn't download %@: %@", src.displayName, short(error))
+                log("⛔️ Customize: \(buildCustomizeError ?? "")")
+                return
+            }
+        }
+        // Changed or picked by another run in the meantime.
+        guard installSource == src, !isRunning else { return }
+        customizeRequest = CustomizeRequest(ipa: url, store: .knownBuilds, purpose: .save)
+    }
+
+    /// True when Advanced › Customize has choices saved for `source`.
+    func hasBuildCustomization(for source: InstallSource) -> Bool {
+        guard let id = source.pairingBundleIDBase,
+              let saved = IPACustomizationStore.knownBuilds.load(bundleID: id) else { return false }
+        return !saved.changesNothing
+    }
+
+    /// The Customize sheet's Install: closes it and starts the run, which
+    /// signs with the choices just saved.
+    @MainActor
+    func startCustomizedInstall() {
+        customizeRequest = nil
+        runOneClick()
     }
 
     /// Stop the pipeline at the next safe point.
@@ -2015,7 +2088,10 @@ final class Engine {
     @MainActor
     private func confirmAppIDCost() async throws {
         guard let session = signSession, let ipa = downloadedIPAPath else { return }
-        guard let bundleID = IPALibrary.appInfo(at: URL(fileURLWithPath: ipa))?.bundleID else {
+        // As the Customize sheet left it: a new bundle ID is a new App ID.
+        let ipaURL = URL(fileURLWithPath: ipa)
+        guard let bundleID = IPALibrary.appInfo(at: ipaURL)
+                .map({ IPACustomizationStore.forInstall(of: ipaURL).effectiveInfo(of: $0, ipa: ipaURL).bundleID }) else {
             log("⚠️ Couldn't read the IPA's bundle ID, so its App ID cost isn't known; signing goes ahead.")
             return
         }
@@ -2143,6 +2219,11 @@ final class Engine {
     /// ID, not the second.
     private func performSign(session: OpaquePointer, ipa: String, udid: String, deviceName: String,
                              pairingFilePath: String, forMadeira: Bool) throws -> String {
+        // As the Customize sheet left it: changed, and with its entitlements.
+        let customized = try IPACustomizer.prepare(ipa: ipa, store: .forInstall(of: URL(fileURLWithPath: ipa))) {
+            log($0)
+        }
+        let ipa = customized?.app ?? ipa
         log("Signing \(ipa) …")
         if forMadeira {
             log("Signing for Madeira: Increased Memory Limit on its App ID (it shows as Memory+), and no app group.")
@@ -2151,7 +2232,7 @@ final class Engine {
         var error: UnsafeMutablePointer<CChar>?
         // Memory limit: 1 = required, 2 = where it's safe (see sideinstaller.h).
         let rc = si_sign_ipa(session, ipa, udid, deviceName, pairingFilePath,
-                             forMadeira ? 1 : 2, forMadeira ? 0 : 1, &signed, &error)
+                             forMadeira ? 1 : 2, forMadeira ? 0 : 1, customized?.entitlements, &signed, &error)
         if rc == 0 {
             let path = signed.map { String(cString: $0) } ?? ""
             signed.map { si_string_free($0) }
@@ -2290,7 +2371,11 @@ final class Engine {
                     let started = Date()
                     // The link may have sat idle since it opened, and iOS drops idle tunnels.
                     try self.connection.connect(deviceIP: ip, pairingFilePath: rpPath)
-                    let staged = try self.connection.prestageUnsignedBundle(ipaPath: ipa)
+                    // What the Customize sheet leaves out needn't go over.
+                    let ipaURL = URL(fileURLWithPath: ipa)
+                    let leftOut = IPACustomizationStore.forInstall(of: ipaURL).applicable(to: ipaURL)?
+                        .customization.removedFiles ?? []
+                    let staged = try self.connection.prestageUnsignedBundle(ipaPath: ipa, leavingOut: leftOut)
                     self.log(String(format: "Staged %d files signing won't change, straight from the IPA, in %.2f s.",
                                     staged.files.count, Date().timeIntervalSince(started)))
                     return staged
@@ -3289,9 +3374,10 @@ final class Engine {
 
     /// Downloads the IPA at `url` as the custom build, then installs it signed
     /// with the Apple ID's certificate. Used by `sideinstaller://install` links
-    /// and the update banner.
+    /// (Sources too), which open the Customize sheet first, and the update
+    /// banner, which installs SideInstaller as it is.
     @MainActor
-    func installLinkedIPA(_ url: URL) {
+    func installLinkedIPA(_ url: URL, customize: Bool = true) {
         guard !isRunning, !isImportingIPA else { return }
         lastError = nil
         installSource = .custom
@@ -3299,7 +3385,7 @@ final class Engine {
             // Installs only what the link brought: a failed download leaves
             // its error up instead of installing the previous import.
             guard await self.importCustomIPA(fromLink: url.absoluteString) else { return }
-            self.runOneClick()
+            self.runOneClick(customize: customize)
         }
     }
 

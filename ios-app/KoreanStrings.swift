@@ -1538,4 +1538,115 @@ let koreanStrings: [String: String] = [
         "App Store에서 WireGuard를 받으세요. SideInstaller는 Loopback을 통해 작동하며, 켜는 방법도 알려 줍니다.",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "App Store에서 WireGuard를 받고 sideinstaller.net/loopback에서 Loopback을 추가하세요. SideStore 설정에서 “EMProxy (WireGuard) Server”를 켜세요. SideStore는 이를 통해 작동합니다.",
+
+    // MARK: - Customize: tweaks and entitlements
+    "Customize %@":
+        "%@ 사용자화",
+    "Change its name, icon or identifier, inject tweaks or add entitlements before it's signed.":
+        "서명하기 전에 이름, 아이콘, 식별자를 바꾸거나 트윅을 주입하거나 권한을 추가합니다.",
+    "Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.":
+        "설치와 새로 고침은 변경 사항으로 서명됩니다. 열어서 재설정을 탭하면 배포된 빌드로 돌아갑니다.",
+    "%@ has no room left for another library to load.": "%@에는 다른 라이브러리를 로드할 공간이 더 이상 없습니다.",
+    "%@ has no tweak library in it.": "%@에 트윅 라이브러리가 없습니다.",
+    "%@ isn't a .deb, .dylib or .framework.": "%@은(는) .deb, .dylib, .framework 파일이 아닙니다.",
+    "%@ isn't a list of entitlements.": "%@은(는) 권한 목록이 아닙니다.",
+    "%@ isn't built for this iPhone (arm64).": "%@은(는) 이 iPhone(arm64)용으로 빌드되지 않았습니다.",
+    "%d items": "%d개 항목",
+    "1 item": "1개 항목",
+    "%d keys": "%d개 키",
+    "1 key": "1개 키",
+    "A .deb, .dylib or .framework. Its libraries are copied into the app, which loads them when it opens. Tweaks that hook with Substrate get ElleKit added, which can hook only a few functions on an iPhone that isn't jailbroken.":
+        ".deb, .dylib 또는 .framework. 안의 라이브러리가 앱에 복사되고, 앱이 열릴 때 로드됩니다. Substrate로 후킹하는 트윅에는 ElleKit이 추가되는데, 탈옥하지 않은 iPhone에서는 일부 함수만 후킹할 수 있습니다.",
+    "Add a tweak": "트윅 추가",
+    "Brings %d more libraries": "라이브러리 %d개 추가 포함",
+    "Brings 1 more library": "라이브러리 1개 추가 포함",
+    "Changed": "변경됨",
+    "Choose an entitlements file": "권한 파일 선택",
+    "Choose another file": "다른 파일 선택",
+    "Couldn't unpack %@: %@": "%@의 압축을 풀 수 없음: %@",
+    "From a file": "파일에서",
+    "Hooks with Substrate, so ElleKit is added": "Substrate로 후킹하므로 ElleKit이 추가됩니다",
+    "In this file": "이 파일의 내용",
+    "Inject into extensions too": "확장 프로그램에도 주입",
+    "Its entitlements are signed in on top of the ones your provisioning profile gives, replacing any with the same name. The App ID and team always come from the profile. One the profile doesn't allow stops the app installing, and a free Apple ID allows few.":
+        "이 파일의 권한은 프로비저닝 프로필이 주는 권한 위에 서명되며, 이름이 같은 권한은 대체됩니다. App ID와 팀은 항상 프로필에서 가져옵니다. 프로필이 허용하지 않는 권한이 있으면 앱이 설치되지 않으며, 무료 Apple 계정은 허용하는 권한이 적습니다.",
+    "Loads %@": "%@ 로드",
+    "Needs %@, which no tweak here adds, so the app may not open.":
+        "%@이(가) 필요하지만 여기 있는 트윅 중 이를 추가하는 것이 없어 앱이 열리지 않을 수 있습니다.",
+    "Reading…": "읽는 중…",
+    "SideInstaller's copy of ElleKit is missing, so a tweak that needs Substrate can't be added.":
+        "SideInstaller에 포함된 ElleKit이 없어 Substrate가 필요한 트윅을 추가할 수 없습니다.",
+    "Signed with the Apple ID as you customized it, without a pairing file.":
+        "사용자화한 대로 Apple 계정으로 서명하며, 페어링 파일은 없습니다.",
+    "Tweaks": "트윅",
+    "Widgets, share sheets and the app's other extensions load the tweaks as well.":
+        "위젯, 공유 시트 및 앱의 다른 확장 프로그램도 트윅을 로드합니다.",
+
+    // MARK: - Customize (custom .ipa)
+
+    "%d of %d": "%d / %d",
+    "%d system libraries aren't shown.": "시스템 라이브러리 %d개는 표시되지 않습니다.",
+    "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
+        "새 식별자를 쓰면 자체 데이터를 가진 별도의 앱 사본이 설치되며, Apple ID의 App ID를 하나 사용합니다.",
+    "A new name is written over the app's translated names as well, which the Home Screen shows first.":
+        "새 이름은 앱의 번역된 이름에도 덮어쓰여집니다. 홈 화면은 번역된 이름을 먼저 표시하기 때문입니다.",
+    "Alternate icons": "대체 아이콘",
+    "App features": "앱 기능",
+    "Appearance": "모양",
+    "Change icon": "아이콘 변경",
+    "Choose from Files": "파일에서 선택",
+    "Choose from Photos": "사진에서 선택",
+    "Couldn't change %@ before signing: %@": "서명 전에 %@을(를) 변경할 수 없습니다: %@",
+    "Couldn't save the changes": "변경 사항을 저장할 수 없습니다",
+    "Couldn't unpack %@ to change it: %@": "변경하기 위해 %@의 압축을 풀 수 없습니다: %@",
+    "Customization": "사용자화",
+    "Customize": "사용자화",
+    "Dark": "다크",
+    "Default": "기본값",
+    "Default (%@)": "기본값(%@)",
+    "Document browser": "문서 브라우저",
+    "Existing dylibs": "기존 dylib",
+    "Experiments": "실험 기능",
+    "Frameworks": "프레임워크",
+    "Frameworks & PlugIns": "프레임워크 및 플러그인",
+    "Game Mode": "게임 모드",
+    "General": "일반",
+    "Hidden": "숨겨짐",
+    "Identifier": "식별자",
+    "Install as it is": "그대로 설치",
+    "Lasts 7 days": "7일 동안 유효",
+    "Lasts a year": "1년 동안 유효",
+    "Light": "라이트",
+    "Links meant for the app stop opening it.": "앱으로 향하는 링크가 더 이상 앱을 열지 않습니다.",
+    "Liquid Glass": "Liquid Glass",
+    "Minimum iOS": "최소 iOS",
+    "Modify": "수정",
+    "No Apple ID": "Apple ID 없음",
+    "Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes.":
+        "끔은 iOS 26 이전 모습을 유지합니다. 켬은 앱이 iOS 26 SDK를 보고하게 해 iOS가 Liquid Glass로 그립니다. 모든 앱이 견디지는 못합니다.",
+    "PlugIns": "플러그인",
+    "ProMotion (120 Hz)": "ProMotion(120Hz)",
+    "Properties": "속성",
+    "Removal": "제거",
+    "Remove URL schemes": "URL 스킴 제거",
+    "Rename translations too": "번역된 이름도 변경",
+    "Reset": "재설정",
+    "Show its files in Files": "파일 앱에 파일 표시",
+    "SideInstaller can't read this IPA's app, so there's nothing to change. It can still try to install it as it is.":
+        "SideInstaller가 이 IPA의 앱을 읽을 수 없어 변경할 항목이 없습니다. 그래도 그대로 설치를 시도할 수는 있습니다.",
+    "Signing": "서명",
+    "Signing adds your team ID to the end, as with every app SideInstaller installs.":
+        "서명할 때 SideInstaller가 설치하는 모든 앱처럼 끝에 팀 ID가 붙습니다.",
+    "Signing adds your team ID, so it installs as %@.": "서명할 때 팀 ID가 붙으므로 %@(으)로 설치됩니다.",
+    "The app has no Info.plist to change.": "이 앱에는 변경할 Info.plist가 없습니다.",
+    "The app loads nothing of its own.": "이 앱은 자체 라이브러리를 불러오지 않습니다.",
+    "This app has no frameworks or extensions.": "이 앱에는 프레임워크나 확장 프로그램이 없습니다.",
+    "Turn one off and the app stops loading it: that's how to take out a tweak injected into it. Turning off one the app needs keeps it from opening.":
+        "끄면 앱이 더 이상 불러오지 않습니다. 주입된 트윅은 이렇게 제거합니다. 앱에 필요한 항목을 끄면 앱이 열리지 않습니다.",
+    "Turn one off to leave it out of the app. Widgets, share sheets and other extensions can go without harm; an app won't open without a framework it needs.":
+        "끄면 앱에서 빠집니다. 위젯, 공유 시트 등 확장 프로그램은 빼도 문제없지만, 필요한 프레임워크가 없으면 앱이 열리지 않습니다.",
+    "Unknown": "알 수 없음",
+    "Use the app's own icon": "앱 원래 아이콘 사용",
+    "Use the app's own: %@": "원래 값 사용: %@",
+    "iPad full screen": "iPad 전체 화면",
 ]

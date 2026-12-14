@@ -256,7 +256,8 @@ int32_t si_apple_signin(const char *apple_id,
                         char **out_summary,
                         char **out_error);
 
-// Sign the IPA at ipa_path. BLOCKS. On success *out_signed_path is the signed
+// Sign the IPA at ipa_path, or the .app directory si_extract_ipa unpacked
+// (signed where it is). BLOCKS. On success *out_signed_path is the signed
 // .app bundle path (in a temp dir). Registers App ID + provisioning profile and
 // retrieves/creates the dev certificate internally. `udid` (with the friendly
 // `device_name`) is registered with the developer team BEFORE the provisioning
@@ -275,6 +276,11 @@ int32_t si_apple_signin(const char *apple_id,
 // `app_group` is non-zero for every app but one that renews its own profile
 // (Madeira): zero leaves its App IDs without an app group, which an App ID it
 // registers again later wouldn't have either.
+// `entitlements_path` is a plist of entitlements the user picked for the app
+// (the Customize sheet's Entitlements page): its keys are signed in on top of
+// the provisioning profile's, all but the App ID and team, with team prefixes
+// moved to the signing team. An entitlement the profile doesn't grant stops the
+// app installing. Pass NULL/empty to sign with the profile's alone.
 int32_t si_sign_ipa(SignSession *session,
                     const char *ipa_path,
                     const char *udid,
@@ -282,8 +288,29 @@ int32_t si_sign_ipa(SignSession *session,
                     const char *pairing_file_path,
                     int32_t memory_limit,
                     int32_t app_group,
+                    const char *entitlements_path,
                     char **out_signed_path,
                     char **out_error);
+
+// Unpack the IPA at ipa_path the way si_sign_ipa does, to
+// <temp>/<ipa file name>_extracted/Payload/<name>.app, and set *out_app_path to
+// that .app. BLOCKS. si_sign_ipa takes a .app directory as well as an .ipa and
+// signs a directory where it is, so the caller can change the bundle (name,
+// bundle ID, icon, files) in between. Returns 0 on success, non-zero on error
+// (*out_error set). Free strings with si_string_free.
+int32_t si_extract_ipa(const char *ipa_path,
+                       char **out_app_path,
+                       char **out_error);
+
+// Unpack the files of the tweak package (.deb) at deb_path into out_dir, which
+// is created: the regular files and folders in its data.tar, whichever of
+// gzip, xz, lzma, bzip2 or zstd compresses it. Links are skipped, and nothing is
+// written outside out_dir. BLOCKS. Returns 0 on success, non-zero on error
+// (*out_error set, worded to follow "Couldn't unpack <name>: "). Free strings
+// with si_string_free.
+int32_t si_extract_deb(const char *deb_path,
+                       const char *out_dir,
+                       char **out_error);
 
 // The sign-in an app needs to renew its own provisioning profile, for handing
 // to Madeira. BLOCKS, but asks Apple nothing. On success *out_json is a heap

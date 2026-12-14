@@ -233,6 +233,16 @@ final class SideBySideManager: ObservableObject {
         /// The build of SideInstaller's own it is, set up just like that build;
         /// nil for any other app, which gets no pairing file.
         let build: SideBySideApp?
+
+        /// Where its Customize choices are kept: beside it, so they go when it
+        /// does, and choices made for their iPhone never touch this one's apps.
+        var customizations: IPACustomizationStore {
+            IPACustomizationStore(folder: file.deletingLastPathComponent()
+                .appendingPathComponent("customize", isDirectory: true))
+        }
+
+        /// True when Customize changes it before it's signed.
+        var isCustomized: Bool { build == nil && customizations.applicable(to: file) != nil }
     }
 
     /// The IPA picked for `.custom`. Kept until another is picked or
@@ -1438,8 +1448,12 @@ final class SideBySideManager: ObservableObject {
             engine.log("⚠️ No UDID captured from their iPhone, so signing may fail with error 8220.")
         }
         setStep(.sign, .active)
+        // A custom IPA is signed as Customize left it; SideInstaller's own
+        // builds never are.
+        let customizations = app == .custom && customIPA?.build == nil ? customIPA?.customizations : nil
         let path = try await onSignQueue {
-            try self.performSign(session: session, ipa: ipa.path, udid: udid, deviceName: name)
+            try self.performSign(session: session, ipa: ipa.path, udid: udid, deviceName: name,
+                                 customizations: customizations)
         }
         signedAppPath = path
         let info = Self.bundleInfo(at: path)
@@ -1448,8 +1462,12 @@ final class SideBySideManager: ObservableObject {
         setStep(.sign, .done)
     }
 
-    private func performSign(session: OpaquePointer, ipa: String,
-                             udid: String, deviceName: String) throws -> String {
+    private func performSign(session: OpaquePointer, ipa: String, udid: String, deviceName: String,
+                             customizations: IPACustomizationStore?) throws -> String {
+        let customized = try customizations.flatMap { store in
+            try IPACustomizer.prepare(ipa: ipa, store: store) { self.engine.log("Side by Side: \($0)") }
+        }
+        let ipa = customized?.app ?? ipa
         engine.log("Signing \(ipa) for \(udid.isEmpty ? "their iPhone" : udid) …")
         var signed: UnsafeMutablePointer<CChar>?
         var error: UnsafeMutablePointer<CChar>?
@@ -1458,7 +1476,7 @@ final class SideBySideManager: ObservableObject {
         // Memory Limit: SideInstaller has no use for it, and the SideStore
         // builds and AltStore re-register their App IDs without it. Every app
         // gets its app group, as on the Install tab.
-        let rc = si_sign_ipa(session, ipa, udid, deviceName, nil, 0, 1, &signed, &error)
+        let rc = si_sign_ipa(session, ipa, udid, deviceName, nil, 0, 1, customized?.entitlements, &signed, &error)
         if rc == 0 {
             let path = signed.map { String(cString: $0) } ?? ""
             signed.map { si_string_free($0) }
@@ -1906,6 +1924,10 @@ struct SideBySideView: View {
     @State private var showSettings = false
     @State private var showReport = false
     @State private var showImporter = false
+    /// The Customize sheet for the picked IPA.
+    @State private var customizing: CustomizeRequest?
+    /// Bumped when Customize closes, so the card reads its choices again.
+    @State private var customizedRevision = 0
     @State private var confirmingCancel = false
     /// Set by Continue on the address page while what's typed isn't usable.
     @State private var showsAddressProblem = false
@@ -1961,6 +1983,9 @@ struct SideBySideView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showReport) { ReportProblemView() }
+        .sheet(item: $customizing, onDismiss: { customizedRevision += 1 }) { request in
+            CustomizeView(request: request)
+        }
         .sheet(isPresented: $showImporter) {
             FileImporterRepresentableView(allowedContentTypes: [.ipa]) { urls in
                 guard let url = urls.first else { return }   // empty means cancelled
@@ -2198,14 +2223,49 @@ struct SideBySideView: View {
                 } else if let picked = manager.customIPA {
                     Text(picked.build.map {
                         L("SideInstaller recognizes this as %@ and sets it up just like its own download.", $0.displayName)
-                    } ?? L("Signed with the Apple ID and installed as it is, without a pairing file."))
+                    } ?? (picked.isCustomized
+                          ? L("Signed with the Apple ID as you customized it, without a pairing file.")
+                          : L("Signed with the Apple ID and installed as it is, without a pairing file.")))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.opacity)
+                        .id(customizedRevision)
+                    if picked.build == nil, !manager.isImportingIPA {
+                        customizeButton(picked)
+                    }
                 }
             }
         }
+    }
+
+    /// Opens Customize for the picked IPA: its name, icon, tweaks and the rest,
+    /// changed before it's signed for their iPhone.
+    private func customizeButton(_ picked: SideBySideManager.CustomIPA) -> some View {
+        let customized = picked.isCustomized
+        return Button {
+            customizing = CustomizeRequest(ipa: picked.file, store: picked.customizations, purpose: .save)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundStyle(Theme.accent)
+                Text(L("Customize"))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if customized {
+                    Text(L("Changed"))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .fieldBackground()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain, sound: .tap)
+        .id(customizedRevision)
     }
 
     /// Stable or Nightly, for the SideStore builds, as on the Install tab.

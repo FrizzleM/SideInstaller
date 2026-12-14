@@ -120,6 +120,8 @@ impl Sideloader {
     /// `app_group` is false for an app that renews its own profile (Madeira):
     /// its App IDs then get no app group, so that a new App ID it registers
     /// later, which comes with none, yields a profile that still covers it.
+    /// `extra_entitlements` are signed in on top of the profile's (see
+    /// [`sign::merge_extra_entitlements`]); None signs with the profile's.
     #[allow(clippy::too_many_arguments)]
     pub async fn sign_app(
         &mut self,
@@ -129,6 +131,7 @@ impl Sideloader {
         app_group: bool,
         register_device: Option<(&str, &str)>,
         pairing_file: Option<&[u8]>,
+        extra_entitlements: Option<&plist::Dictionary>,
     ) -> Result<(PathBuf, Option<SpecialApp>), Report> {
         let team = match team {
             Some(t) => t,
@@ -306,6 +309,7 @@ impl Sideloader {
             &provisioning_profile,
             &special,
             &team,
+            extra_entitlements,
         )
         .context("Failed to sign app")?;
 
@@ -335,6 +339,7 @@ impl Sideloader {
                 true,
                 Some((&device_info.name, &device_info.udid)),
                 pairing_file,
+                None,
             )
             .await?;
 

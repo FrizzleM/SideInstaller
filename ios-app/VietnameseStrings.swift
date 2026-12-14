@@ -1572,4 +1572,118 @@ let vietnameseStrings: [String: String] = [
         "Tải WireGuard từ App Store: SideInstaller hoạt động thông qua Loopback, và sẽ chỉ cách bật nó.",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "Tải WireGuard từ App Store và thêm Loopback từ sideinstaller.net/loopback. Trong cài đặt của SideStore, hãy bật EMProxy (WireGuard) Server: SideStore hoạt động thông qua nó.",
+
+    // MARK: - Customize: tweaks and entitlements
+    "Customize %@":
+        "Tùy chỉnh %@",
+    "Change its name, icon or identifier, inject tweaks or add entitlements before it's signed.":
+        "Đổi tên, biểu tượng hoặc mã định danh, tiêm tweak hoặc thêm quyền trước khi ký.",
+    "Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.":
+        "Các lần cài đặt và làm mới đều được ký với thay đổi của bạn. Mở ra và chạm Đặt lại để quay về bản đã phát hành.",
+    "%@ has no room left for another library to load.": "%@ không còn chỗ để nạp thêm thư viện.",
+    "%@ has no tweak library in it.": "%@ không có thư viện tweak nào.",
+    "%@ isn't a .deb, .dylib or .framework.": "%@ không phải tệp .deb, .dylib hay .framework.",
+    "%@ isn't a list of entitlements.": "%@ không phải danh sách quyền.",
+    "%@ isn't built for this iPhone (arm64).": "%@ không được biên dịch cho iPhone này (arm64).",
+    "%d items": "%d mục",
+    "1 item": "1 mục",
+    "%d keys": "%d khóa",
+    "1 key": "1 khóa",
+    "A .deb, .dylib or .framework. Its libraries are copied into the app, which loads them when it opens. Tweaks that hook with Substrate get ElleKit added, which can hook only a few functions on an iPhone that isn't jailbroken.":
+        "Một tệp .deb, .dylib hoặc .framework. Các thư viện trong đó được sao chép vào ứng dụng và được nạp khi ứng dụng mở. Tweak hook bằng Substrate sẽ được thêm ElleKit, nhưng trên iPhone chưa jailbreak, ElleKit chỉ hook được một số ít hàm.",
+    "Add a tweak": "Thêm tweak",
+    "Brings %d more libraries": "Kèm thêm %d thư viện",
+    "Brings 1 more library": "Kèm thêm 1 thư viện",
+    "Changed": "Đã thay đổi",
+    "Choose an entitlements file": "Chọn tệp quyền",
+    "Choose another file": "Chọn tệp khác",
+    "Couldn't unpack %@: %@": "Không thể giải nén %@: %@",
+    "From a file": "Từ một tệp",
+    "Hooks with Substrate, so ElleKit is added": "Hook bằng Substrate nên ElleKit sẽ được thêm vào",
+    "In this file": "Trong tệp này",
+    "Inject into extensions too": "Tiêm cả vào tiện ích mở rộng",
+    "Its entitlements are signed in on top of the ones your provisioning profile gives, replacing any with the same name. The App ID and team always come from the profile. One the profile doesn't allow stops the app installing, and a free Apple ID allows few.":
+        "Các quyền trong tệp được ký chồng lên các quyền mà hồ sơ cấp phép cho, thay thế quyền trùng tên. App ID và nhóm luôn lấy từ hồ sơ. Một quyền hồ sơ không cho phép sẽ khiến ứng dụng không cài được, và ID Apple miễn phí chỉ cho phép rất ít quyền.",
+    "Loads %@": "Nạp %@",
+    "Needs %@, which no tweak here adds, so the app may not open.":
+        "Cần %@ nhưng không tweak nào ở đây thêm nó, nên ứng dụng có thể không mở được.",
+    "Reading…": "Đang đọc…",
+    "SideInstaller's copy of ElleKit is missing, so a tweak that needs Substrate can't be added.":
+        "Thiếu bản ElleKit của SideInstaller nên không thể thêm tweak cần Substrate.",
+    "Signed with the Apple ID as you customized it, without a pairing file.":
+        "Được ký bằng ID Apple theo cách bạn đã tùy chỉnh, không kèm tệp ghép đôi.",
+    "Tweaks": "Tweak",
+    "Widgets, share sheets and the app's other extensions load the tweaks as well.":
+        "Tiện ích, bảng chia sẻ và các tiện ích mở rộng khác của ứng dụng cũng nạp các tweak.",
+
+    // MARK: - Customize (custom .ipa)
+
+    "%d of %d": "%d / %d",
+    "%d system libraries aren't shown.": "%d thư viện hệ thống không được hiển thị.",
+    "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
+        "Mã định danh mới sẽ cài một bản sao riêng của ứng dụng, với dữ liệu riêng, và dùng một App ID của Apple ID của bạn.",
+    "A new name is written over the app's translated names as well, which the Home Screen shows first.":
+        "Tên mới cũng ghi đè lên các tên đã dịch của ứng dụng, là tên Màn hình chính hiển thị trước.",
+    "Alternate icons": "Biểu tượng thay thế",
+    "App features": "Tính năng ứng dụng",
+    "Appearance": "Giao diện",
+    "Change icon": "Đổi biểu tượng",
+    "Choose from Files": "Chọn từ Tệp",
+    "Choose from Photos": "Chọn từ Ảnh",
+    "Couldn't change %@ before signing: %@": "Không thể thay đổi %@ trước khi ký: %@",
+    "Couldn't save the changes": "Không thể lưu thay đổi",
+    "Couldn't unpack %@ to change it: %@": "Không thể giải nén %@ để thay đổi: %@",
+    "Customization": "Tùy chỉnh",
+    "Customize": "Tùy chỉnh",
+    "Dark": "Tối",
+    "Default": "Mặc định",
+    "Default (%@)": "Mặc định (%@)",
+    "Document browser": "Trình duyệt tài liệu",
+    "Existing dylibs": "Dylib hiện có",
+    "Experiments": "Thử nghiệm",
+    "Frameworks": "Framework",
+    "Frameworks & PlugIns": "Framework và PlugIn",
+    "Game Mode": "Chế độ Trò chơi",
+    "General": "Chung",
+    "Hidden": "Đã ẩn",
+    "Identifier": "Mã định danh",
+    "Install as it is": "Cài nguyên trạng",
+    "Lasts 7 days": "Dùng được 7 ngày",
+    "Lasts a year": "Dùng được một năm",
+    "Light": "Sáng",
+    "Links meant for the app stop opening it.":
+        "Các liên kết dành cho ứng dụng sẽ không mở nó nữa.",
+    "Liquid Glass": "Liquid Glass",
+    "Minimum iOS": "iOS tối thiểu",
+    "Modify": "Sửa đổi",
+    "No Apple ID": "Không có Apple ID",
+    "Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes.":
+        "Tắt giữ giao diện từ trước iOS 26. Bật khiến ứng dụng báo SDK iOS 26, để iOS vẽ nó bằng Liquid Glass; không phải ứng dụng nào cũng chịu được.",
+    "PlugIns": "PlugIn",
+    "ProMotion (120 Hz)": "ProMotion (120 Hz)",
+    "Properties": "Thuộc tính",
+    "Removal": "Gỡ bỏ",
+    "Remove URL schemes": "Gỡ lược đồ URL",
+    "Rename translations too": "Đổi tên cả bản dịch",
+    "Reset": "Đặt lại",
+    "Show its files in Files": "Hiện tệp của nó trong Tệp",
+    "SideInstaller can't read this IPA's app, so there's nothing to change. It can still try to install it as it is.":
+        "SideInstaller không đọc được ứng dụng trong IPA này, nên không có gì để thay đổi. Bạn vẫn có thể thử cài nó nguyên trạng.",
+    "Signing": "Ký",
+    "Signing adds your team ID to the end, as with every app SideInstaller installs.":
+        "Khi ký, ID nhóm của bạn được thêm vào cuối, như với mọi ứng dụng SideInstaller cài.",
+    "Signing adds your team ID, so it installs as %@.":
+        "Khi ký, ID nhóm của bạn được thêm vào, nên nó sẽ được cài với tên %@.",
+    "The app has no Info.plist to change.": "Ứng dụng không có Info.plist để thay đổi.",
+    "The app loads nothing of its own.": "Ứng dụng không tải gì của riêng nó.",
+    "This app has no frameworks or extensions.":
+        "Ứng dụng này không có framework hay tiện ích mở rộng nào.",
+    "Turn one off and the app stops loading it: that's how to take out a tweak injected into it. Turning off one the app needs keeps it from opening.":
+        "Tắt một mục thì ứng dụng không tải nó nữa: đó là cách gỡ một tweak đã được chèn vào. Tắt mục mà ứng dụng cần sẽ khiến nó không mở được.",
+    "Turn one off to leave it out of the app. Widgets, share sheets and other extensions can go without harm; an app won't open without a framework it needs.":
+        "Tắt một mục để bỏ nó khỏi ứng dụng. Widget, bảng chia sẻ và các tiện ích mở rộng khác có thể bỏ mà không sao; ứng dụng sẽ không mở nếu thiếu framework nó cần.",
+    "Unknown": "Không rõ",
+    "Use the app's own icon": "Dùng biểu tượng gốc của ứng dụng",
+    "Use the app's own: %@": "Dùng giá trị gốc: %@",
+    "iPad full screen": "Toàn màn hình trên iPad",
 ]

@@ -1524,4 +1524,114 @@ let chineseStrings: [String: String] = [
         "从 App Store 获取 WireGuard：SideInstaller 要通过 Loopback 工作，并会告诉你如何打开它。",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "从 App Store 获取 WireGuard，并从 sideinstaller.net/loopback 添加 Loopback。在 SideStore 的设置中打开“EMProxy (WireGuard) Server”：SideStore 要通过它工作。",
+
+    // MARK: - Customize: tweaks and entitlements
+    "Customize %@":
+        "自定义 %@",
+    "Change its name, icon or identifier, inject tweaks or add entitlements before it's signed.":
+        "在签名前更改其名称、图标或标识符，注入插件或添加权限。",
+    "Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.":
+        "安装和刷新都会使用你的更改签名。打开后轻点“重置”即可恢复为发布的版本。",
+    "%@ has no room left for another library to load.": "%@ 已没有空间再加载一个库。",
+    "%@ has no tweak library in it.": "%@ 中没有插件库。",
+    "%@ isn't a .deb, .dylib or .framework.": "%@ 不是 .deb、.dylib 或 .framework 文件。",
+    "%@ isn't a list of entitlements.": "%@ 不是权限列表。",
+    "%@ isn't built for this iPhone (arm64).": "%@ 不是为这台 iPhone（arm64）编译的。",
+    "%d items": "%d 项",
+    "1 item": "1 项",
+    "%d keys": "%d 个键",
+    "1 key": "1 个键",
+    "A .deb, .dylib or .framework. Its libraries are copied into the app, which loads them when it opens. Tweaks that hook with Substrate get ElleKit added, which can hook only a few functions on an iPhone that isn't jailbroken.":
+        ".deb、.dylib 或 .framework。其中的库会被复制到 App 中，App 打开时加载它们。使用 Substrate 进行 Hook 的插件会添加 ElleKit，但在未越狱的 iPhone 上它只能 Hook 少数函数。",
+    "Add a tweak": "添加插件",
+    "Brings %d more libraries": "另带 %d 个库",
+    "Brings 1 more library": "另带 1 个库",
+    "Changed": "已更改",
+    "Choose an entitlements file": "选择权限文件",
+    "Choose another file": "选择其他文件",
+    "Couldn't unpack %@: %@": "无法解包 %@：%@",
+    "From a file": "来自文件",
+    "Hooks with Substrate, so ElleKit is added": "使用 Substrate 进行 Hook，因此会添加 ElleKit",
+    "In this file": "此文件中",
+    "Inject into extensions too": "同时注入扩展",
+    "Its entitlements are signed in on top of the ones your provisioning profile gives, replacing any with the same name. The App ID and team always come from the profile. One the profile doesn't allow stops the app installing, and a free Apple ID allows few.":
+        "其中的权限会叠加签入描述文件提供的权限之上，同名的会被替换。App ID 和团队始终来自描述文件。描述文件不允许的权限会导致 App 无法安装，而免费 Apple 账户允许的权限很少。",
+    "Loads %@": "加载 %@",
+    "Needs %@, which no tweak here adds, so the app may not open.": "需要 %@，但这里没有插件提供它，App 可能无法打开。",
+    "Reading…": "正在读取…",
+    "SideInstaller's copy of ElleKit is missing, so a tweak that needs Substrate can't be added.":
+        "SideInstaller 自带的 ElleKit 缺失，无法添加需要 Substrate 的插件。",
+    "Signed with the Apple ID as you customized it, without a pairing file.":
+        "按你的自定义设置用 Apple 账户签名，不带配对文件。",
+    "Tweaks": "插件",
+    "Widgets, share sheets and the app's other extensions load the tweaks as well.":
+        "小组件、共享菜单和 App 的其他扩展也会加载这些插件。",
+
+    // MARK: - Customize (custom .ipa)
+
+    "%d of %d": "%d / %d",
+    "%d system libraries aren't shown.": "未显示 %d 个系统库。",
+    "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
+        "新的标识符会安装一份独立的应用副本，拥有自己的数据，并占用你的 Apple ID 的一个 App ID。",
+    "A new name is written over the app's translated names as well, which the Home Screen shows first.":
+        "新名称也会覆盖应用的各语言名称，主屏幕会优先显示这些名称。",
+    "Alternate icons": "备用图标",
+    "App features": "应用功能",
+    "Appearance": "外观",
+    "Change icon": "更改图标",
+    "Choose from Files": "从“文件”中选取",
+    "Choose from Photos": "从“照片”中选取",
+    "Couldn't change %@ before signing: %@": "签名前无法修改 %@：%@",
+    "Couldn't save the changes": "无法存储更改",
+    "Couldn't unpack %@ to change it: %@": "无法解包 %@ 以进行修改：%@",
+    "Customization": "自定义",
+    "Customize": "自定义",
+    "Dark": "深色",
+    "Default": "默认",
+    "Default (%@)": "默认（%@）",
+    "Document browser": "文稿浏览器",
+    "Existing dylibs": "现有 dylib",
+    "Experiments": "实验性",
+    "Frameworks": "框架",
+    "Frameworks & PlugIns": "框架和插件",
+    "Game Mode": "游戏模式",
+    "General": "通用",
+    "Hidden": "已隐藏",
+    "Identifier": "标识符",
+    "Install as it is": "按原样安装",
+    "Lasts 7 days": "有效期 7 天",
+    "Lasts a year": "有效期一年",
+    "Light": "浅色",
+    "Links meant for the app stop opening it.": "指向该应用的链接将不再打开它。",
+    "Liquid Glass": "Liquid Glass",
+    "Minimum iOS": "最低 iOS 版本",
+    "Modify": "修改",
+    "No Apple ID": "没有 Apple ID",
+    "Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes.":
+        "“关”保留 iOS 26 之前的外观。“开”让应用报告 iOS 26 SDK，使 iOS 以 Liquid Glass 绘制它；并非所有应用都能适应。",
+    "PlugIns": "插件",
+    "ProMotion (120 Hz)": "ProMotion（120 Hz）",
+    "Properties": "属性",
+    "Removal": "移除",
+    "Remove URL schemes": "移除 URL 协议",
+    "Rename translations too": "同时重命名翻译",
+    "Reset": "还原",
+    "Show its files in Files": "在“文件”中显示其文件",
+    "SideInstaller can't read this IPA's app, so there's nothing to change. It can still try to install it as it is.":
+        "SideInstaller 无法读取此 IPA 中的应用，因此没有可修改的内容。它仍可尝试按原样安装。",
+    "Signing": "签名",
+    "Signing adds your team ID to the end, as with every app SideInstaller installs.":
+        "签名时会在末尾加上你的团队 ID，SideInstaller 安装的每个应用都是如此。",
+    "Signing adds your team ID, so it installs as %@.": "签名时会加上你的团队 ID，因此它将以 %@ 安装。",
+    "The app has no Info.plist to change.": "该应用没有可修改的 Info.plist。",
+    "The app loads nothing of its own.": "该应用没有加载任何自带的库。",
+    "This app has no frameworks or extensions.": "此应用没有框架或扩展。",
+    "Turn one off and the app stops loading it: that's how to take out a tweak injected into it. Turning off one the app needs keeps it from opening.":
+        "关闭某项后，应用将不再加载它：这就是移除注入插件的方法。关闭应用必需的项会导致它无法打开。",
+    "Turn one off to leave it out of the app. Widgets, share sheets and other extensions can go without harm; an app won't open without a framework it needs.":
+        "关闭某项即可将其从应用中移除。小组件、共享菜单等扩展可以放心移除；缺少必需框架的应用将无法打开。",
+    "Unknown": "未知",
+    "Use the app's own icon": "使用应用自带的图标",
+    "Use the app's own: %@": "使用原始值：%@",
+    "iPad full screen": "iPad 全屏",
 ]

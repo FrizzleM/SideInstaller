@@ -10,9 +10,11 @@ extern crate idevice_ffi as _;
 mod account;
 mod apple_session;
 mod certs;
+mod deb;
 mod entitlements;
 mod error_text;
 mod ffi_util;
+mod ipa;
 mod logging;
 mod p12;
 mod pairing;
@@ -322,6 +324,7 @@ pub unsafe extern "C" fn si_sign_ipa(
     pairing_file_path: *const c_char,
     memory_limit: i32,
     app_group: i32,
+    entitlements_path: *const c_char,
     out_signed_path: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
@@ -337,9 +340,40 @@ pub unsafe extern "C" fn si_sign_ipa(
             _ => MemoryLimit::Off,
         },
         app_group != 0,
+        entitlements_path,
         out_signed_path,
         out_error,
     )
+}
+
+/// Unpack the IPA at `ipa_path` as signing does, setting `*out_app_path` to
+/// the `.app` inside, so it can be changed before `si_sign_ipa` signs that
+/// path. Blocks.
+///
+/// # Safety
+/// See `ipa::extract_ipa`.
+#[no_mangle]
+pub unsafe extern "C" fn si_extract_ipa(
+    ipa_path: *const c_char,
+    out_app_path: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    ipa::extract_ipa(ipa_path, out_app_path, out_error)
+}
+
+/// Unpack the files in the tweak package (`.deb`) at `deb_path` into
+/// `out_dir`, for the Customize sheet to copy its libraries into an app.
+/// Blocks.
+///
+/// # Safety
+/// See `deb::extract_deb`.
+#[no_mangle]
+pub unsafe extern "C" fn si_extract_deb(
+    deb_path: *const c_char,
+    out_dir: *const c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    deb::extract_deb(deb_path, out_dir, out_error)
 }
 
 /// Set `*out_json` to the sign-in an app needs to renew its own provisioning
