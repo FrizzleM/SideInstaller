@@ -323,6 +323,10 @@ let vietnameseStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller đã ký bằng “%@” rồi.",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "Chứng chỉ đó không thuộc Apple ID này: nó đã bị thu hồi, hoặc thuộc một Apple ID khác (có thể SideStore đang đăng nhập bằng Apple ID khác). Không có gì bị thay đổi.",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "Chứng chỉ siboot để lại không thuộc Apple ID này: nó đã bị thu hồi, hoặc siboot đã đăng nhập bằng một Apple ID khác. Không có gì bị thay đổi.",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "Không mở được chứng chỉ siboot để lại bằng mật khẩu nó để lại kèm theo. Không có gì bị thay đổi. Hãy cài lại SideInstaller bằng siboot để ký bằng cùng chứng chỉ đó.",
     "Couldn't use that certificate: %@": "Không thể dùng chứng chỉ đó: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "SideStore chưa được cài trên iPhone này, nên không có chứng chỉ nào để lấy.",
@@ -447,6 +451,7 @@ let vietnameseStrings: [String: String] = [
         "Apple ID này chưa đăng ký ứng dụng nào. Hãy cài một ứng dụng bằng SideInstaller rồi quay lại.",
     "Memory and performance": "Bộ nhớ và hiệu năng",
     "Other free capabilities": "Các khả năng miễn phí khác",
+    "Beta": "Beta",
     "Recommended": "Khuyến nghị",
     "Select all": "Chọn tất cả",
     "None": "Không chọn",

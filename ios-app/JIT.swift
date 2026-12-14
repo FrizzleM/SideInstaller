@@ -342,6 +342,21 @@ final class JITSession: @unchecked Sendable {
 
     /// Signals handed on to the app, for the log.
     private var signalsPassed = 0
+    /// The app's process as DVT lists it, to find it again when it relaunches
+    /// itself (`followRelaunch`).
+    private var process: DebugServerSession.RunningProcess?
+    /// How many relaunches this session has followed.
+    private var relaunchesFollowed = 0
+    /// A second debugserver connection on the same tunnel, opened (and its
+    /// process list read once) before the app is served, so a relaunch is
+    /// followed at once: opening one when the app ends took 2.3 s on an
+    /// iPhone 14 Pro (iamgasgass/iLoaderX 38bedc1).
+    private var spare: DebugServerSession?
+    /// More than this many in one session, and it's let go.
+    private static let largestRelaunches = 8
+    /// How long a relaunched copy is looked for: LiveContainer's starts in
+    /// well under a second.
+    private static let relaunchWait: TimeInterval = 4
     /// How many writes go out before their answers are read, when a region
     /// is prepared (as StikDebug batches them).
     private static let writesPerRound = 128
@@ -430,12 +445,13 @@ final class JITSession: @unchecked Sendable {
         let connection = DeviceConnection()
         defer { connection.disconnect() }
         try connection.connect(deviceIP: deviceIP, pairingFilePath: pairingFilePath)
-        let debug: DebugServerSession
+        var debug: DebugServerSession
         do {
             debug = try connection.openDebugSession()
         } catch {
             throw Failure.debugger(error)
         }
+        // The session in use when this returns: a followed relaunch swaps it.
         defer { debug.close() }
         lock.lock()
         self.debug = debug
@@ -462,25 +478,69 @@ final class JITSession: @unchecked Sendable {
 
         report(.phase(.attaching))
         startWithoutAcknowledgements(debug)
-        let answer = try debug.send("vAttach;\(String(pid, radix: 16))") ?? ""
-        guard let stop = GDBStopReply(answer), case .signal = stop.reason else {
-            throw Failure.attach(answer)
-        }
+        try attach(pid: pid, debug)
         log("JIT: attached to \(name) (\(jitProtocol.logName)).")
         guard jitProtocol.staysAttached else {
             detach(debug)
             return .detached(afterServing: false)
         }
         connection.startDebugHeartbeat(deviceIP: deviceIP)
+        process = try? debug.runningProcesses().first { $0.pid == pid }
         report(.phase(.attached))
-        do {
-            return try serve(debug)
-        } catch let failure as Failure {
-            throw failure
-        } catch {
-            // Quitting the app can close the connection under the wait.
-            if isQuitting { return .appEnded }
-            throw Failure.lost(error)
+        if process != nil { prepareSpare(connection) }
+        defer { spare?.close(); spare = nil }
+        while true {
+            let end: ServeEnd
+            do {
+                end = try serve(debug)
+            } catch let failure as Failure {
+                throw failure
+            } catch {
+                // Quitting the app can close the connection under the wait.
+                if isQuitting { return .appEnded }
+                throw Failure.lost(error)
+            }
+            switch end {
+            case .outcome(let outcome):
+                return outcome
+            case .relaunched:
+                guard let next = try followRelaunch(from: debug, connection) else { return .appEnded }
+                debug = next
+            }
+        }
+    }
+
+    /// Attaches debugserver to the app DVT opened suspended. What it prints
+    /// first comes as O packets ahead of the stop. StikDebug goes on whatever
+    /// the answer is; here an error (`E…`) or no answer is tried again once, a
+    /// moment later, since the app may not be ready to be attached to yet, and
+    /// any other answer that isn't a stop is logged and gone on from, as
+    /// there (iamgasgass/iLoaderX 2cec6eb).
+    private func attach(pid: UInt64, _ debug: DebugServerSession) throws {
+        let command = "vAttach;\(String(pid, radix: 16))"
+        for attempt in 1...2 {
+            var answer = try debug.send(command) ?? ""
+            while answer.hasPrefix("O"), answer != "OK" {
+                answer = try debug.readResponse() ?? ""
+            }
+            if let stop = GDBStopReply(answer) {
+                switch stop.reason {
+                case .signal:
+                    return
+                case .exited, .killed:
+                    throw Failure.attach(answer)
+                }
+            }
+            if answer.hasPrefix("E") || answer.isEmpty {
+                log("JIT: debugserver answered the attach with “\(answer.isEmpty ? "nothing" : answer)” (attempt \(attempt)).")
+                if attempt == 1 {
+                    Thread.sleep(forTimeInterval: 0.5)
+                    continue
+                }
+                throw Failure.attach(answer)
+            }
+            log("JIT: debugserver answered the attach with “\(answer.prefix(40))”. Going on, as StikDebug does.")
+            return
         }
     }
 
@@ -522,7 +582,7 @@ final class JITSession: @unchecked Sendable {
 
     /// Runs the app until it lets the debugger go, quits, or is quit,
     /// answering each request it stops with.
-    private func serve(_ debug: DebugServerSession) throws -> Outcome {
+    private func serve(_ debug: DebugServerSession) throws -> ServeEnd {
         var regionsLeft = Int.max
         if case .legacy(let regions) = jitProtocol { regionsLeft = regions }
         var unreadable = 0
@@ -538,11 +598,20 @@ final class JITSession: @unchecked Sendable {
             unreadable = 0
             switch stop.reason {
             case .exited(let status):
+                // 45 is what PT_DENY_ATTACH ends a debugged process with:
+                // LiveContainer relaunches itself that way to open an app
+                // (LCSharedUtils launchToGuestApp), and the copy iOS opens
+                // runs the app without a debugger. StikDebug isn't caught by
+                // it because LiveContainer asks StikDebug to do the launch;
+                // here the new copy is found and attached to.
+                if status == 45, !isQuitting, process != nil {
+                    return .relaunched
+                }
                 log("JIT: \(name) quit (exit status \(status)).")
-                return .appEnded
+                return .outcome(.appEnded)
             case .killed(let signal):
                 log("JIT: \(name) ended on signal \(signal).")
-                return .appEnded
+                return .outcome(.appEnded)
             case .signal(let signal):
                 switch try act(on: stop, signal: signal, debug, regionsLeft: &regionsLeft) {
                 case .resume:
@@ -552,9 +621,92 @@ final class JITSession: @unchecked Sendable {
                     answer = try resume(debug, "vCont;S\(GDBRemote.hexByte(signal)):\(thread)")
                 case .detach:
                     detach(debug)
-                    return .detached(afterServing: true)
+                    return .outcome(.detached(afterServing: true))
                 }
             }
+        }
+    }
+
+    /// How serving the app ended: for good, or with the app relaunching
+    /// itself, to be followed.
+    private enum ServeEnd {
+        case outcome(Outcome)
+        case relaunched
+    }
+
+    /// Finds the copy of the app that started after this one ended, and
+    /// attaches to it over a new debugserver connection on the same tunnel
+    /// (the old one may close with the process it served): the session to
+    /// serve from now on, or nil when no copy started in time. As iLoader X
+    /// does it (iamgasgass/iLoaderX 7a340b6, 38bedc1), where its owner's log
+    /// showed LiveContainer followed and the app in it given 1 GB of JIT
+    /// memory.
+    private func followRelaunch(from old: DebugServerSession,
+                                _ connection: DeviceConnection) throws -> DebugServerSession? {
+        guard let process, relaunchesFollowed < Self.largestRelaunches else { return nil }
+        let oldPID = process.pid
+        log("JIT: \(name) relaunched itself to open an app (exit status 45). Looking for the new copy …")
+        let started = Date()
+        let fresh: DebugServerSession
+        if let spare {
+            fresh = spare
+            self.spare = nil
+        } else {
+            do {
+                fresh = try connection.openDebugSession()
+            } catch {
+                throw Failure.debugger(error)
+            }
+        }
+        let deadline = Date().addingTimeInterval(Self.relaunchWait)
+        var found: DebugServerSession.RunningProcess?
+        while found == nil, Date() < deadline, !isQuitting {
+            found = (try? fresh.runningProcesses())?.first { candidate in
+                candidate.pid != oldPID
+                    && (process.path.isEmpty ? candidate.name == process.name : candidate.path == process.path)
+            }
+            if found == nil { Thread.sleep(forTimeInterval: 0.03) }
+        }
+        guard let found else {
+            fresh.close()
+            if !isQuitting {
+                log("JIT: no new copy of \(name) started within \(Int(Self.relaunchWait)) s.")
+            }
+            return nil
+        }
+        relaunchesFollowed += 1
+        startWithoutAcknowledgements(fresh)
+        do {
+            try attach(pid: found.pid, fresh)
+        } catch {
+            fresh.close()
+            throw error
+        }
+        lock.lock()
+        debug = fresh
+        pid = found.pid
+        let quitNow = quitRequested
+        lock.unlock()
+        self.process = found
+        old.close()
+        log("JIT: attached to the new copy of \(name) (PID \(found.pid)) \(String(format: "%.2f", Date().timeIntervalSince(started))) s after the old one ended.")
+        // Quit while the copy was looked for: `quit` found the old one.
+        if quitNow { try? fresh.kill(pid: found.pid) }
+        // Ready for its own relaunch.
+        prepareSpare(connection)
+        return fresh
+    }
+
+    /// Opens the spare connection and reads the process list once on it, so
+    /// DVT's device info is open by the time a relaunch has to be followed.
+    private func prepareSpare(_ connection: DeviceConnection) {
+        guard spare == nil else { return }
+        do {
+            let session = try connection.openDebugSession()
+            _ = try? session.runningProcesses()
+            spare = session
+        } catch {
+            log("JIT: couldn't open a spare debugger connection (\(error)); a relaunch is followed by opening one then.")
         }
     }
 
@@ -901,9 +1053,10 @@ final class JITManager: ObservableObject {
     private var sessionID: UUID?
     /// Waiting for the session's tunnel (`waitUntilConnected`).
     private var connectWaiters: [CheckedContinuation<Void, Never>] = []
-    /// Silent audio, so SideInstaller isn't suspended while the app it opened
-    /// is in front: a debugger that stops answering leaves the app frozen at
-    /// its next request.
+    /// Silent audio and the rest of `KeepAlive.startDebugSession`, so
+    /// SideInstaller isn't suspended while the app it opened is in front: a
+    /// debugger that stops answering leaves the app frozen at its next
+    /// request.
     private let keepAlive = KeepAlive()
     private var didAutoLoad = false
     private static let modesKey = "jitModes"
@@ -1011,6 +1164,7 @@ final class JITManager: ObservableObject {
         startingBundleID = app.bundleID
         let jitProtocol = jitProtocol(for: app)
         engine.log("=== JIT: \(app.name) (\(app.bundleID), \(jitProtocol.logName)) ===")
+        engine.log("JIT: this iPhone \(JITDevice.preparesRegions ? "needs JIT memory prepared by the debugger (TXM)" : "needs only the debugger's attach") (\(ProblemReport.sysctlString("hw.machine") ?? "?"), iOS \(ProcessInfo.processInfo.operatingSystemVersionString)).")
         Task {
             await MobileDataMode.shared.run(.jit) {
                 do {
@@ -1095,8 +1249,9 @@ final class JITManager: ObservableObject {
     private func start(_ app: JITApp, _ jitProtocol: JITProtocol, deviceIP: String,
                        pairingFilePath: String) {
         status = Status(app: app, jitProtocol: jitProtocol)
-        // Before the launch, which puts the app in front.
-        keepAlive.startAudio()
+        // Before the launch, which puts the app in front: what StikDebug
+        // holds a debug session with (its DebugKeepAliveLease).
+        keepAlive.startDebugSession()
         let id = UUID()
         let session = JITSession(bundleID: app.bundleID, name: app.name, jitProtocol: jitProtocol,
                                  deviceIP: deviceIP, pairingFilePath: pairingFilePath) { [weak self] event in
@@ -1130,7 +1285,7 @@ final class JITManager: ObservableObject {
 
     private func end(_ outcome: JITSession.Outcome) {
         let name = status?.app.name ?? ""
-        keepAlive.stopAudio()
+        keepAlive.stopDebugSession()
         session = nil
         sessionID = nil
         status = nil

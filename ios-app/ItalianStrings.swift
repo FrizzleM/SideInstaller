@@ -322,6 +322,10 @@ let italianStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller firma già con “%@”.",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "Quel certificato non è di questo Apple ID: è stato revocato, oppure appartiene a un altro Apple ID (forse SideStore ha effettuato l'accesso con un altro). Non è stato modificato nulla.",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "Il certificato lasciato da siboot non è di questo Apple ID: è stato revocato, oppure siboot ha effettuato l'accesso con un altro Apple ID. Non è stato modificato nulla.",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "Il certificato lasciato da siboot non si è aperto con la password lasciata insieme. Non è stato modificato nulla. Reinstalla SideInstaller con siboot per firmare con lo stesso certificato.",
     "Couldn't use that certificate: %@": "Impossibile usare quel certificato: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "SideStore non è installato su questo iPhone, quindi non c'è nessun certificato da prendere.",
@@ -446,6 +450,7 @@ let italianStrings: [String: String] = [
         "Questo Apple ID non ha ancora registrato nessuna app. Installane una con SideInstaller, poi torna qui.",
     "Memory and performance": "Memoria e prestazioni",
     "Other free capabilities": "Altre funzionalità gratuite",
+    "Beta": "Beta",
     "Recommended": "Consigliati",
     "Select all": "Seleziona tutto",
     "None": "Nessuno",

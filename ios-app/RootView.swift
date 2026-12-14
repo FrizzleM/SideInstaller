@@ -120,6 +120,9 @@ struct RootView: View {
         // The Install tab's revoke-and-retry runs through this same manager
         // (declared below the popups, which use it too).
         .environmentObject(certManager)
+        // The certificate siboot handed over, once there's an Apple ID to
+        // check it against (at launch, or when one is added).
+        .task { certManager.importHandedOverCertificate() }
         // When the active Apple ID changes, drop all four cached Apple sessions
         // (Side by Side's included) so none is reused for the new account.
         .onChange(of: accounts.revision) { _, _ in
@@ -127,6 +130,8 @@ struct RootView: View {
             certManager.signOut()
             entitlementsManager.signOut()
             sideBySideManager.signOut()
+            // A new Apple ID may be the one the handed-over certificate is for.
+            certManager.importHandedOverCertificate()
         }
         // The sources are checked for updates once when SideInstaller opens,
         // as SideInstallerApp checks SideInstaller itself, so the Sources tile

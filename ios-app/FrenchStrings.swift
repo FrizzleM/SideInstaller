@@ -323,6 +323,10 @@ let frenchStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller signe déjà avec « %@ ».",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "Ce certificat n'appartient pas à cet Apple ID : il a été révoqué, ou il appartient à un autre Apple ID (SideStore est peut-être connecté avec un autre). Rien n'a été modifié.",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "Le certificat laissé par siboot n'appartient pas à cet Apple ID : il a été révoqué, ou siboot s'est connecté avec un autre Apple ID. Rien n'a été modifié.",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "Le certificat laissé par siboot n'a pas pu être ouvert avec le mot de passe laissé avec lui. Rien n'a été modifié. Réinstallez SideInstaller avec siboot pour signer avec le même certificat.",
     "Couldn't use that certificate: %@": "Impossible d'utiliser ce certificat : %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "SideStore n'est pas installé sur cet iPhone, il n'y a donc aucun certificat à récupérer.",

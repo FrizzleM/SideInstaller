@@ -319,6 +319,10 @@ let japaneseStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller はすでに「%@」で署名しています。",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "この証明書はこの Apple ID のものではありません。失効しているか、別の Apple ID のものです（SideStore が別の Apple ID でサインインしている可能性があります）。何も変更されていません。",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "siboot が残した証明書はこの Apple ID のものではありません。失効しているか、siboot が別の Apple ID でサインインしました。何も変更されていません。",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "siboot が残した証明書を、一緒に残されたパスワードで開けませんでした。何も変更されていません。同じ証明書で署名するには、siboot で SideInstaller をもう一度インストールしてください。",
     "Couldn't use that certificate: %@": "その証明書を使用できませんでした：%@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "この iPhone には SideStore がインストールされていないため、証明書を取得できません。",

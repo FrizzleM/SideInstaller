@@ -2,6 +2,40 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Added
+- **SideInstaller signs with the certificate siboot left.** siboot can now leave the certificate it
+  signed SideInstaller with, and SideInstaller imports it once an Apple ID is saved (at launch, or
+  when one is added). Both then sign with one certificate, so a free Apple ID no longer stops on
+  error 7460, and there's no need to revoke the certificate SideInstaller itself is signed with.
+  It's removed once imported, or when it isn't the Apple ID's. As iLoader X and siboot X do it
+  ([iamgasgass/iLoaderX](https://github.com/iamgasgass/iLoaderX)).
+
+### Fixed
+- **JIT follows LiveContainer when it relaunches itself.** On an iPhone with TXM, LiveContainer
+  opens an app by relaunching itself (exit status 45), and the app then ran in a new copy without
+  the debugger, so it got no JIT. SideInstaller now finds the new copy and attaches to it, with a
+  spare debugger connection ready so that takes a moment, up to 8 times a session. From iLoader X,
+  whose owner's log showed the app in LiveContainer served 1 GB of JIT memory.
+- **JIT holds on while the app it opened is in front**, as StikDebug does: the silent audio is
+  taken back every 2 s when the app's own audio has it, background location helps where
+  SideInstaller already has location access (it isn't asked for), and a background task covers
+  the rest. A game that took the audio could get SideInstaller suspended, and the game then froze
+  at its next JIT request. From iLoader X.
+- **Attaching the debugger is sturdier**: what the app prints first is read past, an error is
+  tried again once after half a second, and any other answer is logged and gone on from, as
+  StikDebug does. The log says whether the iPhone needs JIT memory prepared (TXM), with its model
+  and iOS. From iLoader X.
+- **Wi-Fi is found on any `en` interface**, not only `en0`: an iPhone14,5 had its Wi-Fi address
+  on `en2`, and SideInstaller said it wasn't on Wi-Fi. Another `en` interface counts when its
+  address isn't link-local, which the USB link to a computer has. From siboot X
+  ([iamgasgass/sibootX](https://github.com/iamgasgass/sibootX)).
+- **Turkish**: Side by Side's steps are translated (30 strings). Italian, Spanish and Vietnamese
+  have "Beta".
+- The pull-request checks pass again: clippy turned down a loop in WireGuard's key derivation,
+  now written without indexing (it works the same).
+
 ## 2.5.0
 
 ### Changed

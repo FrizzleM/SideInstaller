@@ -320,6 +320,10 @@ let koreanStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller는 이미 “%@” 인증서로 서명하고 있습니다.",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "이 Apple ID의 인증서가 아닙니다. 이미 폐기되었거나 다른 Apple ID의 인증서입니다(SideStore에 다른 Apple ID로 로그인되어 있을 수 있습니다). 변경된 것은 없습니다.",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "siboot가 남긴 인증서는 이 Apple ID의 인증서가 아닙니다. 이미 폐기되었거나 siboot에서 다른 Apple ID로 로그인했습니다. 변경된 것은 없습니다.",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "siboot가 남긴 인증서를 함께 남긴 암호로 열 수 없었습니다. 변경된 것은 없습니다. 같은 인증서로 서명하려면 siboot로 SideInstaller를 다시 설치하세요.",
     "Couldn't use that certificate: %@": "해당 인증서를 사용하지 못했습니다: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "이 iPhone에 SideStore가 설치되어 있지 않아서 가져올 인증서가 없습니다.",

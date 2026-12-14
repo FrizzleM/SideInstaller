@@ -2531,8 +2531,20 @@ final class DebugServerSession {
     private var remoteServer: OpaquePointer?
     private var processControl: OpaquePointer?
     private var debugProxy: OpaquePointer?
+    /// DVT's device info, opened the first time the running processes are
+    /// asked for.
+    private var deviceInfo: OpaquePointer?
     /// Keeps `close` from freeing DVT's handles under a `kill`.
     private let dvtLock = NSLock()
+
+    /// A process running on the device, as DVT lists it.
+    struct RunningProcess: Equatable {
+        let pid: UInt64
+        /// The executable's name.
+        let name: String
+        /// The executable's path, inside its app bundle.
+        let path: String
+    }
 
     fileprivate init(remoteServer: OpaquePointer, processControl: OpaquePointer,
                      debugProxy: OpaquePointer) {
@@ -2562,6 +2574,32 @@ final class DebugServerSession {
             process_control_launch_app(processControl, id, nil, 0, nil, 0, true, true, &pid)
         }, "process_control_launch_app(\(bundleID)) failed")
         return pid
+    }
+
+    /// The processes running on the device, from DVT, to find an app again
+    /// when it relaunches itself (`JITSession`). Safe from any thread.
+    func runningProcesses() throws -> [RunningProcess] {
+        dvtLock.lock()
+        defer { dvtLock.unlock() }
+        guard let remoteServer else { throw Self.closed }
+        if deviceInfo == nil {
+            var handle: OpaquePointer?
+            try check(device_info_new(remoteServer, &handle), "device_info_new failed")
+            deviceInfo = handle
+        }
+        guard let deviceInfo else { throw Self.closed }
+        var list: UnsafeMutablePointer<UnsafeMutablePointer<IdeviceRunningProcess>?>?
+        var count: UInt = 0
+        try check(device_info_running_processes(deviceInfo, &list, &count),
+                  "device_info_running_processes failed")
+        defer { device_info_running_processes_free(list, count) }
+        guard let list else { return [] }
+        return (0..<Int(count)).compactMap { index in
+            guard let process = list[index]?.pointee else { return nil }
+            return RunningProcess(pid: UInt64(process.pid),
+                                  name: process.name.map { String(cString: $0) } ?? "",
+                                  path: process.real_app_name.map { String(cString: $0) } ?? "")
+        }
     }
 
     /// Quits the app with `pid`. Safe from any thread.
@@ -2627,6 +2665,7 @@ final class DebugServerSession {
     func close() {
         if let debugProxy { debug_proxy_free(debugProxy); self.debugProxy = nil }
         dvtLock.lock()
+        if let deviceInfo { device_info_free(deviceInfo); self.deviceInfo = nil }
         if let processControl { process_control_free(processControl); self.processControl = nil }
         if let remoteServer { remote_server_free(remoteServer); self.remoteServer = nil }
         dvtLock.unlock()
