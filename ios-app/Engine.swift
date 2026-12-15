@@ -225,8 +225,8 @@ final class Engine {
     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
     // an imported IPA).
     var installSource: InstallSource = .sideStore
-    // Which release track to pull that build from (stable or nightly).
-    var releaseChannel: ReleaseChannel = .stable
+    // Which release track to pull that build from (nightly unless picked).
+    var releaseChannel: ReleaseChannel = .nightly
     /// The track the selected build is installed from: the picked one, or the
     /// only one the build offers.
     var selectedChannel: ReleaseChannel {

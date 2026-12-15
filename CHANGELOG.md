@@ -4,6 +4,11 @@ All notable changes to SideInstaller are documented here.
 
 ## 2.6.0
 
+### Changed
+- **SideStore and LiveContainer + SideStore install their nightly builds only.** The Stable
+  choice is gone for both, and Nightly is now the default wherever there's a choice (Madeira, once
+  it has a stable release, and the Install App shortcut).
+
 ### Added
 - **Customize an app before it's signed**, as Feather does. Installing a custom .ipa opens
   **Customize** first: change its icon, name, identifier and version; leave out frameworks,

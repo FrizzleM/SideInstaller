@@ -169,12 +169,13 @@ enum InstallSource: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The channels the picker offers: both for the SideStore builds, stable
-    /// alone for AltStore and a custom IPA, and for Madeira its nightly alone
-    /// until a release from `firstStableVersion` on is out (`stableReleased`).
+    /// The channels the picker offers: nightly alone for the SideStore builds,
+    /// stable alone for AltStore and a custom IPA, and for Madeira its nightly
+    /// alone until a release from `firstStableVersion` on is out
+    /// (`stableReleased`).
     func channels(stableReleased: Bool) -> [ReleaseChannel] {
         switch self {
-        case .sideStore, .liveContainer: return [.stable, .nightly]
+        case .sideStore, .liveContainer: return [.nightly]
         case .madeira:                   return stableReleased ? [.stable, .nightly] : [.nightly]
         case .altStore, .custom:         return [.stable]
         }

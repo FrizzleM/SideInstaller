@@ -251,7 +251,7 @@ struct InstallAppIntent: AppIntent {
     @Parameter(title: "App", default: .sideStore)
     var app: InstallableApp
 
-    @Parameter(title: "Release", default: .stable)
+    @Parameter(title: "Release", default: .nightly)
     var release: ReleaseTrack
 
     static var parameterSummary: some ParameterSummary {
