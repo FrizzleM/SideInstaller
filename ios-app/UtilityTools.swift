@@ -215,6 +215,7 @@ struct UtilityNetworkView: View {
     @State private var query = "apple.com"
     @State private var output = ""
     @State private var busy = false
+    @State private var activeHTTP = false
     @State private var connection = "Checking…"
     @State private var monitor: NWPathMonitor?
     var body: some View {
@@ -226,9 +227,8 @@ struct UtilityNetworkView: View {
             Section("Diagnostics") {
                 TextField("Hostname or HTTPS URL", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("DNS lookup") { run(false) }.disabled(busy)
-                Button("HTTPS response time") { run(true) }.disabled(busy)
-                if busy { ProgressView() }
+                SpatialProgressAction(title: "DNS lookup", working: busy && !activeHTTP, disabled: busy && activeHTTP) { run(false) }
+                SpatialProgressAction(title: "HTTPS response time", working: busy && activeHTTP, disabled: busy && !activeHTTP) { run(true) }
                 if !output.isEmpty { Text(output).monospaced().textSelection(.enabled) }
             }
         }
@@ -247,6 +247,8 @@ struct UtilityNetworkView: View {
         .onDisappear { monitor?.cancel(); monitor = nil }
     }
     private func run(_ http: Bool) {
+        guard !busy else { return }
+        activeHTTP = http
         busy = true
         let input = query.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
@@ -482,10 +484,17 @@ struct UtilityServerView: View {
                 Text(server.status)
                 if let address = server.address {
                     Text(address).textSelection(.enabled).font(.footnote.monospaced())
-                    ShareLink(item: address) { Label("Share session link", systemImage: "square.and.arrow.up") }
-                    Button("Copy link") { UIPasteboard.general.string = address }
-                    if let url = URL(string: address) {
-                        Link("Open in browser", destination: url)
+                    SpatialCopyButton(title: "Copy link", value: address)
+                    // Native Menu chooses its opening direction from this
+                    // trigger and available space, including on iPad.
+                    Menu {
+                        ShareLink(item: address) { Label("Share session link", systemImage: "square.and.arrow.up") }
+                        if let url = URL(string: address) {
+                            Link(destination: url) { Label("Open in browser", systemImage: "safari") }
+                        }
+                    } label: {
+                        Label("Session options", systemImage: "ellipsis.circle")
+                            .frame(minHeight: SpatialMotion.touchTarget)
                     }
                     Button("Stop server", role: .destructive) { server.stop() }
                 } else {
@@ -509,7 +518,9 @@ struct UtilityServerView: View {
                     if let received = server.received {
                         Text(received.lastPathComponent)
                         ShareLink(item: received) { Label("Export received file", systemImage: "square.and.arrow.up") }
-                        Button("Clear received file", role: .destructive) { server.clearReceived() }
+                        SpatialHoldConfirmation(title: "Clear received file",
+                                                message: "Delete the received copy from this app?") { server.clearReceived() }
+                            .id(received)
                     } else { Text("No file received") }
                 }
             }

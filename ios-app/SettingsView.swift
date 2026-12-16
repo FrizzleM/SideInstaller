@@ -261,6 +261,7 @@ struct SettingsView: View {
                 .accessibilityAddTraits(appearance.selection == choice ? .isSelected : [])
             }
             Toggle("Winter snowfall", isOn: $winterSnow)
+                .toggleStyle(SpatialToggleStyle())
                 .disabled(appearance.selection == .classic)
         } header: {
             Text("Appearance")
@@ -305,6 +306,7 @@ struct SettingsView: View {
     private var soundsSection: some View {
         Section {
             Toggle(L("Sound effects"), isOn: $soundEffects)
+                .toggleStyle(SpatialToggleStyle())
         } header: {
             Text(L("Sounds"))
         }

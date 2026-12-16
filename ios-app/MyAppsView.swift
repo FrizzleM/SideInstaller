@@ -77,6 +77,7 @@ struct MyAppsView: View {
 
     @State private var showSettings = false
     @State private var confirmRefresh = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var search = ""
     @State private var expiringOnly = false
 
@@ -94,11 +95,13 @@ struct MyAppsView: View {
                 }
                 .padding(MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
                 .pageColumn()
-                .animation(.smooth(duration: 0.35), value: manager.entries)
-                .animation(.smooth(duration: 0.3), value: manager.isWorking)
-                .animation(.smooth(duration: 0.35), value: manager.jobs)
-                .animation(.smooth(duration: 0.35), value: manager.refreshable)
+                .animation(SpatialMotion.animation(reduceMotion), value: manager.entries)
+                .animation(SpatialMotion.animation(reduceMotion), value: manager.isWorking)
+                .animation(SpatialMotion.animation(reduceMotion), value: manager.jobs)
+                .animation(SpatialMotion.animation(reduceMotion), value: manager.refreshable)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
             .background(AppBackground())
             .navigationTitle(MultiAppearanceStore.shared.selection == .graphite ? L("My apps") : "")
             .navigationBarTitleDisplayMode(.inline)
@@ -139,11 +142,20 @@ struct MyAppsView: View {
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             actions
             MultiSearchField(text: $search, placeholder: "Search your apps")
-            Picker("Filter apps", selection: $expiringOnly) {
-                Text("All apps").tag(false)
-                Text("Needs refresh").tag(true)
-            }.pickerStyle(.segmented)
-            if visible.isEmpty && manager.hasLoaded && !manager.isWorking {
+            SpatialPillPicker(selection: $expiringOnly,
+                              options: [("All apps", false), ("Needs refresh", true)],
+                              accessibilityTitle: "Filter apps", motionKey: "apps.filter")
+            if !manager.hasLoaded && manager.isWorking && mine.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(0..<3) { index in
+                        SpatialSkeletonRow()
+                        if index < 2 { Divider().padding(.leading, 60) }
+                    }
+                }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+                .transition(reduceMotion ? .identity : .opacity)
+                .accessibilityLabel(L("Reading the device"))
+            } else if visible.isEmpty && manager.hasLoaded && !manager.isWorking {
                 if mine.isEmpty { emptyState }
                 else { Text("No matching apps").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding() }
             } else {
@@ -244,8 +256,7 @@ struct MyAppsView: View {
                 ProgressView().tint(spinner)
                 Text(L("Reading the device"))
             } else {
-                Image(systemName: manager.hasLoaded ? "arrow.clockwise" : "iphone.and.arrow.forward")
-                    .contentTransition(.symbolEffect(.replace))
+                SpatialIcon(symbol: manager.hasLoaded ? "arrow.clockwise" : "iphone.and.arrow.forward")
                 Text(manager.hasLoaded ? L("Reload") : L("Load apps"))
             }
         }

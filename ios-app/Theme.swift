@@ -265,7 +265,7 @@ struct PopupCard<Content: View>: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: systemImage)
+            SpatialIcon(symbol: systemImage)
                 .font(.title3)
                 .foregroundStyle(tint)
                 .frame(width: 28, height: 28)
@@ -340,7 +340,7 @@ struct PopupGroupCard<Content: View>: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: systemImage)
+            SpatialIcon(symbol: systemImage)
                 .font(.title3)
                 .foregroundStyle(tint)
                 .frame(width: 28, height: 28)
@@ -364,7 +364,8 @@ private struct PopupCloseButton: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(Theme.control))
-                .contentShape(Circle())
+                .frame(width: SpatialMotion.touchTarget, height: SpatialMotion.touchTarget)
+                .contentShape(Rectangle())
         }
         // The card plays the sound, which depends on whether it asks first.
         .buttonStyle(.plain)
@@ -415,6 +416,7 @@ private struct PopupStack<Item: Identifiable & Equatable, Card: View>: ViewModif
     var onBackdropTap: (() -> Void)?
     @ViewBuilder var card: (Item) -> Card
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var isPresented: Bool { !items.isEmpty }
 
     func body(content: Content) -> some View {
@@ -428,10 +430,10 @@ private struct PopupStack<Item: Identifiable & Equatable, Card: View>: ViewModif
                         // The first popup to open and the last to close zoom
                         // with the stack; the rest come and go inside it.
                         cards
-                            .transition(.popup)
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.975)).animation(.easeOut(duration: 0.23).delay(0.05)))
                     }
                 }
-                .animation(.smooth(duration: 0.3), value: isPresented)
+                .animation(SpatialMotion.animation(reduceMotion, base: 0.22), value: isPresented)
             }
     }
 
@@ -442,7 +444,7 @@ private struct PopupStack<Item: Identifiable & Equatable, Card: View>: ViewModif
                 VStack(spacing: 16) {
                     ForEach(items) { item in
                         card(item)
-                            .transition(.popup)
+                            .transition(SpatialMotion.reveal(reduceMotion))
                     }
                 }
                 .padding(20)
@@ -453,7 +455,7 @@ private struct PopupStack<Item: Identifiable & Equatable, Card: View>: ViewModif
                         .contentShape(Rectangle())
                         .onTapGesture { onBackdropTap?() }
                 }
-                .animation(.smooth(duration: 0.35), value: items)
+                .animation(SpatialMotion.animation(reduceMotion), value: items)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -796,6 +798,7 @@ private struct FieldBackground: ViewModifier {
         content
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(minHeight: SpatialMotion.touchTarget)
             .background(shape.fill(Theme.control))
             .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
     }
@@ -874,7 +877,8 @@ private struct SecondaryButtonBody: View {
             .frame(minHeight: height)
             .background(shape.fill(Theme.control))
             .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
-            .contentShape(shape)
+            .frame(minWidth: SpatialMotion.touchTarget, minHeight: SpatialMotion.touchTarget)
+            .contentShape(Rectangle())
             .opacity(isEnabled ? 1 : 0.4)
             .modifier(PressFeedback(isPressed: configuration.isPressed))
     }
@@ -894,14 +898,20 @@ private struct SecondaryButtonBody: View {
 }
 
 /// A press: the button gives a little, then springs back without bouncing.
-private struct PressFeedback: ViewModifier {
+struct PressFeedback: ViewModifier {
     var isPressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var uses = 0
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(isPressed ? 0.98 : 1)
-            .opacity(isPressed ? 0.85 : 1)
-            .animation(.smooth(duration: 0.15), value: isPressed)
+            .scaleEffect(isPressed && !reduceMotion ? 0.98 : 1)
+            .opacity(isPressed ? 0.86 : 1)
+            .animation(reduceMotion ? nil : isPressed ? .easeOut(duration: 0.075) :
+                        SpatialMotion.animation(false, uses: uses, base: 0.18), value: isPressed)
+            .onChange(of: isPressed) { _, pressed in
+                if pressed { uses = min(8, uses + 1) }
+            }
     }
 }
 
@@ -928,17 +938,17 @@ extension AnyTransition {
 /// disturbing the ones shown.
 private struct CascadeItem: ViewModifier {
     let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
-
-    /// 50 ms apart, and nothing past the sixth waits longer than the sixth.
-    private var delay: Double { Double(min(index, 5)) * 0.05 }
 
     func body(content: Content) -> some View {
         content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 8)
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 5)
             .onAppear {
-                withAnimation(.smooth(duration: 0.4).delay(delay)) {
+                let uses = SpatialMotion.record("entrance.\(min(index, 4))")
+                let delay = uses < 4 ? Double(min(index, 3)) * 0.025 : 0
+                withAnimation(SpatialMotion.animation(reduceMotion, uses: uses, base: 0.22)?.delay(delay)) {
                     shown = true
                 }
             }

@@ -878,12 +878,14 @@ struct AppIconView: View {
     var fallback: URL? = nil
     let side: CGFloat
     var round = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: round ? side / 2 : side * 0.225, style: .continuous)
-        AsyncImage(url: url) { phase in
+        AsyncImage(url: url, transaction: Transaction(animation: SpatialMotion.animation(reduceMotion, base: 0.2))) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
+                    .transition(SpatialMotion.iconSwap(reduceMotion))
             } else if case .failure = phase, let fallback {
                 AppIconView(url: fallback, side: side, round: round)
             } else {

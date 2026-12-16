@@ -26,16 +26,78 @@ struct MultiStepHeading: View {
 struct MultiSearchField: View {
     @Binding var text: String
     var placeholder: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
+    @State private var expanded = false
+    @State private var requestedFocus = false
+    @State private var uses = 0
+
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
-            TextField(placeholder, text: $text).autocorrectionDisabled()
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted)
-                }.buttonStyle(.plain).accessibilityLabel("Clear search")
+        HStack(spacing: 8) {
+            Button {
+                if expanded && text.isEmpty {
+                    focused = false
+                    requestedFocus = false
+                    withAnimation(SpatialMotion.animation(reduceMotion, uses: uses)) { expanded = false }
+                } else {
+                    open()
+                }
+            } label: {
+                SpatialIcon(symbol: expanded && text.isEmpty ? "chevron.left" : "magnifyingglass")
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-        }.padding(12).background(Theme.raised, in: RoundedRectangle(cornerRadius: 14))
+            .buttonStyle(.plain)
+            .accessibilityLabel(expanded && text.isEmpty ? "Collapse search" : placeholder)
+            if expanded {
+                TextField(placeholder, text: $text)
+                    .autocorrectionDisabled()
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .transition(SpatialMotion.reveal(reduceMotion))
+                if !text.isEmpty {
+                    Button { text = ""; focused = true } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Theme.muted)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel("Clear search")
+                }
+            } else {
+                Button(action: open) {
+                    Text(placeholder)
+                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                        .padding(.trailing, 14)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: expanded ? .infinity : nil, alignment: .leading)
+        .padding(.trailing, expanded && text.isEmpty ? 12 : 0)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: expanded) {
+            guard expanded, requestedFocus else { return }
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(90)) }
+            guard !Task.isCancelled else { return }
+            focused = true
+            requestedFocus = false
+        }
+        .onAppear {
+            uses = SpatialMotion.count("search")
+            if !text.isEmpty { expanded = true }
+        }
+    }
+
+    private func open() {
+        if expanded { focused = true; return }
+        uses = SpatialMotion.record("search")
+        requestedFocus = true
+        withAnimation(SpatialMotion.animation(reduceMotion, uses: uses)) { expanded = true }
     }
 }
 struct MultiStat: View {
@@ -76,7 +138,7 @@ struct MultiDirectoryRow: View {
             if showsChevron { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted) }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: SpatialMotion.touchTarget, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
