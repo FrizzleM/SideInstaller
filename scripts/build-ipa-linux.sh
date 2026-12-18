@@ -44,9 +44,18 @@ if [[ -z "${RUST_STATICLIB:-}" ]]; then
   export CC_aarch64_apple_ios="$(command -v clang)"
   export CXX_aarch64_apple_ios="$(command -v clang++)"
   export AR_aarch64_apple_ios="$(command -v llvm-ar)"
-  export CFLAGS_aarch64_apple_ios="-target arm64-apple-ios17.4 -isysroot \"$IOS_SDK\""
+  export CFLAGS_aarch64_apple_ios="-target arm64-apple-ios17.4"
   export CXXFLAGS_aarch64_apple_ios="$CFLAGS_aarch64_apple_ios"
-  export CARGO_TARGET_AARCH64_APPLE_IOS_LINKER="$CC_aarch64_apple_ios"
+  export XTOOL_IOS_CLANG="$CC_aarch64_apple_ios"
+  export XTOOL_IOS_LD="$sdk_bundle/toolset/bin/ld64.lld"
+  [[ -x "$XTOOL_IOS_LD" ]] || die "Missing Darwin linker."
+  mkdir -p "$ROOT/build"
+  cat > "$ROOT/build/ios-clang-linker" <<'LINKER'
+#!/usr/bin/env bash
+exec "$XTOOL_IOS_CLANG" -target arm64-apple-ios17.4 -isysroot "$SDKROOT" -fuse-ld=lld --ld-path="$XTOOL_IOS_LD" "$@"
+LINKER
+  chmod +x "$ROOT/build/ios-clang-linker"
+  export CARGO_TARGET_AARCH64_APPLE_IOS_LINKER="$ROOT/build/ios-clang-linker"
   export CARGO_TARGET_DIR="$ROOT/build/rust-linux"
   if command -v rustup >/dev/null; then rustup target add aarch64-apple-ios; fi
   (cd rust-core && cargo build --locked --release --target aarch64-apple-ios)

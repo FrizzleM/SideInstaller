@@ -30,7 +30,14 @@ Xcode asset catalogs, so visual parity is not guaranteed. The original
 signing workflow and entitlements remain unchanged in the Xcode project.
 No network extension capability is added by this build.
 
-Validation status: source staging and shell syntax checked on Linux. A full
-compile, link, resource load and real-device test have not been completed
-because the Apple SDK is unavailable in the development environment. Rust
-cross-compilation and SwiftPM framework packaging remain unverified.
+Validation status: the Linux release build succeeded with the genuine iOS
+27.3 SDK, Swift 6.4.4, Rust 1.100.1, and xtool 1.25.1. The resulting IPA passed
+archive integrity checks, app/extension bundle-ID and version checks, background
+task identifier checks and arm64 Mach-O header checks. Installation, device
+behavior and visual/resource parity still require testing.
+
+If xtool cannot access its dependency servers directly, its official offline
+tarball overrides XTL_OAM_TARBALL and XTL_TOOLSET_TARBALL support the matching
+OpenAppleMacros and Darwin toolset release archives from xtool-org GitHub.
+On constrained hosts, use an XDG_CONFIG_HOME on a writable disk with sufficient
+space for Xcode extraction and SDK installation.
