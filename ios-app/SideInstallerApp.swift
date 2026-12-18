@@ -18,6 +18,7 @@ struct SideInstallerApp: App {
     @AppStorage("hasCompletedAccountSetup") private var hasCompletedAccountSetup = false
 
     init() {
+        AutoRenewalManager.shared.registerBackgroundTask()
         // A pairing code still up from a run that was killed means nothing now.
         PairingLiveActivity.shared.endLeftovers()
         PairingNotification.shared.reset()
@@ -39,6 +40,15 @@ struct SideInstallerApp: App {
                         .environmentObject(localizer)
                         .environmentObject(accounts)
                         .task { await updateChecker.check() }
+                        .task(id: scenePhase) {
+                            guard scenePhase == .active else { return }
+                            AutoRenewalManager.shared.scheduleIfNeeded()
+                            while !Task.isCancelled {
+                                AutoRenewalManager.shared.foregroundCheck()
+                                do { try await Task.sleep(for: .seconds(30)) }
+                                catch { break }
+                            }
+                        }
                         .transition(.opacity)
                 } else {
                     // The terms, the sideinstaller.net question and the Apple
@@ -58,6 +68,7 @@ struct SideInstallerApp: App {
             .toggleStyle(SoundingToggleStyle())
             .onChange(of: scenePhase) { _, phase in
                 UtilityLANServer.handleScenePhase(phase)
+                if phase == .background { AutoRenewalManager.shared.scheduleIfNeeded() }
             }
             .tint(Theme.accent)
             // Files opened in the app (share sheet, "Open with", other apps), as

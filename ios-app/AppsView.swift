@@ -580,7 +580,9 @@ final class SideloadedAppsManager: ObservableObject {
     /// Refreshes `selected` in the background, as the page lists them. A run
     /// that can't start says why in a popup when `showsFailure` is set.
     @discardableResult
-    private func startRefresh(_ selected: [RefreshJob], showsFailure: Bool) -> Task<RefreshOutcome, Never> {
+    private func startRefresh(_ selected: [RefreshJob], showsFailure: Bool,
+                              keepShortcutAudio: Bool = false,
+                              onProgress: (([RefreshJob]) -> Void)? = nil) -> Task<RefreshOutcome, Never> {
         // iOS can terminate SideInstaller when it updates itself.
         jobs = RefreshRouting.ordered(selected, selfID: Bundle.main.bundleIdentifier)
         isRefreshing = true
@@ -588,14 +590,15 @@ final class SideloadedAppsManager: ObservableObject {
         refreshSummary = nil
         refreshStatus = L("Getting ready")
         engine.log("=== Refresh all: \(jobs.count) app(s) ===")
+        onProgress?(jobs)
 
         let task = Task { () -> RefreshOutcome in
-            // The batch owns its lifetime, not the Shortcuts caller. Keep the
-            // existing background support alive until the last job is finished.
-            if !showsFailure { keepAlive.startAudio() }
+            // Only the original Shortcuts action uses its existing audio
+            // support. Native automatic renewal uses the OS background budget.
+            if keepShortcutAudio { keepAlive.startAudio() }
             WireGuardServer.shared.keepUp()
             defer {
-                if !showsFailure { keepAlive.stopAudio() }
+                if keepShortcutAudio { keepAlive.stopAudio() }
                 WireGuardServer.shared.keepUp()
             }
             return await RefreshRouting.$noExternalVPNLaunch.withValue(true) {
@@ -625,12 +628,14 @@ final class SideloadedAppsManager: ObservableObject {
                     for index in jobs.indices {
                         if Task.isCancelled { break }
                         let job = jobs[index]
+                        defer { onProgress?(jobs) }
                         // Never re-sign an app whose original team is unknown.
                         guard let team = job.teamID, !team.isEmpty else {
                             jobs[index].state = .failed("The installed app's signing team could not be verified.")
                             continue
                         }
                         jobs[index].state = .working
+                        onProgress?(jobs)
                         refreshStatus = L("Refreshing %@", job.name)
                         if engine.signingTeamID != team || currentID == nil {
                             let candidates = RefreshRouting.candidates(accounts.map(\.id),
@@ -677,6 +682,7 @@ final class SideloadedAppsManager: ObservableObject {
                     }
                     await engine.finishRefreshSession()
                     jobs = RefreshRouting.markUnfinished(jobs, reason: "Refresh was stopped before this app finished.")
+                    onProgress?(jobs)
 
                     refreshSummary = jobs.count == 1
                         ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
@@ -714,6 +720,22 @@ final class SideloadedAppsManager: ObservableObject {
     /// all does. Returns once the last one is done.
     func refreshForShortcut(_ bundleIDs: Set<String>? = nil,
                             expiringWithinDays: Int? = nil) async throws -> RefreshOutcome {
+        try await refreshBatch(bundleIDs, expiringWithinDays: expiringWithinDays, shortcut: true)
+    }
+
+    /// Native renewal shares the verified signing queue but never launches
+    /// an external VPN app. System cancellation is respected.
+    func refreshAutomatically(expiringWithinDays: Int,
+                              onProgress: @escaping ([RefreshJob], [String]) -> Void) async throws -> RefreshOutcome {
+        try await RefreshRouting.$noExternalVPNLaunch.withValue(true) {
+            try await refreshBatch(nil, expiringWithinDays: expiringWithinDays,
+                                   shortcut: false, onProgress: onProgress)
+        }
+    }
+
+    private func refreshBatch(_ bundleIDs: Set<String>?, expiringWithinDays: Int?,
+                              shortcut: Bool,
+                              onProgress: (([RefreshJob], [String]) -> Void)? = nil) async throws -> RefreshOutcome {
         try await loadForShortcut()
         guard !engine.isRunning else {
             throw EngineError.message(L("An install is already running. Wait for it to finish, then refresh."))
@@ -733,7 +755,7 @@ final class SideloadedAppsManager: ObservableObject {
         if selected.isEmpty && expiringWithinDays != nil && !requested.isEmpty && !omitted.isEmpty {
             return RefreshOutcome(omitted: omitted)
         }
-        if selected.isEmpty && expiringWithinDays != nil && requested.isEmpty && !entries.isEmpty {
+        if selected.isEmpty && expiringWithinDays != nil && requested.isEmpty && (!entries.isEmpty || !shortcut) {
             return RefreshOutcome()
         }
         guard !selected.isEmpty else {
@@ -762,8 +784,19 @@ final class SideloadedAppsManager: ObservableObject {
         // cancellation from the caller to the user-requested batch; the app's
         // Stop button still cancels between apps, and iOS can suspend the process.
         try Task.checkCancellation()
-        let run = startRefresh(selected, showsFailure: false)
-        var outcome = await run.value
+        let run = startRefresh(selected, showsFailure: false, keepShortcutAudio: shortcut) { jobs in
+            onProgress?(jobs, omitted)
+        }
+        var outcome: RefreshOutcome
+        if shortcut {
+            outcome = await run.value
+        } else {
+            outcome = await withTaskCancellationHandler {
+                await run.value
+            } onCancel: {
+                run.cancel()
+            }
+        }
         outcome.omitted = omitted
         if let failure = outcome.failure { throw EngineError.message(failure) }
         return outcome

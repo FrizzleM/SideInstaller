@@ -10,6 +10,7 @@ struct SettingsView: View {
     /// The saved Apple IDs the Account section manages.
     @EnvironmentObject private var accounts: AccountStore
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var renewal = AutoRenewalManager.shared
 
     /// Owned here; a new instance just rescans the disk.
     @StateObject private var downloadsManager = DownloadsManager()
@@ -68,6 +69,7 @@ struct SettingsView: View {
                 languageSection
                 soundsSection
                 tunnelSection
+                renewalSection
                 developerModeSection
                 downloadsSection
                 anisetteSection
@@ -120,6 +122,61 @@ struct SettingsView: View {
                 Text(L("“%@” (%@) will be removed. You can download it again any time from the Install tab.",
                        item.fileName, item.sizeText))
             }
+        }
+    }
+
+    // MARK: Automatic renewal
+
+    private var renewalSection: some View {
+        Section {
+            Toggle("Automatic renewal", isOn: Binding(
+                get: { renewal.enabled }, set: { renewal.setEnabled($0) }))
+            if renewal.enabled {
+                Toggle("Result notifications", isOn: Binding(
+                    get: { renewal.notifications }, set: { renewal.setNotifications($0) }))
+                Button {
+                    renewal.checkNow()
+                } label: {
+                    if renewal.isRunning {
+                        HStack { ProgressView(); Text("Renewing apps…") }
+                    } else {
+                        Label("Check now", systemImage: "arrow.clockwise")
+                    }
+                }
+                .disabled(renewal.isRunning)
+                if let date = renewal.lastCheck {
+                    LabeledContent("Last checked") {
+                        Text(date.formatted(date: .abbreviated, time: .shortened))
+                    }
+                }
+            }
+            if !renewal.reports.isEmpty {
+                NavigationLink {
+                    List(renewal.reports) { report in
+                        Section {
+                            Text(report.summary).font(.subheadline.weight(.medium))
+                            ForEach(Array(report.details.enumerated()), id: \.offset) { _, detail in
+                                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        } header: {
+                            Text(report.date.formatted(date: .abbreviated, time: .shortened))
+                        }
+                    }
+                    .navigationTitle("Renewal history")
+                    .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    Label("Renewal history", systemImage: "clock.arrow.circlepath")
+                }
+                if let report = renewal.reports.first {
+                    Text(report.summary).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Automatic renewal")
+        } footer: {
+            Text(renewal.backgroundAvailable
+                 ? "Renews apps within three days of expiry using their saved signing accounts and IPAs. iOS decides when background processing runs. The local VPN must already be connected."
+                 : "Renews apps within three days of expiry while SideInstaller is open. Background processing isn't available in this signed build. The local VPN must already be connected.")
         }
     }
 
