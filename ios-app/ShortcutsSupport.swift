@@ -76,9 +76,23 @@ enum Shortcuts {
     /// opens LocalDevVPN and comes back. Otherwise the action stops and says
     /// how to turn Loopback on. WireGuard is up by its route alone, so it's
     /// asked whether anything comes back through it.
-    static func ensureTunnel<Intent: ForegroundContinuableIntent>(for intent: Intent) async throws {
+    static func ensureTunnel<Intent: ForegroundContinuableIntent>(
+        for intent: Intent, allowExternalLaunch: Bool = true
+    ) async throws {
         let engine = Engine.shared
         await engine.settleNetworkStatus()
+        if !allowExternalLaunch && !engine.vpnConnected {
+            // Allow the preceding system Set VPN action time to finish, but
+            // never launch another app from an automated app refresh.
+            for _ in 0..<10 {
+                try await Task.sleep(for: .milliseconds(500))
+                await engine.settleNetworkStatus()
+                if engine.vpnConnected { break }
+            }
+            guard engine.vpnConnected else {
+                throw ShortcutError("Loopback is not connected. Add the system Set VPN action before Refresh All Apps and select your local Loopback configuration.")
+            }
+        }
         guard !engine.vpnConnected else {
             if await engine.wireGuardProblem() != nil {
                 throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost))

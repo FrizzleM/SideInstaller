@@ -2972,6 +2972,17 @@ final class Engine {
             log(problem.logText)
             return false
         }
+        if RefreshRouting.noExternalVPNLaunch {
+            // The system's VPN connection may still be completing. Never
+            // open LocalDevVPN during a background app refresh.
+            for _ in 0..<10 {
+                do { try await Task.sleep(for: .milliseconds(500)) }
+                catch { return false }
+                await settleNetworkStatus()
+                if vpnConnected { return await wireGuardProblem() == nil }
+            }
+            return false
+        }
         guard startsVPNWhenNeeded else { return false }
         // A handover a moment ago is still under way: wait for it, don't
         // open LocalDevVPN again.
@@ -3806,6 +3817,9 @@ final class Engine {
         let ip = deviceHost
         // iOS may drop the tunnel during signing and `isConnected` doesn't
         // detect it, so reconnect first (same as install).
+        guard await tunnelUp() else {
+            throw EngineError.message(Loopback.notOnMessage(deviceIP: ip))
+        }
         try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
         try await onDeviceQueue {
             guard self.connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }

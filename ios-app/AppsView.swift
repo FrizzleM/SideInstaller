@@ -347,6 +347,18 @@ struct RefreshJob: Identifiable, Equatable {
 
 /// Pure routing helpers shared by the UI and Shortcuts refresh path.
 enum RefreshRouting {
+    /// Automatic refresh must not foreground another app. This policy follows
+    /// the async operation, including reconnects between apps.
+    @TaskLocal static var noExternalVPNLaunch = false
+
+    static func markUnfinished(_ jobs: [RefreshJob], reason: String) -> [RefreshJob] {
+        jobs.map { job in
+            var updated = job
+            if job.state == .pending || job.state == .working { updated.state = .failed(reason) }
+            return updated
+        }
+    }
+
     static func ordered(_ jobs: [RefreshJob], selfID: String?) -> [RefreshJob] {
         jobs.filter { $0.bundleID != selfID } + jobs.filter { $0.bundleID == selfID }
     }
@@ -384,6 +396,8 @@ final class SideloadedAppsManager: ObservableObject {
         var failure: String?
         /// The apps it went through, each `done` or `failed`.
         var jobs: [RefreshJob] = []
+        /// Installed apps that were due but had no matching local IPA.
+        var omitted: [String] = []
         var refreshed: Int { jobs.filter { $0.state == .done }.count }
     }
 
@@ -576,96 +590,107 @@ final class SideloadedAppsManager: ObservableObject {
         engine.log("=== Refresh all: \(jobs.count) app(s) ===")
 
         let task = Task { () -> RefreshOutcome in
-            // The whole refresh is one action for Mobile Data Mode, which
-            // keeps the tunnel it opens for every app.
-            await MobileDataMode.shared.run(.refresh) { () -> RefreshOutcome in
-                defer {
-                    isRefreshing = false
-                    refreshStatus = nil
-                    refreshTask = nil
-                }
-                let store = AccountStore.shared
-                let accounts = store.accounts.filter { $0.id == store.activeID }
-                    + store.accounts.filter { $0.id != store.activeID }
-                guard !accounts.isEmpty else {
-                    let message = L("No Apple ID saved. Add one in Settings › Account.")
-                    if showsFailure { lastError = message }
-                    jobs = []
-                    return RefreshOutcome(failure: message)
-                }
-                var verified: [UUID: String] = [:]
-                var unavailable: Set<UUID> = []
-                var signInFailures: [String] = []
-                var currentID: UUID?
-                var refreshed = 0
-
-                for index in jobs.indices {
-                    if Task.isCancelled { break }
-                    let job = jobs[index]
-                    // Never re-sign an app whose original team is unknown.
-                    guard let team = job.teamID, !team.isEmpty else {
-                        jobs[index].state = .failed("The installed app's signing team could not be verified.")
-                        continue
+            // The batch owns its lifetime, not the Shortcuts caller. Keep the
+            // existing background support alive until the last job is finished.
+            if !showsFailure { keepAlive.startAudio() }
+            WireGuardServer.shared.keepUp()
+            defer {
+                if !showsFailure { keepAlive.stopAudio() }
+                WireGuardServer.shared.keepUp()
+            }
+            return await RefreshRouting.$noExternalVPNLaunch.withValue(true) {
+                // The whole refresh is one action for Mobile Data Mode, which
+                // keeps the tunnel it opens for every app.
+                await MobileDataMode.shared.run(.refresh) { () -> RefreshOutcome in
+                    defer {
+                        isRefreshing = false
+                        refreshStatus = nil
+                        refreshTask = nil
                     }
-                    jobs[index].state = .working
-                    refreshStatus = L("Refreshing %@", job.name)
-                    if engine.signingTeamID != team || currentID == nil {
-                        let candidates = RefreshRouting.candidates(accounts.map(\.id),
-                            team: team, verified: verified, unavailable: unavailable)
-                        currentID = nil
-                        for id in candidates {
-                            if Task.isCancelled { break }
-                            guard let account = accounts.first(where: { $0.id == id }) else { continue }
-                            do {
-                                try await engine.prepareRefresh(account: account)
-                                guard let actualTeam = engine.signingTeamID else {
-                                    unavailable.insert(id)
-                                    continue
-                                }
-                                verified[id] = actualTeam
-                                currentID = id
-                                if actualTeam == team { break }
-                            } catch {
+                    let store = AccountStore.shared
+                    let accounts = store.accounts.filter { $0.id == store.activeID }
+                        + store.accounts.filter { $0.id != store.activeID }
+                    guard !accounts.isEmpty else {
+                        let message = L("No Apple ID saved. Add one in Settings › Account.")
+                        if showsFailure { lastError = message }
+                        jobs = []
+                        return RefreshOutcome(failure: message)
+                    }
+                    var verified: [UUID: String] = [:]
+                    var unavailable: Set<UUID> = []
+                    var signInFailures: [String] = []
+                    var currentID: UUID?
+                    var refreshed = 0
+
+                    for index in jobs.indices {
+                        if Task.isCancelled { break }
+                        let job = jobs[index]
+                        // Never re-sign an app whose original team is unknown.
+                        guard let team = job.teamID, !team.isEmpty else {
+                            jobs[index].state = .failed("The installed app's signing team could not be verified.")
+                            continue
+                        }
+                        jobs[index].state = .working
+                        refreshStatus = L("Refreshing %@", job.name)
+                        if engine.signingTeamID != team || currentID == nil {
+                            let candidates = RefreshRouting.candidates(accounts.map(\.id),
+                                team: team, verified: verified, unavailable: unavailable)
+                            currentID = nil
+                            for id in candidates {
                                 if Task.isCancelled { break }
-                                unavailable.insert(id)
-                                currentID = nil
-                                let message = Self.text(for: error)
-                                signInFailures.append(message)
-                                engine.log("⛔️ Refresh account sign-in: \(message)")
+                                guard let account = accounts.first(where: { $0.id == id }) else { continue }
+                                do {
+                                    try await engine.prepareRefresh(account: account)
+                                    guard let actualTeam = engine.signingTeamID else {
+                                        unavailable.insert(id)
+                                        continue
+                                    }
+                                    verified[id] = actualTeam
+                                    currentID = id
+                                    if actualTeam == team { break }
+                                } catch {
+                                    if Task.isCancelled { break }
+                                    unavailable.insert(id)
+                                    currentID = nil
+                                    let message = Self.text(for: error)
+                                    signInFailures.append(message)
+                                    engine.log("⛔️ Refresh account sign-in: \(message)")
+                                }
                             }
                         }
+                        if Task.isCancelled { break }
+                        guard currentID != nil, engine.signingTeamID == team else {
+                            let reason = "No verified saved Apple account matches signing team \(team)."
+                            jobs[index].state = .failed(([reason] + signInFailures).joined(separator: " "))
+                            continue
+                        }
+                        do {
+                            try await engine.refreshInstalledApp(named: job.name, ipaPath: job.ipa.path,
+                                expectedBundleID: job.bundleID, expectedTeamID: team)
+                            jobs[index].state = .done
+                            refreshed += 1
+                        } catch {
+                            let message = Self.text(for: error)
+                            jobs[index].state = .failed(message)
+                            engine.log("⛔️ Refresh \(job.name): \(message)")
+                        }
                     }
-                    if Task.isCancelled { break }
-                    guard currentID != nil, engine.signingTeamID == team else {
-                        let reason = "No verified saved Apple account matches signing team \(team)."
-                        jobs[index].state = .failed(([reason] + signInFailures).joined(separator: " "))
-                        continue
-                    }
-                    do {
-                        try await engine.refreshInstalledApp(named: job.name, ipaPath: job.ipa.path,
-                            expectedBundleID: job.bundleID, expectedTeamID: team)
-                        jobs[index].state = .done
-                        refreshed += 1
-                    } catch {
-                        let message = Self.text(for: error)
-                        jobs[index].state = .failed(message)
-                        engine.log("⛔️ Refresh \(job.name): \(message)")
-                    }
-                }
-                await engine.finishRefreshSession()
+                    await engine.finishRefreshSession()
+                    jobs = RefreshRouting.markUnfinished(jobs, reason: "Refresh was stopped before this app finished.")
 
-                refreshSummary = jobs.count == 1
-                    ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
-                                      : L("Nothing was refreshed."))
-                    : L("Refreshed %d of %d apps.", refreshed, jobs.count)
-                engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")
-                let outcome = RefreshOutcome(jobs: jobs)
-                // Read the device again, so the days on screen are the new ones.
-                if refreshed > 0 {
-                    isRefreshing = false        // `load` won't run while a refresh holds the link
-                    load(quiet: true)
+                    refreshSummary = jobs.count == 1
+                        ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
+                                          : L("Nothing was refreshed."))
+                        : L("Refreshed %d of %d apps.", refreshed, jobs.count)
+                    engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")
+                    let outcome = RefreshOutcome(jobs: jobs)
+                    // Read the device again, so the days on screen are the new ones.
+                    if refreshed > 0 {
+                        isRefreshing = false        // `load` won't run while a refresh holds the link
+                        load(quiet: true)
+                    }
+                    return outcome
                 }
-                return outcome
             }
         }
         refreshTask = task
@@ -693,8 +718,24 @@ final class SideloadedAppsManager: ObservableObject {
         guard !engine.isRunning else {
             throw EngineError.message(L("An install is already running. Wait for it to finish, then refresh."))
         }
+        let now = Date()
+        let requested = entries.filter { entry in
+            (bundleIDs?.contains(entry.id) ?? true) &&
+                (expiringWithinDays.map { RefreshRouting.due(entry.current?.expirationDate,
+                                                            now: now, withinDays: $0) } ?? true)
+        }
+        let availableIDs = Set(refreshable.map(\.bundleID))
+        let omitted = requested.filter { !availableIDs.contains($0.id) }.map {
+            "\($0.app.name): No matching saved IPA. Import the original IPA before refreshing."
+        }
         var selected = bundleIDs.map { ids in refreshable.filter { ids.contains($0.bundleID) } }
             ?? refreshable
+        if selected.isEmpty && expiringWithinDays != nil && !requested.isEmpty && !omitted.isEmpty {
+            return RefreshOutcome(omitted: omitted)
+        }
+        if selected.isEmpty && expiringWithinDays != nil && requested.isEmpty && !entries.isEmpty {
+            return RefreshOutcome()
+        }
         guard !selected.isEmpty else {
             if entries.isEmpty {
                 throw EngineError.message(L("Nothing on this device was installed with a provisioning profile. App Store apps don't expire, so they aren't listed here."))
@@ -706,30 +747,24 @@ final class SideloadedAppsManager: ObservableObject {
                                         named.joined(separator: ", ")))
         }
         if let days = expiringWithinDays {
-            let now = Date()
             selected = selected.filter { job in
                 RefreshRouting.due(entries.first { $0.id == job.bundleID }?.current?.expirationDate,
                                    now: now, withinDays: days)
             }
-            if selected.isEmpty { return RefreshOutcome() }
+            if selected.isEmpty { return RefreshOutcome(omitted: omitted) }
         }
         // A load from the page may have started meanwhile.
         try await waitUntilIdle()
         guard !engine.isRunning else {
             throw EngineError.message(L("An install is already running. Wait for it to finish, then refresh."))
         }
-        // Signing in, signing and installing each app outlast the time iOS
-        // gives an action in the background.
-        keepAlive.startAudio()
-        defer { keepAlive.stopAudio() }
+        // Shortcuts can time out after a single installation. Do not forward
+        // cancellation from the caller to the user-requested batch; the app's
+        // Stop button still cancels between apps, and iOS can suspend the process.
+        try Task.checkCancellation()
         let run = startRefresh(selected, showsFailure: false)
-        // Stopping the shortcut stops the run after the app being refreshed,
-        // as the page's Stop does.
-        let outcome = await withTaskCancellationHandler {
-            await run.value
-        } onCancel: {
-            run.cancel()
-        }
+        var outcome = await run.value
+        outcome.omitted = omitted
         if let failure = outcome.failure { throw EngineError.message(failure) }
         return outcome
     }

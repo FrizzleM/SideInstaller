@@ -44,6 +44,22 @@ struct ShortcutsTests {
         }
     }
 
+    @Test("A refresh report includes apps that had no saved IPA")
+    func reportOmitted() throws {
+        let outcome = SideloadedAppsManager.RefreshOutcome(
+            jobs: [job("First", .done)],
+            omitted: ["Second: No matching saved IPA."])
+        let report = try Shortcuts.report(outcome)
+        #expect(report.contains("Second: No matching saved IPA."))
+    }
+
+    @Test("Interrupted batches mark remaining jobs without changing finished ones")
+    func interruptedBatch() {
+        let jobs = [job("First", .done), job("Second", .working), job("Third", .pending)]
+        let result = RefreshRouting.markUnfinished(jobs, reason: "Stopped")
+        #expect(result.map(\.state) == [.done, .failed("Stopped"), .failed("Stopped")])
+    }
+
     @Test("A place handed on keeps its spot and its name")
     func placemark() throws {
         let spot = CLLocationCoordinate2D(latitude: 45.46421, longitude: 9.19)

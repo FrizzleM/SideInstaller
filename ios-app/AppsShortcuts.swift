@@ -119,8 +119,10 @@ struct GetSideloadedAppsIntent: AppIntent, ForegroundContinuableIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[SideloadedAppEntity]> {
         try await Shortcuts.run("Get Sideloaded Apps") {
-            try await Shortcuts.ensureTunnel(for: self)
-            try await SideloadedAppsManager.shared.loadForShortcut()
+            try await Shortcuts.ensureTunnel(for: self, allowExternalLaunch: false)
+            try await RefreshRouting.$noExternalVPNLaunch.withValue(true) {
+                try await SideloadedAppsManager.shared.loadForShortcut()
+            }
         }
         return .result(value: SideloadedAppsManager.shared.appEntities)
     }
@@ -139,10 +141,12 @@ struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let outcome = try await Shortcuts.run("Refresh All Apps") {
-            try await Shortcuts.ensureTunnel(for: self)
+            try await Shortcuts.ensureTunnel(for: self, allowExternalLaunch: false)
             return try await Shortcuts.answeringSignIn(for: self) {
-                try await SideloadedAppsManager.shared.refreshForShortcut(
-                    expiringWithinDays: onlyExpiring ? 3 : nil)
+                try await RefreshRouting.$noExternalVPNLaunch.withValue(true) {
+                    try await SideloadedAppsManager.shared.refreshForShortcut(
+                        expiringWithinDays: onlyExpiring ? 3 : nil)
+                }
             }
         }
         let report = try Shortcuts.report(outcome)
@@ -168,9 +172,11 @@ struct RefreshAppIntent: AppIntent, ForegroundContinuableIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let bundleID = app.id
         let outcome = try await Shortcuts.run("Refresh App") {
-            try await Shortcuts.ensureTunnel(for: self)
+            try await Shortcuts.ensureTunnel(for: self, allowExternalLaunch: false)
             return try await Shortcuts.answeringSignIn(for: self) {
-                try await SideloadedAppsManager.shared.refreshForShortcut([bundleID])
+                try await RefreshRouting.$noExternalVPNLaunch.withValue(true) {
+                    try await SideloadedAppsManager.shared.refreshForShortcut([bundleID])
+                }
             }
         }
         let report = try Shortcuts.report(outcome)
@@ -183,17 +189,20 @@ extension Shortcuts {
     /// Throws it when nothing was refreshed.
     static func report(_ outcome: SideloadedAppsManager.RefreshOutcome) throws -> String {
         let jobs = outcome.jobs
-        if jobs.isEmpty && outcome.failure == nil { return "No refreshable apps are due for renewal." }
+        if jobs.isEmpty && outcome.failure == nil && outcome.omitted.isEmpty {
+            return "No refreshable apps are due for renewal."
+        }
         let refreshed = outcome.refreshed
-        let headline = jobs.count == 1
+        let total = jobs.count + outcome.omitted.count
+        let headline = total == 1
             ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
                               : L("Nothing was refreshed."))
-            : L("Refreshed %d of %d apps.", refreshed, jobs.count)
+            : L("Refreshed %d of %d apps.", refreshed, total)
         let failures = jobs.compactMap { job -> String? in
             guard case .failed(let reason) = job.state else { return nil }
             return "\(job.name): \(reason)"
         }
-        let report = ([headline] + failures).joined(separator: "\n")
+        let report = ([headline] + failures + outcome.omitted).joined(separator: "\n")
         guard refreshed > 0 else { throw ShortcutError(report) }
         return report
     }
