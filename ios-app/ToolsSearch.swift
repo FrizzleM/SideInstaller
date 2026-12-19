@@ -36,6 +36,20 @@ struct ToolsSearchState: Equatable {
     }
 }
 
+/// Keep the user-supplied search glyph separate from its control surface.
+/// The artwork occupies about 75% of its transparent square, so 26 points
+/// gives a balanced 19–20 point mark inside a 44-point touch target.
+private struct SearchControlGlyph: View {
+    var body: some View {
+        BundledLogo.glyph("SearchLogo", fallback: "magnifyingglass")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 26, height: 26)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+    }
+}
+
 /// One shared horizontal geometry for both the editing and submitted field.
 /// The active field is keyboard-adjacent; after submission it docks beneath
 /// the layout picker, with identical width, padding, and corner radius.
@@ -45,20 +59,15 @@ struct ToolsSearchBar<Field: View, Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            BundledLogo.glyph("SearchLogo", fallback: "magnifyingglass")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 28, height: 28)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            SearchControlGlyph()
                 .padding(.leading, 12)
             field()
             trailing()
                 .padding(.trailing, 2)
         }
         .frame(maxWidth: .infinity, minHeight: 48)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.hairline, lineWidth: 1))
+        .background(Theme.control, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.5))
     }
 }
 
@@ -71,16 +80,14 @@ struct ToolsSearchDock<Picker: View>: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 picker()
                 if !search.hasQuery {
                     Button(action: openSearch) {
-                        BundledLogo.image("SearchLogo")
-                            .resizable().scaledToFit()
-                            .frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.hairline))
-                            .contentShape(Rectangle())
+                        SearchControlGlyph()
+                            .frame(width: SpatialMotion.touchTarget, height: SpatialMotion.touchTarget)
+                            .background(Theme.control, in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(SpatialPlainButtonStyle())
                     .accessibilityLabel(L(placeholder))
@@ -104,7 +111,7 @@ struct ToolsSearchDock<Picker: View>: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
-                            .font(.system(size: 20))
+                            .font(.system(size: 18, weight: .medium))
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
@@ -162,7 +169,7 @@ struct ToolsSearchOverlay: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
-                        .font(.system(size: 20))
+                        .font(.system(size: 18, weight: .medium))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
