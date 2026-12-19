@@ -48,6 +48,44 @@ struct SearchControlGlyph: View {
     }
 }
 
+/// A submitted query occupies the navigation title instead of another row.
+struct NavigationSearchQuery: View {
+    @Binding var search: ToolsSearchState
+    let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Button(action: open) {
+                HStack(spacing: 5) {
+                    SearchControlGlyph(size: 13)
+                    Text(search.query).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.tail)
+                }
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("Edit search"))
+            Button {
+                withAnimation(SpatialMotion.animation(reduceMotion)) { search.clear() }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("Clear search"))
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 2)
+        .frame(maxWidth: 220)
+        .background(Theme.control, in: Capsule())
+    }
+}
+
 /// One shared horizontal geometry for both the editing and submitted field.
 /// The active field is keyboard-adjacent; after submission it docks beneath
 /// the layout picker, with identical width, padding, and corner radius.

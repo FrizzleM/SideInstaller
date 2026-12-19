@@ -118,6 +118,7 @@ struct MyAppsView: View {
     /// Observed for `installProgress` during a refresh.
     @Environment(Engine.self) private var engine
     @ObservedObject var manager: SideloadedAppsManager
+    @ObservedObject private var renewal = AutoRenewalManager.shared
 
     @State private var showSettings = false
     @State private var confirmRefresh = false
@@ -136,6 +137,7 @@ struct MyAppsView: View {
                         header.cascadeItem(0)
                         actions.cascadeItem(1)
                         list
+                        refreshOptions
                     }
                 }
                 .padding(MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
@@ -151,23 +153,12 @@ struct MyAppsView: View {
             .navigationTitle(L("My apps"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    if search.hasQuery {
-                        navigationSearch
-                    } else {
-                        Text(L("My apps")).font(.subheadline.weight(.semibold))
+                if search.hasQuery {
+                    ToolbarItem(placement: .principal) {
+                        NavigationSearchQuery(search: $search, open: openSearch)
                     }
                 }
-                if !search.hasQuery {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: openSearch) {
-                            SearchControlGlyph(size: 17)
-                                .frame(minWidth: 32, minHeight: 32)
-                        }
-                        .accessibilityLabel(L("Search your apps"))
-                    }
-                }
-                settingsToolbarItem(isPresented: $showSettings)
+                settingsToolbarItem(isPresented: $showSettings, search: openSearch)
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .onAppear { manager.autoLoadMine() }
@@ -223,6 +214,7 @@ struct MyAppsView: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
+            refreshOptions
         }
     }
     private func compactStat(_ value: String, title: String, color: Color) -> some View {
@@ -239,41 +231,6 @@ struct MyAppsView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
-    }
-
-    /// The submitted query replaces the navigation title, not another row.
-    private var navigationSearch: some View {
-        HStack(spacing: 3) {
-            Button(action: openSearch) {
-                HStack(spacing: 6) {
-                    SearchControlGlyph(size: 14)
-                    Text(search.query)
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("Edit search"))
-            Button {
-                withAnimation(SpatialMotion.animation(reduceMotion)) { search.clear() }
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 30, height: 34)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("Clear search"))
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 2)
-        .frame(maxWidth: 240)
-        .background(Theme.control, in: Capsule())
     }
 
     private func openSearch() {
@@ -464,7 +421,7 @@ struct MyAppsView: View {
         let refreshable = manager.job(for: status.id) != nil
         let content = VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
-                    InstalledAppArtwork(status: status, ipa: manager.job(for: status.id)?.ipa)
+                    InstalledAppArtwork(status: status, ipa: manager.job(for: status.id)?.ipa, side: 52)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(status.app.name)
@@ -478,12 +435,11 @@ struct MyAppsView: View {
                                     .lineLimit(1)
                             }
                         }
-                        HStack(spacing: 6) {
-                            Image(systemName: urgency.symbol)
-                            Text(ExpiryUrgency.text(for: profile))
-                        }
-                        .font(.caption)
-                        .foregroundStyle(urgency.color)
+                        Text(remainingText(profile))
+                            .font(.subheadline)
+                            .foregroundStyle(urgency.color)
+                            .lineLimit(1)
+                            .accessibilityLabel(ExpiryUrgency.text(for: profile))
                     }
                     Spacer(minLength: 8)
                     trailing(job: job, status: status, refreshable: refreshable)
@@ -526,10 +482,16 @@ struct MyAppsView: View {
         default:
             if refreshable {
                 Button { manager.refresh(bundleID: status.id) } label: {
-                    Text(L("Refresh"))
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.control, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
+                        .contentShape(Circle())
                 }
-                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                .controlSize(.small)
+                .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
+                .accessibilityLabel(L("Refresh") + " " + status.app.name)
                 .disabled(manager.isRefreshing || manager.isWorking)
             } else if case .failed? = job?.state {
                 Image(systemName: "xmark.circle.fill")
@@ -537,6 +499,64 @@ struct MyAppsView: View {
                     .accessibilityLabel(L("Failed"))
             }
         }
+    }
+
+    private func remainingText(_ profile: ProvisioningProfile?) -> String {
+        guard let profile, let days = profile.daysRemaining else { return L("No matching profile") }
+        if profile.isExpired || days < 0 { return L("Expired") }
+        if days == 0 { return L("Expires today") }
+        if days == 1 { return L("1 day remaining") }
+        return L("%d days remaining", days)
+    }
+
+    private var refreshOptions: some View {
+        VStack(spacing: 0) {
+            Toggle(isOn: Binding(get: { renewal.enabled }, set: { renewal.setEnabled($0) })) {
+                Label(L("Auto Refresh"), systemImage: "arrow.triangle.2.circlepath")
+                    .font(.subheadline.weight(.medium))
+            }
+            .tint(Theme.positive)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            Divider().padding(.leading, 14).padding(.trailing, 14)
+            NavigationLink {
+                refreshHistory
+            } label: {
+                HStack {
+                    Label(L("Refresh History"), systemImage: "clock")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var refreshHistory: some View {
+        let reports = (manager.manualRefreshHistory + renewal.reports).sorted { $0.date > $1.date }
+        return List {
+            if reports.isEmpty {
+                ContentUnavailableView(L("No refresh history"), systemImage: "clock")
+            }
+            ForEach(reports) { report in
+                Section {
+                    Text(report.summary).font(.subheadline.weight(.medium))
+                    ForEach(Array(report.details.enumerated()), id: \.offset) { _, detail in
+                        Text(detail).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text(report.date.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+        }
+        .navigationTitle(L("Refresh History"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { AppReloadButton() } }
     }
 
     private var emptyState: some View {
@@ -563,6 +583,7 @@ struct MyAppsView: View {
 struct InstalledAppArtwork: View {
     let status: SideloadedAppStatus
     let ipa: URL?
+    var side: CGFloat = 44
     @State private var decoded: UIImage?
     var body: some View {
         Group {
@@ -571,7 +592,7 @@ struct InstalledAppArtwork: View {
             } else if let decoded {
                 Image(uiImage: decoded).logoArt()
             } else if MyApps.source(of: status.id) != .custom {
-                AppIconTile(source: MyApps.source(of: status.id), side: 44)
+                AppIconTile(source: MyApps.source(of: status.id), side: side)
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12).fill(Theme.raised)
@@ -580,7 +601,7 @@ struct InstalledAppArtwork: View {
                 }
             }
         }
-        .frame(width: 44, height: 44)
+        .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityHidden(true)
         .task(id: ipa) {

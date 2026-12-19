@@ -422,6 +422,18 @@ final class SideloadedAppsManager: ObservableObject {
     @Published private(set) var refreshStatus: String?
     /// How the last finished run went, e.g. "Refreshed 2 of 3 apps."
     @Published private(set) var refreshSummary: String?
+    @Published private(set) var manualRefreshHistory: [RenewalReport] =
+        UserDefaults.standard.data(forKey: "multi.manualRefreshHistory")
+            .flatMap { try? JSONDecoder().decode([RenewalReport].self, from: $0) } ?? []
+
+    private func recordManualRefresh(_ summary: String, jobs: [RefreshJob]) {
+        manualRefreshHistory.insert(RenewalReport(summary: summary,
+            details: RenewalReport.details(for: jobs, omitted: [])), at: 0)
+        manualRefreshHistory = Array(manualRefreshHistory.prefix(30))
+        if let data = try? JSONEncoder().encode(manualRefreshHistory) {
+            UserDefaults.standard.set(data, forKey: "multi.manualRefreshHistory")
+        }
+    }
 
     private var engine: Engine { Engine.shared }
 
@@ -491,6 +503,33 @@ final class SideloadedAppsManager: ObservableObject {
                 }
             }
             isWorking = false
+        }
+    }
+
+    /// Quiet, awaitable inventory read for the global reload button.
+    /// It only uses an already available device connection.
+    func reloadQuietly() async -> Bool {
+        guard !isRefreshing, !engine.isRunning else { return false }
+        if isWorking {
+            let previous = lastRefreshed
+            // An in-flight page load already covers the requested read.
+            while isWorking {
+                do { try await Task.sleep(for: .milliseconds(100)) }
+                catch { return false }
+            }
+            return lastRefreshed != previous
+        }
+        guard engine.vpnConnected,
+              !NetworkStatus.links().mobileDataOnly || MobileDataMode.shared.mayHaveOpenTunnel else { return false }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await MobileDataMode.quietly { try await performLoad() }
+            lastError = nil
+            return true
+        } catch {
+            engine.log("Global reload: device inventory unavailable (\(Self.text(for: error)))")
+            return false
         }
     }
 
@@ -615,7 +654,10 @@ final class SideloadedAppsManager: ObservableObject {
                         + store.accounts.filter { $0.id != store.activeID }
                     guard !accounts.isEmpty else {
                         let message = L("No Apple ID saved. Add one in Settings › Account.")
-                        if showsFailure { lastError = message }
+                        if showsFailure {
+                            lastError = message
+                            recordManualRefresh(message, jobs: [])
+                        }
                         jobs = []
                         return RefreshOutcome(failure: message)
                     }
@@ -689,6 +731,7 @@ final class SideloadedAppsManager: ObservableObject {
                                           : L("Nothing was refreshed."))
                         : L("Refreshed %d of %d apps.", refreshed, jobs.count)
                     engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")
+                    if showsFailure, let refreshSummary { recordManualRefresh(refreshSummary, jobs: jobs) }
                     let outcome = RefreshOutcome(jobs: jobs)
                     // Read the device again, so the days on screen are the new ones.
                     if refreshed > 0 {

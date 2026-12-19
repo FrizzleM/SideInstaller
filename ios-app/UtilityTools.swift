@@ -582,6 +582,7 @@ struct UtilityConsoleView: View {
             Button("Import text file") { picker = true }.padding(.bottom)
         }
         .navigationTitle("iOS Terminal")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { AppReloadButton() } }
         .fileImporter(isPresented: $picker, allowedContentTypes: [.plainText]) { result in
             do {
                 let url = try result.get()
@@ -641,5 +642,6 @@ private extension View {
         let isClassic = MultiAppearanceStore.shared.selection == .classic
         return scrollContentBackground(isClassic ? .automatic : .hidden)
             .background { if !isClassic { AppBackground() } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { AppReloadButton() } }
     }
 }

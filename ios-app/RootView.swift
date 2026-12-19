@@ -165,7 +165,10 @@ struct RootView: View {
         // The sources are checked for updates once when SideInstaller opens,
         // as SideInstallerApp checks SideInstaller itself, so the Sources tile
         // can show how many there are.
-        .task { await sourcesManager.checkAtLaunch(apps: appsManager) }
+        .task {
+            AppReloadCoordinator.shared.sources = sourcesManager
+            await sourcesManager.checkAtLaunch(apps: appsManager)
+        }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         // A swipe down is a cancel; the sign-in closing it is not.
@@ -614,7 +617,7 @@ struct ToolsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    searchControls
+                    layoutControls
                     if !allToolTerms.contains(where: matches) {
                         ContentUnavailableView.search(text: search.query)
                             .frame(maxWidth: .infinity)
@@ -636,20 +639,30 @@ struct ToolsView: View {
             .background(AppBackground())
             .navigationTitle(L("Tools"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { settingsToolbarItem(isPresented: $showSettings) }
+            .toolbar {
+                if search.hasQuery {
+                    ToolbarItem(placement: .principal) {
+                        NavigationSearchQuery(search: $search, open: openSearch)
+                    }
+                }
+                settingsToolbarItem(isPresented: $showSettings, search: openSearch)
+            }
             .sheet(isPresented: $showSettings) { SettingsView() }
         }
     }
 
-    private var searchControls: some View {
-        ToolsSearchDock(search: $search, placeholder: "Search tools") {
-            SpatialPillPicker(selection: $toolsLayout,
-                              options: [(L("Grid"), "grid"), (L("List"), "list")],
-                              accessibilityTitle: L("Tools layout"), motionKey: "tools.layout")
-                .onAppear {
-                    if toolsLayout == "auto" { toolsLayout = gridLayout ? "grid" : "list" }
-                }
-        }
+    private var layoutControls: some View {
+        SpatialPillPicker(selection: $toolsLayout,
+                          options: [(L("Grid"), "grid"), (L("List"), "list")],
+                          accessibilityTitle: L("Tools layout"), motionKey: "tools.layout")
+            .onAppear {
+                if toolsLayout == "auto" { toolsLayout = gridLayout ? "grid" : "list" }
+            }
+    }
+
+    private func openSearch() {
+        SoundEffects.play(.tick)
+        withAnimation(SpatialMotion.animation(reduceMotion)) { search.open() }
     }
 
     private var allToolTerms: [String] { appToolTerms + deviceToolTerms + networkToolTerms }

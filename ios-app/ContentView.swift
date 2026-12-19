@@ -1339,9 +1339,18 @@ struct InstallPopup: View {
 // MARK: - Toolbar
 
 extension View {
-    /// The gear button that opens Settings, shared by every screen.
-    func settingsToolbarItem(isPresented: Binding<Bool>) -> some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
+    /// Keep reload and optional search immediately beside the shared settings gear.
+    func settingsToolbarItem(isPresented: Binding<Bool>, search: (() -> Void)? = nil) -> some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            AppReloadButton()
+            if let search {
+                Button(action: search) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 17, weight: .medium))
+                }
+                .tint(.primary)
+                .accessibilityLabel(L("Search"))
+            }
             Button { isPresented.wrappedValue = true } label: {
                 BundledLogo.glyph("SettingsLogo", fallback: "gearshape")
             }
