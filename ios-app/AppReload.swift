@@ -95,7 +95,7 @@ struct AppReloadButton: View {
 
     var body: some View {
         Button(action: reload.start) {
-            VStack(spacing: 2) {
+            VStack(alignment: .trailing, spacing: 2) {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !reload.isRunning || reduceMotion)) { timeline in
                     Image(uiImage: CompactToolbarGlyph.reload)
                         .rotationEffect(.degrees(reload.isRunning && !reduceMotion
@@ -109,13 +109,15 @@ struct AppReloadButton: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                        .frame(maxWidth: 76)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: 76, alignment: .trailing)
                 }
             }
-            .frame(minWidth: 30, minHeight: 30)
+            .frame(minWidth: 30, minHeight: 44, alignment: .trailing)
             .contentShape(Rectangle())
         }
-        .tint(.primary)
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
         .disabled(reload.isRunning)
         .accessibilityLabel(L("Reload app data"))
         .accessibilityValue(reload.status.map { L($0) } ?? "")

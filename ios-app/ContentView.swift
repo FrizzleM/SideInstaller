@@ -1339,21 +1339,31 @@ struct InstallPopup: View {
 // MARK: - Toolbar
 
 extension View {
-    /// Keep reload and optional search immediately beside the shared settings gear.
+    /// A single toolbar item owns the spacing. Separate native toolbar items
+    /// reserve a lot of padding around each icon, even for small custom glyphs.
     func settingsToolbarItem(isPresented: Binding<Bool>, search: (() -> Void)? = nil) -> some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            AppReloadButton()
-            if let search {
-                Button(action: search) {
-                    Image(uiImage: CompactToolbarGlyph.search)
+        ToolbarItem(placement: .topBarTrailing) {
+            HStack(spacing: 0) {
+                AppReloadButton()
+                if let search {
+                    Button(action: search) {
+                        Image(uiImage: CompactToolbarGlyph.search)
+                            .frame(width: 30, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Search"))
                 }
-                .tint(.primary)
-                .accessibilityLabel(L("Search"))
+                Button { isPresented.wrappedValue = true } label: {
+                    BundledLogo.glyph("SettingsLogo", fallback: "gearshape")
+                        .frame(width: 30, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("Settings"))
             }
-            Button { isPresented.wrappedValue = true } label: {
-                BundledLogo.glyph("SettingsLogo", fallback: "gearshape")
-            }
-            .tint(.primary)
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 }

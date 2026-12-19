@@ -332,15 +332,20 @@ struct MyAppsView: View {
                     refreshAction
                 }
                 if !manager.isRefreshing {
-                    Button { manager.load() } label: {
-                        compactActionLabel(manager.hasLoaded ? "Reload" : "Load apps",
-                                           icon: manager.hasLoaded ? "arrow.clockwise" : "iphone.and.arrow.forward",
-                                           primary: !manager.hasLoaded || refreshable.isEmpty,
-                                           busy: manager.isWorking)
+                    // The global toolbar reload replaces the duplicate gray
+                    // Reload button. Keep initial loading available before
+                    // the device inventory has been read for the first time.
+                    if !manager.hasLoaded {
+                        Button { manager.load() } label: {
+                            compactActionLabel("Load apps", icon: "iphone.and.arrow.forward",
+                                               primary: true, busy: manager.isWorking)
+                        }
+                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
+                        .disabled(manager.isWorking)
+                        .opacity(manager.isWorking ? 0.7 : 1)
+                    } else if refreshable.isEmpty {
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
-                    .disabled(manager.isWorking)
-                    .opacity(manager.isWorking ? 0.7 : 1)
                     filterMenu
                     sortMenu
                 }
