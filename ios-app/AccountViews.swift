@@ -49,12 +49,12 @@ struct OfficialSourceQuestion: View {
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 4)
                 .setupObject(0)
-            Text(L("Did you download SideInstaller from sideinstaller.net?"))
+            Text("Did you build SideInstaller Multi from Kush-009’s GitHub repository?")
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .setupObject(1)
-            Text(L("SideInstaller is open source, so anyone can publish a modified copy that steals the Apple ID typed into it. Only sideinstaller.net is official."))
+            Text("Modified copies can expose your Apple ID. Verify the source and build before signing in. This is a community fork, not the original SideInstaller release.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -72,7 +72,7 @@ struct OfficialSourceAnswers: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Button(L("Yes, from sideinstaller.net"), action: onYes)
+            Button("Yes, from the trusted project source", action: onYes)
                 .buttonStyle(PrimaryButtonStyle())
                 .setupObject(3)
             Button(action: onNo) {
@@ -98,7 +98,7 @@ struct OfficialSourceWarning: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("Don't sign in with this copy"))
                     .font(.headline)
-                Text(L("Copies from anywhere other than sideinstaller.net are unofficial and may have been changed to steal your Apple ID. Delete this one and install SideInstaller from sideinstaller.net, then sign in there."))
+                Text("Do not enter your Apple ID into a copy you cannot verify. Review the project source or use a trusted build.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -121,7 +121,7 @@ struct OfficialSourceWarningActions: View {
     var body: some View {
         VStack(spacing: 16) {
             Link(destination: OfficialSourceCheck.websiteURL) {
-                Text(L("Open sideinstaller.net"))
+                Text("Open project repository")
             }
             .buttonStyle(PrimaryButtonStyle())
             Button(L("Back"), action: onBack)

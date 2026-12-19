@@ -214,17 +214,15 @@ final class SourcesManager: ObservableObject {
 
     private static let storeKey = "sources.urls"
 
-    /// Sources every copy of SideInstaller starts with, listed first. They
-    /// can't be removed: FrizzleM's own, with SideInstaller in it, kept up to
-    /// date with each release by the update-altsource workflow.
-    static let builtIn: [URL] = [
-        URL(string: "https://raw.githubusercontent.com/FrizzleM/SideInstaller/main/frizzlem.json")!,
-    ]
+    /// The upstream feed is removed, including persisted copies from older builds.
+    static let builtIn: [URL] = []
+    private static let retiredSource = URL(string: "https://raw.githubusercontent.com/FrizzleM/SideInstaller/main/frizzlem.json")!
 
     init() {
         let saved = (UserDefaults.standard.stringArray(forKey: Self.storeKey) ?? [])
             .compactMap(URL.init(string:))
-        urls = Self.builtIn + saved.filter { !Self.builtIn.contains($0) }
+        urls = saved.filter { $0.absoluteString.lowercased() != Self.retiredSource.absoluteString.lowercased() }
+        UserDefaults.standard.set(urls.map(\.absoluteString), forKey: Self.storeKey)
     }
 
     func isBuiltIn(_ url: URL) -> Bool { Self.builtIn.contains(url) }

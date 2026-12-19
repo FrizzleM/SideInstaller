@@ -33,6 +33,12 @@ struct RenewalReport: Codable, Identifiable, Equatable {
         } + omitted
     }
 
+    /// Old versions saved a report every time there was nothing to renew.
+    /// These are checks, not refresh attempts.
+    var isNoOp: Bool {
+        details.isEmpty && !inProgress && summary == "No apps need renewal yet."
+    }
+
     func afterInterruption() -> RenewalReport {
         var result = self
         if result.inProgress {
@@ -81,7 +87,7 @@ final class AutoRenewalManager: ObservableObject {
         lastCheck = defaults.object(forKey: Self.lastCheckKey) as? Date
         let history = defaults.data(forKey: Self.historyKey)
             .flatMap { try? JSONDecoder().decode([RenewalReport].self, from: $0) } ?? []
-        reports = history.map { $0.afterInterruption() }
+        reports = history.filter { !$0.isNoOp }.map { $0.afterInterruption() }
         if let data = try? JSONEncoder().encode(reports) {
             defaults.set(data, forKey: Self.historyKey)
         }
@@ -306,7 +312,7 @@ final class AutoRenewalManager: ObservableObject {
                 persist(report)
                 notify(summary)
             } else {
-                deferred(summary, date: now)
+                engine.log("Auto renewal: no apps need renewal yet.")
             }
             return !Task.isCancelled && outcome.refreshed == total
         } catch {

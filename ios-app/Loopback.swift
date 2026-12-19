@@ -20,7 +20,7 @@ import UIKit
 enum Loopback {
 
     /// What carries the loopback.
-    enum App: Equatable {
+    enum App: String, Hashable {
         case wireGuard
         case localDevVPN
 
@@ -31,6 +31,14 @@ enum Loopback {
             case .localDevVPN: "LocalDevVPN"
             }
         }
+    }
+
+    static let preferredAppKey = "multi.preferredLoopback"
+    /// WireGuard is the upstream-supported default now that LocalDevVPN
+    /// is no longer available for new installations.
+    static var preferredApp: App {
+        UserDefaults.standard.string(forKey: preferredAppKey)
+            .flatMap(App.init(rawValue:)) ?? .wireGuard
     }
 
     /// The tunnel's own address in Loopback.conf and SideStore.conf.
@@ -96,6 +104,9 @@ enum Loopback {
         }
         if RefreshRouting.noExternalVPNLaunch {
             return "Loopback is not connected. Connect the approved local VPN before refreshing. SideInstaller will not open another VPN app."
+        }
+        if preferredApp == .localDevVPN {
+            return L("Loopback isn't on. Connect LocalDevVPN, then try again.")
         }
         return L("Loopback isn't on. Turn it on in WireGuard, then try again.")
     }
@@ -217,36 +228,46 @@ final class WireGuardServer {
 /// Settings › Loopback.
 struct LoopbackSetup: View {
     @Environment(\.openURL) private var openURL
-    /// Loopback.conf, once written for the share sheet.
+    @AppStorage(Loopback.preferredAppKey) private var preferred = Loopback.App.wireGuard.rawValue
     @State private var configURL: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard."))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if preferred == Loopback.App.localDevVPN.rawValue {
+                Text(L("Connect LocalDevVPN using its existing, approved loopback configuration. It is no longer available for new App Store installations."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                NumberedSteps(steps: [
+                    L("Open LocalDevVPN if it is already installed."),
+                    L("Connect its loopback tunnel, then return to SideInstaller."),
+                    L("Use the Device IP from LocalDevVPN in Settings › Advanced if you changed it.")
+                ])
+                note(L("Automatic refresh uses the connected tunnel and never opens another VPN app."))
+            } else {
+                Text(L("SideInstaller includes the WireGuard loopback server. WireGuard supplies the iOS VPN connection using its approved profile."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            NumberedSteps(steps: [
-                L("Get WireGuard from the App Store."),
-                L("Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration."),
-                L("Turn on Loopback in WireGuard, then come back here."),
-            ])
-            HStack(spacing: 8) {
-                link(L("App Store"), to: Loopback.wireGuardStore)
-                if let configURL {
-                    ShareLink(item: configURL) {
-                        Label(L("Share Loopback.conf"), systemImage: "square.and.arrow.up")
+                NumberedSteps(steps: [
+                    L("Get WireGuard from the App Store."),
+                    L("Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration."),
+                    L("Turn on Loopback in WireGuard, then come back here."),
+                ])
+                HStack(spacing: 8) {
+                    link(L("App Store"), to: Loopback.wireGuardStore)
+                    if let configURL {
+                        ShareLink(item: configURL) {
+                            Label(L("Share Loopback.conf"), systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .controlSize(.small)
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .controlSize(.small)
                 }
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                note(L("WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it."))
-                note(L("Still have LocalDevVPN? Connecting it works too."))
-                note("Native automatic renewal uses an already approved and connected local VPN. If the VPN is disconnected, it waits and tries at a later check without launching another app.")
+                VStack(alignment: .leading, spacing: 6) {
+                    note(L("WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it."))
+                    note(L("Automatic refresh uses the connected tunnel and never opens another VPN app."))
+                }
             }
         }
         .task {

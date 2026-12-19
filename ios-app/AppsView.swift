@@ -184,6 +184,15 @@ enum ExpiryUrgency {
         }
     }
 
+    /// The My apps filter and count use the same calendar-day bands shown
+    /// on each row: expired, today, and 1–3 days remaining.
+    var needsRefresh: Bool {
+        switch self {
+        case .expired, .critical, .soon: return true
+        case .later, .comfortable, .unknown: return false
+        }
+    }
+
     var color: Color {
         switch self {
         case .expired, .critical: return Theme.negative
@@ -422,6 +431,19 @@ final class SideloadedAppsManager: ObservableObject {
     @Published private(set) var refreshStatus: String?
     /// How the last finished run went, e.g. "Refreshed 2 of 3 apps."
     @Published private(set) var refreshSummary: String?
+    @Published private(set) var manualRefreshHistory: [RenewalReport] =
+        UserDefaults.standard.data(forKey: "multi.manualRefreshHistory")
+            .flatMap { try? JSONDecoder().decode([RenewalReport].self, from: $0) }
+            .map { $0.map { $0.afterInterruption() } } ?? []
+
+    private func recordManualRefresh(_ report: RenewalReport) {
+        manualRefreshHistory.removeAll { $0.id == report.id }
+        manualRefreshHistory.insert(report, at: 0)
+        manualRefreshHistory = Array(manualRefreshHistory.prefix(30))
+        if let data = try? JSONEncoder().encode(manualRefreshHistory) {
+            UserDefaults.standard.set(data, forKey: "multi.manualRefreshHistory")
+        }
+    }
 
     private var engine: Engine { Engine.shared }
 
@@ -491,6 +513,33 @@ final class SideloadedAppsManager: ObservableObject {
                 }
             }
             isWorking = false
+        }
+    }
+
+    /// Quiet, awaitable inventory read for the global reload button.
+    /// It only uses an already available device connection.
+    func reloadQuietly() async -> Bool {
+        guard !isRefreshing, !engine.isRunning else { return false }
+        if isWorking {
+            let previous = lastRefreshed
+            // An in-flight page load already covers the requested read.
+            while isWorking {
+                do { try await Task.sleep(for: .milliseconds(100)) }
+                catch { return false }
+            }
+            return lastRefreshed != previous
+        }
+        guard engine.vpnConnected,
+              !NetworkStatus.links().mobileDataOnly || MobileDataMode.shared.mayHaveOpenTunnel else { return false }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await MobileDataMode.quietly { try await performLoad() }
+            lastError = nil
+            return true
+        } catch {
+            engine.log("Global reload: device inventory unavailable (\(Self.text(for: error)))")
+            return false
         }
     }
 
@@ -590,7 +639,17 @@ final class SideloadedAppsManager: ObservableObject {
         refreshSummary = nil
         refreshStatus = L("Getting ready")
         engine.log("=== Refresh all: \(jobs.count) app(s) ===")
-        onProgress?(jobs)
+        let reportID = UUID()
+        let reportDate = Date()
+        func publishProgress() {
+            if showsFailure {
+                recordManualRefresh(RenewalReport(id: reportID, date: reportDate,
+                    summary: "Refresh in progress (\(jobs.filter { $0.state == .done }.count)/\(jobs.count))",
+                    details: RenewalReport.details(for: jobs, omitted: []), inProgress: true))
+            }
+            onProgress?(jobs)
+        }
+        publishProgress()
 
         let task = Task { () -> RefreshOutcome in
             // Only the original Shortcuts action uses its existing audio
@@ -615,7 +674,10 @@ final class SideloadedAppsManager: ObservableObject {
                         + store.accounts.filter { $0.id != store.activeID }
                     guard !accounts.isEmpty else {
                         let message = L("No Apple ID saved. Add one in Settings › Account.")
-                        if showsFailure { lastError = message }
+                        if showsFailure {
+                            lastError = message
+                            recordManualRefresh(RenewalReport(id: reportID, date: reportDate, summary: message))
+                        }
                         jobs = []
                         return RefreshOutcome(failure: message)
                     }
@@ -628,14 +690,14 @@ final class SideloadedAppsManager: ObservableObject {
                     for index in jobs.indices {
                         if Task.isCancelled { break }
                         let job = jobs[index]
-                        defer { onProgress?(jobs) }
+                        defer { publishProgress() }
                         // Never re-sign an app whose original team is unknown.
                         guard let team = job.teamID, !team.isEmpty else {
                             jobs[index].state = .failed("The installed app's signing team could not be verified.")
                             continue
                         }
                         jobs[index].state = .working
-                        onProgress?(jobs)
+                        publishProgress()
                         refreshStatus = L("Refreshing %@", job.name)
                         if engine.signingTeamID != team || currentID == nil {
                             let candidates = RefreshRouting.candidates(accounts.map(\.id),
@@ -682,13 +744,17 @@ final class SideloadedAppsManager: ObservableObject {
                     }
                     await engine.finishRefreshSession()
                     jobs = RefreshRouting.markUnfinished(jobs, reason: "Refresh was stopped before this app finished.")
-                    onProgress?(jobs)
+                    publishProgress()
 
                     refreshSummary = jobs.count == 1
                         ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
                                           : L("Nothing was refreshed."))
                         : L("Refreshed %d of %d apps.", refreshed, jobs.count)
                     engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")
+                    if showsFailure, let refreshSummary {
+                        recordManualRefresh(RenewalReport(id: reportID, date: reportDate, summary: refreshSummary,
+                            details: RenewalReport.details(for: jobs, omitted: [])))
+                    }
                     let outcome = RefreshOutcome(jobs: jobs)
                     // Read the device again, so the days on screen are the new ones.
                     if refreshed > 0 {
@@ -1145,9 +1211,7 @@ struct AppsView: View {
         let urgency = ExpiryUrgency.of(profile)
         return PanelCard {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "app.dashed")
-                    .font(.title3)
-                    .foregroundStyle(Theme.muted)
+                InstalledAppArtwork(status: status, ipa: manager.job(for: status.id)?.ipa)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(status.app.name)
                         .font(.subheadline.weight(.medium))

@@ -2931,7 +2931,7 @@ private struct AppGlyph: View {
     var body: some View {
         Group {
             if let image = app.image {
-                Image(image).logoArt()
+                BundledLogo.image(image).logoArt()
             } else {
                 ZStack {
                     Rectangle().fill(Theme.raised)

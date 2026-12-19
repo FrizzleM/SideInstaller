@@ -701,6 +701,28 @@ struct BetaBadge: View {
     }
 }
 
+/// Xcode loads images from Assets.car; the Linux IPA bundles raw PNGs.
+enum BundledLogo {
+    static func uiImage(_ name: String) -> UIImage? {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+           let raw = UIImage(contentsOfFile: url.path) { return raw }
+        return UIImage(named: name)
+    }
+    static func image(_ name: String) -> Image {
+        if let image = uiImage(name) { return Image(uiImage: image) }
+        return Image(systemName: "app")
+    }
+    @MainActor static func glyph(_ name: String, fallback: String) -> Image {
+        if !name.isEmpty, let image = uiImage(name + "Glyph") {
+            let size = CGSize(width: 30, height: 30)
+            let rendered = UIGraphicsImageRenderer(size: size).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            return Image(uiImage: rendered.withRenderingMode(.alwaysTemplate))
+        }
+        return Image(systemName: fallback)
+    }
+}
 extension Image {
     /// A logo tile's art, filling its frame: SideInstaller's own are the
     /// `navy` patterns and a white glyph on a night-blue tile.
@@ -771,7 +793,7 @@ struct BrandHeader<Accessory: View>: View {
     @ViewBuilder
     private var glyph: some View {
         if let image {
-            Image(image)
+            BundledLogo.image(image)
                 .logoArt()
                 .clipShape(tile)
                 // The art's dark tile would melt into the page without it.

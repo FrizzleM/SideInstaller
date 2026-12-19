@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 /// The Install screen: an Apple ID, a build, and a step timeline while it runs.
 struct ContentView: View {
     @Environment(Engine.self) private var engine
-    @EnvironmentObject private var updateChecker: UpdateChecker
     /// Observed so labels redraw when the language changes.
     @EnvironmentObject private var loc: Localizer
     @Environment(\.openURL) private var openURL
@@ -15,6 +14,9 @@ struct ContentView: View {
     @State private var showSettings = false
     /// The version log, opened from the update banner's "What's new".
     @State private var showReleaseNotes = false
+    @StateObject private var updater = UpdateChecker()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var updateStarted = false
     @State private var showImporter = false
     /// True while the pairing-file picker is up.
     @State private var showPairingImporter = false
@@ -41,8 +43,9 @@ struct ContentView: View {
                     if MultiAppearanceStore.shared.selection == .graphite {
                         modernInstallHeader
                     } else { header.cascadeItem(0) }
-                    if updateChecker.showBanner {
-                        updateBanner.transition(.cardAppear)
+                    if updater.showBanner {
+                        updateCard
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
                     }
                     appCard.cascadeItem(1)
                     // Below iOS 27 a pairing file must be imported, so show the
@@ -89,7 +92,6 @@ struct ContentView: View {
                 .padding(MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
                 .pageColumn()
                 // One modifier per piece of state, so only its own card animates.
-                .animation(.smooth(duration: 0.35), value: updateChecker.showBanner)
                 .animation(.smooth(duration: 0.35), value: engine.vpnConnected)
                 .animation(.smooth(duration: 0.35), value: engine.wifiConnected)
                 // The surface's change of shape, and what it pushes along.
@@ -122,6 +124,13 @@ struct ContentView: View {
                 }
                 .ignoresSafeArea()
             }
+            .task(id: scenePhase) {
+                if scenePhase == .active { await updater.check() }
+            }
+            .animation(SpatialMotion.animation(reduceMotion, base: 0.30), value: updater.showBanner)
+            .onChange(of: engine.finished) { _, finished in
+                if finished && updateStarted { updater.dismiss(); updateStarted = false }
+            }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .task(id: engine.isRunning) {
@@ -137,6 +146,46 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    // The update card keeps the same surface while download/install progresses.
+    private var updateCard: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Theme.accent)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("SideInstaller Multi update").font(.headline)
+                        Text("\(updater.currentVersion) → \(updater.latestVersion ?? "")")
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button { updater.dismiss() } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel("Dismiss update")
+                        .disabled(engine.isRunning || engine.isImportingIPA)
+                }
+                Button {
+                    guard let asset = updater.assetURL else { return }
+                    updateStarted = true
+                    engine.installLinkedIPA(asset)
+                } label: {
+                    VStack(spacing: 6) {
+                        if updateStarted && (engine.isImportingIPA || engine.isRunning) {
+                            Text(engine.isImportingIPA ? "Downloading update…" : "Installing update…")
+                            ProgressView(value: engine.isImportingIPA ? (engine.importProgress ?? 0) : engine.overallProgress)
+                        } else {
+                            Label("Update", systemImage: "arrow.down.to.line")
+                        }
+                    }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(engine.isRunning || engine.isImportingIPA || updater.assetURL == nil)
+                Button("What’s new") { showReleaseNotes = true }
+                    .font(.footnote).foregroundStyle(Theme.accent)
+            }
+        }
+        .animation(SpatialMotion.animation(reduceMotion, base: 0.30), value: engine.isImportingIPA)
+        .animation(SpatialMotion.animation(reduceMotion, base: 0.30), value: engine.isRunning)
     }
 
     // MARK: Derived visibility
@@ -190,7 +239,7 @@ struct ContentView: View {
 
     private var modernInstallHeader: some View {
         HStack(spacing: 12) {
-            Image("AppLogo").logoArt()
+            BundledLogo.image("AppLogo").logoArt()
                 .frame(width: 48, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 4) {
@@ -229,82 +278,6 @@ struct ContentView: View {
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
-    }
-
-    // MARK: Update banner
-
-    /// Notice shown when GitHub advertises a newer version than this build.
-    private var updateBanner: some View {
-        PanelCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "arrow.up.circle")
-                        .font(.title3)
-                        .foregroundStyle(Theme.accent)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L("Update available"))
-                            .font(.subheadline.weight(.medium))
-                        Text(L("SideInstaller %@ is available — you're on %@.",
-                               updateChecker.latestVersion ?? "", updateChecker.currentVersion))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 4)
-                    Button {
-                        updateChecker.dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(Theme.control))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain, sound: .dismiss)
-                }
-                HStack(spacing: 20) {
-                    Menu {
-                        updateOptions
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(L("Get the latest version"))
-                            Image(systemName: "chevron.down")
-                        }
-                    }
-                    // The new version's notes, and the ones before it.
-                    Button(L("What's new")) { showReleaseNotes = true }
-                        .buttonStyle(.plain, sound: .tick)
-                }
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.accent)
-            }
-        }
-    }
-
-    /// The ways to get the new version: the website's signed build, the
-    /// release signed and installed here with the Apple ID's certificate, or,
-    /// with LiveContainer on this iPhone, the release installed inside it.
-    @ViewBuilder
-    private var updateOptions: some View {
-        Button {
-            if let url = URL(string: UpdateChecker.installPageURL) { openURL(url) }
-        } label: {
-            Label(L("From the website"), systemImage: "safari")
-        }
-        Button {
-            if let url = URL(string: UpdateChecker.releaseIPAURL) { engine.installLinkedIPA(url) }
-        } label: {
-            Label(L("Sign it with your Apple ID"), systemImage: "signature")
-        }
-        .disabled(engine.isRunning || engine.isImportingIPA)
-        if engine.liveContainerInstalled {
-            Button {
-                if let url = URL(string: UpdateChecker.releaseIPAURL) { engine.installInLiveContainer(url) }
-            } label: {
-                Label(L("Install it in LiveContainer"), systemImage: "shippingbox")
-            }
-        }
     }
 
     // MARK: App picker
@@ -1420,13 +1393,31 @@ struct InstallPopup: View {
 // MARK: - Toolbar
 
 extension View {
-    /// The gear button that opens Settings, shared by every screen.
-    func settingsToolbarItem(isPresented: Binding<Bool>) -> some ToolbarContent {
+    /// A single toolbar item owns the spacing. Separate native toolbar items
+    /// reserve a lot of padding around each icon, even for small custom glyphs.
+    func settingsToolbarItem(isPresented: Binding<Bool>, search: (() -> Void)? = nil) -> some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button { isPresented.wrappedValue = true } label: {
-                Image(systemName: "gearshape")
+            HStack(spacing: 0) {
+                AppReloadButton()
+                if let search {
+                    Button(action: search) {
+                        Image(uiImage: CompactToolbarGlyph.search)
+                            .frame(width: 30, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Search"))
+                }
+                Button { isPresented.wrappedValue = true } label: {
+                    BundledLogo.glyph("SettingsLogo", fallback: "gearshape")
+                        .frame(width: 30, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("Settings"))
             }
-            .tint(.primary)
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 }
@@ -1755,7 +1746,7 @@ struct AppIconTile: View {
         let tile = RoundedRectangle(cornerRadius: side * 23 / 86, style: .continuous)
         Group {
             if let image = source.iconImage {
-                Image(image)
+                BundledLogo.image(image)
                     .resizable()
                     .scaledToFill()
             } else {

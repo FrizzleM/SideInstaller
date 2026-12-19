@@ -1,258 +1,74 @@
 <div align="center">
-
-<img src="app-icon.png" alt="SideInstaller" width="120" />
-
-# SideInstaller
-
-**Install SideStore and LiveContainer directly on your iPhone. No PC required.**
-
-[![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.5.0-2669ed?style=for-the-badge)](CHANGELOG.md)
-[![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
-[![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
-
-
+  <img src="app-icon.png" width="128" alt="SideInstaller Multi app icon">
+  <h1>SideInstaller Multi</h1>
+  <p>Multi-account app management and an expanded iOS utility toolkit.</p>
+  <p><a href="latest_version.txt">Version 1.7.0</a> · <a href="#build-and-install">Build and install</a> · <a href="#features">Features</a> · <a href="LICENSE.md">License</a></p>
 </div>
 
----
+SideInstaller Multi is Kush-009's independent, non-commercial community fork of [SideInstaller by FrizzleM](https://github.com/FrizzleM/SideInstaller). It is **not** the upstream distribution or signing service. The original license and credits are retained.
 
-> [!CAUTION]
-> **Only install SideInstaller from the official source.**
->
-> This project is open source, which means anyone can fork the code, insert a credential stealer that
-> uploads your Apple ID and password to their own server, rebuild it, and redistribute it under the same
-> name and icon. A malicious fork looks identical to the real app from the outside.
->
-> The **only** builds I publish are:
-> - **Website:** https://sideinstaller.net/
-> - **Repository:** https://github.com/FrizzleM/SideInstaller
->
-> Do not install SideInstaller from any other site, AltStore source, Telegram channel, Discord server,
-> app repo, or mirror, no matter how official it looks. Redistributing my builds without explicit consent is also prohibited by
-> the [license](LICENSE.md).
->
-> There is a fake site called “sideinstaller.com”. This site is **not legit**, and is likely providing malware. Please make sure
-> you only download from the **official sources** listed above.
----
+## Features
 
-## What it is
+- Saved Apple Accounts, account-specific signing and refresh history, and expiry-aware automatic refresh (subject to iOS scheduling and the required connection).
+- Install, My Apps, Tools and About screens, with app search, bundled icons, and accessible motion.
+- Source management: add your own compatible JSON sources. The original built-in source is removed; manually added sources are retained.
+- Fork-specific update notification and release notes. The update card offers an update only when a newer stable version from this repository includes a matching IPA release asset.
+- Device monitor, battery diagnostics, network diagnostics, certificate and pairing management, and the existing utility console.
+- Local file transfer and static web hosting. File transfer streams to/from disk rather than loading an entire file in memory; the former 20 MiB limit is removed.
+- Optional download-only [HTTPS relay](relay/README.md), with revocable private links. A separate trusted relay server is required.
 
-SideStore and LiveContainer are currently the best way to sideload on iOS. However, there's one big
-problem: installing them requires a PC, which many people don't have. That's why I made SideInstaller,
-a free and open-source iOS app that installs them directly on your iPhone, no PC required.
+## Build and install
 
-SideInstaller handles the entire setup process on-device. It takes care of the pairing, provisioning, and
-installation steps that normally force you to plug into a computer and run desktop tools, all from a single
-app running on the phone itself. Once it's done, you get a fully working SideStore and LiveContainer
-setup ready to sideload your own apps.
+This repository distributes **source code**, not an unofficial mirror of the original IPA. No signing certificates, Apple credentials or proprietary SDKs are supplied. Verify the source before building and never share Apple account credentials.
 
-The whole thing is built to be simple. There's no complicated configuration, no command line, and no need
-to understand how any of the underlying machinery works. You just open the app, follow a few steps, and let
-it do the rest. For anyone who's ever wanted to sideload but didn't own a Mac or PC, this removes the
-biggest barrier to getting started.
+### macOS and Xcode (no existing IPA installer required)
 
-And because it's open source, you don't have to take my word for any of it. The full code is available for
-anyone to read, audit, or contribute to, so you can see exactly what's running on your device.
-
-## Requirements
-
-- An iPhone or iPad on iOS 27+ (iOS 17.4+ with a pairing file
-  made on a computer; from iOS 26.4, a [remote pairing one](#ios-264-to-26x-a-remote-pairing-file))
-- Wi-Fi
-- [WireGuard](https://apps.apple.com/app/id1441195209), free on the App Store, for
-  [Loopback](#loopback)
-- Your Apple account credentials (not collected)
-
-
-## How to use it
-
-[siboot](https://github.com/FrizzleM/siboot) installs SideInstaller from the iPhone itself, signed
-with your own Apple account: no computer and no certificate. It's one command in a-Shell mini (or
-a-Shell), with Loopback on in WireGuard. You need iOS 27 or later, Wi-Fi and Developer Mode on.
-[sideinstaller.net](https://sideinstaller.net/install.html) shows the same steps.
-
-1. **Get the apps.** Install [a-Shell mini](https://apps.apple.com/app/id1543537943) and
-   [WireGuard](https://apps.apple.com/app/id1441195209), both free on the App Store. Full
-   [a-Shell](https://apps.apple.com/app/id1473805438) works too. Add Loopback to WireGuard:
-   download [Loopback.conf](https://sideinstaller.net/loopback), then in WireGuard tap **+** ›
-   **Create from file or archive** and pick it.
-2. **Turn on Developer Mode** in Settings › Privacy & Security › Developer Mode, then restart. Not
-   there yet? It appears once siboot is waiting to pair, so turn it on then.
-3. **Run siboot.** Turn on Loopback in WireGuard, then open a-Shell mini, paste this and press
-   Return:
+1. Install Xcode with the iOS 27.1+ SDK from Apple, XcodeGen, and Rust with the `aarch64-apple-ios` target.
+2. Clone this repository's `main` branch.
+3. From the checkout, build the device Rust framework and generate the project:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh
+   SIMULATOR=0 ./build-rust.sh
+   xcodegen generate
+   open SideInstaller.xcodeproj
    ```
 
-   It installs siboot and opens its page in a-Shell. Tap **Allow** when a-Shell asks for the local
-   network. Pick SideInstaller on the Install tab and tap **Install**. The first time, it pairs the
-   iPhone with itself: tap **Start pairing** (a Picture in Picture keeps siboot running and shows
-   the code), open **Settings › Privacy & Security › Developer Mode**, scroll to the bottom, tap
-   **Pair with siboot**, and enter your passcode and the 6-digit code. Go back to a-Shell once
-   Settings says it's paired (later runs use the saved pairing). Then enter your Apple account
-   email, password and verification code. The first time, trust your Apple account in **Settings ›
-   General › VPN & Device Management**. Keep a-Shell open while siboot works; later, just type
-   `siboot` in it.
-4. **Open SideInstaller.** With Loopback on, log in with your Apple account and tap
-   **Install SideStore** or **Install SideStore + LiveContainer**.
+4. In Xcode, select your own signing team and available bundle identifiers for the application and its Live Activity extension, keeping the extension's identifier under the app's identifier. Use the connected device as the destination and choose Run. The Apple Personal Team supports personal development installs subject to Apple's provisioning restrictions and available capabilities.
 
-### Loopback
+   See [Apple's developer account overview](https://developer.apple.com/help/account/basics/about-your-developer-account) for current free provisioning limits. This method requires a Mac, but no pre-existing IPA installer app. It does not use a shell exploit or shared enterprise certificate.
 
-SideInstaller and siboot reach the iPhone through a VPN that hands its connections to 10.7.0.1
-back to it, so the iPhone takes them as a computer's. LocalDevVPN did that until it was taken
-down from the App Store (December 2026); where it's still installed, it works as before.
-Everyone else uses **Loopback in WireGuard**: WireGuard can't hand packets back by itself, so
-SideInstaller (or siboot) answers it, as its WireGuard server at 127.0.0.1:51820, the way
-SideStore's em_proxy does. That means:
+### Build an unsigned package
 
-- It works only while SideInstaller (or siboot) is open. SideStore can answer the same tunnel:
-  in its settings, turn on **EMProxy (WireGuard) Server**.
-- WireGuard stops in Airplane Mode, so [Mobile Data Mode](CHANGELOG.md#230) needs LocalDevVPN.
-- Loopback.conf is SideStore.conf's tunnel: SideInstaller's Settings › Loopback shares it, and
-  [sideinstaller.net/loopback](https://sideinstaller.net/loopback) has it too.
+On macOS, from a clean clone:
 
-### Legacy: enterprise certificates
+```sh
+VERSION="$(cat latest_version.txt)" BUILD_NUMBER=11 bash scripts/build-ipa.sh
+```
 
-Before iOS 27, or if siboot doesn't work for you, install SideInstaller with one of the enterprise
-certificates at [sideinstaller.net/#legacy](https://sideinstaller.net/#legacy) instead, then go on
-from step 4.
+Linux builders can follow [LINUX-BUILD.md](LINUX-BUILD.md). An unsigned archive cannot be installed directly; it requires valid Apple signing/provisioning. The experimental Linux build omits AppIntents integration and must be tested on hardware.
 
-### Links
+## Updates
 
-SideInstaller opens three kinds of `sideinstaller://` link, and asks before acting on any of them:
+Update notifications and release notes are scoped to this fork's GitHub releases. The existing signing/install flow is used when the user taps Update; normal signing requirements still apply. No upstream release is offered as an update. The card is inactive while a release has no eligible IPA asset, as this project is distributing source only until any required distribution permission is obtained.
 
-- `sideinstaller://install?url=<percent-encoded https link to an .ipa>` downloads the IPA as the
-  custom .ipa and installs it, for one-tap installs from a website.
-- `sideinstaller://pairingFile?data=<base64 pairing file>` imports a pairing file. SideStore sends
-  one back when asked with `sidestore://pairing?urlname=sideinstaller`, which is what **Get it from
-  SideStore** on the Pairing file card does.
-- `sideinstaller://certificate?data=<base64 PKCS#12>&password=<password>` makes SideInstaller sign
-  with that certificate from then on, once Apple lists it among your Apple ID's certificates.
-  **Use SideStore's certificate** (on the “A certificate already exists” popup and the Certificates
-  page) asks SideStore for its own with
-  `sidestore://certificate?callback_template=sideinstaller://certificate?data=$(BASE64_CERT)&password=$(PASSWORD)`
-  (percent-encoded), so a free Apple ID's one certificate serves both apps. That reply is the one
-  link that doesn't ask again: SideStore has just asked whether to export it.
+## File transfer
 
-Discord and most chat apps only make `https://` links tappable, so to post an install link there use
-`https://sideinstaller.net/open.html?url=<percent-encoded https link to an .ipa>`. That page shows
-where the IPA downloads from and hands it to `sideinstaller://install`, with a button for when iOS
-doesn't open the app on its own.
+- On a trusted local Wi-Fi network, open Tools → File transfer, pick a file, then Start server. Share the private session link with intended recipients only.
+- For sending outside the local network, run your own [HTTPS relay](relay/README.md). Enter its HTTPS origin and access key, then Create public link.
+- The relay is optional, download-only, and does not persist files on the server. Revoking the session or leaving the screen ends public sharing. iOS can suspend background connections; network, available storage, and provider limits still apply.
+- Local HTTP is not encrypted. Do not share private information; always use a trusted network or a trusted HTTPS relay.
 
-### Shortcuts
+## Repository layout
 
-SideInstaller's tools are actions in the Shortcuts app, so a shortcut, an automation, the Action
-button or Siri can run them:
-
-- **Location spoofing:** Set Location (a place picked on the map, an address, or a location from
-  another action), Set Location to Coordinates, Set Location to Saved Place, Reset Location, Get
-  Spoofed Location, Is Location Spoofed, Play GPX Route, Travel to Place (a route planned over
-  OpenStreetMap, walked, cycled, or driven at each road's speed limit), Stop Route, Save Place and
-  Delete Saved Place.
-- **Sideloaded apps:** Get Sideloaded Apps (each with the day it expires and the days left),
-  Refresh All Apps and Refresh App.
-- **Install:** Install App (SideStore, LiveContainer + SideStore, Madeira or AltStore, stable or
-  nightly), Install IPA and Install IPA from URL. These open SideInstaller, since an install can
-  stop to ask something there.
-- **Pairing and the rest:** Get Pairing File, Import Pairing File, Install Pairing File into Apps,
-  Show Developer Mode in Settings, Is Loopback On, Connect LocalDevVPN and Get Activity Log.
-
-The others run in the background, over Loopback like the app's own pages, so it has to be on:
-turn it on before them (Shortcuts' Set VPN action can, for WireGuard's Loopback). With
-LocalDevVPN, **Start LocalDevVPN when needed** has the action ask to continue in SideInstaller to
-connect it. A location set from a
-shortcut stays set until Reset Location: SideInstaller keeps running in the background to hold it,
-as it does when you set one in the app. Siri knows “Spoof my location to *saved place* with
-SideInstaller”, “Reset my location with SideInstaller” and “Refresh my apps with SideInstaller”.
-The actions' names are in English; what they say when they run is in SideInstaller's language.
-
-
-## Compatibility
-
-| iOS | Is it compatible? |
+| Path | Purpose |
 | --- | --- |
-| 27+ | ✅ Yes |
-| 26.4 - 26.7 | ⚠️ Yes, but [a remote pairing file is needed](#ios-264-to-26x-a-remote-pairing-file), and that requires a PC |
-| 17.4 - 26.3 | ⚠️ Yes, but [a pairing file is needed](https://docs.sidestore.io/docs/advanced/alternative#pairing), and that requires a PC |
-| <17.4 | ❌ No |
+| `ios-app/` | SwiftUI app, models and utilities |
+| `ios-live-activity/` | Live Activity extension |
+| `ios-tests/` | Unit tests |
+| `rust-core/` | Native library and vendored dependencies |
+| `scripts/` | Build and validation helpers |
+| `relay/` | Optional self-hosted HTTPS file relay |
 
-### iOS 26.4 to 26.x: a remote pairing file
+## Credits and license
 
-Since iOS 26.4, the iPhone hangs up on lockdown pairing files (from jitterbugpair,
-`pymobiledevice3 lockdown pair`, or idevice_pair's **Lockdown**) as soon as they connect through
-Loopback, so they can't be used on the iPhone any more, however new. A remote pairing (RPPairing)
-file still works:
-
-1. On a Mac, Windows PC or Linux computer, open [idevice_pair](https://github.com/jkcoxson/idevice_pair/releases/latest)
-   and plug the iPhone in. Tap **Trust** if it asks.
-2. Pick the iPhone, choose **Remote pairing**, click **Create**, and keep the iPhone unlocked until
-   it's done.
-3. Click **Save to file…** and send the file to the iPhone by AirDrop, iCloud Drive or a cable.
-4. In SideInstaller, tap **Import pairing file** (or **Replace**) and pick it.
-
-A pairing file exported from [iLoader](https://github.com/nab138/iloader) (**Manage Pairing File** ›
-**Export**) holds both kinds and works too.
-
-
-## Is SideInstaller safe?
-
-SideInstaller is built with safety and privacy in mind. The app is fully local and open source, which means
-anyone can inspect exactly what it does.
-
-**Your Apple credentials never leave your device.** They're used locally, only to sign and install your
-  apps, and are never transmitted, logged, or collected in any way.
-
-**No server, no analytics, no account.** Nothing is collected and there's nothing to sign up for.
-
-**Fully auditable.** Every line of it can be verified in the source code.
-
-> [!WARNING]
-> All of the above is true of **this** repository and the builds published from it. It is **not** a guarantee
-> that applies to forks, re-signed IPAs, or copies you find elsewhere, those can be modified to steal the
-> Apple ID you type into them. If you didn't get it from
-> https://sideinstaller.net/, don't trust it with your
-> credentials.
-
-## Project layout
-
-| Path | What's in it |
-| :-- | :-- |
-| `ios-app/` | The SwiftUI app — UI, install engine, certificate handling, translations |
-| `ios-live-activity/` | The widget extension that draws the pairing code in the Dynamic Island and on the Lock Screen |
-| `ios-tests/` | The app's unit tests (`SideInstallerTests`) |
-| `rust-core/` | Rust core compiled into `SideInstallerFFI.xcframework` |
-| `scripts/` | Build, check and release scripts |
-| `.github/` | Workflows that check pull requests, build the unsigned IPA, publish it as a release and hand it to the signer |
-
-Signed builds and the install page live in [FrizzleM/SideInstaller-Signed](https://github.com/FrizzleM/SideInstaller-Signed):
-it signs each release's IPA with every certificate, attaches the signed IPAs to a release of its own and
-deploys [sideinstaller.net](https://sideinstaller.net/). No IPA is ever committed to either repository.
-
-siboot, which installs SideInstaller [from the iPhone itself](#how-to-use-it),
-lives in [FrizzleM/siboot](https://github.com/FrizzleM/siboot). Since 2.0.0 it's a Python program for
-a-Shell with its own engine, so a change here doesn't reach it. Its discontinued rootshell build compiled
-this repository's vendored crates through a submodule pinned to one commit.
-
-## Contributing
-
-Issues and pull requests are welcome. If you're reporting a bug, please include your iOS version, the app
-version, and the step where it failed.
-
-Every pull request is checked by the `checks` workflow: the Rust tests and clippy, a simulator build with
-the app's unit tests, and the translations (a string added to the app needs an entry in each
-`ios-app/*Strings.swift`). The same checks run on a Mac with `scripts/test-rust.sh`,
-`scripts/check-ios.sh` (in a clean clone, since it generates the Xcode project) and
-`scripts/check_translations.py`.
-
-## License
-
-See [LICENSE.md](LICENSE.md). In short: you may read, modify, and share the **source**, with attribution,
-for non-commercial purposes. Redistributing the official builds (IPAs) or monetizing the project in any
-form requires written permission.
-
-<div align="center">
-
-**SideInstaller by [FrizzleM](https://github.com/FrizzleM)**
-
-</div>
+Developed as SideInstaller Multi by **Kush-009**. Based on **SideInstaller by FrizzleM** ([original repository](https://github.com/FrizzleM/SideInstaller)). Thanks to the upstream project and its dependency authors. See [LICENSE.md](LICENSE.md) for redistribution and non-commercial-use conditions; the original compiled releases are not redistributed here.

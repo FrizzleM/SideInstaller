@@ -168,12 +168,24 @@ final class Engine {
     }
     /// Servers for the picker; a bundled snapshot until the live list loads.
     private(set) var anisetteServers: [AnisetteServer] = AnisetteServer.bundledDefaults
+    /// Default VPN is a setup/start preference; an already connected
+    /// compatible loopback can still be used without switching other apps.
+    var preferredVPN: Loopback.App = Loopback.preferredApp {
+        didSet {
+            guard preferredVPN != oldValue else { return }
+            UserDefaults.standard.set(preferredVPN.rawValue, forKey: Loopback.preferredAppKey)
+            // The bundled WireGuard profile uses the standard Device IP.
+            if preferredVPN == .wireGuard { deviceIP = Self.defaultDeviceIP }
+            refreshNetworkStatus()
+        }
+    }
+
     /// "Start LocalDevVPN when needed" setting: whatever needs the tunnel starts
-    /// LocalDevVPN when it's down, instead of asking for it. On by default.
+    /// LocalDevVPN when it's down, instead of asking for it. Opt-in.
     /// Stored here (not `@AppStorage`) so the engine and the Settings toggle
     /// share one value.
     var autoStartVPN: Bool =
-        (UserDefaults.standard.object(forKey: Engine.autoStartVPNKey) as? Bool) ?? true {
+        (UserDefaults.standard.object(forKey: Engine.autoStartVPNKey) as? Bool) ?? false {
         didSet {
             guard autoStartVPN != oldValue else { return }
             UserDefaults.standard.set(autoStartVPN, forKey: Engine.autoStartVPNKey)
@@ -2954,7 +2966,9 @@ final class Engine {
 
     /// True when something that needs the tunnel starts LocalDevVPN itself, so
     /// the UI needn't ask for the tunnel first.
-    var startsVPNWhenNeeded: Bool { autoStartVPN && localDevVPNInstalled }
+    var startsVPNWhenNeeded: Bool {
+        preferredVPN == .localDevVPN && autoStartVPN && localDevVPNInstalled
+    }
 
     /// True when the tunnel is up, or will be started by what needs it.
     var tunnelAvailable: Bool { vpnConnected || startsVPNWhenNeeded }

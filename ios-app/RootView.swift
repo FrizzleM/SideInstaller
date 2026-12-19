@@ -74,15 +74,22 @@ struct RootView: View {
     /// slides away after the sign-in clears it.
     @State private var shownSignInSheet: SignInSheet?
     @State private var page: Page = .install
+    @State private var toolsSearch = ToolsSearchState()
+    @State private var appsSearch = ToolsSearchState()
+    private var searchPresented: Bool {
+        (page == .tools && toolsSearch.isPresented) || (page == .myApps && appsSearch.isPresented)
+    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // `.tabItem`/`.tag` rather than iOS 18's `Tab`, to keep iOS 17.
-        TabView(selection: tabSelection) {
+        ZStack(alignment: .bottom) {
+            TabView(selection: tabSelection) {
             ContentView()
-                .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
+                .tabItem { Label { Text(L("Install")) } icon: { BundledLogo.glyph("InstallLogo", fallback: "square.and.arrow.down") } }
                 .tag(Page.install)
-            MyAppsView(manager: appsManager)
-                .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
+            MyAppsView(manager: appsManager, search: $appsSearch)
+                .tabItem { Label { Text(L("My apps")) } icon: { BundledLogo.glyph("MyAppsLogo", fallback: "square.grid.2x2") } }
                 .tag(Page.myApps)
             ToolsView(pairingManager: pairingManager,
                       certManager: certManager,
@@ -91,12 +98,37 @@ struct RootView: View {
                       appsManager: appsManager,
                       sideBySideManager: sideBySideManager,
                       sourcesManager: sourcesManager,
-                      jitManager: jitManager)
-                .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
+                      jitManager: jitManager,
+                      search: $toolsSearch)
+                .tabItem { Label { Text(L("Tools")) } icon: { BundledLogo.glyph("ToolsLogo", fallback: "wrench.and.screwdriver") } }
                 .tag(Page.tools)
             AboutView()
-                .tabItem { Label(L("About"), systemImage: "info.circle") }
+                .tabItem { Label { Text(L("About")) } icon: { BundledLogo.glyph("AboutLogo", fallback: "info.circle") } }
                 .tag(Page.about)
+            }
+            // Freeze the underlying page while the keyboard moves the search
+            // panel. Blur the complete tab, including navigation and tab bars.
+            .ignoresSafeArea(searchPresented ? .keyboard : [], edges: .bottom)
+            .blur(radius: searchPresented ? 17 : 0)
+            .allowsHitTesting(!searchPresented)
+            .accessibilityHidden(searchPresented)
+
+            if toolsSearch.isPresented && page == .tools {
+                ToolsSearchOverlay(search: $toolsSearch, placeholder: "Search tools", identifier: "tools.search.input")
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
+                    .zIndex(1)
+            } else if appsSearch.isPresented && page == .myApps {
+                ToolsSearchOverlay(search: $appsSearch, placeholder: "Search your apps",
+                                   identifier: "apps.search.input",
+                                   horizontalPadding: MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
+                    .zIndex(1)
+            }
+        }
+        .animation(SpatialMotion.animation(reduceMotion, base: 0.28), value: searchPresented)
+        .onChange(of: page) { _, next in
+            if next != .tools { toolsSearch.cancel() }
+            if next != .myApps { appsSearch.cancel() }
         }
 
         // A link's install or pairing file ends up on the Install tab, so its
@@ -133,7 +165,10 @@ struct RootView: View {
         // The sources are checked for updates once when SideInstaller opens,
         // as SideInstallerApp checks SideInstaller itself, so the Sources tile
         // can show how many there are.
-        .task { await sourcesManager.checkAtLaunch(apps: appsManager) }
+        .task {
+            AppReloadCoordinator.shared.sources = sourcesManager
+            await sourcesManager.checkAtLaunch(apps: appsManager)
+        }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         // A swipe down is a cancel; the sign-in closing it is not.
@@ -571,7 +606,8 @@ struct ToolsView: View {
     @ObservedObject var jitManager: JITManager
 
     @State private var showSettings = false
-    @State private var query = ""
+    @Binding var search: ToolsSearchState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("multi.tools.layout") private var toolsLayout = "auto"
     private var gridLayout: Bool {
         toolsLayout == "grid" || (toolsLayout == "auto" && MultiAppearanceStore.shared.selection == .classic)
@@ -581,112 +617,14 @@ struct ToolsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    SpatialPillPicker(selection: $toolsLayout,
-                                      options: [("Grid", "grid"), ("List", "list")],
-                                      accessibilityTitle: "Tools layout", motionKey: "tools.layout")
-                    .onAppear { if toolsLayout == "auto" { toolsLayout = gridLayout ? "grid" : "list" } }
-                    if !gridLayout {
+                    layoutControls
+                    if !allToolTerms.contains(where: matches) {
+                        ContentUnavailableView.search(text: search.query)
+                            .frame(maxWidth: .infinity)
+                    } else if !gridLayout {
                         modernDirectory
                     } else {
-                    LazyVGrid(columns: Self.columns, spacing: 12) {
-                        NavigationLink {
-                            SideBySideView(manager: sideBySideManager)
-                        } label: {
-                            ToolTile(image: "SideBySideLogo", title: L("Side by Side"))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(1)
-                        // The Pairing page generates a pairing file on-device, which
-                        // needs iOS 27+. Older iOS imports it on the Install screen.
-                        if Engine.deviceCanSelfPair {
-                            NavigationLink {
-                                PairingView(manager: pairingManager)
-                            } label: {
-                                ToolTile(image: "PairingLogo", title: L("Pairing"))
-                            }
-                            .buttonStyle(.plain, sound: .tick)
-                            .cascadeItem(2)
-                        }
-                        NavigationLink {
-                            JITView(manager: jitManager)
-                        } label: {
-                            ToolTile(image: "JITLogo", title: L("JIT"))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(rowIndex(2))
-                        NavigationLink {
-                            CertsView(manager: certManager)
-                        } label: {
-                            ToolTile(image: "CertsLogo", title: L("Certificates"))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(rowIndex(3))
-                        NavigationLink {
-                            EntitlementsView(manager: entitlementsManager)
-                        } label: {
-                            ToolTile(image: "EntitlementsLogo", title: L("Entitlements"))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(rowIndex(4))
-                        NavigationLink {
-                            LocationView(manager: locationManager)
-                        } label: {
-                            ToolTile(image: "LocationLogo", title: L("Location spoofing"))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(rowIndex(5))
-                        NavigationLink {
-                            AppsView(manager: appsManager)
-                        } label: {
-                            ToolTile(image: "AppsLogo", title: L("Sideloaded apps"))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(rowIndex(6))
-                        NavigationLink {
-                            SourcesView(manager: sourcesManager, appsManager: appsManager)
-                        } label: {
-                            ToolTile(image: "SourcesLogo", title: L("Sources"),
-                                     count: sourcesManager.updateCount(installed: appsManager.entries))
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
-                        .cascadeItem(rowIndex(7))
-                        NavigationLink {
-                            UtilityDeviceView()
-                        } label: {
-                            ToolTile(icon: "waveform.path.ecg", title: "Device monitor")
-                        }
-                        .buttonStyle(.plain, sound: .tick)
-                        NavigationLink {
-                            UtilityBatteryView()
-                        } label: {
-                            ToolTile(icon: "battery.100", title: "Battery diagnostics")
-                        }
-                        .buttonStyle(.plain, sound: .tick)
-                        NavigationLink {
-                            UtilityNetworkView()
-                        } label: {
-                            ToolTile(icon: "wifi", title: "Network tools")
-                        }
-                        .buttonStyle(.plain, sound: .tick)
-                        NavigationLink {
-                            UtilityServerView(transfers: false)
-                        } label: {
-                            ToolTile(icon: "server.rack", title: "Local web server")
-                        }
-                        .buttonStyle(.plain, sound: .tick)
-                        NavigationLink {
-                            UtilityServerView(transfers: true)
-                        } label: {
-                            ToolTile(icon: "arrow.left.arrow.right", title: "File transfer")
-                        }
-                        .buttonStyle(.plain, sound: .tick)
-                        NavigationLink {
-                            UtilityConsoleView()
-                        } label: {
-                            ToolTile(icon: "terminal", title: "iOS Terminal")
-                        }
-                        .buttonStyle(.plain, sound: .tick)
-                    }
+                        gridDirectory
                     }
                 }
                 // No bottom padding: the tab bar's inset already clears the last
@@ -701,8 +639,65 @@ struct ToolsView: View {
             .background(AppBackground())
             .navigationTitle(L("Tools"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { settingsToolbarItem(isPresented: $showSettings) }
+            .toolbar {
+                if search.hasQuery {
+                    ToolbarItem(placement: .principal) {
+                        NavigationSearchQuery(search: $search, open: openSearch)
+                    }
+                }
+                settingsToolbarItem(isPresented: $showSettings, search: openSearch)
+            }
             .sheet(isPresented: $showSettings) { SettingsView() }
+        }
+    }
+
+    private var layoutControls: some View {
+        SpatialPillPicker(selection: $toolsLayout,
+                          options: [(L("Grid"), "grid"), (L("List"), "list")],
+                          accessibilityTitle: L("Tools layout"), motionKey: "tools.layout")
+            .onAppear {
+                if toolsLayout == "auto" { toolsLayout = gridLayout ? "grid" : "list" }
+            }
+    }
+
+    private func openSearch() {
+        SoundEffects.play(.tick)
+        withAnimation(SpatialMotion.animation(reduceMotion)) { search.open() }
+    }
+
+    private var allToolTerms: [String] { appToolTerms + deviceToolTerms + networkToolTerms }
+
+    private var gridDirectory: some View {
+        LazyVGrid(columns: Self.columns, spacing: 12) {
+            gridLink("Side by Side", detail: "Manage separate app copies", image: "SideBySideLogo") { SideBySideView(manager: sideBySideManager) }
+            if Engine.deviceCanSelfPair {
+                gridLink("Pairing", detail: "Manage device pairing", image: "PairingLogo") { PairingView(manager: pairingManager) }
+            }
+            gridLink("JIT", detail: "Manage JIT sessions", image: "JITLogo") { JITView(manager: jitManager) }
+            gridLink("Certificates", detail: "Manage signing certificates", image: "CertsLogo") { CertsView(manager: certManager) }
+            gridLink("Entitlements", detail: "Inspect app capabilities", image: "EntitlementsLogo") { EntitlementsView(manager: entitlementsManager) }
+            gridLink("Location spoofing", detail: "Location simulation tools", image: "LocationLogo") { LocationView(manager: locationManager) }
+            gridLink("Sideloaded apps", detail: "Inspect installed apps", image: "AppsLogo") { AppsView(manager: appsManager) }
+            gridLink("Sources", detail: "Browse app sources", image: "SourcesLogo",
+                     count: sourcesManager.updateCount(installed: appsManager.entries)) { SourcesView(manager: sourcesManager, appsManager: appsManager) }
+            gridLink("Device monitor", detail: "CPU, RAM, storage and uptime", icon: "waveform.path.ecg") { UtilityDeviceView() }
+            gridLink("Battery diagnostics", detail: "Charge and thermal status", icon: "battery.100") { UtilityBatteryView() }
+            gridLink("Network tools", detail: "DNS and HTTPS diagnostics", icon: "wifi") { UtilityNetworkView() }
+            gridLink("Local web server", detail: "Host a static HTML page", icon: "server.rack") { UtilityServerView(transfers: false) }
+            gridLink("File transfer", detail: "Send or receive over Wi-Fi", icon: "arrow.left.arrow.right") { UtilityServerView(transfers: true) }
+            gridLink("iOS Terminal", detail: "Sandbox command interface", icon: "terminal") { UtilityConsoleView() }
+        }
+    }
+
+    @ViewBuilder
+    private func gridLink<Destination: View>(_ title: String, detail: String, image: String? = nil,
+                                              icon: String? = nil, count: Int = 0,
+                                              @ViewBuilder destination: () -> Destination) -> some View {
+        if matches(title + " " + detail) {
+            NavigationLink { destination() } label: {
+                ToolTile(image: image, icon: icon, title: L(title), count: count)
+            }
+            .buttonStyle(SpatialPlainButtonStyle(), sound: .tick)
         }
     }
 
@@ -724,10 +719,6 @@ struct ToolsView: View {
 
     private var modernDirectory: some View {
         VStack(alignment: .leading, spacing: 20) {
-            MultiSearchField(text: $query, placeholder: "Search tools")
-            if !(appToolTerms + deviceToolTerms + networkToolTerms).contains(where: { matches($0) }) {
-                ContentUnavailableView.search(text: query)
-            }
             toolGroup("App & signing", searchable: appToolTerms) {
                 toolLink("Side by Side", "Manage separate app copies", "square.on.square", image: "SideBySideLogo") { SideBySideView(manager: sideBySideManager) }
                 toolLink("Certificates", "Manage signing certificates", "checkmark.seal", image: "CertsLogo") { CertsView(manager: certManager) }
@@ -753,8 +744,7 @@ struct ToolsView: View {
         }
     }
     private func matches(_ text: String) -> Bool {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return needle.isEmpty || text.localizedCaseInsensitiveContains(needle)
+        search.matches(text)
     }
 
     @ViewBuilder
@@ -850,7 +840,7 @@ private struct ToolTile: View {
     @ViewBuilder
     private var glyph: some View {
         if let image {
-            Image(image)
+            BundledLogo.image(image)
                 .logoArt()
         } else {
             MultiToolArtwork(symbol: icon ?? "questionmark")

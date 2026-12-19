@@ -25,3 +25,7 @@ DerivedData/
 
 # Claude Code per-machine settings
 /.claude/settings.local.json
+
+# Python relay local environment and caches
+/relay/.venv/
+/relay/__pycache__/

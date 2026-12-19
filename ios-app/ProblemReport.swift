@@ -34,7 +34,7 @@ struct ProblemReport {
     let logLines: [String]
     let created = Date()
 
-    static let repository = "FrizzleM/SideInstaller"
+    static let repository = "Kush-009/Sideinstaller-multi"
 
     /// Where SideInstaller stands now.
     @MainActor

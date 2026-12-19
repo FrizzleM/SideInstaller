@@ -123,7 +123,7 @@ struct MultiDirectoryRow: View {
         HStack(spacing: 12) {
             Group {
                 if let image {
-                    Image(image).logoArt()
+                    BundledLogo.image(image).logoArt()
                 } else {
                     MultiToolArtwork(symbol: icon)
                 }
@@ -161,6 +161,17 @@ struct MultiToolArtwork: View {
         }
     }
     var body: some View {
+        if let name = [
+            "waveform.path.ecg": "DeviceMonitorLogo", "battery.100": "BatteryLogo",
+            "terminal": "TerminalLogo", "wifi": "NetworkLogo",
+            "server.rack": "WebServerLogo", "arrow.left.arrow.right": "TransferLogo"
+        ][symbol] {
+            BundledLogo.image(name).logoArt()
+        } else {
+            originalArtwork
+        }
+    }
+    private var originalArtwork: some View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
             ZStack {

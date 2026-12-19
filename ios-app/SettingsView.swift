@@ -379,6 +379,19 @@ struct SettingsView: View {
     private var tunnelSection: some View {
         Section {
             LabeledContent(L("Loopback"), value: loopbackStatus)
+            Picker(L("Default VPN"), selection: Bindable(engine).preferredVPN) {
+                Text("WireGuard").tag(Loopback.App.wireGuard)
+                Text("LocalDevVPN").tag(Loopback.App.localDevVPN)
+                    .disabled(!engine.localDevVPNInstalled || localDevVPNDidntOpen)
+            }
+            .disabled(engine.isRunning || SideloadedAppsManager.shared.isRefreshing || renewal.isRunning)
+            LabeledContent(L("Integrated VPN")) {
+                Text(L("Unavailable"))
+                    .foregroundStyle(.secondary)
+            }
+            Text(L("A built-in VPN requires Apple's Network Extension entitlement, which is not available with free Apple ID signing."))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             NavigationLink {
                 ScrollView {
                     LoopbackSetup()
@@ -389,7 +402,7 @@ struct SettingsView: View {
             } label: {
                 Label(L("Set up Loopback"), systemImage: "link")
             }
-            if engine.localDevVPNInstalled, !localDevVPNDidntOpen {
+            if engine.preferredVPN == .localDevVPN, engine.localDevVPNInstalled, !localDevVPNDidntOpen {
                 Toggle(L("Start LocalDevVPN when needed"), isOn: Bindable(engine).autoStartVPN)
                 Button {
                     Task {
@@ -407,6 +420,8 @@ struct SettingsView: View {
                 Text(Loopback.wireGuardTakenMessage)
             } else if localDevVPNDidntOpen {
                 Text(L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead."))
+            } else {
+                Text(L("The default VPN is used for setup. A compatible tunnel that is already connected will be used without switching VPN apps."))
             }
         }
     }

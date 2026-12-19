@@ -272,14 +272,23 @@ final class UtilityLANServer: ObservableObject {
         }
     }
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-    static let limit = 20 * 1024 * 1024
     @Published private(set) var address: String?
     @Published private(set) var status = "Stopped"
     @Published private(set) var received: URL?
     private var listener: NWListener?
     private var clients: [UUID: NWConnection] = [:]
     private var token = ""
-    private var outgoing: Data?
+    private var outgoing: URL?
+    private var outgoingSize: Int64 = 0
+    private struct Incoming {
+        let file: URL
+        let handle: FileHandle
+        var remaining: Int64
+    }
+    private var uploads: [UUID: Incoming] = [:]
+    private var downloads: [UUID: FileHandle] = [:]
+    private var activity: [UUID: Date] = [:]
+    private var idleMonitor: Task<Void, Never>?
     private var outgoingName = "shared-file"
     private var preview = ""
     private var transferEnabled = false
@@ -291,10 +300,18 @@ final class UtilityLANServer: ObservableObject {
         guard html.utf8.count <= 128 * 1024 else { status = "HTML exceeds 128 KB."; return }
         if let file {
             do {
-                let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Self.limit + 1
-                guard size <= Self.limit else { status = "File exceeds 20 MB."; return }
-                outgoing = try Data(contentsOf: file)
-                outgoingName = Self.safeName(file.lastPathComponent)
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let copy = folder.appendingPathComponent(Self.safeName(file.lastPathComponent))
+                do {
+                    try FileManager.default.copyItem(at: file, to: copy)
+                    outgoingSize = Int64(try copy.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+                    outgoing = copy
+                    outgoingName = Self.safeName(file.lastPathComponent)
+                } catch {
+                    try? FileManager.default.removeItem(at: folder)
+                    throw error
+                }
             } catch { status = error.localizedDescription; return }
         }
         preview = html
@@ -330,6 +347,13 @@ final class UtilityLANServer: ObservableObject {
                 }
             }
             next.start(queue: queue)
+            idleMonitor = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    guard let self else { return }
+                    for (id, date) in self.activity where Date().timeIntervalSince(date) > 60 { self.close(id) }
+                }
+            }
         } catch { stop(); status = error.localizedDescription }
     }
     private func beginBackgroundAllowance() {
@@ -351,11 +375,14 @@ final class UtilityLANServer: ObservableObject {
         endBackgroundAllowance()
         listener?.cancel()
         listener = nil
-        for connection in clients.values { connection.cancel() }
-        clients.removeAll()
+        idleMonitor?.cancel()
+        idleMonitor = nil
+        for id in Array(clients.keys) { close(id) }
         address = nil
         token = ""
+        if let outgoing { try? FileManager.default.removeItem(at: outgoing.deletingLastPathComponent()) }
         outgoing = nil
+        outgoingSize = 0
         preview = ""
         transferEnabled = false
         status = "Stopped"
@@ -365,14 +392,17 @@ final class UtilityLANServer: ObservableObject {
         let id = UUID()
         clients[id] = connection
         connection.start(queue: queue)
+        activity[id] = Date()
         read(id, Data())
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(30))
-            self?.close(id)
-        }
     }
     private func close(_ id: UUID) {
         clients.removeValue(forKey: id)?.cancel()
+        activity.removeValue(forKey: id)
+        if let upload = uploads.removeValue(forKey: id) {
+            try? upload.handle.close()
+            try? FileManager.default.removeItem(at: upload.file.deletingLastPathComponent())
+        }
+        if let handle = downloads.removeValue(forKey: id) { try? handle.close() }
     }
     private func read(_ id: UUID, _ buffer: Data) {
         guard let connection = clients[id] else { return }
@@ -380,9 +410,13 @@ final class UtilityLANServer: ObservableObject {
             Task { @MainActor in
                 guard let self, self.clients[id] != nil else { return }
                 if error != nil { self.close(id); return }
+                self.activity[id] = Date()
+                if self.uploads[id] != nil {
+                    self.receiveUpload(id, data ?? Data(), complete: complete)
+                    return
+                }
                 var all = buffer
                 if let data { all.append(data) }
-                if all.count > Self.limit + 16384 { self.reply(id, "413 Payload Too Large"); return }
                 if self.parse(id, all) { return }
                 if complete { self.close(id) } else { self.read(id, all) }
             }
@@ -415,33 +449,76 @@ final class UtilityLANServer: ObservableObject {
         if headers["transfer-encoding"] != nil { reply(id, "400 Bad Request"); return true }
         if method == "GET" && path == root {
             let fileLink = outgoing == nil ? "" : "<p><a href=\"download\">Download selected file</a></p>"
-            let form = transferEnabled ? "<p><input type=\"file\" id=\"f\"><button id=\"send\">Upload to iPhone</button></p><p id=\"msg\"></p><script>document.getElementById('send').onclick=async()=>{const f=document.getElementById('f').files[0];if(!f)return;if(f.size>20971520){document.getElementById('msg').textContent='20 MB maximum';return;}try{const r=await fetch('upload',{method:'POST',headers:{'X-File-Name':encodeURIComponent(f.name)},body:f});document.getElementById('msg').textContent=await r.text();}catch(e){document.getElementById('msg').textContent='Transfer failed';}};</script>" : ""
+            let form = transferEnabled ? "<p><input type=\"file\" id=\"f\"><button id=\"send\">Upload to iPhone</button></p><p id=\"msg\"></p><script>document.getElementById('send').onclick=async()=>{const f=document.getElementById('f').files[0];if(!f)return;try{const r=await fetch('upload',{method:'POST',headers:{'X-File-Name':encodeURIComponent(f.name)},body:f});document.getElementById('msg').textContent=await r.text();}catch(e){document.getElementById('msg').textContent='Transfer failed';}};</script>" : ""
             let body = "<!doctype html><html><meta name=\"viewport\" content=\"width=device-width\"><title>SideInstaller Multi</title><style>body{font:18px system-ui;max-width:42rem;margin:3rem auto;padding:1rem}button,input{margin:.5rem}</style><h1>SideInstaller Multi</h1><p>Local session. Keep this address private.</p><p><a href=\"preview\">Open local webpage</a></p>\(fileLink)\(form)</html>"
             reply(id, "200 OK", type: "text/html; charset=utf-8", body: Data(body.utf8))
         } else if method == "GET" && path == root + "preview" {
             reply(id, "200 OK", type: "text/html; charset=utf-8", body: Data(preview.utf8),
                   extra: "Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:\r\n")
         } else if method == "GET" && path == root + "download", let outgoing {
-            reply(id, "200 OK", type: "application/octet-stream", body: outgoing,
-                  extra: "Content-Disposition: attachment; filename=\"\(outgoingName)\"\r\n")
+            startDownload(id, file: outgoing)
         } else if method == "POST" && path == root + "upload" && transferEnabled {
-            guard let length = headers["content-length"].flatMap(Int.init), length >= 0,
-                  length <= Self.limit, let encodedName = headers["x-file-name"] else {
+            guard let length = headers["content-length"].flatMap(Int64.init), length >= 0,
+                  let encodedName = headers["x-file-name"] else {
                 reply(id, "400 Bad Request"); return true
             }
-            guard data.count - end.upperBound >= length else { return false }
-            guard data.count - end.upperBound == length else { reply(id, "400 Bad Request"); return true }
-            guard received == nil else { reply(id, "409 Conflict", body: Data("Export or clear the previous received file first.".utf8)); return true }
+            guard received == nil, uploads.isEmpty else { reply(id, "409 Conflict", body: Data("Export or clear the previous received file first.".utf8)); return true }
+            let fm = FileManager.default
+            let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             do {
-                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                if let free = try fm.temporaryDirectory.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
+                   length > Int64(free) { reply(id, "507 Insufficient Storage"); return true }
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
                 let destination = folder.appendingPathComponent(Self.safeName(encodedName.removingPercentEncoding ?? "received-file"))
-                try data.subdata(in: end.upperBound..<data.count).write(to: destination, options: [.atomic, .completeFileProtection])
-                received = destination
-                reply(id, "200 OK", body: Data("Received. Export the file from SideInstaller.".utf8))
-            } catch { reply(id, "500 Internal Server Error") }
+                guard fm.createFile(atPath: destination.path, contents: nil, attributes: [.protectionKey: FileProtectionType.complete]) else { throw CocoaError(.fileWriteUnknown) }
+                uploads[id] = Incoming(file: destination, handle: try FileHandle(forWritingTo: destination), remaining: length)
+                receiveUpload(id, data.subdata(in: end.upperBound..<data.count), complete: false)
+            } catch {
+                try? fm.removeItem(at: folder)
+                reply(id, "500 Internal Server Error")
+            }
         } else { reply(id, "405 Method Not Allowed") }
         return true
+    }
+    // Stream uploads to disk and downloads in bounded 64 KiB chunks.
+    // No fixed per-file cap; the device's available storage is the limit.
+    private func receiveUpload(_ id: UUID, _ data: Data, complete: Bool) {
+        guard var upload = uploads[id] else { return }
+        guard Int64(data.count) <= upload.remaining else { close(id); return }
+        do {
+            try upload.handle.write(contentsOf: data)
+            upload.remaining -= Int64(data.count)
+            if upload.remaining == 0 {
+                try upload.handle.close()
+                uploads.removeValue(forKey: id)
+                received = upload.file
+                reply(id, "200 OK", body: Data("Received. Export the file from SideInstaller.".utf8))
+            } else if complete { close(id) }
+            else { uploads[id] = upload; read(id, Data()) }
+        } catch { close(id) }
+    }
+    private func startDownload(_ id: UUID, file: URL) {
+        guard let connection = clients[id] else { return }
+        do { downloads[id] = try FileHandle(forReadingFrom: file) }
+        catch { reply(id, "500 Internal Server Error"); return }
+        let header = Data("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: \(outgoingSize)\r\nContent-Disposition: attachment; filename=\"\(outgoingName)\"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n".utf8)
+        connection.send(content: header, completion: .contentProcessed { [weak self] error in
+            Task { @MainActor in
+                if error != nil { self?.close(id) } else { self?.sendNextChunk(id) }
+            }
+        })
+    }
+    private func sendNextChunk(_ id: UUID) {
+        guard let connection = clients[id], let handle = downloads[id] else { return }
+        do {
+            guard let data = try handle.read(upToCount: 65536), !data.isEmpty else { close(id); return }
+            activity[id] = Date()
+            connection.send(content: data, completion: .contentProcessed { [weak self] error in
+                Task { @MainActor in
+                    if error != nil { self?.close(id) } else { self?.sendNextChunk(id) }
+                }
+            })
+        } catch { close(id) }
     }
     func clearReceived() {
         if let received { try? FileManager.default.removeItem(at: received.deletingLastPathComponent()) }
@@ -476,6 +553,10 @@ struct UtilityServerView: View {
     @State private var file: URL?
     @State private var picker = false
     @State private var error = ""
+    @StateObject private var relay = PublicFileRelay()
+    @State private var relayAddress = ""
+    @State private var relaySecret = ""
+    @Environment(\.scenePhase) private var phase
     var body: some View {
         List {
             Section("Local network") {
@@ -509,10 +590,30 @@ struct UtilityServerView: View {
                 }
             } else {
                 Section("Send a file") {
-                    Button("Choose file") { picker = true }.disabled(server.address != nil)
+                    Button("Choose file") { picker = true }.disabled(server.address != nil || relay.running)
                     if let file { Text(file.lastPathComponent) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                    Text("Maximum 20 MB per file. Select only files you want to share.").font(.footnote)
+                    Text("No fixed file-size limit. Transfers use available storage. Select only files you want to share.").font(.footnote)
+                }
+                Section("Public link (optional)") {
+                    Text("Use only your trusted HTTPS relay. Anyone with the private link can download the selected file. No uploads are accepted. The link ends when the relay disconnects; keep this screen open. The relay operator can see the transfer.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    TextField("https://your-relay.example", text: $relayAddress)
+                        .textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .disabled(relay.running)
+                    SecureField("Relay access key", text: $relaySecret).disabled(relay.running)
+                    Text(relay.status).font(.footnote)
+                    if let link = relay.link {
+                        Text(link.absoluteString).textSelection(.enabled).font(.footnote.monospaced())
+                        ShareLink(item: link) { Label("Share public link", systemImage: "square.and.arrow.up") }
+                    }
+                    if relay.running {
+                        Button("Stop public sharing", role: .destructive) { relay.stop() }
+                    } else {
+                        Button("Create public link") {
+                            if let file { relay.start(base: relayAddress, secret: relaySecret, file: file) }
+                        }.disabled(file == nil || relayAddress.isEmpty || relaySecret.isEmpty)
+                    }
                 }
                 Section("Received file") {
                     if let received = server.received {
@@ -532,8 +633,6 @@ struct UtilityServerView: View {
                 let source = try result.get()
                 let scoped = source.startAccessingSecurityScopedResource()
                 defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-                let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? UtilityLANServer.limit + 1
-                guard size <= UtilityLANServer.limit else { error = "File exceeds 20 MB."; return }
                 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let destination = folder.appendingPathComponent(source.lastPathComponent)
@@ -543,8 +642,12 @@ struct UtilityServerView: View {
                 error = ""
             } catch let failure { error = failure.localizedDescription }
         }
+        .onChange(of: phase) { _, next in
+            if next == .background { relay.stop() }
+        }
         .onDisappear {
-            // The server owns the selected bytes until the user stops it.
+            relay.stop()
+            // The server owns a separate staged file until the user stops it.
             if let file { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             file = nil
         }
@@ -582,6 +685,7 @@ struct UtilityConsoleView: View {
             Button("Import text file") { picker = true }.padding(.bottom)
         }
         .navigationTitle("iOS Terminal")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { AppReloadButton() } }
         .fileImporter(isPresented: $picker, allowedContentTypes: [.plainText]) { result in
             do {
                 let url = try result.get()
@@ -641,5 +745,6 @@ private extension View {
         let isClassic = MultiAppearanceStore.shared.selection == .classic
         return scrollContentBackground(isClassic ? .automatic : .hidden)
             .background { if !isClassic { AppBackground() } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { AppReloadButton() } }
     }
 }

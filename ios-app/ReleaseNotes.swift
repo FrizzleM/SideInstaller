@@ -38,9 +38,9 @@ final class ReleaseNotesStore: ObservableObject {
 
     /// Newest first; 100 is the most one page holds, and covers every release so far.
     static let releasesAPIURL =
-        "https://api.github.com/repos/FrizzleM/SideInstaller/releases?per_page=100"
+        "https://api.github.com/repos/Kush-009/Sideinstaller-multi/releases?per_page=100"
     /// Where the notes can be read when they can't be loaded here.
-    static let releasesPageURL = URL(string: "https://github.com/FrizzleM/SideInstaller/releases")!
+    static let releasesPageURL = URL(string: "https://github.com/Kush-009/Sideinstaller-multi/releases")!
 
     enum State: Equatable {
         case idle
