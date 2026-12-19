@@ -78,7 +78,7 @@ struct MyAppsView: View {
     @State private var showSettings = false
     @State private var confirmRefresh = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var search = ""
+    @Binding var search: ToolsSearchState
     @State private var expiringOnly = false
 
     var body: some View {
@@ -90,6 +90,7 @@ struct MyAppsView: View {
                     } else {
                         header.cascadeItem(0)
                         actions.cascadeItem(1)
+                        searchControls
                         list
                     }
                 }
@@ -125,11 +126,7 @@ struct MyAppsView: View {
     private var modernLibrary: some View {
         let mine = manager.mine
         let expiring = mine.filter { [.expired, .critical].contains(ExpiryUrgency.of($0.current)) }
-        let visible = mine.filter { item in
-            (!expiringOnly || [.expired, .critical].contains(ExpiryUrgency.of(item.current))) &&
-            (search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-             item.app.name.localizedCaseInsensitiveContains(search.trimmingCharacters(in: .whitespacesAndNewlines)))
-        }
+        let visible = filteredApps
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 0) {
                 MultiStat(value: manager.hasLoaded ? String(mine.count) : "—", title: "Installed", icon: "square.grid.2x2", color: Theme.accent)
@@ -141,10 +138,7 @@ struct MyAppsView: View {
             .padding(.vertical, 4)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             actions
-            MultiSearchField(text: $search, placeholder: "Search your apps")
-            SpatialPillPicker(selection: $expiringOnly,
-                              options: [("All apps", false), ("Needs refresh", true)],
-                              accessibilityTitle: "Filter apps", motionKey: "apps.filter")
+            searchControls
             if !manager.hasLoaded && manager.isWorking && mine.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(0..<3) { index in
@@ -170,6 +164,21 @@ struct MyAppsView: View {
             }
         }
     }
+    private var searchControls: some View {
+        ToolsSearchDock(search: $search, placeholder: "Search your apps") {
+            SpatialPillPicker(selection: $expiringOnly,
+                              options: [(L("All apps"), false), (L("Needs refresh"), true)],
+                              accessibilityTitle: L("Filter apps"), motionKey: "apps.filter")
+        }
+    }
+
+    private var filteredApps: [SideloadedAppStatus] {
+        manager.mine.filter { item in
+            (!expiringOnly || [.expired, .critical].contains(ExpiryUrgency.of(item.current))) &&
+            search.matches(item.app.name + " " + item.id + " " + (item.app.version ?? ""))
+        }
+    }
+
     // MARK: Header
 
     private var header: some View {
@@ -267,13 +276,16 @@ struct MyAppsView: View {
     @ViewBuilder
     private var list: some View {
         let mine = manager.mine
+        let visible = filteredApps
         if manager.hasLoaded && mine.isEmpty && !manager.isWorking {
             emptyState
                 .transition(.cardAppear)
                 .cascadeItem(2)
-        } else if !mine.isEmpty {
+        } else if visible.isEmpty && manager.hasLoaded && !manager.isWorking {
+            Text(L("No matching apps")).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding()
+        } else if !visible.isEmpty {
             // Enumerated so rows redraw on a language change.
-            ForEach(Array(mine.enumerated()), id: \.element.id) { idx, status in
+            ForEach(Array(visible.enumerated()), id: \.element.id) { idx, status in
                 row(status).cascadeItem(2 + idx)
             }
         }

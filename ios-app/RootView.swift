@@ -75,6 +75,10 @@ struct RootView: View {
     @State private var shownSignInSheet: SignInSheet?
     @State private var page: Page = .install
     @State private var toolsSearch = ToolsSearchState()
+    @State private var appsSearch = ToolsSearchState()
+    private var searchPresented: Bool {
+        (page == .tools && toolsSearch.isPresented) || (page == .myApps && appsSearch.isPresented)
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -84,7 +88,7 @@ struct RootView: View {
             ContentView()
                 .tabItem { Label { Text(L("Install")) } icon: { BundledLogo.glyph("InstallLogo", fallback: "square.and.arrow.down") } }
                 .tag(Page.install)
-            MyAppsView(manager: appsManager)
+            MyAppsView(manager: appsManager, search: $appsSearch)
                 .tabItem { Label { Text(L("My apps")) } icon: { BundledLogo.glyph("MyAppsLogo", fallback: "square.grid.2x2") } }
                 .tag(Page.myApps)
             ToolsView(pairingManager: pairingManager,
@@ -104,20 +108,27 @@ struct RootView: View {
             }
             // Freeze the underlying page while the keyboard moves the search
             // panel. Blur the complete tab, including navigation and tab bars.
-            .ignoresSafeArea(toolsSearch.isPresented ? .keyboard : [], edges: .bottom)
-            .blur(radius: toolsSearch.isPresented ? 17 : 0)
-            .allowsHitTesting(!toolsSearch.isPresented)
-            .accessibilityHidden(toolsSearch.isPresented)
+            .ignoresSafeArea(searchPresented ? .keyboard : [], edges: .bottom)
+            .blur(radius: searchPresented ? 17 : 0)
+            .allowsHitTesting(!searchPresented)
+            .accessibilityHidden(searchPresented)
 
             if toolsSearch.isPresented && page == .tools {
-                ToolsSearchOverlay(search: $toolsSearch)
+                ToolsSearchOverlay(search: $toolsSearch, placeholder: "Search tools", identifier: "tools.search.input")
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
+                    .zIndex(1)
+            } else if appsSearch.isPresented && page == .myApps {
+                ToolsSearchOverlay(search: $appsSearch, placeholder: "Search your apps",
+                                   identifier: "apps.search.input",
+                                   horizontalPadding: MultiAppearanceStore.shared.selection == .classic ? 20 : 16)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
                     .zIndex(1)
             }
         }
-        .animation(SpatialMotion.animation(reduceMotion, base: 0.28), value: toolsSearch.isPresented)
+        .animation(SpatialMotion.animation(reduceMotion, base: 0.28), value: searchPresented)
         .onChange(of: page) { _, next in
             if next != .tools { toolsSearch.cancel() }
+            if next != .myApps { appsSearch.cancel() }
         }
 
         // A link's install or pairing file ends up on the Install tab, so its
@@ -631,62 +642,14 @@ struct ToolsView: View {
     }
 
     private var searchControls: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                SpatialPillPicker(selection: $toolsLayout,
-                                  options: [(L("Grid"), "grid"), (L("List"), "list")],
-                                  accessibilityTitle: L("Tools layout"), motionKey: "tools.layout")
-                    .onAppear {
-                        if toolsLayout == "auto" { toolsLayout = gridLayout ? "grid" : "list" }
-                    }
-                if !search.hasQuery {
-                    Button {
-                        openSearch()
-                    } label: {
-                        BundledLogo.image("SearchLogo")
-                            .resizable().scaledToFit()
-                            .frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.hairline))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(SpatialPlainButtonStyle())
-                    .accessibilityLabel(L("Search tools"))
-                    .transition(.opacity)
+        ToolsSearchDock(search: $search, placeholder: "Search tools") {
+            SpatialPillPicker(selection: $toolsLayout,
+                              options: [(L("Grid"), "grid"), (L("List"), "list")],
+                              accessibilityTitle: L("Tools layout"), motionKey: "tools.layout")
+                .onAppear {
+                    if toolsLayout == "auto" { toolsLayout = gridLayout ? "grid" : "list" }
                 }
-            }
-            if search.hasQuery {
-                ToolsSearchBar {
-                    Button(action: openSearch) {
-                        Text(search.query)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L("Edit search"))
-                } trailing: {
-                    Button {
-                        withAnimation(SpatialMotion.animation(reduceMotion)) { search.clear() }
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .font(.system(size: 20))
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L("Clear search"))
-                }
-                .transition(.opacity)
-            }
         }
-    }
-
-    private func openSearch() {
-        SoundEffects.play(.tick)
-        withAnimation(SpatialMotion.animation(reduceMotion)) { search.open() }
     }
 
     private var allToolTerms: [String] { appToolTerms + deviceToolTerms + networkToolTerms }

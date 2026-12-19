@@ -47,4 +47,20 @@ struct ToolsSearchTests {
         #expect(!state.hasQuery)
         #expect(!state.isPresented)
     }
+    @Test("Tools and My apps keep independent filters")
+    func independentTabs() {
+        var tools = ToolsSearchState()
+        var apps = ToolsSearchState()
+        tools.open()
+        tools.draft = "battery"
+        tools.submit()
+        apps.open()
+        apps.draft = "spotify"
+        apps.submit()
+        #expect(tools.query == "battery")
+        #expect(apps.query == "spotify")
+        apps.clear()
+        #expect(tools.hasQuery)
+        #expect(!apps.hasQuery)
+    }
 }

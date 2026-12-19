@@ -62,10 +62,73 @@ struct ToolsSearchBar<Field: View, Trailing: View>: View {
     }
 }
 
+/// Shared dock for the Tools layout picker and the My apps expiry filter.
+struct ToolsSearchDock<Picker: View>: View {
+    @Binding var search: ToolsSearchState
+    let placeholder: String
+    @ViewBuilder let picker: () -> Picker
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                picker()
+                if !search.hasQuery {
+                    Button(action: openSearch) {
+                        BundledLogo.image("SearchLogo")
+                            .resizable().scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.hairline))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SpatialPlainButtonStyle())
+                    .accessibilityLabel(L(placeholder))
+                    .transition(.opacity)
+                }
+            }
+            if search.hasQuery {
+                ToolsSearchBar {
+                    Button(action: openSearch) {
+                        Text(search.query)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Edit search"))
+                } trailing: {
+                    Button {
+                        withAnimation(SpatialMotion.animation(reduceMotion)) { search.clear() }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .font(.system(size: 20))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Clear search"))
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func openSearch() {
+        SoundEffects.play(.tick)
+        withAnimation(SpatialMotion.animation(reduceMotion)) { search.open() }
+    }
+}
+
 /// A keyboard-aware search overlay, separate from the scroll view. The
 /// tab content is blurred by RootView, not by a transparent modal snapshot.
 struct ToolsSearchOverlay: View {
     @Binding var search: ToolsSearchState
+    let placeholder: String
+    let identifier: String
+    var horizontalPadding: CGFloat = 16
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -78,7 +141,7 @@ struct ToolsSearchOverlay: View {
                 .accessibilityHidden(true)
 
             ToolsSearchBar {
-                TextField(L("Search tools"), text: $search.draft)
+                TextField(L(placeholder), text: $search.draft)
                     .foregroundStyle(.primary)
                     .font(.body)
                     .submitLabel(.search)
@@ -87,7 +150,7 @@ struct ToolsSearchOverlay: View {
                     .focused($focused)
                     .onSubmit { dismiss(submit: true) }
                     .frame(minHeight: 44)
-                    .accessibilityIdentifier("tools.search.input")
+                    .accessibilityIdentifier(identifier)
             } trailing: {
                 Button {
                     if search.draft.isEmpty {
@@ -106,7 +169,7 @@ struct ToolsSearchOverlay: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(search.draft.isEmpty ? L("Cancel search") : L("Clear search text"))
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, horizontalPadding)
             .pageColumn()
             .padding(.bottom, 8)
         }
