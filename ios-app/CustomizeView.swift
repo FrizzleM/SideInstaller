@@ -253,6 +253,15 @@ struct CustomizeView: View {
     }
 
     private func identifierFooter(_ text: String, original: String) -> String {
+        // An imported certificate's profile decides the ID, and uses no App IDs.
+        if request.purpose == .install, let imported = SigningIdentityStore.shared.selected {
+            let id = text.isEmpty ? original : text
+            var lines = [L("Signed with your certificate, it installs as %@.", imported.info.bundleID(for: id))]
+            if text != original {
+                lines.append(L("A new identifier installs a separate copy of the app, with its own data."))
+            }
+            return lines.joined(separator: " ")
+        }
         // Side by Side signs with an Apple ID picked later.
         let team = request.purpose == .install
             ? engine.signingTeamID ?? accounts.team(for: accounts.activeAppleID)?.teamId : nil

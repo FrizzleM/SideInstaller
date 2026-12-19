@@ -10,6 +10,29 @@ All notable changes to SideInstaller are documented here.
   it has a stable release, and the Install App shortcut).
 
 ### Added
+- **Sign with your own certificate.** A paid developer account's development or distribution
+  certificate (a .p12), or an enterprise one, with its provisioning profile, can sign in place of
+  the Apple ID: import them under Settings › Signing, or open a link that carries them, in
+  Feather's format (`sideinstaller://import-certificate?p12=…&mobileprovision=…&password=…`).
+  Install and refreshes then ask Apple nothing: no sign-in, App ID or device to register, and the
+  app lasts as long as the profile does, up to a year, instead of seven days. The profile has to
+  list this iPhone, unless it's an enterprise one, and App Store profiles aren't taken. Apps keep
+  their own bundle IDs, as Feather, ESign and KSign sign them, so a profile with a single App ID
+  still installs any number of apps side by side. Its development and ad hoc apps need no trust
+  step in Settings. Side by Side still signs with an Apple ID.
+- **SideInstaller on a free Apple ID moves onto your certificate.** With a paid certificate picked
+  under Settings › Signing, the Install tab offers to re-sign SideInstaller itself so it lasts as
+  long as the certificate. iOS won't replace an app with one another team signed, so the new copy
+  installs beside the old one, takes over its certificate and pairing file, and offers to remove
+  it.
+- **Updates with your certificate replace SideInstaller.** The update banner's "Sign it with your
+  certificate" signs the new version under the bundle ID of the copy that's running, so iOS
+  updates it in place, data and all. If your certificate is from another team than the one that
+  signed this copy, the update installs beside it and takes over, as above.
+- **Certificates bought on sideinstaller.net** come in with `sideinstaller://order?id=<order>`:
+  SideInstaller downloads the order's certificate from the store, with its password, and asks
+  before importing it. The import under Settings › Signing also takes the .zip a certificate comes
+  in, and fills in the password its readme names.
 - **Customize an app before it's signed**, as Feather does. Installing a custom .ipa opens
   **Customize** first: change its icon, name, identifier and version; leave out frameworks,
   extensions and libraries it injects; set Info.plist switches (appearance, minimum iOS, files in

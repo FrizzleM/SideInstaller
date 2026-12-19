@@ -302,6 +302,51 @@ int32_t si_extract_ipa(const char *ipa_path,
                        char **out_app_path,
                        char **out_error);
 
+// Read a certificate archive (.p12/.pfx, p12_len bytes at p12, opened with
+// `password`, NULL meaning empty) and a provisioning profile (.mobileprovision,
+// profile_len bytes at profile) imported to sign with in place of the Apple ID:
+// a paid developer account's development or distribution certificate, or an
+// enterprise one. BLOCKS briefly, asks Apple nothing. *out_json is set unless a
+// file can't be read: {certificate: {name, team_id, team_name, serial,
+// not_before, not_after (unix seconds), sha256}, profile: {name, uuid, team_id,
+// team_name, app_id, bundle_id ("*", "com.example.*" or one ID), kind
+// ("development" | "adhoc" | "enterprise" | "appstore"), created, expires
+// (unix seconds or null), devices: [UDID], all_devices, platforms: [String],
+// entitlements: [key]}, problem: null | "certificate_not_in_profile" |
+// "app_store_profile" | "other_platform" | "profile_expired" |
+// "certificate_expired" | "unknown_issuer"}. Returns 0; 3 when the archive
+// won't open with `password`; 4 when the pair can't sign anything iOS installs
+// (*out_json's problem says why, *out_error in words); 1 when a file can't be
+// read (*out_error set). Free strings with si_string_free.
+int32_t si_identity_inspect(const uint8_t *p12,
+                            size_t p12_len,
+                            const char *password,
+                            const uint8_t *profile,
+                            size_t profile_len,
+                            char **out_json,
+                            char **out_error);
+
+// Sign the IPA at ipa_path, or a .app directory (signed where it is), with the
+// certificate in the archive at p12_path and the provisioning profile at
+// profile_path, as si_identity_inspect reads them. BLOCKS, asks Apple nothing:
+// no sign-in, App ID or device registration. Every app extension is signed
+// with the same profile. Under a wildcard App ID the app keeps its bundle ID;
+// under an explicit one it takes the profile's. `udid` is the device the app
+// is for and must be in the profile (any is, for an enterprise one); NULL/empty
+// skips the check. `entitlements_path` is a plist of entitlements to sign with
+// on top of the profile's, as for si_sign_ipa, or NULL/empty. On success
+// *out_signed_path is the signed .app. Returns 0; 3 when the archive won't
+// open with `password`; 4 when the pair can't sign; 5 when the profile doesn't
+// list `udid`; 1 otherwise (*out_error set). Free strings with si_string_free.
+int32_t si_sign_ipa_with_identity(const char *ipa_path,
+                                  const char *p12_path,
+                                  const char *password,
+                                  const char *profile_path,
+                                  const char *udid,
+                                  const char *entitlements_path,
+                                  char **out_signed_path,
+                                  char **out_error);
+
 // Unpack the files of the tweak package (.deb) at deb_path into out_dir, which
 // is created: the regular files and folders in its data.tar, whichever of
 // gzip, xz, lzma, bzip2 or zstd compresses it. Links are skipped, and nothing is

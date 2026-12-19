@@ -14,6 +14,11 @@ enum DeepLink: Hashable {
     /// a signing certificate and its private key to sign with. SideStore sends
     /// its own when asked with `sidestore://certificate?callback_template=`.
     case certificate(LinkedCertificate)
+    /// `sideinstaller://import-certificate?p12=<base64 PKCS#12>&mobileprovision=<base64 profile>&password=<base64 password>`,
+    /// as Feather takes them, or `certificate?data=…&mobileprovision=…` with
+    /// the password as it is: a certificate and its provisioning profile to
+    /// sign with in place of the Apple ID (`SigningIdentityStore`).
+    case signingIdentity(LinkedSigningIdentity)
 
     /// The scheme registered in Info.plist.
     static let scheme = "sideinstaller"
@@ -26,10 +31,17 @@ enum DeepLink: Hashable {
         case ignored(action: String?)
         /// A known action carrying something unusable; the message says why.
         case invalid(String)
+        /// `sideinstaller://order?id=<order id>`: a certificate bought on
+        /// sideinstaller.net, downloaded from its store (`CertificateStore`)
+        /// before its popup asks.
+        case storeOrder(String)
     }
 
     /// A pairing file is a few KB; anything far bigger isn't one.
     private static let maxPairingFileBytes = 1 << 20
+
+    /// A provisioning profile is a few KB, more with a hundred devices in it.
+    private static let maxProfileBytes = 1 << 20
 
     /// The link SideStore is asked to open with its certificate. SideStore puts
     /// the PKCS#12 archive, base64 and percent-encoded, in place of
@@ -53,6 +65,12 @@ enum DeepLink: Hashable {
             if let value = item.value { query[item.name.lowercased()] = value }
         }
 
+        // A certificate with its provisioning profile, to sign with in place of
+        // the Apple ID, rather than a certificate of the Apple ID's own.
+        if action == "import-certificate" || (action == "certificate" && query["mobileprovision"] != nil) {
+            return signingIdentityLink(query)
+        }
+
         switch action {
         case "install":
             guard let raw = query["url"], let link = Engine.downloadLink(raw) else {
@@ -73,6 +91,15 @@ enum DeepLink: Hashable {
             return .link(.pairingFile(LinkedPairingFile(data: data, kind: kind,
                                                         fromSideStore: answersSideStore)))
 
+        case "order":
+            guard let id = (query["id"] ?? query["order"])?
+                    .trimmingCharacters(in: .whitespaces).lowercased(),
+                  CertificateStore.isOrderID(id)
+            else {
+                return .invalid(L("That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read."))
+            }
+            return .storeOrder(id)
+
         case "certificate":
             guard let raw = query["data"], let data = decodeBase64(raw),
                   LinkedCertificate.isPlausibleArchive(data)
@@ -85,6 +112,30 @@ enum DeepLink: Hashable {
         default:
             return .ignored(action: action)
         }
+    }
+
+    /// Reads an `import-certificate` link, or a `certificate` one with a
+    /// profile. What's in the pair is read once it's here (`Engine.receiveLink`),
+    /// trying each of `passwords`: Feather's links carry the password base64,
+    /// others as it is.
+    private static func signingIdentityLink(_ query: [String: String]) -> Parsed {
+        guard let p12 = (query["p12"] ?? query["data"]).flatMap(decodeBase64),
+              LinkedCertificate.isPlausibleArchive(p12),
+              let profile = query["mobileprovision"].flatMap(decodeBase64),
+              profile.count <= maxProfileBytes, profile.first == 0x30
+        else {
+            return .invalid(L("That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read."))
+        }
+        let raw = query["password"] ?? ""
+        var passwords: [String] = []
+        if let data = decodeBase64(raw), let text = String(data: data, encoding: .utf8),
+           text.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F }) {
+            passwords.append(text)
+        }
+        for candidate in [raw, ""] where !passwords.contains(candidate) {
+            passwords.append(candidate)
+        }
+        return .link(.signingIdentity(LinkedSigningIdentity(p12: p12, profile: profile, passwords: passwords)))
     }
 
     /// Base64 as senders actually write it: `+` turned into a space by form
@@ -112,6 +163,9 @@ enum DeepLink: Hashable {
             return "pairing file\(file.fromSideStore ? " from SideStore" : "") (\(file.data.count) bytes, \(records))"
         case .certificate(let cert):
             return "signing certificate\(cert.fromSideStore ? " from SideStore" : "") (\(cert.data.count) bytes)"
+        case .signingIdentity(let pair):
+            let what = pair.info.map { " \($0.certificate.name), profile “\($0.profile.name)” (\($0.profile.kind.rawValue))" } ?? ""
+            return "certificate and provisioning profile\(pair.fromStore ? " from sideinstaller.net" : "")\(what) (\(pair.p12.count) + \(pair.profile.count) bytes)"
         }
     }
 }
@@ -150,6 +204,20 @@ struct LinkedCertificate: Hashable {
     static func isPlausibleArchive(_ data: Data) -> Bool {
         data.count <= maxBytes && data.first == 0x30
     }
+}
+
+/// A certificate and provisioning profile a link carried, to sign with in
+/// place of the Apple ID.
+struct LinkedSigningIdentity: Hashable {
+    let p12: Data
+    let profile: Data
+    /// The passwords to try, in turn.
+    let passwords: [String]
+    /// What the pair holds, and the password that opened it, once read.
+    var info: SigningIdentityInfo?
+    var password: String?
+    /// Bought on sideinstaller.net, rather than sent by any link.
+    var fromStore = false
 }
 
 /// A certificate on its way to the Certificates manager's import.

@@ -1452,15 +1452,11 @@ let japaneseStrings: [String: String] = [
         "まだアプリがありません",
     "Apps SideInstaller installs show up here, with how long they have left.":
         "SideInstaller でインストールしたアプリが、残りの期間とともにここに表示されます。",
-    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
-        "無料の Apple ID のアプリは7日間使えます。更新すると、7日間が数え直されます。",
     "Its IPA is gone. Install it again to refresh it.":
         "IPA が残っていません。更新するには、もう一度インストールしてください。",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
     "Turn on Loopback": "Loopback をオンにする",
-    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
-        "インストールは Loopback 経由で行われます。Loopback は WireGuard の VPN で、この iPhone の接続をこの iPhone 自身に折り返します。",
     "Set up Loopback": "Loopback を設定",
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
         "iOS がこの iPhone 上で %@ への接続を拒否しました（何も送信されていません）。iOS は、トンネルのこの iPhone 側の端点のような、この iPhone 自身のアドレスへの接続を拒否します。「設定 › 詳細設定 › デバイス IP」は、トンネルの向こう側の端点である初期値の 10.7.0.1 でなければなりません。既にそうなっている場合は、Loopback をオフにしてからオンに戻し、もう一度お試しください。",
@@ -1652,4 +1648,122 @@ let japaneseStrings: [String: String] = [
     "Use the app's own icon": "アプリ本来のアイコンを使用",
     "Use the app's own: %@": "元の値を使用: %@",
     "iPad full screen": "iPad でフルスクリーン",
+
+    // MARK: - Signing with an imported certificate
+
+    "Development": "開発",
+    "Ad Hoc": "Ad Hoc",
+    "Enterprise": "エンタープライズ",
+    "This provisioning profile wasn't made for this certificate. Use the profile that lists it.":
+        "このプロビジョニングプロファイルはこの証明書用に作られたものではありません。この証明書を含むプロファイルを使ってください。",
+    "This is an App Store profile: iOS takes apps signed with it only from the App Store or TestFlight. Use a development, ad hoc or enterprise profile.":
+        "これは App Store 用のプロファイルです。これで署名したアプリは App Store または TestFlight からしかインストールできません。開発用、Ad Hoc、またはエンタープライズのプロファイルを使ってください。",
+    "This provisioning profile isn't for iOS.": "このプロビジョニングプロファイルは iOS 用ではありません。",
+    "This provisioning profile has expired.": "このプロビジョニングプロファイルは期限切れです。",
+    "This certificate has expired.": "この証明書は期限切れです。",
+    "SideInstaller can't tell who issued this certificate, so iOS wouldn't trust apps signed with it. Export the .p12 again with its issuer included.":
+        "SideInstaller はこの証明書の発行元を特定できないため、iOS はこれで署名したアプリを信頼しません。発行元の証明書を含めて .p12 を書き出し直してください。",
+    "That password doesn't open the .p12 file.": "このパスワードでは .p12 ファイルを開けません。",
+    "Couldn't read the files: %@": "ファイルを読み込めませんでした：%@",
+    "Couldn't save the certificate: %@": "証明書を保存できませんでした：%@",
+    "The certificate “%@” can't be read anymore. Import it again under Settings › Signing.":
+        "証明書「%@」を読み込めなくなりました。「設定 › 署名」でもう一度インポートしてください。",
+    "Import Certificate": "証明書をインポート",
+    "Remove this certificate?": "この証明書を削除しますか？",
+    "“%@” and its provisioning profile will be deleted from this iPhone. Apps already signed with it keep working until it runs out.":
+        "「%@」とそのプロビジョニングプロファイルがこの iPhone から削除されます。すでにこれで署名したアプリは、期限が切れるまで使えます。",
+    "Apple ID": "Apple ID",
+    "This iPhone isn't in its provisioning profile.": "この iPhone はプロビジョニングプロファイルに含まれていません。",
+    "Until %@": "%@ まで",
+    "Certificate": "証明書",
+    "Provisioning profile": "プロビジョニングプロファイル",
+    "Choose Files": "ファイルを選択",
+    "The .p12's password, if it has one. It's kept in this iPhone's keychain.":
+        ".p12 のパスワード（ある場合）。この iPhone のキーチェーンに保存されます。",
+    "Use your certificate": "自分の証明書を使用",
+    "The saved password no longer opens your certificate. Import it again under Settings › Signing.":
+        "保存されたパスワードでは証明書を開けなくなりました。「設定 › 署名」でもう一度インポートしてください。",
+    "Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.":
+        "プロビジョニングプロファイル「%@」にこの iPhone（%@）が含まれていません。デベロッパアカウントでこの iPhone をプロファイルに追加し、プロファイルをダウンロードし直して「設定 › 署名」でインポートしてください。",
+    "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "「%@」の期限が切れました。「設定 › 署名」で新しい証明書とプロファイルをインポートするか、そこで Apple ID を選んでください。",
+    "Couldn't import the certificate from that link: %@": "そのリンクから証明書をインポートできませんでした：%@",
+    "Its signing lasts until %@, when your certificate or profile runs out.": "署名は %@ まで有効です。その日に証明書かプロファイルの期限が切れます。",
+    "Tap “%@” under “Enterprise App”, then tap Trust.": "「エンタープライズ App」の下にある「%@」をタップし、「信頼」をタップしてください。",
+    "Next: set up %@": "次の手順：%@ の設定",
+    "Signs with your certificate “%@”": "自分の証明書「%@」で署名",
+    "%@ is installed. Open it from your Home Screen.": "%@ はインストールされています。ホーム画面から開いてください。",
+    "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
+        "リンクから SideInstaller に証明書とそのプロビジョニングプロファイルが送られてきました。自分で要求した場合のみインポートしてください。今後のインストールと更新は Apple ID の代わりにこれらで署名されます。「設定 › 署名」で元に戻せます。",
+    "Refreshed.": "更新しました。",
+    "Signed with your certificate, it installs as %@.": "自分の証明書で署名すると、%@ としてインストールされます。",
+    "A new identifier installs a separate copy of the app, with its own data.":
+        "新しい識別子にすると、独自のデータを持つ別のアプリとしてインストールされます。",
+    "That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read.":
+        "このリンクには証明書とそのプロビジョニングプロファイルが含まれているはずですが、内容を読み取れません。",
+    "Couldn't get your certificate from sideinstaller.net: %@": "sideinstaller.net から証明書を取得できませんでした：%@",
+    "Couldn't reach sideinstaller.net: %@": "sideinstaller.net に接続できませんでした：%@",
+    "Downloading your certificate from sideinstaller.net…": "sideinstaller.net から証明書をダウンロードしています…",
+    "Getting your certificate": "証明書を取得中",
+    "Pick the .p12 and the .mobileprovision, together or one at a time, or the .zip they came in.":
+        ".p12 と .mobileprovision を一緒に、または 1 つずつ選ぶか、それらが入っていた .zip を選んでください。",
+    "That .zip doesn't hold a .p12 and a .mobileprovision.": "この .zip には .p12 と .mobileprovision が入っていません。",
+    "That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read.":
+        "このリンクは sideinstaller.net の証明書を届けるためのものですが、注文番号を読み取れません。",
+    "There's no order at that link. Open it again from the email Stripe sent you.":
+        "このリンクに対応する注文はありません。Stripe から届いたメールからもう一度開いてください。",
+    "This order couldn't be finished. You'll get the certificate or a full refund: ask on the Discord with the email you paid with.":
+        "この注文は完了できませんでした。証明書か全額返金のどちらかをお届けします。支払いに使ったメールアドレスで Discord にお問い合わせください。",
+    "This order has no certificate to download yet.": "この注文にはまだダウンロードできる証明書がありません。",
+    "This order hasn't been paid for, so it has no certificate.": "この注文は支払いが済んでいないため、証明書はありません。",
+    "This order was refunded, so it has no certificate.": "この注文は返金済みのため、証明書はありません。",
+    "This order's payment is disputed, so its certificate can't be downloaded.":
+        "この注文の支払いは異議申し立て中のため、証明書をダウンロードできません。",
+    "Use your sideinstaller.net certificate?": "sideinstaller.net の証明書を使いますか？",
+    "Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.":
+        "sideinstaller.net の証明書の準備ができました。インポートすると、インストールと更新は Apple ID の代わりにこの証明書で署名されます。「設定 › 署名」で元に戻せます。",
+    "Your certificate is still being made. Open the link again in a minute.": "証明書はまだ作成中です。1 分ほどしてからもう一度リンクを開いてください。",
+    "sideinstaller.net couldn't hand over the certificate just now. Try again in a few minutes.":
+        "sideinstaller.net は今は証明書を渡せませんでした。数分後にもう一度お試しください。",
+
+    // MARK: - Re-signing SideInstaller itself
+    "Copy SideInstaller": "SideInstaller をコピー",
+    "Couldn't remove the old copy: %@. Delete it from the Home Screen instead.":
+        "古いコピーを削除できませんでした：%@。代わりにホーム画面から削除してください。",
+    "Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.":
+        "古い SideInstaller から渡された証明書を取り込めませんでした：%@。「設定 › 署名」で読み込んでください。",
+    "First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.":
+        "まず信頼してください：「設定 › 一般 › VPN とデバイス管理」を開き、「エンタープライズ App」の下にある「%@」をタップし、「信頼」をタップします。",
+    "Hand over your certificate": "証明書を引き継ぐ",
+    "Install the new SideInstaller": "新しい SideInstaller をインストール",
+    "It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.":
+        "証明書とペアリングファイルはすでに入っていて、このコピーの削除を勧めます。このコピーは数日後に開かなくなります。",
+    "It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.":
+        "無料の Apple ID の 7 日間証明書で署名されています。「%@」で署名し直すと %@ まで使えます。証明書とペアリングファイルを持った新しいコピーとしてインストールされます。",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.":
+        "「%@」で %@ まで署名されていて、証明書とペアリングファイルも入っています。無料の Apple ID の 7 日間で動く古いコピーは削除できます。削除するとそのデータも消えます。",
+    "Keep it for now": "今は残す",
+    "Next: switch to the new SideInstaller": "次の手順：新しい SideInstaller に切り替え",
+    "Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library.":
+        "新しい SideInstaller を開いてください。今はホーム画面に両方のコピーがあります。新しい方は最後のページか App ライブラリにあります。",
+    "Re-sign SideInstaller": "SideInstaller を署名し直す",
+    "Re-sign again": "もう一度署名し直す",
+    "Re-signing SideInstaller": "SideInstaller を署名し直しています",
+    "Remove the old copy": "古いコピーを削除",
+    "SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.":
+        "古いコピーを削除するにはペアリングファイルが必要です。読み込むか、ホーム画面から古いコピーを削除してください。",
+    "SideInstaller stops opening in %d days": "SideInstaller はあと %d 日で開かなくなります",
+    "SideInstaller stops opening tomorrow": "SideInstaller は明日開かなくなります",
+    "Switch to the new SideInstaller": "新しい SideInstaller に切り替え",
+    "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
+        "「%@」で署名された SideInstaller がこのコピーの横にインストールされています。ホーム画面の最後のページか App ライブラリにあるので開いてください。このコピーの削除を勧めます。",
+    "This is your new SideInstaller": "これが新しい SideInstaller です",
+    "Turn on Loopback first: SideInstaller removes the old copy over it.":
+        "まず Loopback をオンにしてください。SideInstaller はそれを通じて古いコピーを削除します。",
+    "Sign it with your certificate": "証明書で署名",
+    "Unpack the new version": "新しいバージョンを展開",
+    "It already has your certificate and pairing file, and offers to remove this copy.":
+        "証明書とペアリングファイルはすでに入っていて、このコピーの削除を勧めます。",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
+        "「%@」で %@ まで署名されていて、証明書とペアリングファイルも入っています。古いコピーは削除できます。削除するとそのデータも消えます。",
 ]

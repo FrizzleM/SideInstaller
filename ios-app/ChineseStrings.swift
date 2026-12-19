@@ -1441,15 +1441,11 @@ let chineseStrings: [String: String] = [
         "还没有应用",
     "Apps SideInstaller installs show up here, with how long they have left.":
         "SideInstaller 安装的应用会显示在这里，并注明剩余时间。",
-    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
-        "免费 Apple ID 的应用可用七天。续签后，七天重新开始计算。",
     "Its IPA is gone. Install it again to refresh it.":
         "它的 IPA 已不在了。重新安装后才能续签。",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
     "Turn on Loopback": "打开 Loopback",
-    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
-        "安装过程走 Loopback：它是 WireGuard 里的一个 VPN，会把这台 iPhone 发出的连接交还给它自己。",
     "Set up Loopback": "设置 Loopback",
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
         "iOS 在本机上拒绝了到 %@ 的连接，还没有发出任何数据。iOS 会拒绝连接本机自己的地址，比如隧道在本机这一端的地址。“设置 › 高级”中的设备 IP 必须是隧道的另一端：默认值 10.7.0.1。如果已经是了，请把 Loopback 关掉再打开，然后重试。",
@@ -1638,4 +1634,116 @@ let chineseStrings: [String: String] = [
     "Use the app's own icon": "使用应用自带的图标",
     "Use the app's own: %@": "使用原始值：%@",
     "iPad full screen": "iPad 全屏",
+
+    // MARK: - Signing with an imported certificate
+
+    "Development": "开发",
+    "Ad Hoc": "Ad Hoc",
+    "Enterprise": "企业",
+    "This provisioning profile wasn't made for this certificate. Use the profile that lists it.":
+        "此描述文件不是为这个证书生成的。请使用列有该证书的描述文件。",
+    "This is an App Store profile: iOS takes apps signed with it only from the App Store or TestFlight. Use a development, ad hoc or enterprise profile.":
+        "这是 App Store 描述文件：用它签名的 App 只能通过 App Store 或 TestFlight 安装。请使用开发、Ad Hoc 或企业描述文件。",
+    "This provisioning profile isn't for iOS.": "此描述文件不适用于 iOS。",
+    "This provisioning profile has expired.": "此描述文件已过期。",
+    "This certificate has expired.": "此证书已过期。",
+    "SideInstaller can't tell who issued this certificate, so iOS wouldn't trust apps signed with it. Export the .p12 again with its issuer included.":
+        "SideInstaller 无法确定此证书的签发者，因此 iOS 不会信任用它签名的 App。请重新导出 .p12，并包含签发者的证书。",
+    "That password doesn't open the .p12 file.": "该密码无法打开此 .p12 文件。",
+    "Couldn't read the files: %@": "无法读取文件：%@",
+    "Couldn't save the certificate: %@": "无法保存证书：%@",
+    "The certificate “%@” can't be read anymore. Import it again under Settings › Signing.":
+        "证书“%@”已无法读取。请在“设置 › 签名”中重新导入。",
+    "Import Certificate": "导入证书",
+    "Remove this certificate?": "移除此证书？",
+    "“%@” and its provisioning profile will be deleted from this iPhone. Apps already signed with it keep working until it runs out.":
+        "“%@”及其描述文件将从本机删除。已用它签名的 App 在到期前仍可使用。",
+    "Apple ID": "Apple ID",
+    "This iPhone isn't in its provisioning profile.": "这台 iPhone 不在它的描述文件中。",
+    "Until %@": "有效期至 %@",
+    "Certificate": "证书",
+    "Provisioning profile": "描述文件",
+    "Choose Files": "选择文件",
+    "The .p12's password, if it has one. It's kept in this iPhone's keychain.": ".p12 的密码（如有）。它保存在本机的钥匙串中。",
+    "Use your certificate": "使用你的证书",
+    "The saved password no longer opens your certificate. Import it again under Settings › Signing.":
+        "已保存的密码无法再打开你的证书。请在“设置 › 签名”中重新导入。",
+    "Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.":
+        "你的描述文件“%@”中没有这台 iPhone（%@）。请在开发者账户中将这台 iPhone 加入该描述文件，然后重新下载描述文件，并在“设置 › 签名”中导入。",
+    "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "“%@”已到期。请在“设置 › 签名”中导入新的证书和描述文件，或在那里改用你的 Apple ID。",
+    "Couldn't import the certificate from that link: %@": "无法从该链接导入证书：%@",
+    "Its signing lasts until %@, when your certificate or profile runs out.": "它的签名有效期至 %@，届时你的证书或描述文件将到期。",
+    "Tap “%@” under “Enterprise App”, then tap Trust.": "在“企业级 App”下轻点“%@”，然后轻点“信任”。",
+    "Next: set up %@": "下一步：设置 %@",
+    "Signs with your certificate “%@”": "使用你的证书“%@”签名",
+    "%@ is installed. Open it from your Home Screen.": "%@ 已安装。从主屏幕打开即可。",
+    "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
+        "某个链接向 SideInstaller 发送了证书及其描述文件。只有在你主动请求时才导入：之后安装和续签将用它们代替你的 Apple ID 签名。你可以在“设置 › 签名”中切换回来。",
+    "Refreshed.": "已续签。",
+    "Signed with your certificate, it installs as %@.": "用你的证书签名后，它将以 %@ 安装。",
+    "A new identifier installs a separate copy of the app, with its own data.": "新的标识符会安装一份独立的应用副本，拥有自己的数据。",
+    "That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read.":
+        "该链接本应包含证书及其描述文件，但其内容无法读取。",
+    "Couldn't get your certificate from sideinstaller.net: %@": "无法从 sideinstaller.net 获取你的证书：%@",
+    "Couldn't reach sideinstaller.net: %@": "无法连接 sideinstaller.net：%@",
+    "Downloading your certificate from sideinstaller.net…": "正在从 sideinstaller.net 下载你的证书…",
+    "Getting your certificate": "正在获取你的证书",
+    "Pick the .p12 and the .mobileprovision, together or one at a time, or the .zip they came in.":
+        "选择 .p12 和 .mobileprovision（可以一起选，也可以分别选），或者选择装有它们的 .zip。",
+    "That .zip doesn't hold a .p12 and a .mobileprovision.": "该 .zip 中没有 .p12 和 .mobileprovision。",
+    "That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read.":
+        "该链接本应从 sideinstaller.net 带来你的证书，但无法读取其中的订单号。",
+    "There's no order at that link. Open it again from the email Stripe sent you.":
+        "该链接没有对应的订单。请从 Stripe 发给你的邮件中再次打开。",
+    "This order couldn't be finished. You'll get the certificate or a full refund: ask on the Discord with the email you paid with.":
+        "此订单未能完成。你将收到证书或全额退款：请用付款时的邮箱在 Discord 上询问。",
+    "This order has no certificate to download yet.": "此订单暂时没有可下载的证书。",
+    "This order hasn't been paid for, so it has no certificate.": "此订单尚未付款，因此没有证书。",
+    "This order was refunded, so it has no certificate.": "此订单已退款，因此没有证书。",
+    "This order's payment is disputed, so its certificate can't be downloaded.": "此订单的付款存在争议，因此无法下载其证书。",
+    "Use your sideinstaller.net certificate?": "使用你的 sideinstaller.net 证书？",
+    "Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.":
+        "你在 sideinstaller.net 购买的证书已准备好。导入后，安装和续签将用它代替你的 Apple ID 签名。你可以在“设置 › 签名”中切换回来。",
+    "Your certificate is still being made. Open the link again in a minute.": "你的证书仍在生成中。请一分钟后再次打开该链接。",
+    "sideinstaller.net couldn't hand over the certificate just now. Try again in a few minutes.":
+        "sideinstaller.net 暂时无法提供证书。请几分钟后再试。",
+
+    // MARK: - Re-signing SideInstaller itself
+    "Copy SideInstaller": "复制 SideInstaller",
+    "Couldn't remove the old copy: %@. Delete it from the Home Screen instead.": "无法移除旧副本：%@。请改为从主屏幕删除它。",
+    "Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.":
+        "无法接收旧 SideInstaller 交来的证书：%@。请在“设置 › 签名”中导入。",
+    "First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.":
+        "先信任它：打开“设置 › 通用 › VPN 与设备管理”，在“企业级 App”下轻点“%@”，然后轻点“信任”。",
+    "Hand over your certificate": "交接你的证书",
+    "Install the new SideInstaller": "安装新的 SideInstaller",
+    "It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.":
+        "它已带有你的证书和配对文件，并会提出移除这个副本（这个副本几天后将无法打开）。",
+    "It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.":
+        "它由免费 Apple ID 的 7 天证书签名。用“%@”重新签名后，可用到 %@。它会作为新副本安装，并带上你的证书和配对文件。",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.":
+        "它由“%@”签名，有效期至 %@，并已带有你的证书和配对文件。旧副本使用的是免费 Apple ID 的 7 天签名，可以移除：移除时其数据也会被删除。",
+    "Keep it for now": "暂时保留",
+    "Next: switch to the new SideInstaller": "下一步：切换到新的 SideInstaller",
+    "Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library.":
+        "打开新的 SideInstaller。两个副本现在都在主屏幕上：新的在最后一页，或在 App 资源库中。",
+    "Re-sign SideInstaller": "重新签名 SideInstaller",
+    "Re-sign again": "再次重新签名",
+    "Re-signing SideInstaller": "正在重新签名 SideInstaller",
+    "Remove the old copy": "移除旧副本",
+    "SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.":
+        "SideInstaller 需要配对文件才能移除旧副本。请导入一个，或从主屏幕删除旧副本。",
+    "SideInstaller stops opening in %d days": "SideInstaller 将在 %d 天后无法打开",
+    "SideInstaller stops opening tomorrow": "SideInstaller 明天将无法打开",
+    "Switch to the new SideInstaller": "切换到新的 SideInstaller",
+    "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
+        "由“%@”签名的 SideInstaller 已安装在这个副本旁边。打开它：它在主屏幕的最后一页或 App 资源库中，并会提出移除这个副本。",
+    "This is your new SideInstaller": "这是你的新 SideInstaller",
+    "Turn on Loopback first: SideInstaller removes the old copy over it.": "请先打开 Loopback：SideInstaller 通过它移除旧副本。",
+    "Sign it with your certificate": "用你的证书签名",
+    "Unpack the new version": "解包新版本",
+    "It already has your certificate and pairing file, and offers to remove this copy.": "它已带有你的证书和配对文件，并会提出移除这个副本。",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
+        "它由“%@”签名，有效期至 %@，并已带有你的证书和配对文件。旧副本可以移除：移除时其数据也会被删除。",
 ]

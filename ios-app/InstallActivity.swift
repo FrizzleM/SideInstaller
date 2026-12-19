@@ -112,7 +112,8 @@ final class InstallActivity {
         paused = false
         endedBeforeTask = nil
         source = engine.installSource
-        buildName = source == .custom
+        buildName = engine.resignedItself ? "SideInstaller"
+            : source == .custom
             ? engine.customIPAName.map { ($0 as NSString).deletingPathExtension } ?? source.displayName
             : source.displayName
 
@@ -263,7 +264,7 @@ final class InstallActivity {
             ?? Step.allCases.first { engine.stepStates[$0] != .done }
         return State(stage: .running,
                      title: engine.isCancelling ? L("Cancelling") : L("Installing %@", buildName),
-                     detail: step?.title(for: source) ?? "", progress: progress)
+                     detail: step.map(engine.stepTitle) ?? "", progress: progress)
     }
 
     /// What the run is waiting for the user to do, if anything. Pairing isn't

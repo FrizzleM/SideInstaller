@@ -1491,15 +1491,11 @@ let spanishStrings: [String: String] = [
         "Aún no hay apps",
     "Apps SideInstaller installs show up here, with how long they have left.":
         "Las apps que instala SideInstaller aparecen aquí, con el tiempo que les queda.",
-    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
-        "Las apps de un Apple ID gratuito duran siete días. Al renovar una, sus siete días empiezan de nuevo.",
     "Its IPA is gone. Install it again to refresh it.":
         "Su IPA ya no está. Vuelve a instalarla para renovarla.",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
     "Turn on Loopback": "Activa Loopback",
-    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
-        "La instalación pasa por Loopback: una VPN en WireGuard que devuelve a este iPhone sus propias conexiones.",
     "Set up Loopback": "Configurar Loopback",
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
         "iOS rechazó la conexión a %@ en este iPhone, antes de que se enviara nada. Lo hace con las direcciones del propio iPhone, como el extremo del túnel de su lado. La IP del dispositivo, en Ajustes › Avanzado, tiene que ser el otro extremo del túnel: 10.7.0.1, el valor por omisión. Si ya lo es, apaga y vuelve a encender Loopback, y vuelve a intentarlo.",
@@ -1695,4 +1691,127 @@ let spanishStrings: [String: String] = [
     "Use the app's own icon": "Usar el icono de la app",
     "Use the app's own: %@": "Usar el original: %@",
     "iPad full screen": "Pantalla completa en iPad",
+
+    // MARK: - Signing with an imported certificate
+
+    "Development": "Desarrollo",
+    "Ad Hoc": "Ad hoc",
+    "Enterprise": "Empresa",
+    "This provisioning profile wasn't made for this certificate. Use the profile that lists it.":
+        "Este perfil de aprovisionamiento no se creó para este certificado. Usa el perfil que lo incluye.",
+    "This is an App Store profile: iOS takes apps signed with it only from the App Store or TestFlight. Use a development, ad hoc or enterprise profile.":
+        "Es un perfil de App Store: iOS solo acepta las apps firmadas con él desde App Store o TestFlight. Usa un perfil de desarrollo, ad hoc o de empresa.",
+    "This provisioning profile isn't for iOS.": "Este perfil de aprovisionamiento no es para iOS.",
+    "This provisioning profile has expired.": "Este perfil de aprovisionamiento ha caducado.",
+    "This certificate has expired.": "Este certificado ha caducado.",
+    "SideInstaller can't tell who issued this certificate, so iOS wouldn't trust apps signed with it. Export the .p12 again with its issuer included.":
+        "SideInstaller no sabe quién emitió este certificado, así que iOS no confiaría en las apps firmadas con él. Vuelve a exportar el .p12 incluyendo su emisor.",
+    "That password doesn't open the .p12 file.": "Esa contraseña no abre el archivo .p12.",
+    "Couldn't read the files: %@": "No se han podido leer los archivos: %@",
+    "Couldn't save the certificate: %@": "No se ha podido guardar el certificado: %@",
+    "The certificate “%@” can't be read anymore. Import it again under Settings › Signing.":
+        "El certificado “%@” ya no se puede leer. Vuelve a importarlo en Ajustes › Firma.",
+    "Import Certificate": "Importar certificado",
+    "Remove this certificate?": "¿Eliminar este certificado?",
+    "“%@” and its provisioning profile will be deleted from this iPhone. Apps already signed with it keep working until it runs out.":
+        "“%@” y su perfil de aprovisionamiento se borrarán de este iPhone. Las apps ya firmadas con él seguirán funcionando hasta que caduque.",
+    "Apple ID": "Apple ID",
+    "This iPhone isn't in its provisioning profile.": "Este iPhone no está en su perfil de aprovisionamiento.",
+    "Until %@": "Hasta el %@",
+    "Certificate": "Certificado",
+    "Provisioning profile": "Perfil de aprovisionamiento",
+    "Choose Files": "Elegir archivos",
+    "The .p12's password, if it has one. It's kept in this iPhone's keychain.":
+        "La contraseña del .p12, si tiene. Se guarda en el llavero de este iPhone.",
+    "Use your certificate": "Usar tu certificado",
+    "The saved password no longer opens your certificate. Import it again under Settings › Signing.":
+        "La contraseña guardada ya no abre tu certificado. Vuelve a importarlo en Ajustes › Firma.",
+    "Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.":
+        "Tu perfil de aprovisionamiento “%@” no incluye este iPhone (%@). Añade el iPhone al perfil en tu cuenta de desarrollador, vuelve a descargar el perfil e impórtalo en Ajustes › Firma.",
+    "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "“%@” ha caducado. Importa un certificado y un perfil nuevos en Ajustes › Firma, o elige ahí tu Apple ID.",
+    "Couldn't import the certificate from that link: %@": "No se ha podido importar el certificado de ese enlace: %@",
+    "Its signing lasts until %@, when your certificate or profile runs out.":
+        "Su firma dura hasta el %@, cuando caduca tu certificado o tu perfil.",
+    "Tap “%@” under “Enterprise App”, then tap Trust.": "Toca “%@” en “App empresarial” y luego toca Confiar.",
+    "Next: set up %@": "Siguiente paso: configurar %@",
+    "Signs with your certificate “%@”": "Firma con tu certificado “%@”",
+    "%@ is installed. Open it from your Home Screen.": "%@ ya está instalado. Ábrelo desde la pantalla de inicio.",
+    "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
+        "Un enlace ha enviado a SideInstaller un certificado y su perfil de aprovisionamiento. Impórtalos solo si los has pedido tú: la instalación y las renovaciones firmarán con ellos en lugar de con tu Apple ID. Puedes volver atrás en Ajustes › Firma.",
+    "Refreshed.": "Renovada.",
+    "Signed with your certificate, it installs as %@.": "Firmada con tu certificado, se instala como %@.",
+    "A new identifier installs a separate copy of the app, with its own data.":
+        "Un identificador nuevo instala una copia aparte de la app, con sus propios datos.",
+    "That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read.":
+        "Ese enlace debía traer un certificado y su perfil de aprovisionamiento, pero su contenido no se puede leer.",
+    "Couldn't get your certificate from sideinstaller.net: %@":
+        "No se ha podido obtener tu certificado de sideinstaller.net: %@",
+    "Couldn't reach sideinstaller.net: %@": "No se ha podido conectar con sideinstaller.net: %@",
+    "Downloading your certificate from sideinstaller.net…": "Descargando tu certificado de sideinstaller.net…",
+    "Getting your certificate": "Obteniendo tu certificado",
+    "Pick the .p12 and the .mobileprovision, together or one at a time, or the .zip they came in.":
+        "Elige el .p12 y el .mobileprovision, a la vez o uno detrás de otro, o el .zip en el que llegaron.",
+    "That .zip doesn't hold a .p12 and a .mobileprovision.": "Ese .zip no contiene un .p12 y un .mobileprovision.",
+    "That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read.":
+        "Ese enlace debía traer tu certificado de sideinstaller.net, pero su número de pedido no se puede leer.",
+    "There's no order at that link. Open it again from the email Stripe sent you.":
+        "No hay ningún pedido en ese enlace. Vuelve a abrirlo desde el correo que te envió Stripe.",
+    "This order couldn't be finished. You'll get the certificate or a full refund: ask on the Discord with the email you paid with.":
+        "Este pedido no se ha podido completar. Recibirás el certificado o un reembolso completo: pregunta en el Discord con el correo con el que pagaste.",
+    "This order has no certificate to download yet.": "Este pedido aún no tiene un certificado que descargar.",
+    "This order hasn't been paid for, so it has no certificate.":
+        "Este pedido no se ha pagado, así que no tiene certificado.",
+    "This order was refunded, so it has no certificate.":
+        "Este pedido se ha reembolsado, así que no tiene certificado.",
+    "This order's payment is disputed, so its certificate can't be downloaded.":
+        "El pago de este pedido está en disputa, así que su certificado no se puede descargar.",
+    "Use your sideinstaller.net certificate?": "¿Usar tu certificado de sideinstaller.net?",
+    "Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.":
+        "Tu certificado de sideinstaller.net está listo. Una vez importado, la instalación y las renovaciones firman con él en lugar de con tu Apple ID. Puedes volver atrás en Ajustes › Firma.",
+    "Your certificate is still being made. Open the link again in a minute.":
+        "Tu certificado todavía se está creando. Vuelve a abrir el enlace dentro de un minuto.",
+    "sideinstaller.net couldn't hand over the certificate just now. Try again in a few minutes.":
+        "sideinstaller.net no ha podido entregar el certificado ahora mismo. Inténtalo de nuevo en unos minutos.",
+
+    // MARK: - Re-signing SideInstaller itself
+    "Copy SideInstaller": "Copiar SideInstaller",
+    "Couldn't remove the old copy: %@. Delete it from the Home Screen instead.":
+        "No se ha podido eliminar la copia antigua: %@. Bórrala desde la pantalla de inicio.",
+    "Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.":
+        "No se ha podido recibir el certificado que pasó el SideInstaller antiguo: %@. Impórtalo en Ajustes › Firma.",
+    "First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.":
+        "Primero confía en él: abre Ajustes › General › VPN y gestión de dispositivos, toca “%@” en “App empresarial” y luego toca Confiar.",
+    "Hand over your certificate": "Pasar tu certificado",
+    "Install the new SideInstaller": "Instalar el nuevo SideInstaller",
+    "It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.":
+        "Ya tiene tu certificado y tu archivo de emparejamiento, y te ofrece eliminar esta copia, que dejará de abrirse en unos días.",
+    "It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.":
+        "Está firmado con el certificado de 7 días de un Apple ID gratuito. Fírmalo de nuevo con “%@” y durará hasta el %@. Se instala como una copia nueva, con tu certificado y tu archivo de emparejamiento.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.":
+        "Está firmado con “%@” hasta el %@, y tiene tu certificado y tu archivo de emparejamiento. La copia antigua, con los 7 días de un Apple ID gratuito, puede irse: eliminarla borra también sus datos.",
+    "Keep it for now": "Conservarla por ahora",
+    "Next: switch to the new SideInstaller": "Siguiente paso: pasa al nuevo SideInstaller",
+    "Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library.":
+        "Abre el nuevo SideInstaller. Ahora las dos copias están en la pantalla de inicio: la nueva está en la última página, o en la biblioteca de apps.",
+    "Re-sign SideInstaller": "Volver a firmar SideInstaller",
+    "Re-sign again": "Volver a firmar",
+    "Re-signing SideInstaller": "Volviendo a firmar SideInstaller",
+    "Remove the old copy": "Eliminar la copia antigua",
+    "SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.":
+        "SideInstaller necesita un archivo de emparejamiento para eliminar la copia antigua. Importa uno, o borra la copia antigua desde la pantalla de inicio.",
+    "SideInstaller stops opening in %d days": "SideInstaller dejará de abrirse en %d días",
+    "SideInstaller stops opening tomorrow": "SideInstaller dejará de abrirse mañana",
+    "Switch to the new SideInstaller": "Pasar al nuevo SideInstaller",
+    "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
+        "El SideInstaller firmado con “%@” está instalado junto a este. Ábrelo: está en la última página de la pantalla de inicio, o en la biblioteca de apps, y te ofrece eliminar esta copia.",
+    "This is your new SideInstaller": "Este es tu nuevo SideInstaller",
+    "Turn on Loopback first: SideInstaller removes the old copy over it.":
+        "Activa Loopback primero: SideInstaller elimina la copia antigua a través de él.",
+    "Sign it with your certificate": "Firmarla con tu certificado",
+    "Unpack the new version": "Descomprimir la nueva versión",
+    "It already has your certificate and pairing file, and offers to remove this copy.":
+        "Ya tiene tu certificado y tu archivo de emparejamiento, y te ofrece eliminar esta copia.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
+        "Está firmado con “%@” hasta el %@, y tiene tu certificado y tu archivo de emparejamiento. La copia antigua puede irse: eliminarla borra también sus datos.",
 ]

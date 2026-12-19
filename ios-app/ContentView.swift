@@ -42,6 +42,12 @@ struct ContentView: View {
                         updateBanner.transition(.cardAppear)
                     }
                     appCard.cascadeItem(1)
+                    // SideInstaller on a free Apple ID's seven days, with a
+                    // paid certificate imported to sign it with for longer.
+                    if !engine.isRunning, let expiry = SelfResign.freeSignatureExpiry,
+                       let certificate = engine.selfResignCertificate {
+                        selfResignCard(certificate, expiry: expiry).cascadeItem(1)
+                    }
                     // Below iOS 27 a pairing file must be imported, so show the
                     // import card.
                     if showsPairingCard {
@@ -266,10 +272,14 @@ struct ContentView: View {
         } label: {
             Label(L("From the website"), systemImage: "safari")
         }
+        // A certificate picked under Settings › Signing signs it in place of
+        // the Apple ID, as this copy's update or, from another team, beside it.
         Button {
             if let url = URL(string: UpdateChecker.releaseIPAURL) { engine.installLinkedIPA(url, customize: false) }
         } label: {
-            Label(L("Sign it with your Apple ID"), systemImage: "signature")
+            Label(SigningIdentityStore.shared.selected == nil ? L("Sign it with your Apple ID")
+                                                              : L("Sign it with your certificate"),
+                  systemImage: "signature")
         }
         .disabled(engine.isRunning || engine.isImportingIPA)
         if engine.liveContainerInstalled {
@@ -338,6 +348,13 @@ struct ContentView: View {
                         }
                     }
                     .transition(.opacity)
+                }
+                if let imported = SigningIdentityStore.shared.selected {
+                    Label(L("Signs with your certificate “%@”", imported.info.displayName),
+                          systemImage: "checkmark.seal")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
                 }
             }
             // On the whole card, so it also resizes smoothly when the slot goes.
@@ -886,6 +903,44 @@ struct ContentView: View {
 
     /// Shown while the tunnel is off: Loopback in WireGuard,
     /// though any loopback VPN works.
+    /// Re-signing SideInstaller itself with the imported certificate, or,
+    /// once that's done, where the new copy is.
+    private func selfResignCard(_ certificate: ImportedCertificate, expiry: Date) -> some View {
+        let done = engine.selfResignedBundleID != nil
+        let days = max(0, Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0)
+        let until = certificate.info.expires.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted)
+            .locale(Localizer.locale))
+        return PanelCard {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: done ? "arrow.left.arrow.right" : "clock.badge.exclamationmark")
+                    .font(.title3)
+                    .foregroundStyle(done ? Theme.accent : Theme.warning)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(done ? L("Switch to the new SideInstaller")
+                              : days == 1 ? L("SideInstaller stops opening tomorrow")
+                                          : L("SideInstaller stops opening in %d days", days))
+                        .font(.subheadline.weight(.medium))
+                    Text(done
+                         ? L("The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.",
+                             certificate.info.displayName)
+                         : L("It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.",
+                             certificate.info.displayName, until))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { engine.resignItself() } label: {
+                        Label(done ? L("Re-sign again") : L("Re-sign SideInstaller"), systemImage: "signature")
+                            .font(.footnote.weight(.medium))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .controlSize(.small)
+                    .padding(.top, 8)
+                }
+            }
+        }
+    }
+
     private var vpnRequirement: some View {
         PanelCard {
             HStack(alignment: .top, spacing: 12) {
@@ -896,17 +951,13 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Turn on Loopback"))
                         .font(.subheadline.weight(.medium))
-                    Text(L("The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                     Button { showLoopbackSetup = true } label: {
                         Label(L("Set up Loopback"), systemImage: "link")
                             .font(.footnote.weight(.medium))
                     }
                     .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                     .controlSize(.small)
-                    .padding(.top, 8)
+                    .padding(.top, 6)
                 }
             }
         }
@@ -944,6 +995,7 @@ struct ContentView: View {
 
     private var progressTitle: String {
         if engine.finished { return L("Installed") }
+        if engine.resignedItself && !engine.isCancelling { return L("Re-signing SideInstaller") }
         return engine.isCancelling ? L("Cancelling") : L("Installing")
     }
 
@@ -1005,7 +1057,7 @@ struct ContentView: View {
                 ForEach(Array(Step.allCases.enumerated()), id: \.element) { idx, step in
                     // Resolved here so the row redraws on a language change.
                     StepRow(step: step,
-                            title: step.title(for: engine.installSource),
+                            title: engine.stepTitle(step),
                             state: engine.stepStates[step] ?? .pending,
                             installProgress: engine.installProgress,
                             isLast: idx == Step.allCases.count - 1)
@@ -1025,7 +1077,7 @@ struct ContentView: View {
         let step = currentStep
         return ZStack {
             CurrentStepRow(step: step,
-                           title: step.title(for: engine.installSource),
+                           title: engine.stepTitle(step),
                            state: engine.stepStates[step] ?? .pending,
                            installProgress: engine.installProgress,
                            index: (Step.allCases.firstIndex(of: step) ?? 0) + 1,
@@ -1093,11 +1145,12 @@ struct InstallPopup: View {
                 }
             }
             .sheet(isPresented: $showReport) { ReportProblemView() }
-        case .success(let name, let leads):
+        case .success(let name, let leads, let trust):
             PopupCard(title: L("Installed"), systemImage: "checkmark.seal", tint: Theme.positive,
                       onClose: close) {
-                Text(leads ? L("%@ is installed. Finish the trust step below to open it.", name)
-                           : L("%@ is installed. Finish the trust step above to open it.", name))
+                Text(!trust ? L("%@ is installed. Open it from your Home Screen.", name)
+                     : leads ? L("%@ is installed. Finish the trust step below to open it.", name)
+                             : L("%@ is installed. Finish the trust step above to open it.", name))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1107,6 +1160,19 @@ struct InstallPopup: View {
             appIDCostPopup(cost)
         case .link(let link):
             linkPopup(link)
+        case .oldCopy(let arrival):
+            oldCopyPopup(arrival)
+        case .storeOrder:
+            PopupCard(title: L("Getting your certificate"), systemImage: "arrow.down.circle",
+                      tint: Theme.accent, onClose: close) {
+                HStack(spacing: 12) {
+                    ProgressView().controlSize(.small)
+                    Text(L("Downloading your certificate from sideinstaller.net…"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
@@ -1311,10 +1377,69 @@ struct InstallPopup: View {
                     linkButtons(L("Use it"), systemImage: "checkmark.seal")
                 }
             }
+        case .signingIdentity(let pair):
+            PopupCard(title: pair.fromStore ? L("Use your sideinstaller.net certificate?")
+                                            : L("Sign with this certificate?"),
+                      systemImage: "checkmark.seal", tint: Theme.accent, onClose: close) {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let info = pair.info {
+                        SigningIdentitySummary(info: info, udid: engine.deviceUDID, emphasized: true)
+                    }
+                    Text(pair.fromStore
+                         ? L("Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.")
+                         : L("A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    linkButtons(L("Import"), systemImage: "square.and.arrow.down")
+                }
+            }
         }
     }
 
     /// The link popup's go-ahead and Cancel.
+    /// The re-signed SideInstaller's first launch: what it signs with now,
+    /// and removing the copy it came from.
+    private func oldCopyPopup(_ arrival: SelfResign.Arrival) -> some View {
+        let until = arrival.until.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted)
+            .locale(Localizer.locale))
+        return PopupCard(title: L("This is your new SideInstaller"), systemImage: "checkmark.seal",
+                         tint: Theme.positive, onClose: { engine.closePopup(.oldCopy(arrival)) }) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(arrival.oldCopyWasFree
+                     ? L("It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.",
+                         arrival.certificateName, until)
+                     : L("It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.",
+                         arrival.certificateName, until))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let error = engine.oldCopyError {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.negative)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: 12) {
+                    Button { engine.removeOldCopy() } label: {
+                        if engine.isRemovingOldCopy {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label(L("Remove the old copy"), systemImage: "trash")
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(engine.isRemovingOldCopy)
+                    Button(role: .cancel) { engine.closePopup(.oldCopy(arrival)) } label: {
+                        Text(L("Keep it for now"))
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                }
+            }
+        }
+    }
+
     private func linkButtons(_ title: String, systemImage: String) -> some View {
         VStack(spacing: 12) {
             Button { engine.answerLink(true) } label: {

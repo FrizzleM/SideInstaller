@@ -1454,15 +1454,11 @@ let koreanStrings: [String: String] = [
         "아직 앱이 없습니다",
     "Apps SideInstaller installs show up here, with how long they have left.":
         "SideInstaller로 설치한 앱이 남은 기간과 함께 여기에 표시됩니다.",
-    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
-        "무료 Apple ID의 앱은 7일 동안 사용할 수 있습니다. 갱신하면 7일이 다시 시작됩니다.",
     "Its IPA is gone. Install it again to refresh it.":
         "IPA가 남아 있지 않습니다. 갱신하려면 다시 설치하세요.",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
     "Turn on Loopback": "Loopback 켜기",
-    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
-        "설치는 Loopback을 통해 진행됩니다. Loopback은 WireGuard의 VPN으로, 이 iPhone의 연결을 다시 이 iPhone으로 돌려보냅니다.",
     "Set up Loopback": "Loopback 설정",
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
         "iOS가 이 iPhone에서 %@ 주소로 향하는 연결을 아무 데이터도 보내기 전에 거부했습니다. 터널의 이 기기 쪽 끝처럼 이 iPhone 자체의 주소에는 이렇게 동작합니다. 설정 › 고급의 기기 IP는 터널의 반대쪽 끝인 기본값 10.7.0.1이어야 합니다. 이미 그렇게 설정되어 있다면 Loopback을 껐다 켠 뒤 다시 시도하세요.",
@@ -1653,4 +1649,122 @@ let koreanStrings: [String: String] = [
     "Use the app's own icon": "앱 원래 아이콘 사용",
     "Use the app's own: %@": "원래 값 사용: %@",
     "iPad full screen": "iPad 전체 화면",
+
+    // MARK: - Signing with an imported certificate
+
+    "Development": "개발",
+    "Ad Hoc": "Ad Hoc",
+    "Enterprise": "엔터프라이즈",
+    "This provisioning profile wasn't made for this certificate. Use the profile that lists it.":
+        "이 프로비저닝 프로파일은 이 인증서용으로 만들어지지 않았습니다. 이 인증서가 포함된 프로파일을 사용하세요.",
+    "This is an App Store profile: iOS takes apps signed with it only from the App Store or TestFlight. Use a development, ad hoc or enterprise profile.":
+        "App Store 프로파일입니다. 이 프로파일로 서명한 앱은 App Store나 TestFlight를 통해서만 설치할 수 있습니다. 개발, Ad Hoc 또는 엔터프라이즈 프로파일을 사용하세요.",
+    "This provisioning profile isn't for iOS.": "이 프로비저닝 프로파일은 iOS용이 아닙니다.",
+    "This provisioning profile has expired.": "이 프로비저닝 프로파일은 만료되었습니다.",
+    "This certificate has expired.": "이 인증서는 만료되었습니다.",
+    "SideInstaller can't tell who issued this certificate, so iOS wouldn't trust apps signed with it. Export the .p12 again with its issuer included.":
+        "SideInstaller가 이 인증서의 발급자를 알 수 없어, iOS가 이 인증서로 서명한 앱을 신뢰하지 않습니다. 발급자를 포함해 .p12를 다시 내보내세요.",
+    "That password doesn't open the .p12 file.": "이 암호로는 .p12 파일을 열 수 없습니다.",
+    "Couldn't read the files: %@": "파일을 읽지 못했습니다: %@",
+    "Couldn't save the certificate: %@": "인증서를 저장하지 못했습니다: %@",
+    "The certificate “%@” can't be read anymore. Import it again under Settings › Signing.":
+        "인증서 “%@”을(를) 더 이상 읽을 수 없습니다. 설정 › 서명에서 다시 가져오세요.",
+    "Import Certificate": "인증서 가져오기",
+    "Remove this certificate?": "이 인증서를 삭제하시겠습니까?",
+    "“%@” and its provisioning profile will be deleted from this iPhone. Apps already signed with it keep working until it runs out.":
+        "“%@” 및 프로비저닝 프로파일이 이 iPhone에서 삭제됩니다. 이미 이 인증서로 서명한 앱은 만료될 때까지 계속 작동합니다.",
+    "Apple ID": "Apple ID",
+    "This iPhone isn't in its provisioning profile.": "이 iPhone이 프로비저닝 프로파일에 없습니다.",
+    "Until %@": "%@까지",
+    "Certificate": "인증서",
+    "Provisioning profile": "프로비저닝 프로파일",
+    "Choose Files": "파일 선택",
+    "The .p12's password, if it has one. It's kept in this iPhone's keychain.":
+        ".p12의 암호(있는 경우). 이 iPhone의 키체인에 보관됩니다.",
+    "Use your certificate": "내 인증서 사용",
+    "The saved password no longer opens your certificate. Import it again under Settings › Signing.":
+        "저장된 암호로 더 이상 인증서를 열 수 없습니다. 설정 › 서명에서 다시 가져오세요.",
+    "Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.":
+        "프로비저닝 프로파일 “%@”에 이 iPhone(%@)이 없습니다. 개발자 계정에서 이 iPhone을 프로파일에 추가한 뒤, 프로파일을 다시 다운로드해 설정 › 서명에서 가져오세요.",
+    "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "“%@”이(가) 만료되었습니다. 설정 › 서명에서 새 인증서와 프로파일을 가져오거나, 그곳에서 Apple ID를 선택하세요.",
+    "Couldn't import the certificate from that link: %@": "이 링크에서 인증서를 가져오지 못했습니다: %@",
+    "Its signing lasts until %@, when your certificate or profile runs out.": "서명은 인증서나 프로파일이 만료되는 %@까지 유지됩니다.",
+    "Tap “%@” under “Enterprise App”, then tap Trust.": "“엔터프라이즈 앱” 아래의 “%@”을(를) 탭한 뒤 신뢰를 탭하세요.",
+    "Next: set up %@": "다음 단계: %@ 설정",
+    "Signs with your certificate “%@”": "내 인증서 “%@”(으)로 서명",
+    "%@ is installed. Open it from your Home Screen.": "%@ 앱이 설치되었습니다. 홈 화면에서 여세요.",
+    "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
+        "링크를 통해 SideInstaller에 인증서와 프로비저닝 프로파일이 전달되었습니다. 직접 요청한 경우에만 가져오세요. 이후 설치와 갱신은 Apple ID 대신 이것으로 서명합니다. 설정 › 서명에서 다시 바꿀 수 있습니다.",
+    "Refreshed.": "갱신했습니다.",
+    "Signed with your certificate, it installs as %@.": "내 인증서로 서명하면 %@(으)로 설치됩니다.",
+    "A new identifier installs a separate copy of the app, with its own data.":
+        "새 식별자를 쓰면 자체 데이터를 가진 별도의 앱 사본이 설치됩니다.",
+    "That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read.":
+        "이 링크는 인증서와 프로비저닝 프로파일을 전달하려는 것이었지만, 담긴 내용을 읽을 수 없습니다.",
+    "Couldn't get your certificate from sideinstaller.net: %@": "sideinstaller.net에서 인증서를 가져오지 못했습니다: %@",
+    "Couldn't reach sideinstaller.net: %@": "sideinstaller.net에 연결할 수 없습니다: %@",
+    "Downloading your certificate from sideinstaller.net…": "sideinstaller.net에서 인증서를 다운로드하는 중…",
+    "Getting your certificate": "인증서 가져오는 중",
+    "Pick the .p12 and the .mobileprovision, together or one at a time, or the .zip they came in.":
+        ".p12와 .mobileprovision을 함께 또는 하나씩 선택하거나, 둘이 들어 있던 .zip을 선택하세요.",
+    "That .zip doesn't hold a .p12 and a .mobileprovision.": "이 .zip에는 .p12와 .mobileprovision이 없습니다.",
+    "That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read.":
+        "이 링크는 sideinstaller.net의 인증서를 전달하려는 것이었지만, 주문 번호를 읽을 수 없습니다.",
+    "There's no order at that link. Open it again from the email Stripe sent you.":
+        "이 링크에 해당하는 주문이 없습니다. Stripe에서 보낸 이메일에서 다시 여세요.",
+    "This order couldn't be finished. You'll get the certificate or a full refund: ask on the Discord with the email you paid with.":
+        "이 주문을 완료하지 못했습니다. 인증서 또는 전액 환불을 받게 됩니다. 결제한 이메일로 Discord에 문의하세요.",
+    "This order has no certificate to download yet.": "이 주문에는 아직 다운로드할 인증서가 없습니다.",
+    "This order hasn't been paid for, so it has no certificate.": "이 주문은 결제되지 않아 인증서가 없습니다.",
+    "This order was refunded, so it has no certificate.": "이 주문은 환불되어 인증서가 없습니다.",
+    "This order's payment is disputed, so its certificate can't be downloaded.":
+        "이 주문의 결제에 이의가 제기되어 인증서를 다운로드할 수 없습니다.",
+    "Use your sideinstaller.net certificate?": "sideinstaller.net 인증서를 사용하시겠습니까?",
+    "Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.":
+        "sideinstaller.net에서 구입한 인증서가 준비되었습니다. 가져오면 설치와 갱신이 Apple ID 대신 이 인증서로 서명합니다. 설정 › 서명에서 다시 바꿀 수 있습니다.",
+    "Your certificate is still being made. Open the link again in a minute.": "인증서를 아직 만드는 중입니다. 1분 뒤에 링크를 다시 여세요.",
+    "sideinstaller.net couldn't hand over the certificate just now. Try again in a few minutes.":
+        "sideinstaller.net에서 지금은 인증서를 전달하지 못했습니다. 몇 분 뒤에 다시 시도하세요.",
+
+    // MARK: - Re-signing SideInstaller itself
+    "Copy SideInstaller": "SideInstaller 복사",
+    "Couldn't remove the old copy: %@. Delete it from the Home Screen instead.":
+        "이전 사본을 제거하지 못했습니다: %@. 대신 홈 화면에서 삭제하세요.",
+    "Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.":
+        "이전 SideInstaller가 넘겨준 인증서를 가져오지 못했습니다: %@. 설정 › 서명에서 가져오세요.",
+    "First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.":
+        "먼저 신뢰하세요: 설정 › 일반 › VPN 및 기기 관리를 열고 “엔터프라이즈 앱” 아래의 “%@”을(를) 탭한 뒤 신뢰를 탭하세요.",
+    "Hand over your certificate": "인증서 넘겨주기",
+    "Install the new SideInstaller": "새 SideInstaller 설치",
+    "It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.":
+        "인증서와 페어링 파일이 이미 들어 있으며, 며칠 뒤 열리지 않게 될 이 사본을 제거하도록 안내합니다.",
+    "It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.":
+        "무료 Apple ID의 7일 인증서로 서명되어 있습니다. “%@”(으)로 다시 서명하면 %@까지 사용할 수 있습니다. 인증서와 페어링 파일을 가진 새 사본으로 설치됩니다.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.":
+        "“%@”(으)로 %@까지 서명되어 있으며, 인증서와 페어링 파일도 들어 있습니다. 무료 Apple ID의 7일로 동작하는 이전 사본은 지워도 됩니다. 제거하면 그 데이터도 삭제됩니다.",
+    "Keep it for now": "지금은 유지",
+    "Next: switch to the new SideInstaller": "다음 단계: 새 SideInstaller로 전환",
+    "Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library.":
+        "새 SideInstaller를 여세요. 이제 홈 화면에 두 사본이 모두 있습니다. 새 사본은 마지막 페이지나 앱 보관함에 있습니다.",
+    "Re-sign SideInstaller": "SideInstaller 다시 서명",
+    "Re-sign again": "다시 서명",
+    "Re-signing SideInstaller": "SideInstaller 다시 서명 중",
+    "Remove the old copy": "이전 사본 제거",
+    "SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.":
+        "이전 사본을 제거하려면 페어링 파일이 필요합니다. 하나를 가져오거나 홈 화면에서 이전 사본을 삭제하세요.",
+    "SideInstaller stops opening in %d days": "SideInstaller가 %d일 후 열리지 않게 됩니다",
+    "SideInstaller stops opening tomorrow": "SideInstaller가 내일 열리지 않게 됩니다",
+    "Switch to the new SideInstaller": "새 SideInstaller로 전환",
+    "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
+        "“%@”(으)로 서명된 SideInstaller가 이 사본 옆에 설치되었습니다. 홈 화면의 마지막 페이지나 앱 보관함에서 열어 주세요. 이 사본을 제거하도록 안내합니다.",
+    "This is your new SideInstaller": "새 SideInstaller입니다",
+    "Turn on Loopback first: SideInstaller removes the old copy over it.":
+        "먼저 Loopback을 켜세요. SideInstaller는 이를 통해 이전 사본을 제거합니다.",
+    "Sign it with your certificate": "인증서로 서명",
+    "Unpack the new version": "새 버전 풀기",
+    "It already has your certificate and pairing file, and offers to remove this copy.":
+        "인증서와 페어링 파일이 이미 들어 있으며, 이 사본을 제거하도록 안내합니다.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
+        "“%@”(으)로 %@까지 서명되어 있으며, 인증서와 페어링 파일도 들어 있습니다. 이전 사본은 지워도 됩니다. 제거하면 그 데이터도 삭제됩니다.",
 ]

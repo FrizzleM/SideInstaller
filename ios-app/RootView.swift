@@ -123,6 +123,9 @@ struct RootView: View {
         // The certificate siboot handed over, once there's an Apple ID to
         // check it against (at launch, or when one is added).
         .task { certManager.importHandedOverCertificate() }
+        // In a re-signed SideInstaller's first launch, what the copy it
+        // replaces handed over.
+        .task { engine.takeInHandoff() }
         // When the active Apple ID changes, drop all four cached Apple sessions
         // (Side by Side's included) so none is reused for the new account.
         .onChange(of: accounts.revision) { _, _ in
@@ -251,6 +254,11 @@ struct RootView: View {
         // it comes with the error or the success, which speak for it.
         case .install(.guide):
             engine.isRunning ? .attention : nil
+        // A download under way: the popup that follows it speaks.
+        case .install(.storeOrder):
+            nil
+        case .install(.oldCopy):
+            .success
         // Waiting on the user: a code to type, steps to follow, a go-ahead.
         case .install(.pairingCode), .install(.liveContainerImport), .install(.appIDCost),
              .install(.link), .pairing(.pairingCode), .pairing(.pairInSettings):
@@ -297,7 +305,7 @@ struct RootView: View {
         case .install(.success), .install(.liveContainerImport):
             .installFinished
         // Up on its own, waiting for the go-ahead to sign, or to act on a link.
-        case .install(.appIDCost), .install(.link):
+        case .install(.appIDCost), .install(.link), .install(.storeOrder), .install(.oldCopy):
             nil
         case .pairing(.pairingCode), .pairing(.pairInSettings):
             .pairingPage

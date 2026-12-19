@@ -584,7 +584,7 @@ final class SideloadedAppsManager: ObservableObject {
                     let job = jobs[index]
                     // Skip apps signed by a different team: the new bundle ID would
                     // install a second copy instead of replacing the app.
-                    if let team = engine.signingTeamID, let installed = job.teamID, installed != team {
+                    if let team = engine.refreshTeamID, let installed = job.teamID, installed != team {
                         jobs[index].state = .failed(
                             L("Signed by team %@, not the one you're signed in as — refreshing it here would install a second copy.", installed))
                         continue
@@ -603,7 +603,8 @@ final class SideloadedAppsManager: ObservableObject {
                 }
 
                 refreshSummary = jobs.count == 1
-                    ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
+                    ? (refreshed == 1 ? (engine.signsWithImportedCertificate ? L("Refreshed.")
+                                                                             : L("Refreshed. Its seven days start again now."))
                                       : L("Nothing was refreshed."))
                     : L("Refreshed %d of %d apps.", refreshed, jobs.count)
                 engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")

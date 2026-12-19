@@ -1401,15 +1401,11 @@ let turkishStrings: [String: String] = [
         "Henüz uygulama yok",
     "Apps SideInstaller installs show up here, with how long they have left.":
         "SideInstaller'ın yüklediği uygulamalar kalan süreleriyle birlikte burada görünür.",
-    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
-        "Ücretsiz bir Apple kimliğindeki uygulamalar yedi gün çalışır. Birini yenilemek yedi gününü yeniden başlatır.",
     "Its IPA is gone. Install it again to refresh it.":
         "IPA'sı artık yok. Yenilemek için yeniden yükleyin.",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
     "Turn on Loopback": "Loopback'i aç",
-    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
-        "Yükleme Loopback üzerinden çalışır: WireGuard'da, bu iPhone'un bağlantılarını ona geri veren bir VPN.",
     "Set up Loopback": "Loopback'i kur",
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
         "iOS, bu iPhone'da %@ adresine bağlantıyı bir şey gönderilmeden reddetti. Bunu bu iPhone'un kendi adresleri için yapar; örneğin tünelin kendi ucu. Ayarlar › Gelişmiş'teki Cihaz IP, tünelin öbür ucu olmalı: varsayılan 10.7.0.1. Zaten öyleyse Loopback'i kapatıp aç, sonra yeniden dene.",
@@ -1606,4 +1602,126 @@ let turkishStrings: [String: String] = [
     "Use the app's own icon": "Uygulamanın kendi simgesini kullan",
     "Use the app's own: %@": "Orijinalini kullan: %@",
     "iPad full screen": "iPad'de tam ekran",
+
+    // MARK: - Signing with an imported certificate
+
+    "Development": "Geliştirme",
+    "Ad Hoc": "Ad Hoc",
+    "Enterprise": "Kurumsal",
+    "This provisioning profile wasn't made for this certificate. Use the profile that lists it.":
+        "Bu sağlama profili bu sertifika için oluşturulmamış. Sertifikayı içeren profili kullan.",
+    "This is an App Store profile: iOS takes apps signed with it only from the App Store or TestFlight. Use a development, ad hoc or enterprise profile.":
+        "Bu bir App Store profili: iOS bununla imzalanan uygulamaları yalnızca App Store'dan veya TestFlight'tan kabul eder. Geliştirme, ad hoc ya da kurumsal bir profil kullan.",
+    "This provisioning profile isn't for iOS.": "Bu sağlama profili iOS için değil.",
+    "This provisioning profile has expired.": "Bu sağlama profilinin süresi doldu.",
+    "This certificate has expired.": "Bu sertifikanın süresi doldu.",
+    "SideInstaller can't tell who issued this certificate, so iOS wouldn't trust apps signed with it. Export the .p12 again with its issuer included.":
+        "SideInstaller bu sertifikayı kimin verdiğini anlayamıyor, bu yüzden iOS bununla imzalanan uygulamalara güvenmez. .p12 dosyasını, sertifikayı vereni de içerecek şekilde yeniden dışa aktar.",
+    "That password doesn't open the .p12 file.": "Bu parola .p12 dosyasını açmıyor.",
+    "Couldn't read the files: %@": "Dosyalar okunamadı: %@",
+    "Couldn't save the certificate: %@": "Sertifika kaydedilemedi: %@",
+    "The certificate “%@” can't be read anymore. Import it again under Settings › Signing.":
+        "“%@” sertifikası artık okunamıyor. Ayarlar › İmzalama bölümünden yeniden içe aktar.",
+    "Import Certificate": "Sertifikayı İçe Aktar",
+    "Remove this certificate?": "Bu sertifika kaldırılsın mı?",
+    "“%@” and its provisioning profile will be deleted from this iPhone. Apps already signed with it keep working until it runs out.":
+        "“%@” ve sağlama profili bu iPhone'dan silinecek. Bununla imzalanmış uygulamalar süresi dolana kadar çalışmaya devam eder.",
+    "Apple ID": "Apple kimliği",
+    "This iPhone isn't in its provisioning profile.": "Bu iPhone sağlama profilinde yok.",
+    "Until %@": "%@ tarihine kadar",
+    "Certificate": "Sertifika",
+    "Provisioning profile": "Sağlama profili",
+    "Choose Files": "Dosyaları Seç",
+    "The .p12's password, if it has one. It's kept in this iPhone's keychain.":
+        "Varsa .p12 dosyasının parolası. Bu iPhone'un anahtar zincirinde saklanır.",
+    "Use your certificate": "Sertifikanı kullan",
+    "The saved password no longer opens your certificate. Import it again under Settings › Signing.":
+        "Kayıtlı parola artık sertifikanı açmıyor. Ayarlar › İmzalama bölümünden yeniden içe aktar.",
+    "Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.":
+        "“%@” sağlama profilin bu iPhone'u (%@) içermiyor. Geliştirici hesabında iPhone'u profile ekle, ardından profili yeniden indir ve Ayarlar › İmzalama bölümünden içe aktar.",
+    "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "“%@” süresi doldu. Ayarlar › İmzalama bölümünden yeni bir sertifika ve profil içe aktar ya da orada Apple kimliğini seç.",
+    "Couldn't import the certificate from that link: %@": "Bu bağlantıdaki sertifika içe aktarılamadı: %@",
+    "Its signing lasts until %@, when your certificate or profile runs out.":
+        "İmzası, sertifikanın veya profilin süresinin dolduğu %@ tarihine kadar geçerli.",
+    "Tap “%@” under “Enterprise App”, then tap Trust.":
+        "“Kurumsal Uygulama” altındaki “%@” ögesine dokun, sonra Güven'e dokun.",
+    "Next: set up %@": "Sıradaki: %@ kurulumu",
+    "Signs with your certificate “%@”": "“%@” sertifikanla imzalar",
+    "%@ is installed. Open it from your Home Screen.": "%@ yüklendi. Ana Ekran'dan aç.",
+    "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
+        "Bir bağlantı SideInstaller'a bir sertifika ve sağlama profilini gönderdi. Yalnızca sen istediysen içe aktar: Yükleme ve yenilemeler bundan sonra Apple kimliğin yerine bunlarla imzalayacak. Ayarlar › İmzalama bölümünden geri dönebilirsin.",
+    "Refreshed.": "Yenilendi.",
+    "Signed with your certificate, it installs as %@.": "Sertifikanla imzalandığında %@ olarak yüklenir.",
+    "A new identifier installs a separate copy of the app, with its own data.":
+        "Yeni bir tanımlayıcı, uygulamanın kendi verileriyle ayrı bir kopyasını yükler.",
+    "That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read.":
+        "Bu bağlantı bir sertifika ve sağlama profilini taşıyacaktı, ancak içeriği okunamıyor.",
+    "Couldn't get your certificate from sideinstaller.net: %@": "Sertifikan sideinstaller.net'ten alınamadı: %@",
+    "Couldn't reach sideinstaller.net: %@": "sideinstaller.net'e ulaşılamadı: %@",
+    "Downloading your certificate from sideinstaller.net…": "Sertifikan sideinstaller.net'ten indiriliyor…",
+    "Getting your certificate": "Sertifikan alınıyor",
+    "Pick the .p12 and the .mobileprovision, together or one at a time, or the .zip they came in.":
+        ".p12 ve .mobileprovision dosyalarını birlikte ya da tek tek seç veya geldikleri .zip dosyasını seç.",
+    "That .zip doesn't hold a .p12 and a .mobileprovision.": "Bu .zip dosyasında .p12 ve .mobileprovision yok.",
+    "That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read.":
+        "Bu bağlantı sertifikanı sideinstaller.net'ten getirecekti, ancak sipariş numarası okunamıyor.",
+    "There's no order at that link. Open it again from the email Stripe sent you.":
+        "Bu bağlantıda bir sipariş yok. Stripe'ın gönderdiği e-postadan yeniden aç.",
+    "This order couldn't be finished. You'll get the certificate or a full refund: ask on the Discord with the email you paid with.":
+        "Bu sipariş tamamlanamadı. Sertifikayı ya da tam iade alacaksın: ödeme yaptığın e-postayla Discord'da sor.",
+    "This order has no certificate to download yet.": "Bu siparişin henüz indirilecek bir sertifikası yok.",
+    "This order hasn't been paid for, so it has no certificate.":
+        "Bu siparişin ödemesi yapılmadı, bu yüzden sertifikası yok.",
+    "This order was refunded, so it has no certificate.": "Bu sipariş iade edildi, bu yüzden sertifikası yok.",
+    "This order's payment is disputed, so its certificate can't be downloaded.":
+        "Bu siparişin ödemesine itiraz edildi, bu yüzden sertifikası indirilemez.",
+    "Use your sideinstaller.net certificate?": "sideinstaller.net sertifikan kullanılsın mı?",
+    "Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.":
+        "sideinstaller.net sertifikan hazır. İçe aktarıldıktan sonra yükleme ve yenilemeler Apple kimliğin yerine bununla imzalar. Ayarlar › İmzalama bölümünden geri dönebilirsin.",
+    "Your certificate is still being made. Open the link again in a minute.":
+        "Sertifikan hâlâ hazırlanıyor. Bağlantıyı bir dakika sonra yeniden aç.",
+    "sideinstaller.net couldn't hand over the certificate just now. Try again in a few minutes.":
+        "sideinstaller.net şu anda sertifikayı veremedi. Birkaç dakika sonra yeniden dene.",
+
+    // MARK: - Re-signing SideInstaller itself
+    "Copy SideInstaller": "SideInstaller'ı kopyala",
+    "Couldn't remove the old copy: %@. Delete it from the Home Screen instead.":
+        "Eski kopya kaldırılamadı: %@. Bunun yerine Ana Ekran'dan sil.",
+    "Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.":
+        "Eski SideInstaller'ın devrettiği sertifika alınamadı: %@. Ayarlar › İmzalama'dan içe aktar.",
+    "First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.":
+        "Önce ona güven: Ayarlar › Genel › VPN ve Aygıt Yönetimi'ni aç, “Kurumsal Uygulama” altındaki “%@” ögesine dokun, sonra Güven'e dokun.",
+    "Hand over your certificate": "Sertifikanı devret",
+    "Install the new SideInstaller": "Yeni SideInstaller'ı yükle",
+    "It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.":
+        "Sertifikan ve eşleştirme dosyan zaten onda; birkaç gün içinde açılmayı bırakacak bu kopyayı kaldırmayı da önerir.",
+    "It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.":
+        "Ücretsiz bir Apple kimliğinin 7 günlük sertifikasıyla imzalı. “%@” ile yeniden imzalarsan %@ tarihine kadar dayanır. Sertifikan ve eşleştirme dosyanla birlikte yeni bir kopya olarak yüklenir.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.":
+        "%@ ile %@ tarihine kadar imzalı; sertifikan ve eşleştirme dosyan da onda. Ücretsiz bir Apple kimliğinin 7 gününde çalışan eski kopya gidebilir: kaldırmak verilerini de siler.",
+    "Keep it for now": "Şimdilik kalsın",
+    "Next: switch to the new SideInstaller": "Sonraki adım: yeni SideInstaller'a geç",
+    "Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library.":
+        "Yeni SideInstaller'ı aç. İki kopya da şu anda Ana Ekran'da: yenisi son sayfada ya da Uygulama Arşivi'nde.",
+    "Re-sign SideInstaller": "SideInstaller'ı yeniden imzala",
+    "Re-sign again": "Yeniden imzala",
+    "Re-signing SideInstaller": "SideInstaller yeniden imzalanıyor",
+    "Remove the old copy": "Eski kopyayı kaldır",
+    "SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.":
+        "SideInstaller'ın eski kopyayı kaldırmak için bir eşleştirme dosyasına ihtiyacı var. Bir tane içe aktar ya da eski kopyayı Ana Ekran'dan sil.",
+    "SideInstaller stops opening in %d days": "SideInstaller %d gün sonra açılmayacak",
+    "SideInstaller stops opening tomorrow": "SideInstaller yarın açılmayacak",
+    "Switch to the new SideInstaller": "Yeni SideInstaller'a geç",
+    "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
+        "“%@” ile imzalı SideInstaller bunun yanına yüklendi. Onu aç: Ana Ekran'ın son sayfasında ya da Uygulama Arşivi'nde; bu kopyayı kaldırmayı önerir.",
+    "This is your new SideInstaller": "Bu senin yeni SideInstaller'ın",
+    "Turn on Loopback first: SideInstaller removes the old copy over it.":
+        "Önce Loopback'i aç: SideInstaller eski kopyayı onun üzerinden kaldırır.",
+    "Sign it with your certificate": "Sertifikanla imzala",
+    "Unpack the new version": "Yeni sürümü aç",
+    "It already has your certificate and pairing file, and offers to remove this copy.":
+        "Sertifikan ve eşleştirme dosyan zaten onda; bu kopyayı kaldırmayı da önerir.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
+        "“%@” ile %@ tarihine kadar imzalı; sertifikan ve eşleştirme dosyan da onda. Eski kopya gidebilir: kaldırmak verilerini de siler.",
 ]

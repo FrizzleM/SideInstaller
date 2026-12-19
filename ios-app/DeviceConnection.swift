@@ -1203,6 +1203,18 @@ final class DeviceConnection {
         return out
     }
 
+    /// Uninstalls `bundleID`, its data with it.
+    func uninstallApp(bundleID: String) throws {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        var client: OpaquePointer?
+        try check(installation_proxy_connect_rsd(adapter, handshake, &client),
+                  "installation_proxy_connect_rsd failed")
+        guard let client else { throw fail("installation_proxy client was null") }
+        defer { installation_proxy_client_free(client) }
+        try check(bundleID.withCString { installation_proxy_uninstall(client, $0, nil) },
+                  "installation_proxy_uninstall(\(bundleID)) failed")
+    }
+
     /// One installed app as installation_proxy reports it.
     struct InstalledApp: Equatable {
         let bundleID: String

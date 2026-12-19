@@ -2461,6 +2461,14 @@ enum PrivateStore {
                 legacy: IPALibrary.documentsDir.appendingPathComponent("rp_pairing_file.plist"))
     }
 
+    /// Certificates and provisioning profiles imported to sign with in place
+    /// of the Apple ID (`SigningIdentityStore`), a folder each.
+    static var signingCertificates: URL {
+        let url = directory.appendingPathComponent("signing-certificates", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     /// The classic lockdown pair record, minted over the tunnel. Cached because
     /// producing it is interactive and takes one of the device's pairing slots.
     static var lockdownPairRecord: URL {

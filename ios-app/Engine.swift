@@ -489,6 +489,7 @@ final class Engine {
 
     /// Name of the build that was installed, or is selected.
     var installedSourceName: String {
+        if resignedItself { return signedDisplayName ?? "SideInstaller" }
         let source = installedBuild
         if source == .custom, let signed = signedDisplayName { return signed }
         return source.displayName
@@ -496,7 +497,8 @@ final class Engine {
 
     /// Home-screen name of the app that landed on the device.
     var installedAppName: String {
-        installedBuild.pairingAppDisplayName
+        if resignedItself { return signedDisplayName ?? "SideInstaller" }
+        return installedBuild.pairingAppDisplayName
             ?? signedDisplayName
             ?? L("your app")
     }
@@ -520,6 +522,41 @@ final class Engine {
     /// Team ID of the signed-in account, parsed from the sign-in summary. Only
     /// apps signed by this team can be refreshed in place.
     private(set) var signingTeamID: String?
+    /// The imported certificate the run going now signs with (Settings ›
+    /// Signing, `SigningIdentityStore`), read when it started; nil when it
+    /// signs with the Apple ID.
+    private(set) var runIdentity: SigningFiles?
+    /// The same for a refresh, read by `prepareRefresh`.
+    @ObservationIgnored private var refreshIdentity: SigningFiles?
+    /// False when the finished run's app needs no trusting in Settings, as a
+    /// paid account's development and ad hoc apps don't.
+    private(set) var finishedNeedsTrust = true
+
+    /// True when Install signs with an imported certificate: the one the run
+    /// going now started with, or, between runs, the one picked in Settings.
+    var signsWithImportedCertificate: Bool {
+        isRunning ? runIdentity != nil : SigningIdentityStore.shared.selected != nil
+    }
+
+    /// The team an installed app must be signed by for a refresh to replace
+    /// it: the imported certificate's when one is picked, else the Apple ID's.
+    var refreshTeamID: String? {
+        SigningIdentityStore.shared.selected?.info.profile.teamID ?? signingTeamID
+    }
+
+    /// The checklist's label for `step`.
+    func stepTitle(_ step: Step) -> String {
+        if resignedItself {
+            switch step {
+            case .download:     return resignedFromRelease ? L("Unpack the new version") : L("Copy SideInstaller")
+            case .install:      return L("Install the new SideInstaller")
+            case .writePairing: return L("Hand over your certificate")
+            default:            break
+            }
+        }
+        return step == .signIn && signsWithImportedCertificate ? L("Use your certificate")
+                                                               : step.title(for: installSource)
+    }
     var downloadedIPAPath: String?
     // Source, channel and picked version (nil: latest) the current download
     // corresponds to.
@@ -549,6 +586,27 @@ final class Engine {
     @ObservationIgnored private var appIDCostReply: CheckedContinuation<Bool, Never>?
     /// The `sideinstaller://` link waiting for the go-ahead.
     private(set) var pendingLink: DeepLink?
+    /// True for a run that re-signs SideInstaller itself (`resignItself`),
+    /// until the next run starts.
+    private(set) var resignedItself = false
+    /// True when that run signs a downloaded SideInstaller, an update, rather
+    /// than a copy of this one.
+    private(set) var resignedFromRelease = false
+    /// The bundle ID SideInstaller was last re-signed and installed as, beside
+    /// this copy, which is still on a free Apple ID's signature.
+    private(set) var selfResignedBundleID: String? =
+        UserDefaults.standard.string(forKey: Engine.selfResignedBundleIDKey)
+    static let selfResignedBundleIDKey = "selfResignedBundleID"
+    /// In the re-signed copy, the handover it took in at launch, offering to
+    /// remove the copy it came from.
+    private(set) var selfResignArrival: SelfResign.Arrival?
+    private(set) var isRemovingOldCopy = false
+    /// Why the old copy couldn't be removed, shown in its popup.
+    private(set) var oldCopyError: String?
+    /// True while a `sideinstaller://order` link's certificate downloads from
+    /// sideinstaller.net, before its popup asks.
+    private(set) var isFetchingStoreOrder = false
+    @ObservationIgnored private var storeOrderTask: Task<Void, Never>?
     /// When SideStore was last asked for its pairing file, so the file it sends
     /// back can be told from one some other link brought.
     @ObservationIgnored private var sideStorePairingRequestedAt: Date?
@@ -658,6 +716,8 @@ final class Engine {
             self.finished = false
             self.successClosed = false
             self.liveContainerImportClosed = false
+            self.resignedItself = false
+            self.resignedFromRelease = false
             self.certConflict = false
             self.appIDCost = nil
             self.madeiraHandoff = MadeiraHandoff()
@@ -696,10 +756,25 @@ final class Engine {
             log("⛔️ iOS \(osVersionText) can't create its own pairing file. Import one under “Pairing file”, then tap Install again.")
             return
         }
-        guard !normalizedAppleID.isEmpty, !applePassword.isEmpty else {
-            setGuide(Guides.account)
-            log("⛔️ No Apple ID saved. Add one in Settings › Account, then tap Install again.")
-            return
+        // A certificate imported under Settings › Signing signs in place of the
+        // Apple ID, which then needn't be there.
+        let identity: SigningFiles?
+        if let imported = SigningIdentityStore.shared.selected {
+            do {
+                identity = try usableIdentity(imported)
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                lastError = ErrorHelp.explained(message)
+                log("⛔️ \(message)")
+                return
+            }
+        } else {
+            guard !normalizedAppleID.isEmpty, !applePassword.isEmpty else {
+                setGuide(Guides.account)
+                log("⛔️ No Apple ID saved. Add one in Settings › Account, then tap Install again.")
+                return
+            }
+            identity = nil
         }
         // Installing a build this iOS can't run would only use up an App ID.
         if let needed = installSource.minimumOSMajorVersion,
@@ -739,6 +814,16 @@ final class Engine {
             setGuide(Guides.deviceIPMismatch)
             return
         }
+        // SideInstaller itself, an update say, signed with a certificate from
+        // another team than this copy's: iOS won't take it as an update, so it
+        // installs beside this copy and takes over from it.
+        if let identity, installSource == .custom, let ipa = IPALibrary.customImport()?.url,
+           let id = IPALibrary.appInfo(at: ipa)?.bundleID, SelfResign.isSideInstaller(bundleID: id),
+           SelfResign.placement(for: identity.info) == .besideThisCopy {
+            log("This is SideInstaller, and your certificate's team didn't sign this copy, so it installs beside it.")
+            resignItself(release: ipa)
+            return
+        }
         // SideInstaller's own builds are set up like their download, so only
         // other apps are offered the sheet.
         if customize, installSource == .custom, let ipa = IPALibrary.customImport()?.url,
@@ -747,6 +832,7 @@ final class Engine {
             return
         }
         resetRun()
+        runIdentity = identity
         isRunning = true
         log("=== Starting one-click install ===")
         // Its progress outside the app, and background time to carry on there.
@@ -811,11 +897,220 @@ final class Engine {
                 outcome = .stopped
             }
             stopBackgroundWork()
+            runIdentity = nil
             isRunning = false
             isCancelling = false
             pairingPIN = nil
             InstallActivity.shared.runEnded(outcome)
           }
+        }
+    }
+
+    // MARK: - Re-signing SideInstaller itself
+
+    /// The certificate SideInstaller can move onto, when this copy runs on a
+    /// free Apple ID's seven-day signature: the one picked under Settings ›
+    /// Signing, if it's a paid one that's good and covers this iPhone.
+    var selfResignCertificate: ImportedCertificate? {
+        guard SelfResign.freeSignatureExpiry != nil, !Self.runsInLiveContainer,
+              let certificate = SigningIdentityStore.shared.selected,
+              certificate.info.problem == nil, !certificate.info.isExpired,
+              !certificate.info.isFreeAccountProfile else { return nil }
+        if let udid = deviceUDID, certificate.info.profile.kind != .enterprise,
+           !certificate.info.covers(udid: udid) { return nil }
+        return certificate
+    }
+
+    /// Re-signs this copy of SideInstaller with the imported certificate and
+    /// installs it beside this one (`SelfResign`), handing it the certificate
+    /// and the pairing file. Runs on the Install tab's progress like Install.
+    /// With `release`, a downloaded SideInstaller, an update, is signed in
+    /// place of this copy: how an update reaches a copy another team signed.
+    @MainActor
+    func resignItself(afterProbe: Bool = false, release: URL? = nil) {
+        let candidate = release == nil ? selfResignCertificate : SigningIdentityStore.shared.selected
+        guard !isRunning, let certificate = candidate, !Self.runsInLiveContainer,
+              let current = Bundle.main.bundleIdentifier else { return }
+        guard canSelfPair || hasPairingFile else {
+            setGuide(Guides.importPairing)
+            log("⛔️ iOS \(osVersionText) can't create its own pairing file. Import one under “Pairing file”, then try again.")
+            return
+        }
+        refreshNetworkStatus()
+        guard tunnelAvailable else {
+            if !afterProbe, awaitsFullTunnelProbe() {
+                Task { @MainActor in
+                    await self.settleNetworkStatus()
+                    self.resignItself(afterProbe: true, release: release)
+                }
+                return
+            }
+            setGuide(Guides.vpn)
+            log("⛔️ No loopback VPN is connected. Turn one on, then try again.")
+            return
+        }
+        guard deviceIPIsUsable() else {
+            setGuide(Guides.deviceIPMismatch)
+            return
+        }
+        let identity: SigningFiles
+        do {
+            identity = try usableIdentity(certificate)
+        } catch {
+            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            lastError = ErrorHelp.explained(message)
+            log("⛔️ \(message)")
+            return
+        }
+        let newID = SelfResign.bundleID(replacing: current, oldTeam: InstalledSigner.teamID,
+                                        newTeam: certificate.info.profile.teamID)
+        resetRun()
+        runIdentity = identity
+        resignedItself = true
+        resignedFromRelease = release != nil
+        isRunning = true
+        let what = release.map { "the downloaded \($0.lastPathComponent)" } ?? "SideInstaller"
+        log("=== Signing \(what) with your certificate, as \(newID) beside this copy (\(current)) ===")
+        InstallActivity.shared.runStarted()
+
+        pipelineTask = Task { @MainActor in
+          await MobileDataMode.shared.run(.install) {
+            var outcome = InstallActivity.Outcome.cancelled
+            do {
+                try await ensureNetwork()
+                // Nothing is downloaded or asked of Apple: the device link is all
+                // this needs from the network.
+                try await pairAndConnect(signsInEarly: false)
+                try await signInStep()
+                setStep(.download, .active)
+                let app = try await Task.detached(priority: .userInitiated) {
+                    if let release { return try SelfResign.unpack(release, renamingTo: newID) }
+                    return try SelfResign.copyOfThisApp(renaming: current, to: newID)
+                }.value
+                downloadedIPAPath = app.path
+                setStep(.download, .done)
+                try await signApp()
+                try Task.checkCancellation()
+                try await install()
+                let installed = signedAppBundleID() ?? newID
+                try await handOver(identity, to: installed, from: current)
+                selfResignedBundleID = installed
+                UserDefaults.standard.set(installed, forKey: Self.selfResignedBundleIDKey)
+                finished = true
+                finishedNeedsTrust = certificate.info.profile.kind == .enterprise
+                setGuide(Guides.selfResigned(certificate.info, oldCopyIsFree: SelfResign.freeSignatureExpiry != nil))
+                let until = certificate.info.expires.formatted(.iso8601.year().month().day())
+                log("✅ Done — the new SideInstaller (\(installed)) is installed, signed with your certificate until \(until). Open it: it offers to remove this copy.")
+                outcome = .installed
+            } catch is CancellationError {
+                log("Re-signing cancelled.")
+                for s in Step.allCases { stepStates[s] = .pending }
+                installProgress = 0
+                setGuide(nil)
+            } catch {
+                let msg = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                lastError = msg
+                log("⛔️ Stopped: \(msg)")
+                failActiveStep(to: .failed)
+                outcome = .stopped
+            }
+            // Never taken for a download by the next Install.
+            if let path = downloadedIPAPath {
+                try? FileManager.default.removeItem(at: URL(fileURLWithPath: path).deletingLastPathComponent())
+            }
+            downloadedIPAPath = nil
+            stopBackgroundWork()
+            runIdentity = nil
+            isRunning = false
+            isCancelling = false
+            pairingPIN = nil
+            InstallActivity.shared.runEnded(outcome)
+          }
+        }
+    }
+
+    /// Leaves the certificate, its password and the pairing file in the new
+    /// copy's Documents, where it takes them in at launch (`takeInHandoff`).
+    @MainActor
+    private func handOver(_ identity: SigningFiles, to bundleID: String, from oldID: String) async throws {
+        setStep(.writePairing, .active)
+        let p12 = try Data(contentsOf: URL(fileURLWithPath: identity.p12Path))
+        let profile = try Data(contentsOf: URL(fileURLWithPath: identity.profilePath))
+        let pairingPath = pairingFilePath ?? PairingController.pairingFilePath()
+        let pairing = try? Data(contentsOf: URL(fileURLWithPath: pairingPath))
+        let info = try PropertyListEncoder().encode(
+            SelfResign.HandoffInfo(password: identity.password, oldBundleID: oldID, pairingName: importedPairingName,
+                                   oldCopyWasFree: SelfResign.freeSignatureExpiry != nil))
+        try await onDeviceQueue {
+            let write = { (name: String, data: Data) in
+                _ = try self.connection.writeFile(intoBundleID: bundleID, remoteRelativePath: name, data: data)
+            }
+            try write(SelfResign.HandoffFile.certificate, p12)
+            try write(SelfResign.HandoffFile.profile, profile)
+            if let pairing, !pairing.isEmpty { try write(SelfResign.HandoffFile.pairing, pairing) }
+            // Last: with it there, the rest is.
+            try write(SelfResign.HandoffFile.info, info)
+        }
+        log("Handed the certificate\(pairing == nil ? "" : " and the pairing file") to \(bundleID).")
+        setStep(.writePairing, .done)
+    }
+
+    /// In the re-signed copy, at launch: takes in what the old copy handed
+    /// over, signs with that certificate from now on, and offers to remove
+    /// the old copy.
+    @MainActor
+    func takeInHandoff() {
+        guard let handoff = SelfResign.takeHandoff() else { return }
+        do {
+            let info = try SigningIdentityStore.inspect(p12: handoff.p12, password: handoff.info.password,
+                                                        profile: handoff.profile)
+            let certificate = try SigningIdentityStore.shared.add(p12: handoff.p12, password: handoff.info.password,
+                                                                  profile: handoff.profile, info: info)
+            logImportedCertificate(info, from: "the SideInstaller this one replaces")
+            if let pairing = handoff.pairing, !hasPairingFile {
+                try? importPairingFile(data: pairing, name: handoff.info.pairingName ?? "SideInstaller")
+            }
+            selfResignArrival = SelfResign.Arrival(oldBundleID: handoff.info.oldBundleID,
+                                                   oldCopyWasFree: handoff.info.oldCopyWasFree ?? true,
+                                                   certificateName: certificate.info.displayName,
+                                                   until: certificate.info.expires)
+        } catch {
+            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            lastError = L("Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.",
+                          message)
+            log("⛔️ \(lastError ?? "")")
+        }
+    }
+
+    /// Uninstalls the copy this one was re-signed from, over the tunnel.
+    @MainActor
+    func removeOldCopy() {
+        guard let arrival = selfResignArrival, !isRemovingOldCopy, !isRunning else { return }
+        refreshNetworkStatus()
+        guard tunnelAvailable else {
+            oldCopyError = L("Turn on Loopback first: SideInstaller removes the old copy over it.")
+            return
+        }
+        guard canSelfPair || hasPairingFile else {
+            oldCopyError = L("SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.")
+            return
+        }
+        isRemovingOldCopy = true
+        oldCopyError = nil
+        let ip = deviceHost
+        let path = pairingFilePath ?? PairingController.pairingFilePath()
+        Task { @MainActor in
+            do {
+                try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+                try await onDeviceQueue { try self.connection.uninstallApp(bundleID: arrival.oldBundleID) }
+                log("Removed the old SideInstaller (\(arrival.oldBundleID)).")
+                selfResignArrival = nil
+            } catch {
+                oldCopyError = L("Couldn't remove the old copy: %@. Delete it from the Home Screen instead.",
+                                 short(error))
+                log("⛔️ Removing the old SideInstaller: \(error)")
+            }
+            isRemovingOldCopy = false
         }
     }
 
@@ -906,14 +1201,19 @@ final class Engine {
         case guide(Guide)
         case error(String, stoppedRun: Bool)
         /// The build is on the device, named; `leads` when the trust step
-        /// follows it instead of coming first.
-        case success(String, leads: Bool)
+        /// follows it instead of coming first; `trust` unless it needs none.
+        case success(String, leads: Bool, trust: Bool)
         /// LiveContainer still needs SideStore's certificate imported.
         case liveContainerImport
         /// What signing an imported IPA costs in App IDs, before it's signed.
         case appIDCost(AppIDCost)
         /// A `sideinstaller://` link, asking before it's acted on.
         case link(DeepLink)
+        /// A certificate bought on sideinstaller.net, downloading.
+        case storeOrder
+        /// The re-signed SideInstaller, opened for the first time, offering
+        /// to remove the copy it came from.
+        case oldCopy(SelfResign.Arrival)
     }
 
     /// True while the run is held up on the user — joining Wi-Fi, connecting
@@ -932,8 +1232,10 @@ final class Engine {
         }
         // A link that came in during a run asks once the run is over.
         let link = pendingLink.map(Popup.link)
-        if finished { return [link].compactMap { $0 } + finishedPopups }
-        var shown: [Popup] = [link].compactMap { $0 }
+        let order: Popup? = isFetchingStoreOrder ? .storeOrder : nil
+        let oldCopy = selfResignArrival.map(Popup.oldCopy)
+        if finished { return [oldCopy, link, order].compactMap { $0 } + finishedPopups }
+        var shown: [Popup] = [oldCopy, link, order].compactMap { $0 }
         if certConflict { shown.append(.certConflict) }
         if let guide { shown.append(.guide(guide)) }
         if let lastError {
@@ -950,7 +1252,8 @@ final class Engine {
         let certificate: Popup? = installedIsLiveContainer && !liveContainerImportClosed
             ? .liveContainerImport : nil
         let leads = trust != nil && certificate != nil
-        let success: Popup? = successClosed ? nil : .success(installedSourceName, leads: leads)
+        let success: Popup? = successClosed ? nil
+            : .success(installedSourceName, leads: leads, trust: finishedNeedsTrust)
         return (leads ? [success, trust, certificate] : [trust, success, certificate])
             .compactMap { $0 }
     }
@@ -984,6 +1287,8 @@ final class Engine {
         case .liveContainerImport: liveContainerImportClosed = true
         case .appIDCost:           appIDCost = nil
         case .link:                answerLink(false)
+        case .storeOrder:          cancelStoreOrder()
+        case .oldCopy:             selfResignArrival = nil; oldCopyError = nil
         }
     }
 
@@ -1242,6 +1547,11 @@ final class Engine {
     /// device link, or signs in now when none was.
     @MainActor
     private func signInStep() async throws {
+        if let identity = runIdentity {
+            log("Signing with your certificate \(identity.info.certificate.name) and the profile “\(identity.info.profile.name)”: no Apple ID sign-in.")
+            setStep(.signIn, .done)
+            return
+        }
         do {
             guard let started = backgroundSignIn else { return try await signIn() }
             backgroundSignIn = nil
@@ -1273,7 +1583,7 @@ final class Engine {
     /// device link.
     @MainActor
     private func startBackgroundSignIn() {
-        guard backgroundSignIn == nil, signSession == nil else { return }
+        guard backgroundSignIn == nil, signSession == nil, runIdentity == nil else { return }
         let run = finishedRuns
         backgroundSignIn = Task { @MainActor in
             try await self.signIn(updatingChecklist: false, run: run)
@@ -2087,7 +2397,8 @@ final class Engine {
     /// thing first and stops on a shortfall itself.
     @MainActor
     private func confirmAppIDCost() async throws {
-        guard let session = signSession, let ipa = downloadedIPAPath else { return }
+        // An imported certificate's profile has its App ID already.
+        guard runIdentity == nil, let session = signSession, let ipa = downloadedIPAPath else { return }
         // As the Customize sheet left it: a new bundle ID is a new App ID.
         let ipaURL = URL(fileURLWithPath: ipa)
         guard let bundleID = IPALibrary.appInfo(at: ipaURL)
@@ -2158,6 +2469,7 @@ final class Engine {
 
     @MainActor
     private func signApp() async throws {
+        if let identity = runIdentity { return try await signApp(with: identity) }
         guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
         guard let ipa = downloadedIPAPath else { throw EngineError.message(L("No SideStore IPA downloaded.")) }
         // The signer registers this UDID with the team first, or Apple refuses
@@ -2204,6 +2516,94 @@ final class Engine {
             }
             throw error
         }
+    }
+
+    /// Signs the run's app with an imported certificate and its profile.
+    /// Nothing is asked of Apple, so there's no App ID, device or certificate
+    /// to register.
+    @MainActor
+    private func signApp(with identity: SigningFiles) async throws {
+        guard let ipa = downloadedIPAPath else { throw EngineError.message(L("No SideStore IPA downloaded.")) }
+        let udid = deviceUDID ?? ""
+        setStep(.sign, .active)
+        let customizes = !resignedItself
+        let path = try await onSignQueue {
+            try self.performSign(with: identity, ipa: ipa, udid: udid, customizes: customizes)
+        }
+        signedAppPath = path
+        signedDisplayName = signedAppName()
+        setStep(.sign, .done)
+    }
+
+    /// `performSign` with an imported certificate (`si_sign_ipa_with_identity`):
+    /// the profile has to list `udid`, unless it's an enterprise one.
+    private func performSign(with identity: SigningFiles, ipa: String, udid: String,
+                             customizes: Bool = true) throws -> String {
+        // As the Customize sheet left it: changed, and with its entitlements.
+        // SideInstaller's own copy, re-signing itself, is signed as it is.
+        let customized = customizes
+            ? try IPACustomizer.prepare(ipa: ipa, store: .forInstall(of: URL(fileURLWithPath: ipa))) { log($0) }
+            : nil
+        var ipa = customized?.app ?? ipa
+        if customizes, let renamed = try signsOverThisCopy(ipa, identity: identity) { ipa = renamed }
+        log("Signing \(ipa) with your certificate …")
+        var signed: UnsafeMutablePointer<CChar>?
+        var error: UnsafeMutablePointer<CChar>?
+        let rc = si_sign_ipa_with_identity(ipa, identity.p12Path, identity.password, identity.profilePath,
+                                           udid, customized?.entitlements, &signed, &error)
+        if rc == 0 {
+            let path = signed.map { String(cString: $0) } ?? ""
+            signed.map { si_string_free($0) }
+            log("Signed bundle at \(path)")
+            return path
+        }
+        let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
+        error.map { si_string_free($0) }
+        log("Sign FAILED: \(msg)")
+        switch rc {
+        case 3:
+            throw EngineError.message(ErrorHelp.explained(L("The saved password no longer opens your certificate. Import it again under Settings › Signing.")))
+        case 5:
+            throw EngineError.message(ErrorHelp.explained(L("Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.",
+                                                            identity.info.profile.name, udid)))
+        default:
+            throw EngineError.message(L("Signing failed: %@", msg))
+        }
+    }
+
+    /// For a build of SideInstaller signed over this copy (`SelfResign
+    /// .placement`), the `.app` to sign, moved to this copy's bundle ID so
+    /// iOS takes it as an update rather than a second SideInstaller. Nil for
+    /// any other app, which is signed as it is.
+    private func signsOverThisCopy(_ path: String, identity: SigningFiles) throws -> String? {
+        let url = URL(fileURLWithPath: path)
+        let isApp = url.pathExtension == "app"
+        guard let id = isApp ? SelfResign.bundleID(ofAppAt: url) : IPALibrary.appInfo(at: url)?.bundleID,
+              SelfResign.isSideInstaller(bundleID: id),
+              case .overThisCopy(let current)? = SelfResign.placement(for: identity.info) else { return nil }
+        guard id != current else { return nil }
+        log("This is SideInstaller, signed by the same team as this copy: signing it as \(current) (it was \(id)) so it updates this copy.")
+        if isApp {
+            try SelfResign.renameBundle(at: url, from: id, to: current)
+            return path
+        }
+        return try SelfResign.unpack(url, renamingTo: current).path
+    }
+
+    /// The files to sign with `imported`, once it's known to be good still.
+    private func usableIdentity(_ imported: ImportedCertificate) throws -> SigningFiles {
+        guard !imported.info.isExpired else {
+            throw EngineError.message(ErrorHelp.explained(L("“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.",
+                                                            imported.info.displayName)))
+        }
+        return try SigningIdentityStore.shared.files(for: imported)
+    }
+
+    /// Logs a certificate just imported, as it will sign.
+    func logImportedCertificate(_ info: SigningIdentityInfo, from source: String) {
+        let until = info.expires.formatted(.iso8601.year().month().day())
+        let devices = info.profile.allDevices ? "any device" : "\(info.profile.devices.count) device(s)"
+        log("Imported \(source): \(info.certificate.name), team \(info.profile.teamID), profile “\(info.profile.name)” (\(info.profile.kind.rawValue), App ID \(info.profile.appID), \(devices)), good until \(until). Install and refreshes sign with it now, in place of the Apple ID.")
     }
 
     /// Every app gets Increased Memory Limit on its App ID before the profile is
@@ -2409,6 +2809,7 @@ final class Engine {
         let ip = deviceHost
         let source = installSource
         let signingIn = backgroundSignIn
+        let importedCertificate = runIdentity != nil
         devicePreparation = Task { @MainActor in
             // Never throws; the fallback is only there for the queue's signature.
             let placement = (try? await self.onDeviceQueue {
@@ -2418,7 +2819,8 @@ final class Engine {
             // Only SideStore reads the file as it's written here; Madeira takes
             // the RPPairing record on its own, after the install. Signing names
             // the app "<base>.<team ID>", so the team has to be known.
-            guard source.sideStoreHome != nil, let base = source.pairingBundleIDBase else {
+            guard source.sideStoreHome != nil, let base = source.pairingBundleIDBase,
+                  !importedCertificate else {
                 return PreparedPairing(placement: placement, writtenInto: nil)
             }
             if let signingIn { _ = await signingIn.result }
@@ -2662,6 +3064,12 @@ final class Engine {
     /// signing with. Errors are logged, never thrown.
     @MainActor
     private func accountConfigJSON(source: InstallSource) async -> String? {
+        if runIdentity != nil {
+            if signedAppIsMadeira(source) || accountConfigRemoteRelativePath(source: source) != nil {
+                log("Signed with your certificate, so no Apple ID sign-in is handed to \(source.displayName).")
+            }
+            return nil
+        }
         if signedAppIsMadeira(source) { return await madeiraSigningAccountJSON() }
         guard accountConfigRemoteRelativePath(source: source) != nil else { return nil }
         guard let session = signSession else {
@@ -2802,6 +3210,19 @@ final class Engine {
     private func finishSuccess() {
         finished = true
         let source = installedBuild
+        finishedNeedsTrust = true
+        // iOS checks a paid account's apps itself; an enterprise one's
+        // developer is trusted once, under its own heading.
+        if let identity = runIdentity, !identity.info.isFreeAccountProfile {
+            setGuide(Guides.afterImportedSigning(
+                identity.info, appName: installedAppName,
+                madeira: signedAppIsMadeira(source) ? madeiraHandoff : nil,
+                altStorePairing: source == .altStore ? altStoreHoldsPairing : nil))
+            finishedNeedsTrust = identity.info.profile.kind == .enterprise
+            let until = identity.info.expires.formatted(.iso8601.year().month().day())
+            log("✅ Done — \(installedSourceName) is installed, signed with your certificate until \(until).\(finishedNeedsTrust ? " One trust step left (see the card)." : "")")
+            return
+        }
         if signedAppIsMadeira(source) {
             setGuide(Guides.trustMadeira(holding: madeiraHandoff))
         } else if source == .altStore {
@@ -3332,7 +3753,13 @@ final class Engine {
             log("⛔️ Link: \(message)")
             // A run's own popups come first; the log keeps the reason.
             if !isRunning { lastError = message }
+        case .storeOrder(let id):
+            fetchStoreOrder(id)
         case .link(let link):
+            if case .signingIdentity(let pair) = link {
+                readLinkedSigningIdentity(pair)
+                return
+            }
             if case .pairingFile = link { sideStorePairingRequestedAt = nil }
             if case .certificate(let cert) = link, cert.fromSideStore {
                 let retryInstall = sideStoreCertificateRequest?.retryInstall ?? false
@@ -3369,6 +3796,90 @@ final class Engine {
             }
         case .certificate(let cert):
             certificateToImport = CertificateImport(certificate: cert, retryInstall: false)
+        case .signingIdentity(let pair):
+            guard let info = pair.info, let password = pair.password else { return }
+            do {
+                try SigningIdentityStore.shared.add(p12: pair.p12, password: password,
+                                                    profile: pair.profile, info: info)
+                logImportedCertificate(info, from: pair.fromStore ? "sideinstaller.net" : "a link")
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                lastError = pair.fromStore ? L("Couldn't get your certificate from sideinstaller.net: %@", message)
+                    : L("Couldn't import the certificate from that link: %@", message)
+                log("⛔️ Link: \(lastError ?? "")")
+            }
+        }
+    }
+
+    /// Downloads the certificate of a sideinstaller.net order, then asks
+    /// about it as about any certificate a link brings. The popup it shows
+    /// meanwhile cancels it.
+    @MainActor
+    private func fetchStoreOrder(_ id: String) {
+        storeOrderTask?.cancel()
+        isFetchingStoreOrder = true
+        // Never the order's id: it's all it takes to download the certificate.
+        log("Link: a certificate bought on sideinstaller.net. Downloading it.")
+        storeOrderTask = Task { @MainActor in
+            do {
+                let zip = try await CertificateStore.certificate(forOrder: id)
+                try Task.checkCancellation()
+                isFetchingStoreOrder = false
+                log("Downloaded \(zip.p12Name) and \(zip.profileName) from sideinstaller.net.")
+                readLinkedSigningIdentity(LinkedSigningIdentity(p12: zip.p12, profile: zip.profile,
+                                                                passwords: zip.passwords, fromStore: true))
+            } catch is CancellationError {
+                log("Stopped downloading the certificate from sideinstaller.net.")
+            } catch {
+                isFetchingStoreOrder = false
+                let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                let text = L("Couldn't get your certificate from sideinstaller.net: %@", message)
+                log("⛔️ Link: \(text)")
+                if !isRunning { lastError = ErrorHelp.explained(text) }
+            }
+        }
+    }
+
+    @MainActor
+    private func cancelStoreOrder() {
+        storeOrderTask?.cancel()
+        storeOrderTask = nil
+        isFetchingStoreOrder = false
+    }
+
+    /// Reads the certificate and profile a link carried, off the main thread,
+    /// trying its passwords in turn, then asks whether to import them. A pair
+    /// that can't sign is turned away, saying why.
+    @MainActor
+    private func readLinkedSigningIdentity(_ pair: LinkedSigningIdentity) {
+        Task { @MainActor in
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<LinkedSigningIdentity, Error> in
+                for password in pair.passwords {
+                    do {
+                        var read = pair
+                        read.info = try SigningIdentityStore.inspect(p12: pair.p12, password: password,
+                                                                     profile: pair.profile)
+                        read.password = password
+                        return .success(read)
+                    } catch SigningIdentityError.wrongPassword {
+                        continue
+                    } catch {
+                        return .failure(error)
+                    }
+                }
+                return .failure(SigningIdentityError.wrongPassword)
+            }.value
+            switch result {
+            case .success(let read):
+                pendingLink = .signingIdentity(read)
+                log("Link: \(DeepLink.signingIdentity(read).logDescription). \(isRunning ? "It asks once this install ends." : "Waiting for the go-ahead.")")
+            case .failure(let error):
+                let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                let text = pair.fromStore ? L("Couldn't get your certificate from sideinstaller.net: %@", message)
+                    : L("Couldn't import the certificate from that link: %@", message)
+                log("⛔️ Link: \(text)")
+                if !isRunning { lastError = ErrorHelp.explained(text) }
+            }
         }
     }
 
@@ -3819,6 +4330,15 @@ final class Engine {
             throw EngineError.message(L("iOS %@ isn't supported — SideInstaller needs iOS %@ or later.",
                                         osVersionText, Engine.minimumTunnelOSText))
         }
+        // Signing with an imported certificate needs neither the Apple ID nor
+        // the internet.
+        if let imported = SigningIdentityStore.shared.selected {
+            refreshIdentity = try usableIdentity(imported)
+            try await ensurePairingConnection()
+            log("Refreshing with your certificate \(imported.info.certificate.name) and the profile “\(imported.info.profile.name)”: no Apple ID sign-in.")
+            return
+        }
+        refreshIdentity = nil
         guard !normalizedAppleID.isEmpty, !applePassword.isEmpty else {
             throw EngineError.message(L("No Apple ID saved. Add one in Settings › Account."))
         }
@@ -3832,19 +4352,27 @@ final class Engine {
     /// installd treats it as an upgrade and app data is kept.
     @MainActor
     func refreshInstalledApp(named name: String, ipaPath: String) async throws {
-        guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
+        let identity = refreshIdentity
+        let session = signSession
+        guard identity != nil || session != nil else { throw EngineError.message(L("Not signed in.")) }
         let udid = deviceUDID ?? ""
         let device = deviceName ?? ""
         log("=== Refreshing \(name) from \((ipaPath as NSString).lastPathComponent) ===")
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         // The app before this one may have needed Airplane Mode again.
-        try await MobileDataMode.shared.requireInternet(.signing)
+        if identity == nil { try await MobileDataMode.shared.requireInternet(.signing) }
         let signed: String
         do {
-            signed = try await onSignQueue {
-                try self.performSign(session: session, ipa: ipaPath, udid: udid, deviceName: device,
-                                     pairingFilePath: path,
-                                     forMadeira: Self.isMadeira(ipaPath: ipaPath))
+            if let identity {
+                signed = try await onSignQueue { try self.performSign(with: identity, ipa: ipaPath, udid: udid) }
+            } else if let session {
+                signed = try await onSignQueue {
+                    try self.performSign(session: session, ipa: ipaPath, udid: udid, deviceName: device,
+                                         pairingFilePath: path,
+                                         forMadeira: Self.isMadeira(ipaPath: ipaPath))
+                }
+            } else {
+                throw EngineError.message(L("Not signed in."))
             }
         } catch EngineError.certExists {
             // Don't set `certConflict`: its retry button starts a full install
@@ -3862,7 +4390,11 @@ final class Engine {
             try self.connection.installSignedApp(bundlePath: signed)
         }
         installProgress = 1
-        log("\(name) refreshed — its seven days start again now.")
+        if let identity {
+            log("\(name) refreshed with your certificate, good until \(identity.info.expires.formatted(.iso8601.year().month().day())).")
+        } else {
+            log("\(name) refreshed — its seven days start again now.")
+        }
     }
 
     /// Deletes a signed bundle after it's installed. A refresh extracts one
@@ -4711,6 +5243,57 @@ enum Guides {
                 L("Open %@ from your Home Screen — you're done.", appName),
             ],
             actionLabel: nil, actionURLString: nil)
+    }
+
+    /// What's left after an install signed with an imported certificate. An
+    /// enterprise certificate's developer is trusted once, under “Enterprise
+    /// App”; a paid account's development and ad hoc apps need no trusting, as
+    /// iOS checks them itself, so only the app's own setup is left, if any.
+    /// Nil when nothing is.
+    /// After SideInstaller was re-signed beside itself: switching to the new
+    /// copy, which removes this one.
+    static func selfResigned(_ info: SigningIdentityInfo, oldCopyIsFree: Bool) -> Guide {
+        var steps = [
+            L("Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library."),
+            oldCopyIsFree
+                ? L("It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.")
+                : L("It already has your certificate and pairing file, and offers to remove this copy."),
+        ]
+        if info.profile.kind == .enterprise {
+            let developer = info.certificate.teamName.isEmpty ? info.profile.teamName : info.certificate.teamName
+            steps.insert(L("First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.",
+                           developer), at: 0)
+        }
+        return Guide(title: L("Next: switch to the new SideInstaller"), systemImage: "arrow.left.arrow.right",
+                     steps: steps)
+    }
+
+    static func afterImportedSigning(_ info: SigningIdentityInfo, appName: String,
+                                     madeira: MadeiraHandoff?, altStorePairing: Bool?) -> Guide? {
+        var guide: Guide
+        if let madeira {
+            guide = trustMadeira(holding: madeira)
+            // Madeira renews its signing with an Apple ID's sign-in, which it
+            // isn't given here.
+            let until = info.expires.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted)
+                .locale(Localizer.locale))
+            guide.steps[guide.steps.count - 1] = L("Its signing lasts until %@, when your certificate or profile runs out.", until)
+        } else if let altStorePairing {
+            guide = trustAltStore(holdingPairing: altStorePairing)
+        } else {
+            guide = trust(appName: appName)
+        }
+        if info.profile.kind == .enterprise {
+            let developer = info.certificate.teamName.isEmpty ? info.profile.teamName : info.certificate.teamName
+            guide.steps[1] = L("Tap “%@” under “Enterprise App”, then tap Trust.", developer)
+            return guide
+        }
+        guide.steps.removeFirst(2)
+        // Only “Open it from your Home Screen”, which the success popup says.
+        guard guide.steps.count > 1 else { return nil }
+        guide.title = L("Next: set up %@", appName)
+        guide.systemImage = "list.bullet"
+        return guide
     }
 
     /// The trust step for Madeira, followed by what its own setup still asks

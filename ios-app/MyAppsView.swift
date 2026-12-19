@@ -175,12 +175,13 @@ struct MyAppsView: View {
                     .disabled(manager.isWorking)
             }
             // How the last refresh went, once one has.
-            Text((manager.isRefreshing ? nil : manager.refreshSummary)
-                 ?? L("Apps on a free Apple ID last seven days. Refreshing one starts its seven days again."))
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if !manager.isRefreshing, let summary = manager.refreshSummary {
+                Text(summary)
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

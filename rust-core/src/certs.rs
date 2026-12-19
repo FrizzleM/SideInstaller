@@ -20,9 +20,7 @@ use isideload::{
     },
     sideload::cert_identity::CertificateIdentity,
 };
-use der::Decode;
 use rsa::{
-    pkcs1::EncodeRsaPublicKey,
     pkcs8::{DecodePrivateKey, EncodePrivateKey},
     RsaPrivateKey,
 };
@@ -32,6 +30,7 @@ use crate::account::{ask_team, make_2fa, TeamCb, TwoFactorCb, TwoFaCtx};
 use crate::apple_session;
 use crate::error_text::report_text;
 use crate::ffi_util::{cstr, opt_str, req_str};
+use crate::p12::cert_holds_key;
 use crate::team;
 
 /// Opaque handle owning the runtime, developer session and selected team.
@@ -533,12 +532,6 @@ fn holds_key(cert: &DevelopmentCertificate, key: &RsaPrivateKey) -> bool {
         .is_some_and(|der| cert_holds_key(der.as_ref(), key))
 }
 
-fn cert_holds_key(cert_der: &[u8], key: &RsaPrivateKey) -> bool {
-    let Ok(cert) = x509_cert::Certificate::from_der(cert_der) else { return false };
-    let Ok(public) = key.to_public_key().to_pkcs1_der() else { return false };
-    cert.tbs_certificate().subject_public_key_info().subject_public_key.as_bytes()
-        == Some(public.as_bytes())
-}
 
 /// Makes `key` the signing key isideload reads for `apple_id`. Returns false
 /// when it is that already. A different key there is kept beside it first.

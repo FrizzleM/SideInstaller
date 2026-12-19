@@ -14,6 +14,7 @@ mod deb;
 mod entitlements;
 mod error_text;
 mod ffi_util;
+mod identity;
 mod ipa;
 mod logging;
 mod p12;
@@ -340,6 +341,59 @@ pub unsafe extern "C" fn si_sign_ipa(
             _ => MemoryLimit::Off,
         },
         app_group != 0,
+        entitlements_path,
+        out_signed_path,
+        out_error,
+    )
+}
+
+/// Read a certificate archive (`p12`, opened with `password`) and a
+/// provisioning profile imported to sign with in place of the Apple ID, setting
+/// `*out_json` to what they hold. Returns 0; 3 when the archive won't open with
+/// `password`; 4 when the pair can't sign anything iOS installs (the JSON's
+/// `problem` says why); 1 when a file can't be read. Blocks briefly.
+///
+/// # Safety
+/// See `identity::inspect`.
+#[no_mangle]
+pub unsafe extern "C" fn si_identity_inspect(
+    p12: *const u8,
+    p12_len: usize,
+    password: *const c_char,
+    profile: *const u8,
+    profile_len: usize,
+    out_json: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    identity::inspect(p12, p12_len, password, profile, profile_len, out_json, out_error)
+}
+
+/// Sign the IPA (or unpacked `.app`) at `ipa_path` with an imported
+/// certificate archive and provisioning profile, asking Apple nothing,
+/// returning the signed `.app`'s path. `udid` must be in the profile; empty
+/// skips that check. Returns 0; 3 for a wrong password; 4 when the pair can't
+/// sign; 5 when the profile doesn't list `udid`; 1 otherwise. Blocks.
+///
+/// # Safety
+/// See `identity::sign_ipa`.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn si_sign_ipa_with_identity(
+    ipa_path: *const c_char,
+    p12_path: *const c_char,
+    password: *const c_char,
+    profile_path: *const c_char,
+    udid: *const c_char,
+    entitlements_path: *const c_char,
+    out_signed_path: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    identity::sign_ipa(
+        ipa_path,
+        p12_path,
+        password,
+        profile_path,
+        udid,
         entitlements_path,
         out_signed_path,
         out_error,

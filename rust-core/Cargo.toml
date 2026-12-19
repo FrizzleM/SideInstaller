@@ -124,6 +124,11 @@ der = { version = "0.8", features = ["oid"] }
 x509-cert = "0.3"
 rsa = "0.9.10"
 
+# Signing with an imported certificate and provisioning profile
+# (`identity.rs`): isideload's signer, called directly since nothing is asked
+# of Apple. The same crate isideload signs with, patched below.
+apple-codesign-quick = "0.1.0"
+
 # Logging spine: forward idevice's `tracing` events (and any `log` records via
 # the tracing-log compat layer, enabled by default) through the FFI callback.
 tracing = "0.1"

@@ -1486,15 +1486,11 @@ let vietnameseStrings: [String: String] = [
         "Chưa có ứng dụng nào",
     "Apps SideInstaller installs show up here, with how long they have left.":
         "Các ứng dụng do SideInstaller cài đặt sẽ hiện ở đây, kèm thời gian còn lại.",
-    "Apps on a free Apple ID last seven days. Refreshing one starts its seven days again.":
-        "Ứng dụng trên Apple ID miễn phí dùng được bảy ngày. Gia hạn một ứng dụng sẽ tính lại bảy ngày từ đầu.",
     "Its IPA is gone. Install it again to refresh it.":
         "Tệp IPA của ứng dụng này không còn nữa. Hãy cài lại để gia hạn.",
 
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
     "Turn on Loopback": "Bật Loopback",
-    "The install runs over Loopback: a VPN in WireGuard that hands this iPhone's connections back to it.":
-        "Quá trình cài đặt chạy qua Loopback: một VPN trong WireGuard, trả các kết nối của iPhone này về lại chính nó.",
     "Set up Loopback": "Thiết lập Loopback",
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
         "iOS đã từ chối kết nối tới %@ ngay trên iPhone này, trước khi bất cứ thứ gì được gửi đi. iOS làm vậy với các địa chỉ của chính iPhone này, như đầu đường hầm phía iPhone. IP thiết bị, trong Cài đặt › Nâng cao, phải là đầu bên kia của đường hầm: 10.7.0.1, giá trị mặc định. Nếu đã đúng như vậy, hãy tắt rồi bật lại Loopback, sau đó thử lại.",
@@ -1691,4 +1687,127 @@ let vietnameseStrings: [String: String] = [
     "Use the app's own icon": "Dùng biểu tượng gốc của ứng dụng",
     "Use the app's own: %@": "Dùng giá trị gốc: %@",
     "iPad full screen": "Toàn màn hình trên iPad",
+
+    // MARK: - Signing with an imported certificate
+
+    "Development": "Phát triển",
+    "Ad Hoc": "Ad Hoc",
+    "Enterprise": "Doanh nghiệp",
+    "This provisioning profile wasn't made for this certificate. Use the profile that lists it.":
+        "Hồ sơ cấp phép này không được tạo cho chứng chỉ này. Hãy dùng hồ sơ có chứa chứng chỉ đó.",
+    "This is an App Store profile: iOS takes apps signed with it only from the App Store or TestFlight. Use a development, ad hoc or enterprise profile.":
+        "Đây là hồ sơ App Store: iOS chỉ chấp nhận ứng dụng được ký bằng hồ sơ này khi cài từ App Store hoặc TestFlight. Hãy dùng hồ sơ phát triển, ad hoc hoặc doanh nghiệp.",
+    "This provisioning profile isn't for iOS.": "Hồ sơ cấp phép này không dành cho iOS.",
+    "This provisioning profile has expired.": "Hồ sơ cấp phép này đã hết hạn.",
+    "This certificate has expired.": "Chứng chỉ này đã hết hạn.",
+    "SideInstaller can't tell who issued this certificate, so iOS wouldn't trust apps signed with it. Export the .p12 again with its issuer included.":
+        "SideInstaller không xác định được ai đã cấp chứng chỉ này, nên iOS sẽ không tin cậy các ứng dụng được ký bằng nó. Hãy xuất lại tệp .p12 kèm cả chứng chỉ của bên cấp.",
+    "That password doesn't open the .p12 file.": "Mật khẩu đó không mở được tệp .p12.",
+    "Couldn't read the files: %@": "Không thể đọc các tệp: %@",
+    "Couldn't save the certificate: %@": "Không thể lưu chứng chỉ: %@",
+    "The certificate “%@” can't be read anymore. Import it again under Settings › Signing.":
+        "Không còn đọc được chứng chỉ “%@”. Hãy nhập lại trong Cài đặt › Ký.",
+    "Import Certificate": "Nhập chứng chỉ",
+    "Remove this certificate?": "Xóa chứng chỉ này?",
+    "“%@” and its provisioning profile will be deleted from this iPhone. Apps already signed with it keep working until it runs out.":
+        "“%@” và hồ sơ cấp phép của nó sẽ bị xóa khỏi iPhone này. Các ứng dụng đã được ký bằng nó vẫn hoạt động cho đến khi hết hạn.",
+    "Apple ID": "Apple ID",
+    "This iPhone isn't in its provisioning profile.": "iPhone này không có trong hồ sơ cấp phép.",
+    "Until %@": "Đến %@",
+    "Certificate": "Chứng chỉ",
+    "Provisioning profile": "Hồ sơ cấp phép",
+    "Choose Files": "Chọn tệp",
+    "The .p12's password, if it has one. It's kept in this iPhone's keychain.":
+        "Mật khẩu của tệp .p12, nếu có. Mật khẩu được lưu trong keychain của iPhone này.",
+    "Use your certificate": "Dùng chứng chỉ của bạn",
+    "The saved password no longer opens your certificate. Import it again under Settings › Signing.":
+        "Mật khẩu đã lưu không còn mở được chứng chỉ của bạn. Hãy nhập lại trong Cài đặt › Ký.",
+    "Your provisioning profile “%@” doesn't list this iPhone (%@). Add the iPhone to it in your developer account, then download the profile again and import it under Settings › Signing.":
+        "Hồ sơ cấp phép “%@” của bạn không có iPhone này (%@). Hãy thêm iPhone vào hồ sơ trong tài khoản nhà phát triển, rồi tải lại hồ sơ và nhập trong Cài đặt › Ký.",
+    "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "“%@” đã hết hạn. Hãy nhập chứng chỉ và hồ sơ mới trong Cài đặt › Ký, hoặc chọn Apple ID của bạn ở đó.",
+    "Couldn't import the certificate from that link: %@": "Không thể nhập chứng chỉ từ liên kết đó: %@",
+    "Its signing lasts until %@, when your certificate or profile runs out.":
+        "Chữ ký của nó có hiệu lực đến %@, khi chứng chỉ hoặc hồ sơ của bạn hết hạn.",
+    "Tap “%@” under “Enterprise App”, then tap Trust.":
+        "Chạm vào “%@” trong mục “Ứng dụng doanh nghiệp”, rồi chạm vào Tin cậy.",
+    "Next: set up %@": "Tiếp theo: thiết lập %@",
+    "Signs with your certificate “%@”": "Ký bằng chứng chỉ của bạn “%@”",
+    "%@ is installed. Open it from your Home Screen.": "%@ đã được cài đặt. Hãy mở từ Màn hình chính.",
+    "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
+        "Một liên kết đã gửi cho SideInstaller một chứng chỉ và hồ sơ cấp phép của nó. Chỉ nhập nếu chính bạn đã yêu cầu: việc cài đặt và gia hạn sẽ ký bằng chúng thay cho Apple ID của bạn. Bạn có thể chuyển lại trong Cài đặt › Ký.",
+    "Refreshed.": "Đã gia hạn.",
+    "Signed with your certificate, it installs as %@.": "Khi ký bằng chứng chỉ của bạn, nó sẽ được cài với tên %@.",
+    "A new identifier installs a separate copy of the app, with its own data.":
+        "Mã định danh mới sẽ cài một bản sao riêng của ứng dụng, với dữ liệu riêng.",
+    "That link was meant to carry a certificate and its provisioning profile, but what it holds can't be read.":
+        "Liên kết đó lẽ ra chứa một chứng chỉ và hồ sơ cấp phép của nó, nhưng không đọc được nội dung.",
+    "Couldn't get your certificate from sideinstaller.net: %@":
+        "Không thể lấy chứng chỉ của bạn từ sideinstaller.net: %@",
+    "Couldn't reach sideinstaller.net: %@": "Không thể kết nối sideinstaller.net: %@",
+    "Downloading your certificate from sideinstaller.net…": "Đang tải chứng chỉ của bạn từ sideinstaller.net…",
+    "Getting your certificate": "Đang lấy chứng chỉ của bạn",
+    "Pick the .p12 and the .mobileprovision, together or one at a time, or the .zip they came in.":
+        "Chọn tệp .p12 và .mobileprovision, cùng lúc hoặc lần lượt từng tệp, hoặc tệp .zip chứa chúng.",
+    "That .zip doesn't hold a .p12 and a .mobileprovision.": "Tệp .zip đó không chứa tệp .p12 và .mobileprovision.",
+    "That link was meant to bring your certificate from sideinstaller.net, but its order number can't be read.":
+        "Liên kết đó lẽ ra mang chứng chỉ của bạn từ sideinstaller.net, nhưng không đọc được mã đơn hàng.",
+    "There's no order at that link. Open it again from the email Stripe sent you.":
+        "Không có đơn hàng nào ở liên kết đó. Hãy mở lại từ email Stripe đã gửi cho bạn.",
+    "This order couldn't be finished. You'll get the certificate or a full refund: ask on the Discord with the email you paid with.":
+        "Không thể hoàn tất đơn hàng này. Bạn sẽ nhận được chứng chỉ hoặc được hoàn tiền đầy đủ: hãy hỏi trên Discord bằng email bạn đã dùng để thanh toán.",
+    "This order has no certificate to download yet.": "Đơn hàng này chưa có chứng chỉ để tải xuống.",
+    "This order hasn't been paid for, so it has no certificate.":
+        "Đơn hàng này chưa được thanh toán nên không có chứng chỉ.",
+    "This order was refunded, so it has no certificate.": "Đơn hàng này đã được hoàn tiền nên không có chứng chỉ.",
+    "This order's payment is disputed, so its certificate can't be downloaded.":
+        "Khoản thanh toán của đơn hàng này đang bị khiếu nại nên không thể tải chứng chỉ.",
+    "Use your sideinstaller.net certificate?": "Dùng chứng chỉ sideinstaller.net của bạn?",
+    "Your certificate from sideinstaller.net is ready. Once it's imported, Install and refreshes sign with it in place of your Apple ID. You can switch back under Settings › Signing.":
+        "Chứng chỉ của bạn từ sideinstaller.net đã sẵn sàng. Sau khi nhập, việc cài đặt và gia hạn sẽ ký bằng chứng chỉ này thay cho Apple ID của bạn. Bạn có thể chuyển lại trong Cài đặt › Ký.",
+    "Your certificate is still being made. Open the link again in a minute.":
+        "Chứng chỉ của bạn vẫn đang được tạo. Hãy mở lại liên kết sau một phút.",
+    "sideinstaller.net couldn't hand over the certificate just now. Try again in a few minutes.":
+        "sideinstaller.net hiện chưa thể cung cấp chứng chỉ. Hãy thử lại sau vài phút.",
+
+    // MARK: - Re-signing SideInstaller itself
+    "Copy SideInstaller": "Sao chép SideInstaller",
+    "Couldn't remove the old copy: %@. Delete it from the Home Screen instead.":
+        "Không thể gỡ bản cũ: %@. Hãy xóa nó từ Màn hình chính.",
+    "Couldn't take in the certificate the old SideInstaller handed over: %@. Import it under Settings › Signing.":
+        "Không thể nhận chứng chỉ mà SideInstaller cũ chuyển sang: %@. Hãy nhập nó trong Cài đặt › Ký.",
+    "First trust it: open Settings › General › VPN & Device Management, tap “%@” under “Enterprise App”, then tap Trust.":
+        "Trước hết hãy tin cậy nó: mở Cài đặt › Cài đặt chung › VPN & Quản lý thiết bị, chạm vào “%@” trong mục “Ứng dụng doanh nghiệp”, rồi chạm vào Tin cậy.",
+    "Hand over your certificate": "Chuyển chứng chỉ của bạn",
+    "Install the new SideInstaller": "Cài SideInstaller mới",
+    "It already has your certificate and pairing file, and offers to remove this copy, which stops opening in a few days.":
+        "Bản mới đã có chứng chỉ và tệp ghép đôi của bạn, và sẽ đề nghị gỡ bản này, vốn sẽ không mở được sau vài ngày.",
+    "It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.":
+        "Ứng dụng đang được ký bằng chứng chỉ 7 ngày của một Apple ID miễn phí. Ký lại bằng “%@” thì dùng được đến %@. Nó được cài thành một bản mới, kèm chứng chỉ và tệp ghép đôi của bạn.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy, on a free Apple ID's 7 days, can go: removing it deletes its data too.":
+        "Bản này được ký bằng “%@” đến %@, và đã có chứng chỉ cùng tệp ghép đôi của bạn. Bản cũ, chạy bằng 7 ngày của Apple ID miễn phí, có thể gỡ đi: gỡ nó cũng xóa dữ liệu của nó.",
+    "Keep it for now": "Tạm giữ lại",
+    "Next: switch to the new SideInstaller": "Tiếp theo: chuyển sang SideInstaller mới",
+    "Open the new SideInstaller. Both copies are on your Home Screen now: the new one is on its last page, or in the App Library.":
+        "Mở SideInstaller mới. Giờ cả hai bản đều ở Màn hình chính: bản mới ở trang cuối, hoặc trong Thư viện ứng dụng.",
+    "Re-sign SideInstaller": "Ký lại SideInstaller",
+    "Re-sign again": "Ký lại",
+    "Re-signing SideInstaller": "Đang ký lại SideInstaller",
+    "Remove the old copy": "Gỡ bản cũ",
+    "SideInstaller needs a pairing file to remove the old copy. Import one, or delete the old copy from the Home Screen.":
+        "SideInstaller cần tệp ghép đôi để gỡ bản cũ. Hãy nhập một tệp, hoặc xóa bản cũ từ Màn hình chính.",
+    "SideInstaller stops opening in %d days": "SideInstaller sẽ không mở được sau %d ngày",
+    "SideInstaller stops opening tomorrow": "SideInstaller sẽ không mở được từ ngày mai",
+    "Switch to the new SideInstaller": "Chuyển sang SideInstaller mới",
+    "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
+        "SideInstaller được ký bằng “%@” đã được cài bên cạnh bản này. Hãy mở nó: nó ở trang cuối của Màn hình chính, hoặc trong Thư viện ứng dụng, và sẽ đề nghị gỡ bản này.",
+    "This is your new SideInstaller": "Đây là SideInstaller mới của bạn",
+    "Turn on Loopback first: SideInstaller removes the old copy over it.":
+        "Hãy bật Loopback trước: SideInstaller gỡ bản cũ thông qua nó.",
+    "Sign it with your certificate": "Ký bằng chứng chỉ của bạn",
+    "Unpack the new version": "Giải nén phiên bản mới",
+    "It already has your certificate and pairing file, and offers to remove this copy.":
+        "Bản mới đã có chứng chỉ và tệp ghép đôi của bạn, và sẽ đề nghị gỡ bản này.",
+    "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
+        "Bản này được ký bằng “%@” đến %@, và đã có chứng chỉ cùng tệp ghép đôi của bạn. Bản cũ có thể gỡ đi: gỡ nó cũng xóa dữ liệu của nó.",
 ]
