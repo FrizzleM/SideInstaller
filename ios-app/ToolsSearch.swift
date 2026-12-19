@@ -36,15 +36,13 @@ struct ToolsSearchState: Equatable {
     }
 }
 
-/// Keep the user-supplied search glyph separate from its control surface.
-/// The artwork occupies about 75% of its transparent square, so 26 points
-/// gives a balanced 19–20 point mark inside a 44-point touch target.
-private struct SearchControlGlyph: View {
+/// A clean, scale-aware native vector symbol, shared by all search entry points.
+struct SearchControlGlyph: View {
+    var size: CGFloat = 18
     var body: some View {
-        BundledLogo.glyph("SearchLogo", fallback: "magnifyingglass")
-            .resizable()
-            .scaledToFit()
-            .frame(width: 26, height: 26)
+        Image(systemName: "magnifyingglass")
+            .font(.system(size: size, weight: .medium))
+            .symbolRenderingMode(.monochrome)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
     }

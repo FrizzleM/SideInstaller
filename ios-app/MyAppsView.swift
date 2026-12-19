@@ -63,6 +63,50 @@ enum MyApps {
 
 // MARK: - View
 
+/// Display ordering only; refreshing always keeps its existing manager order.
+enum MyAppsSort: String, CaseIterable {
+    case original = "Default order"
+    case nameAscending = "Name A–Z"
+    case nameDescending = "Name Z–A"
+    case expirySoonest = "Expiry soonest"
+    case expiryLatest = "Expiry latest"
+
+    func ordered<T>(_ items: [T], key: (T) -> MyAppsSortKey) -> [T] {
+        guard self != .original else { return items }
+        return items.sorted { precedes(key($0), key($1)) }
+    }
+
+    private func precedes(_ a: MyAppsSortKey, _ b: MyAppsSortKey) -> Bool {
+        switch self {
+        case .original:
+            return false
+        case .nameAscending, .nameDescending:
+            let comparison = a.name.localizedStandardCompare(b.name)
+            if comparison != .orderedSame {
+                return self == .nameAscending ? comparison == .orderedAscending : comparison == .orderedDescending
+            }
+        case .expirySoonest, .expiryLatest:
+            // Unknown dates are always last in either expiry direction.
+            if let aDate = a.expiry, let bDate = b.expiry {
+                if aDate != bDate {
+                    return self == .expirySoonest ? aDate < bDate : aDate > bDate
+                }
+            } else if (a.expiry == nil) != (b.expiry == nil) {
+                return a.expiry != nil
+            }
+        }
+        let comparison = a.name.localizedStandardCompare(b.name)
+        if comparison != .orderedSame { return comparison == .orderedAscending }
+        return a.id < b.id
+    }
+}
+
+struct MyAppsSortKey {
+    let id: String
+    let name: String
+    let expiry: Date?
+}
+
 /// The My apps tab: the apps SideInstaller installed that are still on this
 /// iPhone, with how long each has left, refreshed one at a time or all
 /// together. It's Tools › Sideloaded apps' list cut to SideInstaller's own,
@@ -80,17 +124,17 @@ struct MyAppsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var search: ToolsSearchState
     @State private var expiringOnly = false
+    @AppStorage("multi.apps.sort") private var sort: MyAppsSort = .original
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 12) {
                     if MultiAppearanceStore.shared.selection == .graphite {
                         modernLibrary
                     } else {
                         header.cascadeItem(0)
                         actions.cascadeItem(1)
-                        searchControls
                         list
                     }
                 }
@@ -104,9 +148,27 @@ struct MyAppsView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .background(AppBackground())
-            .navigationTitle(MultiAppearanceStore.shared.selection == .graphite ? L("My apps") : "")
+            .navigationTitle(L("My apps"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { settingsToolbarItem(isPresented: $showSettings) }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    if search.hasQuery {
+                        navigationSearch
+                    } else {
+                        Text(L("My apps")).font(.subheadline.weight(.semibold))
+                    }
+                }
+                if !search.hasQuery {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: openSearch) {
+                            SearchControlGlyph(size: 17)
+                                .frame(minWidth: 32, minHeight: 32)
+                        }
+                        .accessibilityLabel(L("Search your apps"))
+                    }
+                }
+                settingsToolbarItem(isPresented: $showSettings)
+            }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .onAppear { manager.autoLoadMine() }
             .alert(L("Refresh all apps?"), isPresented: $confirmRefresh) {
@@ -127,18 +189,17 @@ struct MyAppsView: View {
         let mine = manager.mine
         let expiring = mine.filter { [.expired, .critical].contains(ExpiryUrgency.of($0.current)) }
         let visible = filteredApps
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 0) {
-                MultiStat(value: manager.hasLoaded ? String(mine.count) : "—", title: "Installed", icon: "square.grid.2x2", color: Theme.accent)
-                Divider().frame(height: 34)
-                MultiStat(value: manager.hasLoaded ? String(expiring.count) : "—", title: "Needs refresh", icon: "clock", color: Theme.warning)
-                Divider().frame(height: 34)
-                MultiStat(value: String(manager.mineRefreshable.count), title: "Refreshable", icon: "arrow.clockwise", color: Theme.positive)
+                compactStat(manager.hasLoaded ? String(mine.count) : "—", title: "Installed", color: Theme.accent)
+                Divider().frame(height: 26)
+                compactStat(manager.hasLoaded ? String(expiring.count) : "—", title: "Needs refresh", color: Theme.warning)
+                Divider().frame(height: 26)
+                compactStat(String(manager.mineRefreshable.count), title: "Refreshable", color: Theme.positive)
             }
-            .padding(.vertical, 4)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+            .padding(.vertical, 8)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
             actions
-            searchControls
             if !manager.hasLoaded && manager.isWorking && mine.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(0..<3) { index in
@@ -164,19 +225,126 @@ struct MyAppsView: View {
             }
         }
     }
-    private var searchControls: some View {
-        ToolsSearchDock(search: $search, placeholder: "Search your apps") {
-            SpatialPillPicker(selection: $expiringOnly,
-                              options: [(L("All apps"), false), (L("Needs refresh"), true)],
-                              accessibilityTitle: L("Filter apps"), motionKey: "apps.filter")
+    private func compactStat(_ value: String, title: String, color: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(color)
+            Text(L(title)).font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The submitted query replaces the navigation title, not another row.
+    private var navigationSearch: some View {
+        HStack(spacing: 3) {
+            Button(action: openSearch) {
+                HStack(spacing: 6) {
+                    SearchControlGlyph(size: 14)
+                    Text(search.query)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("Edit search"))
+            Button {
+                withAnimation(SpatialMotion.animation(reduceMotion)) { search.clear() }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("Clear search"))
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 2)
+        .frame(maxWidth: 240)
+        .background(Theme.control, in: Capsule())
+    }
+
+    private func openSearch() {
+        SoundEffects.play(.tick)
+        withAnimation(SpatialMotion.animation(reduceMotion)) { search.open() }
     }
 
     private var filteredApps: [SideloadedAppStatus] {
-        manager.mine.filter { item in
+        let visible = manager.mine.filter { item in
             (!expiringOnly || [.expired, .critical].contains(ExpiryUrgency.of(item.current))) &&
             search.matches(item.app.name + " " + item.id + " " + (item.app.version ?? ""))
         }
+        return sort.ordered(visible) { item in
+            MyAppsSortKey(id: item.id, name: item.app.name, expiry: item.current?.expirationDate)
+        }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Picker(L("Filter apps"), selection: $expiringOnly) {
+                Text(L("All apps")).tag(false)
+                Text(L("Needs refresh")).tag(true)
+            }
+        } label: {
+            toolbarMenuLabel(icon: "line.3.horizontal.decrease", title: "Filter", selected: expiringOnly)
+        }
+        .accessibilityLabel(L("Filter apps"))
+        .accessibilityValue(L(expiringOnly ? "Needs refresh" : "All apps"))
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker(L("Sort by"), selection: $sort) {
+                ForEach(MyAppsSort.allCases, id: \.self) { option in
+                    Text(L(option.rawValue)).tag(option)
+                }
+            }
+        } label: {
+            toolbarMenuLabel(icon: "arrow.up.arrow.down", title: "Sort", selected: sort != .original)
+        }
+        .accessibilityLabel(L("Sort by"))
+        .accessibilityValue(L(sort.rawValue))
+    }
+
+    private func toolbarMenuLabel(icon: String, title: String, selected: Bool) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 15, weight: .medium))
+            Text(L(title)).font(.system(size: 10, weight: .medium))
+        }
+        .frame(width: 44, height: 44)
+        .foregroundStyle(selected ? Theme.accent : Color.primary)
+        .background(selected ? Theme.accent.opacity(0.12) : Theme.control, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Theme.accent.opacity(0.35) : Theme.hairline, lineWidth: 0.5))
+        .contentShape(Rectangle())
+    }
+
+    private func compactActionLabel(_ title: String, icon: String, primary: Bool, busy: Bool = false) -> some View {
+        HStack(spacing: 5) {
+            if busy {
+                ProgressView().controlSize(.small).tint(primary ? .white : Theme.accent)
+            } else {
+                Image(systemName: icon).font(.system(size: 14, weight: .semibold))
+            }
+            Text(L(title)).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .foregroundStyle(primary ? Color.white : Color.primary)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(primary ? Theme.blue : Theme.control, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(primary ? Color.clear : Theme.hairline, lineWidth: 0.5))
+        .contentShape(Rectangle())
     }
 
     // MARK: Header
@@ -222,30 +390,28 @@ struct MyAppsView: View {
                 }
                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 .controlSize(.large)
-            } else if manager.hasLoaded && !refreshable.isEmpty {
-                let layout = MultiAppearanceStore.shared.selection == .classic
-                    ? AnyLayout(VStackLayout(spacing: 8))
-                    : AnyLayout(HStackLayout(spacing: 8))
-                layout {
-                Button { confirmRefresh = true } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                        Text(L("Refresh all"))
-                    }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(manager.isWorking)
-                Button { manager.load() } label: {
-                    loadLabel(spinner: Theme.accent).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                .controlSize(.large)
-                .disabled(manager.isWorking)
-                }
             } else {
-                Button { manager.load() } label: { loadLabel(spinner: .white) }
-                    .buttonStyle(PrimaryButtonStyle())
+                HStack(spacing: 6) {
+                    if manager.hasLoaded && !refreshable.isEmpty {
+                        Button { confirmRefresh = true } label: {
+                            compactActionLabel("Refresh all", icon: "arrow.triangle.2.circlepath", primary: true)
+                        }
+                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
+                        .disabled(manager.isWorking)
+                        .opacity(manager.isWorking ? 0.55 : 1)
+                    }
+                    Button { manager.load() } label: {
+                        compactActionLabel(manager.hasLoaded ? "Reload" : "Load apps",
+                                           icon: manager.hasLoaded ? "arrow.clockwise" : "iphone.and.arrow.forward",
+                                           primary: !manager.hasLoaded || refreshable.isEmpty,
+                                           busy: manager.isWorking)
+                    }
+                    .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
                     .disabled(manager.isWorking)
+                    .opacity(manager.isWorking ? 0.7 : 1)
+                    filterMenu
+                    sortMenu
+                }
             }
             // How the last refresh went, once one has.
             if MultiAppearanceStore.shared.selection == .classic || manager.refreshSummary != nil {
