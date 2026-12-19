@@ -79,10 +79,10 @@ struct RootView: View {
         // `.tabItem`/`.tag` rather than iOS 18's `Tab`, to keep iOS 17.
         TabView(selection: tabSelection) {
             ContentView()
-                .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
+                .tabItem { Label { Text(L("Install")) } icon: { BundledLogo.glyph("InstallLogo", fallback: "square.and.arrow.down") } }
                 .tag(Page.install)
             MyAppsView(manager: appsManager)
-                .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
+                .tabItem { Label { Text(L("My apps")) } icon: { BundledLogo.glyph("MyAppsLogo", fallback: "square.grid.2x2") } }
                 .tag(Page.myApps)
             ToolsView(pairingManager: pairingManager,
                       certManager: certManager,
@@ -92,10 +92,10 @@ struct RootView: View {
                       sideBySideManager: sideBySideManager,
                       sourcesManager: sourcesManager,
                       jitManager: jitManager)
-                .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
+                .tabItem { Label { Text(L("Tools")) } icon: { BundledLogo.glyph("ToolsLogo", fallback: "wrench.and.screwdriver") } }
                 .tag(Page.tools)
             AboutView()
-                .tabItem { Label(L("About"), systemImage: "info.circle") }
+                .tabItem { Label { Text(L("About")) } icon: { BundledLogo.glyph("AboutLogo", fallback: "info.circle") } }
                 .tag(Page.about)
         }
 
@@ -850,7 +850,7 @@ private struct ToolTile: View {
     @ViewBuilder
     private var glyph: some View {
         if let image {
-            Image(image)
+            BundledLogo.image(image)
                 .logoArt()
         } else {
             MultiToolArtwork(symbol: icon ?? "questionmark")

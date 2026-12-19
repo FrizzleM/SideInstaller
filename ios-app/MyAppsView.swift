@@ -286,11 +286,7 @@ struct MyAppsView: View {
         let refreshable = manager.job(for: status.id) != nil
         let content = VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
-                    if status.id == Bundle.main.bundleIdentifier {
-                        Image("AppLogo").logoArt().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 12))
-                    } else {
-                        AppIconTile(source: MyApps.source(of: status.id), side: 44)
-                    }
+                    InstalledAppArtwork(status: status, ipa: manager.job(for: status.id)?.ipa)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(status.app.name)
@@ -381,5 +377,73 @@ struct MyAppsView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
         }
+    }
+}
+
+// Read only the app icon from its already-local IPA. No network or device
+// access is required. Asset-catalog-only icons get a named fallback.
+struct InstalledAppArtwork: View {
+    let status: SideloadedAppStatus
+    let ipa: URL?
+    @State private var decoded: UIImage?
+    var body: some View {
+        Group {
+            if status.id == Bundle.main.bundleIdentifier {
+                BundledLogo.image("AppLogo").logoArt()
+            } else if let decoded {
+                Image(uiImage: decoded).logoArt()
+            } else if MyApps.source(of: status.id) != .custom {
+                AppIconTile(source: MyApps.source(of: status.id), side: 44)
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12).fill(Theme.raised)
+                    Text(String(status.app.name.prefix(1)).uppercased())
+                        .font(.title3.weight(.semibold)).foregroundStyle(Theme.accent)
+                }
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityHidden(true)
+        .task(id: ipa) {
+            decoded = nil
+            guard status.id != Bundle.main.bundleIdentifier, let ipa else { return }
+            let data = await Task.detached(priority: .utility) {
+                LocalIPAIcon.data(at: ipa)
+            }.value
+            guard !Task.isCancelled, let data else { return }
+            decoded = UIImage(data: data)
+        }
+    }
+}
+
+enum LocalIPAIcon {
+    static func data(at url: URL) -> Data? {
+        guard let files = IPALibrary.archiveFiles(at: url),
+              let plist = files.first(where: {
+                  let p = $0.path.split(separator: "/")
+                  return p.count == 3 && p[0] == "Payload" && p[1].hasSuffix(".app") && p[2] == "Info.plist"
+              }), plist.size < 4 * 1024 * 1024,
+              let raw = IPALibrary.contents(of: plist, in: url),
+              let info = (try? PropertyListSerialization.propertyList(from: raw, format: nil)) as? [String: Any]
+        else { return nil }
+        let primary = (info["CFBundleIcons"] as? [String: Any])?["CFBundlePrimaryIcon"] as? [String: Any]
+        let declared = (primary?["CFBundleIconFiles"] as? [String] ?? [])
+            + (info["CFBundleIconFiles"] as? [String] ?? [])
+            + [primary?["CFBundleIconName"] as? String, info["CFBundleIconFile"] as? String].compactMap { $0 }
+        let stems = declared.map { ($0 as NSString).deletingPathExtension.lowercased() }
+        let prefix = String(plist.path.dropLast("Info.plist".count))
+        let icons = files.filter { file in
+            guard file.path.hasPrefix(prefix), file.size > 0, file.size < 4 * 1024 * 1024 else { return false }
+            let name = String(file.path.dropFirst(prefix.count)).lowercased()
+            guard !name.contains("/"), name.hasSuffix(".png") else { return false }
+            let stem = (name as NSString).deletingPathExtension
+            return stems.contains { stem == $0 || stem.hasPrefix($0 + "@") || stem.hasPrefix($0 + "~") }
+                || stem.hasPrefix("appicon") || stem == "icon" || stem.hasPrefix("icon@")
+        }.sorted { $0.size > $1.size }
+        for icon in icons.prefix(8) {
+            if let data = IPALibrary.contents(of: icon, in: url) { return data }
+        }
+        return nil
     }
 }

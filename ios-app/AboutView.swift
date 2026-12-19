@@ -48,7 +48,7 @@ struct AboutView: View {
     private var modernIdentity: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                Image("AppLogo").logoArt().frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 17))
+                BundledLogo.image("AppLogo").logoArt().frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 17))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SideInstaller Multi").font(.headline)
                     Text("Developed by Kush-009").font(.subheadline).foregroundStyle(.secondary)
@@ -233,7 +233,15 @@ private struct AboutRow: View {
 
     private func content(accessory: String?) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: systemImage)
+            BundledLogo.glyph([
+                "list.bullet.rectangle": "ReleaseNotesLogo",
+                "chevron.left.forwardslash.chevron.right": "SourceCodeLogo",
+                "exclamationmark.bubble": "ReportLogo",
+                "bubble.left.and.bubble.right": "CommunityLogo",
+                "cup.and.saucer": "SupportLogo"
+            ][systemImage] ?? "", fallback: systemImage)
+                .resizable().scaledToFit()
+                .frame(width: 22, height: 22)
                 .font(.body)
                 .foregroundStyle(Theme.muted)
                 // Fixed width so the icons line up.
