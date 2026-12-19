@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Shared read-only reload. Never re-signs apps, requests account credentials,
 /// restarts VPN apps, resets navigation, or changes user settings.
@@ -48,6 +49,46 @@ final class AppReloadCoordinator: ObservableObject {
     }
 }
 
+/// Toolbar-only artwork. SettingsLogoGlyph occupies 124/256 of the
+/// 30-point canvas used by BundledLogo.glyph: about 14.5 visible points.
+/// Match that optical size and use the same templated UIImage representation
+/// (rather than an SF Symbol that the toolbar may scale independently).
+@MainActor
+enum CompactToolbarGlyph {
+    static let search = draw { context in
+        context.addEllipse(in: CGRect(x: 8.4, y: 8.4, width: 10.2, height: 10.2))
+        context.strokePath()
+        context.move(to: CGPoint(x: 17.1, y: 17.1))
+        context.addLine(to: CGPoint(x: 21.6, y: 21.6))
+        context.strokePath()
+    }
+
+    static let reload = draw { context in
+        let center = CGPoint(x: 15, y: 15)
+        // Leave a small gap at the upper right for the arrowhead.
+        context.addArc(center: center, radius: 6.4,
+                       startAngle: .pi / 7, endAngle: .pi * 1.78,
+                       clockwise: false)
+        context.strokePath()
+        context.move(to: CGPoint(x: 19.75, y: 7.9))
+        context.addLine(to: CGPoint(x: 19.93, y: 10.92))
+        context.addLine(to: CGPoint(x: 16.85, y: 11.2))
+        context.strokePath()
+    }
+
+    private static func draw(_ paths: (CGContext) -> Void) -> UIImage {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 30)).image { renderer in
+            let context = renderer.cgContext
+            context.setStrokeColor(UIColor.white.cgColor)
+            context.setLineWidth(1.3)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            paths(context)
+        }
+        return image.withRenderingMode(.alwaysTemplate)
+    }
+}
+
 struct AppReloadButton: View {
     @ObservedObject private var reload = AppReloadCoordinator.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,12 +97,11 @@ struct AppReloadButton: View {
         Button(action: reload.start) {
             VStack(spacing: 2) {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !reload.isRunning || reduceMotion)) { timeline in
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 17, weight: .medium))
+                    Image(uiImage: CompactToolbarGlyph.reload)
                         .rotationEffect(.degrees(reload.isRunning && !reduceMotion
                             ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360
                             : 0))
-                        .frame(width: 22, height: 22)
+                        .frame(width: 30, height: 30)
                 }
                 if let status = reload.status {
                     Text(L(status))
@@ -72,7 +112,7 @@ struct AppReloadButton: View {
                         .frame(maxWidth: 76)
                 }
             }
-            .frame(minWidth: 28, minHeight: 34)
+            .frame(minWidth: 30, minHeight: 30)
             .contentShape(Rectangle())
         }
         .tint(.primary)

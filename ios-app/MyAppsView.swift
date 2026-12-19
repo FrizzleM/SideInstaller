@@ -115,8 +115,6 @@ struct MyAppsSortKey {
 struct MyAppsView: View {
     /// Observed so labels redraw when the language changes.
     @EnvironmentObject private var loc: Localizer
-    /// Observed for `installProgress` during a refresh.
-    @Environment(Engine.self) private var engine
     @ObservedObject var manager: SideloadedAppsManager
     @ObservedObject private var renewal = AutoRenewalManager.shared
 
@@ -323,40 +321,17 @@ struct MyAppsView: View {
 
     // MARK: Actions
 
-    /// Refresh all and Reload once the list is read (Cancel and what the
-    /// refresh is doing while it runs), Load apps before.
+    /// The same refresh surface expands across the row while signing is
+    /// running. The Cancel action is part of that surface, not a second row.
     @ViewBuilder
     private var actions: some View {
         let refreshable = manager.mineRefreshable
         VStack(spacing: 8) {
-            if manager.isRefreshing {
-                Button { } label: {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text(manager.refreshStatus ?? L("Getting ready")).lineLimit(1)
-                    }
+            HStack(spacing: 6) {
+                if manager.isRefreshing || (manager.hasLoaded && !refreshable.isEmpty) {
+                    refreshAction
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(true)
-                // Only the install step reports progress.
-                if engine.installProgress > 0, engine.installProgress < 1 {
-                    ProgressView(value: engine.installProgress).tint(Theme.accent)
-                }
-                Button(role: .cancel) { manager.cancelRefresh() } label: {
-                    Text(L("Cancel")).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                .controlSize(.large)
-            } else {
-                HStack(spacing: 6) {
-                    if manager.hasLoaded && !refreshable.isEmpty {
-                        Button { confirmRefresh = true } label: {
-                            compactActionLabel("Refresh all", icon: "arrow.triangle.2.circlepath", primary: true)
-                        }
-                        .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
-                        .disabled(manager.isWorking)
-                        .opacity(manager.isWorking ? 0.55 : 1)
-                    }
+                if !manager.isRefreshing {
                     Button { manager.load() } label: {
                         compactActionLabel(manager.hasLoaded ? "Reload" : "Load apps",
                                            icon: manager.hasLoaded ? "arrow.clockwise" : "iphone.and.arrow.forward",
@@ -370,6 +345,7 @@ struct MyAppsView: View {
                     sortMenu
                 }
             }
+            .animation(SpatialMotion.animation(reduceMotion), value: manager.isRefreshing)
             // How the last refresh went, once one has.
             if MultiAppearanceStore.shared.selection == .classic || manager.refreshSummary != nil {
                 Text((manager.isRefreshing ? nil : manager.refreshSummary)
@@ -380,6 +356,96 @@ struct MyAppsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// Count processed jobs, including failed ones: this is batch progress,
+    /// not the number of successful renewals. The spinner covers work within
+    /// an app where the existing signing pipeline has no fractional progress.
+    private var refreshFraction: CGFloat {
+        guard !manager.jobs.isEmpty else { return 0 }
+        let completed = manager.jobs.filter {
+            switch $0.state {
+            case .done, .failed: return true
+            case .pending, .working: return false
+            }
+        }.count
+        return CGFloat(completed) / CGFloat(manager.jobs.count)
+    }
+
+    private var stoppingRefresh: Bool {
+        manager.refreshStatus == L("Stopping after this app")
+    }
+
+    private var refreshProgressTitle: String {
+        if stoppingRefresh { return L("Stopping after this app") }
+        if let index = manager.jobs.firstIndex(where: { $0.state == .working }) {
+            return L("Refreshing %d of %d", index + 1, manager.jobs.count)
+        }
+        return manager.refreshStatus ?? L("Getting ready")
+    }
+
+    private var refreshAction: some View {
+        let running = manager.isRefreshing
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return ZStack(alignment: .leading) {
+            shape.fill(Theme.control)
+            GeometryReader { proxy in
+                shape.fill(Theme.blue)
+                    .frame(width: proxy.size.width * (running ? refreshFraction : 1))
+                    .animation(SpatialMotion.animation(reduceMotion), value: refreshFraction)
+            }
+            if running {
+                HStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small).tint(.white)
+                        Text(refreshProgressTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 12)
+                    .padding(.trailing, 6)
+                    .accessibilityValue("\(Int(refreshFraction * 100))%")
+                    Button(role: .cancel) { manager.cancelRefresh() } label: {
+                        Text(L("Cancel"))
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .frame(minWidth: 66, minHeight: 44)
+                            .foregroundStyle(.white)
+                            .background(Theme.navy.opacity(0.45))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
+                    .disabled(stoppingRefresh)
+                    .opacity(stoppingRefresh ? 0.55 : 1)
+                }
+                .frame(minHeight: 44)
+            } else {
+                Button { confirmRefresh = true } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(L("Refresh all"))
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SpatialPlainButtonStyle(), sound: .tap)
+                .disabled(manager.isWorking)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(running ? Theme.hairline : Color.clear, lineWidth: 0.5))
+        .opacity(!running && manager.isWorking ? 0.55 : 1)
     }
 
     private func loadLabel(spinner: Color) -> some View {

@@ -1345,8 +1345,7 @@ extension View {
             AppReloadButton()
             if let search {
                 Button(action: search) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 17, weight: .medium))
+                    Image(uiImage: CompactToolbarGlyph.search)
                 }
                 .tint(.primary)
                 .accessibilityLabel(L("Search"))
