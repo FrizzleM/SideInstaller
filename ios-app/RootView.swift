@@ -126,6 +126,9 @@ struct RootView: View {
         // In a re-signed SideInstaller's first launch, what the copy it
         // replaces handed over.
         .task { engine.takeInHandoff() }
+        // Installed from a sideinstaller.net order: the certificate it was
+        // signed with, inside it.
+        .task { await engine.takeInBundledCertificate() }
         // When the active Apple ID changes, drop all four cached Apple sessions
         // (Side by Side's included) so none is reused for the new account.
         .onChange(of: accounts.revision) { _, _ in

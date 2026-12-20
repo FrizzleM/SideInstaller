@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import Security
@@ -531,6 +532,70 @@ enum CertificateStore {
         } catch {
             throw Failure.unreachable(error.localizedDescription)
         }
+    }
+}
+
+// MARK: - The certificate sideinstaller.net installs SideInstaller with
+
+/// The certificate inside a SideInstaller that sideinstaller.net's order page
+/// installed: it signs the app with the order's certificate and puts that
+/// certificate in `signing-assets/SideInstaller/` (`cert.p12`,
+/// `cert.mobileprovision`, and `cert.txt` holding the password), as Feather
+/// takes it in. Taken in once, the first time this copy opens. The bundle
+/// can't be changed, so the certificate taken is remembered by its hash: one
+/// removed under Settings › Signing doesn't come back, and a new install with
+/// another certificate brings that one in.
+enum BundledCertificate {
+    static let folder = "signing-assets/SideInstaller"
+    /// The SHA-256 of the last bundled .p12 taken in, or that couldn't be.
+    static let takenKey = "bundledCertificateTaken"
+
+    struct Files {
+        let p12: Data
+        let profile: Data
+        /// `cert.txt` without the line break around it, then as it is.
+        let passwords: [String]
+
+        var fingerprint: String {
+            SHA256.hash(data: p12).map { String(format: "%02x", $0) }.joined()
+        }
+    }
+
+    /// The three files in `app`, or nil without all of them.
+    static func read(in app: URL = Bundle.main.bundleURL) -> Files? {
+        let dir = app.appendingPathComponent(folder, isDirectory: true)
+        func file(_ name: String) -> Data? {
+            (try? Data(contentsOf: dir.appendingPathComponent(name))).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        guard let p12 = file("cert.p12"), let profile = file("cert.mobileprovision"),
+              let text = file("cert.txt").flatMap({ String(data: $0, encoding: .utf8) })
+        else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Files(p12: p12, profile: profile, passwords: trimmed == text ? [text] : [trimmed, text])
+    }
+
+    /// The bundled certificate, unless it has been taken in already.
+    static func untaken(in app: URL = Bundle.main.bundleURL, defaults: UserDefaults = .standard) -> Files? {
+        guard let files = read(in: app), defaults.string(forKey: takenKey) != files.fingerprint else { return nil }
+        return files
+    }
+
+    static func markTaken(_ files: Files, defaults: UserDefaults = .standard) {
+        defaults.set(files.fingerprint, forKey: takenKey)
+    }
+
+    /// Reads the pair as signing would, with the first password that opens
+    /// the .p12. Blocks briefly: call it off the main thread.
+    static func inspect(_ files: Files) throws -> (info: SigningIdentityInfo, password: String) {
+        for password in files.passwords {
+            do {
+                return (try SigningIdentityStore.inspect(p12: files.p12, password: password, profile: files.profile),
+                        password)
+            } catch SigningIdentityError.wrongPassword {
+                continue
+            }
+        }
+        throw SigningIdentityError.wrongPassword
     }
 }
 

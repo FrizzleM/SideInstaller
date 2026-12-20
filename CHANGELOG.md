@@ -32,7 +32,8 @@ All notable changes to SideInstaller are documented here.
 - **Certificates bought on sideinstaller.net** come in with `sideinstaller://order?id=<order>`:
   SideInstaller downloads the order's certificate from the store, with its password, and asks
   before importing it. The import under Settings › Signing also takes the .zip a certificate comes
-  in, and fills in the password its readme names.
+  in, and fills in the password its readme names. SideInstaller installed from the order page
+  comes with that certificate inside it and imports it the first time it opens, as Feather does.
 - **Customize an app before it's signed**, as Feather does. Installing a custom .ipa opens
   **Customize** first: change its icon, name, identifier and version; leave out frameworks,
   extensions and libraries it injects; set Info.plist switches (appearance, minimum iOS, files in

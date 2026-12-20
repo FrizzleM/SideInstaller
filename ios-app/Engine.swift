@@ -1082,6 +1082,32 @@ final class Engine {
         }
     }
 
+    /// At launch, in a SideInstaller that sideinstaller.net's order page
+    /// installed: takes in the certificate it came with, once, and signs with
+    /// it from now on, as Feather does with the same files. Nothing is shown:
+    /// it's there under Settings › Signing, and the log says so.
+    @MainActor
+    func takeInBundledCertificate() async {
+        guard let files = BundledCertificate.untaken() else { return }
+        do {
+            let found = try await Task.detached(priority: .userInitiated) {
+                try BundledCertificate.inspect(files)
+            }.value
+            try SigningIdentityStore.shared.add(p12: files.p12, password: found.password,
+                                                profile: files.profile, info: found.info)
+            BundledCertificate.markTaken(files)
+            logImportedCertificate(found.info, from: "the certificate SideInstaller was installed with")
+        } catch {
+            // Once per certificate, unless saving it failed: the next launch
+            // tries that again.
+            var saveFailed = false
+            if case .storage? = error as? SigningIdentityError { saveFailed = true }
+            if !saveFailed { BundledCertificate.markTaken(files) }
+            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            log("⛔️ Couldn't import the certificate SideInstaller was installed with: \(message). Import it under Settings › Signing.")
+        }
+    }
+
     /// Uninstalls the copy this one was re-signed from, over the tunnel.
     @MainActor
     func removeOldCopy() {
