@@ -28,10 +28,16 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **Switching Apple ID while something was loading** could crash SideInstaller, or show the old
   account's certificates and App IDs under the new one. What was loading for the old account is
   dropped now, and Settings leaves the Apple ID alone while an app is installed or refreshed with it.
+- **An install cancelled during the sign-in or the download stops there.** It went on to sign the
+  app first.
+- **After a finished install, errors show again.** A failed import, or an install that couldn't
+  start, said nothing until SideInstaller was reopened.
 - **An app that needs a newer iOS stops before it's signed**, and says which iOS it needs, on this
   iPhone and in Side by Side. iOS refused it only at the end.
 - **Installs leave nothing behind.** The unpacked copy of an app is deleted once it's installed, or
-  when the install stops. Two IPAs of the same name no longer share a folder while they're signed.
+  when the install stops. So is the copy iOS makes of a file opened from another app, which stayed in
+  the Inbox folder, pairing files included. Two IPAs of the same name no longer share a folder while
+  they're signed.
 - **A VPN that's on but doesn't answer** no longer leaves the connection to the iPhone waiting
   forever: it stops after 10 to 120 seconds, depending on the step.
 - **Pairing lists every copy of an app**, such as two SideStores signed by different Apple IDs. When

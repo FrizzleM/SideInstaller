@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import SideInstaller
 
-/// The folders apps are unpacked into to be signed, and the iOS an IPA needs.
+/// The folders apps are unpacked into to be signed, the copies files arrive as,
+/// and the iOS an IPA needs.
 @Suite("Unpacked apps")
 struct UnpackedAppsTests {
 
@@ -39,6 +40,24 @@ struct UnpackedAppsTests {
         defer { folders.forEach { try? fm.removeItem(at: $0) } }
         #expect(Set(folders).count == 2)
         #expect(apps.map { SelfResign.bundleID(ofAppAt: $0) } == ["com.example.one", "com.example.two"])
+    }
+
+    @Test("Once a file is taken in, only the copy iOS made of it is deleted")
+    func arrivedCopies() throws {
+        let fm = FileManager.default
+        let name = "UnpackedAppsTests-\(UUID().uuidString).ipa"
+        let inbox = URL.documentsDirectory.appendingPathComponent("Inbox")
+        try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let copies = [fm.temporaryDirectory, inbox].map { $0.appendingPathComponent(name) }
+        // Opened in place: the user's own file.
+        let original = URL.documentsDirectory.appendingPathComponent(name)
+        defer { try? fm.removeItem(at: original) }
+        for file in copies + [original] {
+            try Data("ipa".utf8).write(to: file)
+            Engine.discardInboxCopy(file)
+        }
+        #expect(copies.allSatisfy { !fm.fileExists(atPath: $0.path) })
+        #expect(fm.fileExists(atPath: original.path))
     }
 
     @Test("The iOS an app needs is its Info.plist's, or what Customize sets instead")

@@ -758,6 +758,14 @@ final class Engine {
         }
     }
 
+    /// Clears the steps a run was refused with, but not the last steps of one
+    /// that finished: those stay up until they're closed or another run gets
+    /// going (`resetRun`).
+    @MainActor
+    private func clearStartGuide() {
+        if !finished || successClosed { guide = nil }
+    }
+
     /// Move whichever step is active or waiting into a terminal state.
     private func failActiveStep(to state: StepState) {
         setMain {
@@ -779,7 +787,7 @@ final class Engine {
         guard !isRunning else { return }
         // What stopped an earlier run isn't why this one can't start.
         lastError = nil
-        guide = nil
+        clearStartGuide()
         // Nothing downstream works on an older iOS.
         guard osSupported else {
             lastError = ErrorHelp.explained(L("iOS %@ isn't supported — SideInstaller needs iOS %@ or later.",
@@ -912,8 +920,11 @@ final class Engine {
                 try await signInStep()
                 try await download()
                 // Signing registers App IDs, which a free Apple ID has few of,
-                // so an imported IPA waits for the go-ahead first, unless it's
-                // one of SideInstaller's own builds, installed like its download.
+                // so a run cancelled during the sign-in, which only ends once
+                // Apple has answered, goes no further.
+                try Task.checkCancellation()
+                // An imported IPA waits for the go-ahead first, unless it's one
+                // of SideInstaller's own builds, installed like its download.
                 if installedBuild == .custom {
                     try await confirmAppIDCost()
                 }
@@ -983,7 +994,7 @@ final class Engine {
         guard !isRunning, let certificate = candidate, !Self.runsInLiveContainer,
               let current = Bundle.main.bundleIdentifier else { return }
         lastError = nil
-        guide = nil
+        clearStartGuide()
         guard canSelfPair || hasPairingFile else {
             setGuide(Guides.importPairing)
             log("⛔️ iOS \(osVersionText) can't create its own pairing file. Import one under “Pairing file”, then try again.")
@@ -1320,8 +1331,13 @@ final class Engine {
         let link = pendingLink.map(Popup.link)
         let order: Popup? = isFetchingStoreOrder ? .storeOrder : nil
         let oldCopy = selfResignArrival.map(Popup.oldCopy)
-        if finished { return [oldCopy, link, order].compactMap { $0 } + finishedPopups }
         var shown: [Popup] = [oldCopy, link, order].compactMap { $0 }
+        if finished {
+            // Not the run's own error, as it had none: why the next one can't
+            // start, or what an import since ran into.
+            if let lastError { shown.append(.error(lastError, stoppedRun: false)) }
+            return shown + finishedPopups
+        }
         if certConflict { shown.append(.certConflict) }
         if let guide { shown.append(.guide(guide)) }
         if let lastError {
@@ -2362,7 +2378,7 @@ final class Engine {
             showCustomImport(dest)
             // Clear the cached path so the next run uses the new file.
             if downloadedSource == .custom { downloadedIPAPath = nil }
-            setGuide(nil)
+            clearStartGuide()
             log("Imported \(dest.lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(fileSize(dest.path)), countStyle: .file))).")
         } catch IPALibrary.ImportError.notAnIPA {
             // The picker accepts any file. Validation runs on a staged copy, so
@@ -2444,7 +2460,7 @@ final class Engine {
             showCustomImport(dest)
             // Clear the cached path so the next run uses the new file.
             if downloadedSource == .custom { downloadedIPAPath = nil }
-            setGuide(nil)
+            clearStartGuide()
             log("Imported \(dest.lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(fileSize(dest.path)), countStyle: .file))).")
             return true
         } catch IPALibrary.ImportError.notAnIPA {
@@ -2492,11 +2508,14 @@ final class Engine {
         return name + ".ipa"
     }
 
-    /// Deletes a picked file only if it's in this app's temp directory (the
-    /// picker's copy). Files opened in place are left alone.
-    private static func discardInboxCopy(_ url: URL) {
-        let tmp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
-        guard url.resolvingSymlinksInPath().path.hasPrefix(tmp + "/") else { return }
+    /// Deletes a picked or opened file only if it's a copy iOS made for this
+    /// app: in its temp directory (the picker's), or in Documents/Inbox (one
+    /// another app handed over). Files opened in place are left alone.
+    static func discardInboxCopy(_ url: URL) {
+        let copies = [FileManager.default.temporaryDirectory,
+                      URL.documentsDirectory.appendingPathComponent("Inbox")]
+        let path = url.resolvingSymlinksInPath().path
+        guard copies.contains(where: { path.hasPrefix($0.resolvingSymlinksInPath().path + "/") }) else { return }
         try? FileManager.default.removeItem(at: url)
     }
 
@@ -3882,7 +3901,7 @@ final class Engine {
         closeDeviceLink()
         deviceSummary = nil
         pairingStatus = L("imported pairing file")
-        setGuide(nil)
+        clearStartGuide()
         let records = [kind.hasLockdown ? "lockdown" : nil,
                        kind.hasRemotePairing ? "remote-pairing" : nil]
             .compactMap { $0 }.joined(separator: " + ")
