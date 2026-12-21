@@ -138,7 +138,7 @@ final class PairingManager: ObservableObject {
             MobileDataMode.shared.dialEnded(opened: false)
         }
         _ = try await PairingController.shared.startAndWait()
-        engine.connection.disconnect()
+        engine.closeDeviceLink()
         targets = []
         hasScanned = false
         // Allow an auto-scan again for the new pairing file.

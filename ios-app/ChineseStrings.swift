@@ -54,6 +54,8 @@ let chineseStrings: [String: String] = [
     "Enter the password again to save this Apple ID.": "请再次输入密码以保存此 Apple ID。",
     "Account": "账户",
     "In use": "使用中",
+    "The Apple ID can't be changed while an app is being installed or refreshed.":
+        "正在安装或续签应用时，无法更改 Apple ID。",
     "Edit": "编辑",
     "Remove": "移除",
     "No Apple ID saved yet. Add one and SideInstaller will use it for every sign-in.":
@@ -161,6 +163,7 @@ let chineseStrings: [String: String] = [
     "SideInstaller recognizes this as %@ and sets it up just like its own download.":
         "SideInstaller 识别出这是 %@，会像它自己下载的版本一样完成设置。",
     "Downloading… %d%%": "正在下载… %d%%",
+    "Downloading… %@": "正在下载… %@",
     "iOS %@ required": "需要 iOS %@",
     "This iPhone runs iOS %@, which SideInstaller can't install on. Update to iOS %@ or later in Settings › General › Software Update.":
         "此 iPhone 运行的是 iOS %@，SideInstaller 无法在该版本上安装。请在 设置 › 通用 › 软件更新 中更新到 iOS %@ 或更高版本。",
@@ -231,6 +234,7 @@ let chineseStrings: [String: String] = [
     "Installing into all apps": "正在安装到所有应用",
     "Pairing file installed into all %d apps.": "配对文件已安装到全部 %d 个应用。",
     "Couldn't write into %@.": "无法写入 %@。",
+    "Couldn't write into %@. The pairing file went into %@.": "无法写入 %@。配对文件已安装到 %@。",
     "The %@ record isn't a plist dictionary.": "%@ 记录不是 plist 字典。",
 
     // Importing a pairing file (required below iOS 27, under Advanced from 27)
@@ -346,6 +350,7 @@ let chineseStrings: [String: String] = [
     "Search for a place": "搜索地点",
     "Nothing found for “%@”.": "找不到“%@”的结果。",
     "Set location": "设置位置",
+    "Downloading the developer disk image… %d%%": "正在下载开发者磁盘映像… %d%%",
     "Setting": "正在设置",
     "Reset to real location": "恢复真实位置",
     "Location set to %@.": "位置已设为 %@。",
@@ -358,6 +363,8 @@ let chineseStrings: [String: String] = [
     // Location › saved places and GPX routes.
     "Saved places": "已存储的地点",
     "Save this place": "存储此地点",
+    "Rename this place": "重命名此地点",
+    "Rename": "重命名",
     "Name": "名称",
     "Show on map": "在地图上显示",
     "Tap Save under the map to keep the spot under the pin. Tapping a saved place sets it straight away.":
@@ -377,6 +384,13 @@ let chineseStrings: [String: String] = [
     "Speed": "速度",
     "Play route": "播放路线",
     "Playing route · %d%%": "正在播放路线 · %d%%",
+    "Route paused · %d%%": "路线已暂停 · %d%%",
+    "Pause": "暂停",
+    "Resume": "继续",
+    "At the end": "到达终点后",
+    "Stay there": "停留在终点",
+    "Start again": "从头再来",
+    "Go back to the real location": "恢复真实位置",
     "Stop here": "停在此处",
     "%@ of %@": "%@ / %@",
     "Route finished. The device stays at its last point.": "路线已结束。设备停留在最后一个点。",
@@ -1038,7 +1052,10 @@ let chineseStrings: [String: String] = [
 
     // MARK: - Madeira
 
-    "%@ needs iOS %d or later. This iPhone runs iOS %@.": "%@ 需要 iOS %d 或更高版本。这台 iPhone 运行的是 iOS %@。",
+    "%@ needs iOS %@ or later. This iPhone runs iOS %@.":
+        "%@ 需要 iOS %@ 或更高版本。这台 iPhone 运行的是 iOS %@。",
+    "%@ needs iOS %@ or later. Their iPhone runs iOS %@.":
+        "%@ 需要 iOS %@ 或更高版本。对方的 iPhone 运行的是 iOS %@。",
     "Open Madeira from your Home Screen.": "从主屏幕打开 Madeira。",
     "In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.":
         "在它的设置流程中，在“Set up JIT”下选择“In-app with pairing file”：SideInstaller 已经把文件放进去了，轻点“Continue”即可。",
@@ -1349,6 +1366,7 @@ let chineseStrings: [String: String] = [
     "%@ of JIT memory prepared": "已准备 %@ JIT 内存",
     "%d app can use JIT": "%d 个应用可使用 JIT",
     "%d apps can use JIT": "%d 个应用可使用 JIT",
+    "Search by name or bundle ID": "按名称或 bundle id 搜索",
     "Attach and detach": "附加后分离",
     "Attaching the debugger": "正在附加调试器",
     "Auto: %@": "自动：%@",

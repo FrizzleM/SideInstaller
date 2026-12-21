@@ -102,8 +102,16 @@ final class CertManager: ObservableObject {
     /// True while a certificate SideStore sent is checked and put in place.
     @Published private(set) var isImporting = false
 
-    private var session: OpaquePointer?            // CertSession*
+    /// CertSession*. Used, replaced and freed on `queue` only; the main thread
+    /// goes by `isSignedIn`.
+    private var session: OpaquePointer?
     private let queue = DispatchQueue(label: "sideinstaller.certs")
+    /// How often `signOut` has run. What began before the last time was for
+    /// the Apple ID signed out then, so its outcome is dropped.
+    private var signOuts = 0
+    /// What to do once the list is in, for whoever asked while it was already
+    /// on its way.
+    private var whenLoaded: (() -> Void)?
 
     private var engine: Engine { Engine.shared }
 
@@ -148,7 +156,11 @@ final class CertManager: ObservableObject {
     /// Sign in if needed and reload the list; `then` runs only if it arrived.
     @MainActor
     func loadCerts(then: (() -> Void)? = nil) {
-        guard !isWorking, revokingID == nil else { return }
+        guard !isWorking, revokingID == nil else {
+            // A list is coming already, and `then` goes with that one.
+            if let then { whenLoaded = then }
+            return
+        }
         let id = engine.normalizedAppleID, pw = engine.applePassword
         guard !id.isEmpty, !pw.isEmpty else {
             lastError = ErrorHelp.explained(L("No Apple ID saved. Add one in Settings › Account."))
@@ -156,32 +168,50 @@ final class CertManager: ObservableObject {
         }
         isWorking = true
         lastError = nil
+        whenLoaded = then
         engine.log("=== Certificates: loading ===")
+        let began = signOuts
         Task { @MainActor in
+            var arrived = false
             do {
-                if session == nil { try await signIn(id: id, pw: pw) }
+                if !isSignedIn { try await signIn(id: id, pw: pw) }
                 let list = try await onQueue { try self.performList() }
+                try checkNotSignedOut(since: began)
                 certs = list
                 hasLoaded = true
+                arrived = true
                 engine.log("Certificates: \(list.count) iOS development certificate(s).")
-                isWorking = false
-                then?()
-                return
-            } catch is CancellationError {
-                // Not currently cancellable; handled for consistency with Engine.
             } catch {
-                lastError = short(error)
-                engine.log("⛔️ Certificates: \(lastError ?? "failed")")
+                // Signed out meanwhile, it's no concern of the next Apple ID's.
+                if signOuts == began {
+                    lastError = short(error)
+                    engine.log("⛔️ Certificates: \(lastError ?? "failed")")
+                }
             }
             isWorking = false
+            loadEnded(arrived: arrived)
         }
+    }
+
+    /// Runs what was waiting for the list if it arrived, and forgets it if not.
+    @MainActor
+    private func loadEnded(arrived: Bool) {
+        let next = whenLoaded
+        whenLoaded = nil
+        if arrived { next?() }
+    }
+
+    /// Throws when `signOut` has run since `signOuts` was `began`.
+    @MainActor
+    private func checkNotSignedOut(since began: Int) throws {
+        guard signOuts == began else { throw CancellationError() }
     }
 
     /// Revokes a certificate and refreshes the list. `onSuccess` (e.g. retrying
     /// the install) runs only if Apple accepted the revocation.
     @MainActor
     func revoke(_ cert: DevCert, onSuccess: (() -> Void)? = nil) {
-        guard session != nil, revokingID == nil, !isWorking else { return }
+        guard isSignedIn, revokingID == nil, !isWorking else { return }
         let serial = cert.serialNumber
         guard !serial.isEmpty else {
             lastError = ErrorHelp.explained(L("This certificate has no serial number, so it can't be revoked."))
@@ -190,21 +220,34 @@ final class CertManager: ObservableObject {
         revokingID = cert.id
         lastError = nil
         engine.log("Certificates: revoking \(cert.displayName) (\(serial)) …")
+        let began = signOuts
         Task { @MainActor in
-            var revoked = false
             do {
                 try await onQueue { try self.performRevoke(serial: serial) }
-                revoked = true
-                engine.log("Certificates: revoked \(cert.displayName).")
-                let list = try await onQueue { try self.performList() }
-                certs = list
             } catch {
+                revokingID = nil
+                loadEnded(arrived: false)
+                guard signOuts == began else { return }
                 lastError = short(error)
                 engine.log("⛔️ Revoke failed: \(lastError ?? "")")
+                return
+            }
+            engine.log("Certificates: revoked \(cert.displayName).")
+            // Apple has revoked it, so a list that can't be read again is no
+            // failed revoke: the certificate just leaves the one shown.
+            do {
+                let list = try await onQueue { try self.performList() }
+                try checkNotSignedOut(since: began)
+                certs = list
+            } catch {
+                if signOuts == began {
+                    certs.removeAll { $0.id == cert.id }
+                    engine.log("⚠️ Certificates: couldn't read the list again after the revoke (\(short(error))).")
+                }
             }
             revokingID = nil
-            // Run `onSuccess` if the revoke succeeded, even if the refresh failed.
-            if revoked { onSuccess?() }
+            loadEnded(arrived: signOuts == began)
+            if signOuts == began { onSuccess?() }
         }
     }
 
@@ -215,7 +258,7 @@ final class CertManager: ObservableObject {
     /// a Mac doesn't (see `p12::archive` in rust-core).
     @MainActor
     func export(_ cert: DevCert, password: String, share: @escaping (URL) -> Void) {
-        guard session != nil, !isBusy else { return }
+        guard isSignedIn, !isBusy else { return }
         let serial = cert.serialNumber
         guard !serial.isEmpty else {
             lastError = ErrorHelp.explained(L("This certificate has no serial number, so it can't be exported."))
@@ -225,6 +268,7 @@ final class CertManager: ObservableObject {
         lastError = nil
         lastSuccess = nil
         engine.log("Certificates: exporting \(cert.displayName) (\(serial)) …")
+        let began = signOuts
         Task { @MainActor in
             defer { exportingID = nil }
             do {
@@ -238,6 +282,7 @@ final class CertManager: ObservableObject {
                 engine.log("Certificates: exported \(cert.displayName) as a .p12 file.")
                 share(file)
             } catch {
+                guard signOuts == began else { return }
                 lastError = short(error)
                 engine.log("⛔️ Certificates: \(lastError ?? "export failed")")
             }
@@ -448,16 +493,18 @@ final class CertManager: ObservableObject {
         lastError = nil
         lastSuccess = nil
         engine.log("=== Certificates: checking \(title) ===")
+        let began = signOuts
         Task { @MainActor in
             defer { isImporting = false }
             do {
-                if session == nil { try await signIn(id: id, pw: pw) }
+                if !isSignedIn { try await signIn(id: id, pw: pw) }
                 let result = try await importFirstOnTeam(candidates, passOverWrongPassword: passOverWrongPassword)
+                try checkNotSignedOut(since: began)
                 let name = result.certificate.machineLabel ?? result.certificate.displayName
                 engine.log(result.replacedKey
                     ? "Certificates: signing with \(name) (\(result.certificate.serialNumber)) from now on; nothing was revoked."
                     : "Certificates: \(name) is the certificate SideInstaller signs with already.")
-                if let list = try? await onQueue({ try self.performList() }) {
+                if let list = try? await onQueue({ try self.performList() }), signOuts == began {
                     certs = list
                     hasLoaded = true
                 }
@@ -471,6 +518,11 @@ final class CertManager: ObservableObject {
                 }
                 onDone?(.imported)
             } catch {
+                guard signOuts == began else {
+                    engine.log("Certificates: the Apple ID changed while \(title) was being checked — dropped.")
+                    onDone?(.failed)
+                    return
+                }
                 lastError = error is ImportNotOnTeam ? notOnTeam : short(error)
                 engine.log("⛔️ Certificates: \(lastError ?? "import failed")")
                 onDone?(error is ImportNotOnTeam ? .notOnTeam
@@ -513,8 +565,7 @@ final class CertManager: ObservableObject {
     /// revoke chooser.
     @MainActor
     func ensureLoaded(then: @escaping () -> Void) {
-        guard !isWorking, revokingID == nil else { return }
-        if hasLoaded, session != nil {
+        if hasLoaded, isSignedIn, !isWorking, revokingID == nil {
             then()
             return
         }
@@ -522,31 +573,44 @@ final class CertManager: ObservableObject {
     }
 
     /// Frees the session and clears the list (e.g. when the Apple ID changes).
-    /// No-op if not signed in.
+    /// A sign-in or a call to Apple still going carries on to its end, and
+    /// then leaves nothing behind.
     @MainActor
     func signOut() {
         triedHandoffCertificate = false
-        guard let session else { return }
-        si_cert_session_free(session)
-        self.session = nil
+        signOuts += 1
+        whenLoaded = nil
+        didAutoLoad = false
+        freeSession()
+        guard isSignedIn else { return }
         isSignedIn = false
         teamSummary = nil
         certs = []
         hasLoaded = false
-        didAutoLoad = false
         lastError = nil
         engine.log("Certificates: signed out.")
+    }
+
+    /// Frees the session on `queue`, once the call using it there is done.
+    private func freeSession() {
+        queue.async { [self] in
+            guard let session else { return }
+            si_cert_session_free(session)
+            self.session = nil
+        }
     }
 
     // MARK: - Sign-in
 
     @MainActor
     private func signIn(id: String, pw: String) async throws {
+        let began = signOuts
         // One Apple ID sign-in at a time (`AppleSignInQueue`).
         let ticket = try await engine.appleSignIns.waitForTurn(.certificates, appleID: id)
         defer { engine.appleSignIns.finished(ticket) }
+        try checkNotSignedOut(since: began)
         // A load and an import can both have been waiting; the first signed in.
-        if session != nil { return }
+        if isSignedIn { return }
         // The team picked for this Apple ID, so the page shows the
         // certificates of the team that signs.
         let team = AccountStore.shared.team(for: id)?.teamId
@@ -560,6 +624,7 @@ final class CertManager: ObservableObject {
         var appleUnreachable = 0
 
         for (idx, ani) in servers.enumerated() {
+            try checkNotSignedOut(since: began)
             if appleRefusals.rulesOut(ani) {
                 engine.log("Certificates: skipping anisette \(idx + 1)/\(servers.count): Apple has refused the device sign-in reports through it.")
                 failures.skip()
@@ -569,6 +634,13 @@ final class CertManager: ObservableObject {
                 let summary = try await onQueue {
                     try self.performSignIn(id: id, pw: pw, ani: ani, dir: dir, team: team, ticket: ticket)
                 }
+                // Signed out while Apple was answering: this is the session of
+                // an Apple ID no longer in use. The next sign-in waits for this
+                // one's turn to end, so it can't be freed instead.
+                guard signOuts == began else {
+                    freeSession()
+                    throw CancellationError()
+                }
                 engine.anisetteSignedIn(ani)
                 AccountStore.shared.signedIn(id, withTeam: Engine.teamID(inSummary: summary))
                 teamSummary = summary
@@ -576,6 +648,7 @@ final class CertManager: ObservableObject {
                 engine.log("Certificates: signed in (\(summary)).")
                 return
             } catch let error as EngineError {
+                try checkNotSignedOut(since: began)
                 let failure = error.errorDescription ?? "sign-in failed"
                 if ticket.twoFactorWasCancelled {
                     engine.log("Two-factor verification cancelled — stopping.")

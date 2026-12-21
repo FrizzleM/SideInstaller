@@ -133,6 +133,19 @@ struct JITResolutionTests {
         #expect(JITProtocol.legacy(regions: 1).staysAttached)
     }
 
+    @Test("The search looks in names and bundle IDs, whatever the case and accents")
+    func search() throws {
+        let app = try #require(JITApp(plist: [
+            "CFBundleIdentifier": "com.example.emu",
+            "CFBundleDisplayName": "Émulateur",
+            "Entitlements": ["get-task-allow": true],
+        ]))
+        for query in ["", "  ", "émul", "EMUL", " example.EMU "] {
+            #expect(app.matches(query), "\(query)")
+        }
+        #expect(!app.matches("dolphin"))
+    }
+
     @Test("Only apps signed with get-task-allow are listed")
     func debuggableApps() throws {
         let app = try #require(JITApp(plist: [

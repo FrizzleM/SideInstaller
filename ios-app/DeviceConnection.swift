@@ -425,9 +425,8 @@ final class DeviceConnection {
     /// The listener isn't on a port that refuses, or that something else
     /// holds. With `findsMovedPort`, each port is probed before it's dialled
     /// (`probeListener`), and one that takes the connection without answering
-    /// as the listener isn't dialled: the dial has no time limit, and would
-    /// wait for ever on one that never answers, as the iPhone's other
-    /// listeners do.
+    /// as the listener isn't dialled: one that never answers, as the iPhone's
+    /// other listeners don't, would hold up the dial for all of its 30 s.
     private func connectRemotePairing(deviceIP: String, pairingFilePath: String,
                                       hostname: String, findsMovedPort: Bool) throws {
         var pf: OpaquePointer?

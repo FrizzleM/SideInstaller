@@ -336,19 +336,15 @@ struct SigningIdentityTests {
             try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id], format: .xml, options: 0)
         }
         let fm = FileManager.default
-        let name = "SideInstallerTest-\(UUID().uuidString).ipa"
-        let ipa = fm.temporaryDirectory.appendingPathComponent(name)
-        let unpacked = fm.temporaryDirectory.appendingPathComponent(name + "_extracted")
-        defer {
-            try? fm.removeItem(at: ipa)
-            try? fm.removeItem(at: unpacked)
-        }
+        let ipa = fm.temporaryDirectory.appendingPathComponent("SideInstallerTest-\(UUID().uuidString).ipa")
+        defer { try? fm.removeItem(at: ipa) }
         try storedZip([
             ("Payload/SideInstaller.app/Info.plist", try plist("com.frizzlem.sideinstaller")),
             ("Payload/SideInstaller.app/PlugIns/Live.appex/Info.plist", try plist("com.frizzlem.sideinstaller.LiveActivity")),
         ]).write(to: ipa)
         #expect(IPALibrary.appInfo(at: ipa)?.bundleID == "com.frizzlem.sideinstaller")
         let app = try SelfResign.unpack(ipa, renamingTo: "com.frizzlem.sideinstaller.TEAM123456")
+        defer { Engine.discardUnpackedApp(at: app.path) }
         #expect(app.lastPathComponent == "SideInstaller.app")
         #expect(SelfResign.bundleID(ofAppAt: app) == "com.frizzlem.sideinstaller.TEAM123456")
         #expect(SelfResign.bundleID(ofAppAt: app.appendingPathComponent("PlugIns/Live.appex"))
@@ -412,7 +408,8 @@ private func crc32(_ data: Data) -> UInt32 {
     return ~crc
 }
 
-private func storedZip(_ files: [(String, Data)]) -> Data {
+/// A zip of `files` by name, stored uncompressed.
+func storedZip(_ files: [(String, Data)]) -> Data {
     var locals = Data(), central = Data()
     func put16(_ v: Int, _ data: inout Data) { withUnsafeBytes(of: UInt16(v).littleEndian) { data.append(contentsOf: $0) } }
     func put32(_ v: Int, _ data: inout Data) { withUnsafeBytes(of: UInt32(v).littleEndian) { data.append(contentsOf: $0) } }

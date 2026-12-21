@@ -954,10 +954,27 @@ back the anisette state and an existing certificate.**
 `rust-core/src/account.rs` uses both to hand the signed-in account to another
 app (`account_config`). Local; upstream has neither.
 
+**21. `src/sideload/application.rs`, `sideloader.rs` — unpack each IPA into a
+folder of its own, and delete it unless the app is handed over.**
+
+`Application::new` unpacked an IPA into `<temp>/<file name>_extracted`, deleting
+what was there first. Two signings of files with the same name (a refresh while
+Side by Side installs the same app, say) deleted each other's app halfway, and a
+signing that failed left the whole unpacked app behind until iOS cleared the
+temporary folder. It now unpacks into `<temp>/<uuid>_extracted`, and
+`Application` deletes that folder when it's dropped. `into_bundle_dir` takes the
+app out and leaves the folder, which is then the caller's to delete: `sign_app`
+returns the signed app that way, and so does `rust-core/src/ipa.rs`'s
+`si_extract_ipa`. An app given as a folder is never deleted. The folder's place
+and its `_extracted` ending are what `Engine.unpackFolder(of:)` in the app
+recognizes its own by. Tested by `unpacks_each_ipa_into_a_folder_of_its_own` and
+`a_failed_unpacking_leaves_nothing_behind`. The problem was found by
+[@wozofa-ship-it](https://github.com/wozofa-ship-it) (SideInstaller#174).
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 16–18 and change 3's other-number fix to it (they're
+after committing changes 16–18, 21 and change 3's other-number fix to it (they're
 in this folder only for now, so `scripts/vendor-forks.sh check` reports them),
 and drop or shrink each commit whose change upstream now has. What to watch
 for, change by change:
@@ -1001,7 +1018,10 @@ Change 2 is upstream on the `apple-codesign-quick` branch at `f6a4d5d` (what
 iLoader 2.3.3 pins) but was not on `main` (`b6d1113`) as of 2026-09-13. A
 rebase onto `main` that drops change 2 would bring the 503 back.
 
-Changes 19 and 20 are local; upstream `main` (`326e562`) has neither.
+Changes 19, 20 and 21 are local; upstream `main` (`326e562`) has neither 19 nor
+20, and `aa13fec` (2026-12-14) still unpacks into `<temp>/<file name>_extracted`.
+A rebase that drops 21 leaves the app with nothing to delete, since it knows an
+unpacked app by the folder 21 gives it.
 
 Upstream's `README.md` is a symlink to the workspace root, which doesn't exist
 here; this file replaces it, and the fork's first commit points `readme` in

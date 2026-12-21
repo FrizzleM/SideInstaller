@@ -3,11 +3,11 @@
 //! frameworks and so on).
 //!
 //! `Sideloader::sign_app` takes an `.ipa` or a `.app` directory: given a file,
-//! it unpacks it to `<temp>/<file name>_extracted/Payload/<name>.app` and signs
+//! it unpacks it to `<temp>/<uuid>_extracted/Payload/<name>.app` and signs
 //! that; given a directory, it signs the directory where it is. Unpacking here
 //! the same way lets Swift change the bundle in between, and the signed bundle
-//! lands where an unchanged one would, so the cleanup that follows a refresh
-//! still finds it.
+//! lands where an unchanged one would, so the cleanup that follows an install
+//! or a refresh still finds it.
 
 use std::ffi::c_char;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -34,7 +34,7 @@ pub unsafe fn extract_ipa(
     let result = catch_unwind(AssertUnwindSafe(|| {
         tracing::info!("Unpacking {path} to change it before signing");
         Application::new(PathBuf::from(&path))
-            .map(|app| app.bundle.bundle_dir.to_string_lossy().to_string())
+            .map(|app| app.into_bundle_dir().to_string_lossy().to_string())
             .map_err(|e| report_text(&e))
     }));
     match result {

@@ -75,7 +75,7 @@ struct SettingsView: View {
                    isPresented: Binding(get: { pendingRemove != nil },
                                         set: { if !$0 { pendingRemove = nil } })) {
                 Button(L("Remove"), role: .destructive) {
-                    if let account = pendingRemove { accounts.remove(account) }
+                    if let account = pendingRemove, !engine.savedAccountInUse { accounts.remove(account) }
                     pendingRemove = nil
                 }
                 Button(L("Cancel"), role: .cancel) { pendingRemove = nil }
@@ -116,38 +116,20 @@ struct SettingsView: View {
     // MARK: Account
 
     /// Saved Apple IDs: tap to make one active, swipe to edit or remove one or
-    /// pick its team again, or add a new one.
+    /// pick its team again, or add a new one. None of it while an app is being
+    /// signed with one of them.
     private var accountSection: some View {
-        Section {
+        let inUse = engine.savedAccountInUse
+        return Section {
             ForEach(accounts.accounts) { account in
                 Button { accounts.activate(account) } label: { accountRow(account) }
                     // `.plain` keeps the row text from using the accent color.
                     .buttonStyle(.plain, sound: .tick)
+                    .disabled(inUse)
+                    // Nor does it dim a disabled row.
+                    .opacity(inUse ? 0.5 : 1)
                     .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
-                            pendingRemove = account
-                        } label: {
-                            Label(L("Remove"), systemImage: "trash")
-                        }
-                        // Set explicitly: the row's `.plain` style removes the
-                        // destructive red.
-                        .tint(Theme.negative)
-                        Button {
-                            editorTarget = .existing(account)
-                        } label: {
-                            Label(L("Edit"), systemImage: "pencil")
-                        }
-                        .tint(Theme.accent)
-                        // Only once a team was picked, which an Apple ID on
-                        // more than one is asked for.
-                        if accounts.team(for: account.normalized) != nil {
-                            Button {
-                                pendingTeamReset = account
-                            } label: {
-                                Label(L("Team"), systemImage: "person.2")
-                            }
-                            .tint(Theme.warning)
-                        }
+                        if !inUse { accountActions(account) }
                     }
             }
             if accounts.accounts.isEmpty {
@@ -158,6 +140,8 @@ struct SettingsView: View {
             Button { editorTarget = .new } label: {
                 Label(L("Add Apple ID"), systemImage: "plus.circle")
             }
+            .disabled(inUse)
+            .opacity(inUse ? 0.5 : 1)
             if let warning = accounts.keychainWarning {
                 Label(warning, systemImage: "exclamationmark.triangle")
                     .font(.caption)
@@ -165,13 +149,17 @@ struct SettingsView: View {
             }
         } header: {
             Text(L("Account"))
+        } footer: {
+            if inUse { Text(AccountEditor.inUseNote) }
         }
         // On the section, apart from the Form's alerts, so they don't conflict.
         .alert(L("Pick the team again?"),
                isPresented: Binding(get: { pendingTeamReset != nil },
                                     set: { if !$0 { pendingTeamReset = nil } })) {
             Button(L("Pick Again")) {
-                if let account = pendingTeamReset { accounts.forgetTeam(for: account.normalized) }
+                if let account = pendingTeamReset, !engine.savedAccountInUse {
+                    accounts.forgetTeam(for: account.normalized)
+                }
                 pendingTeamReset = nil
             }
             Button(L("Cancel"), role: .cancel) { pendingTeamReset = nil }
@@ -179,6 +167,34 @@ struct SettingsView: View {
             if let account = pendingTeamReset {
                 Text(L("The next sign-in with “%@” asks which developer team signs.", account.appleID))
             }
+        }
+    }
+
+    /// What swiping a saved Apple ID offers.
+    @ViewBuilder
+    private func accountActions(_ account: SavedAccount) -> some View {
+        Button(role: .destructive) {
+            pendingRemove = account
+        } label: {
+            Label(L("Remove"), systemImage: "trash")
+        }
+        // Set explicitly: the row's `.plain` style removes the destructive red.
+        .tint(Theme.negative)
+        Button {
+            editorTarget = .existing(account)
+        } label: {
+            Label(L("Edit"), systemImage: "pencil")
+        }
+        .tint(Theme.accent)
+        // Only once a team was picked, which an Apple ID on more than one is
+        // asked for.
+        if accounts.team(for: account.normalized) != nil {
+            Button {
+                pendingTeamReset = account
+            } label: {
+                Label(L("Team"), systemImage: "person.2")
+            }
+            .tint(Theme.warning)
         }
     }
 

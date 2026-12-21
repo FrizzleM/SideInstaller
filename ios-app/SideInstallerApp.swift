@@ -15,13 +15,17 @@ struct SideInstallerApp: App {
     /// False until account setup is completed or skipped. Never reset, even if
     /// all accounts are removed later.
     @AppStorage("hasCompletedAccountSetup") private var hasCompletedAccountSetup = false
+    /// The name of a file opened while an install was running, which leaves it
+    /// out, while the alert that says so is up.
+    @State private var fileLeftOut: String?
 
     init() {
         // A pairing code still up from a run that was killed means nothing now.
         PairingLiveActivity.shared.endLeftovers()
         PairingNotification.shared.reset()
-        // So is an install's progress.
+        // So is an install's progress, and the app it had unpacked to sign.
         InstallActivity.shared.endLeftovers()
+        Engine.discardLeftoverUnpackedApps()
         // iOS hands over the last crash's diagnostic now, for Report a problem.
         CrashDiagnostics.shared.start()
         // Drawn now so the first tap already has its sound.
@@ -63,14 +67,13 @@ struct SideInstallerApp: App {
                     engine.receiveLink(url)
                     return
                 }
-                // `.mobiledevicepairing`/`.plist` are pairing files; anything else
-                // is treated as an IPA.
-                if ["mobiledevicepairing", "plist"].contains(url.pathExtension.lowercased()) {
-                    Task { await engine.importPairingFile(from: url) }
-                } else {
-                    engine.installSource = .custom
-                    Task { await engine.importCustomIPA(from: url) }
-                }
+                if !engine.open(url) { fileLeftOut = url.lastPathComponent }
+            }
+            .alert(fileLeftOut ?? "", isPresented: Binding(get: { fileLeftOut != nil },
+                                                           set: { if !$0 { fileLeftOut = nil } })) {
+                Button(L("OK"), role: .cancel) { }
+            } message: {
+                Text(L("An install is already running. Wait for it to finish, then try again."))
             }
         }
     }

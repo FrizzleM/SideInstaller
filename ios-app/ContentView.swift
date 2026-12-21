@@ -446,12 +446,17 @@ struct ContentView: View {
     /// The button's caption: what an import is doing, or what is loaded.
     private var importLabel: String {
         guard engine.isImportingIPA else { return engine.customIPAName ?? L("Import .ipa") }
-        // A file copy reports no fraction; a link download does.
-        guard let fraction = engine.importProgress else { return L("Importing…") }
-        return L("Downloading… %d%%", Int(fraction * 100))
+        // A file copy reports nothing; a link download does.
+        switch engine.importProgress {
+        case .fraction(let done)?: return L("Downloading… %d%%", Int(done * 100))
+        case .bytes(let count)?:
+            return L("Downloading… %@", ByteCountFormatter.string(fromByteCount: count, countStyle: .file))
+        case nil:                  return L("Importing…")
+        }
     }
 
-    /// Text field for importing an IPA from a direct download link.
+    /// Text field for importing an IPA from a direct download link. Its button
+    /// stops a link's download while one goes, wherever the link came from.
     private var linkField: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -468,30 +473,37 @@ struct ContentView: View {
                     .submitLabel(.go)
                     .lineLimit(1)
                     .onSubmit(downloadFromLink)
-                if !ipaLink.isEmpty {
+                if !ipaLink.isEmpty, !isDownloadingLink {
                     Button { ipaLink = "" } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.tertiary)
                     }
                     .buttonStyle(.plain, sound: .tick)
                 }
-                Button(action: downloadFromLink) {
-                    Image(systemName: "arrow.down.circle.fill")
+                Button(action: isDownloadingLink ? engine.cancelLinkImport : downloadFromLink) {
+                    Image(systemName: isDownloadingLink ? "stop.circle.fill" : "arrow.down.circle.fill")
+                        .contentTransition(.symbolEffect(.replace))
                         .font(.title3)
-                        .foregroundStyle(linkIsUsable ? Theme.accent : Color.secondary.opacity(0.5))
+                        .foregroundStyle(isDownloadingLink || linkIsUsable ? Theme.accent
+                                                                          : Color.secondary.opacity(0.5))
                 }
                 .buttonStyle(.plain, sound: .tap)
-                .disabled(!linkIsUsable)
+                .disabled(!isDownloadingLink && !linkIsUsable)
+                .accessibilityLabel(isDownloadingLink ? L("Cancel") : L("Import .ipa"))
             }
             .fieldBackground()
-            // Progress bar for link downloads (file copies report no progress).
-            if engine.isImportingIPA, let fraction = engine.importProgress {
-                ProgressView(value: fraction)
+            // Progress bar for link downloads, when the server says how big the
+            // file is (file copies report no progress).
+            if engine.isImportingIPA, case .fraction(let done)? = engine.importProgress {
+                ProgressView(value: done)
                     .tint(Theme.accent)
             }
         }
-        .animation(.smooth(duration: 0.25), value: engine.importProgress == nil)
+        .animation(.smooth(duration: 0.25), value: isDownloadingLink)
     }
+
+    /// True while a link's download goes, which the field's button stops.
+    private var isDownloadingLink: Bool { engine.importProgress != nil }
 
     /// True once the field holds something worth trying to download.
     private var linkIsUsable: Bool {
@@ -1059,7 +1071,7 @@ struct ContentView: View {
                     StepRow(step: step,
                             title: engine.stepTitle(step),
                             state: engine.stepStates[step] ?? .pending,
-                            installProgress: engine.installProgress,
+                            progress: engine.progress(of: step),
                             isLast: idx == Step.allCases.count - 1)
                         // Staggered, so opening the list reads as it unrolling.
                         .cascadeItem(idx)
@@ -1079,7 +1091,7 @@ struct ContentView: View {
             CurrentStepRow(step: step,
                            title: engine.stepTitle(step),
                            state: engine.stepStates[step] ?? .pending,
-                           installProgress: engine.installProgress,
+                           progress: engine.progress(of: step),
                            index: (Step.allCases.firstIndex(of: step) ?? 0) + 1,
                            total: Step.allCases.count)
                 .id(step)
@@ -1662,7 +1674,7 @@ private struct StepRow: View {
     let step: Step
     let title: String
     let state: StepState
-    let installProgress: Double
+    let progress: Double?
     let isLast: Bool
 
     var body: some View {
@@ -1674,7 +1686,7 @@ private struct StepRow: View {
                         .font(.subheadline)
                         .foregroundStyle(state == .pending ? .secondary : .primary)
                     Spacer()
-                    StepBadge(step: step, state: state, installProgress: installProgress)
+                    StepBadge(state: state, progress: progress)
                 }
                 .frame(minHeight: 24)
                 if !isLast { Spacer(minLength: 12) }
@@ -1706,7 +1718,7 @@ private struct CurrentStepRow: View {
     let step: Step
     let title: String
     let state: StepState
-    let installProgress: Double
+    let progress: Double?
     let index: Int
     let total: Int
 
@@ -1722,7 +1734,7 @@ private struct CurrentStepRow: View {
                     .foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 8)
-            StepBadge(step: step, state: state, installProgress: installProgress)
+            StepBadge(state: state, progress: progress)
         }
         .animation(.smooth(duration: 0.3), value: state)
     }
@@ -1800,20 +1812,19 @@ struct StepNode: View {
     }
 }
 
-/// The right-hand side of a step: how far the install has got, or a call for
-/// the user to do something.
+/// The right-hand side of a step: how far the download or the install has got,
+/// or a call for the user to do something.
 private struct StepBadge: View {
-    let step: Step
     let state: StepState
-    let installProgress: Double
+    let progress: Double?
 
     var body: some View {
-        if step == .install, state == .active {
-            Text("\(Int(installProgress * 100))%")
+        if state == .active, let progress {
+            Text("\(Int(progress * 100))%")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(Theme.accent)
-                .contentTransition(.numericText(value: installProgress))
-                .animation(.smooth(duration: 0.3), value: installProgress)
+                .contentTransition(.numericText(value: progress))
+                .animation(.smooth(duration: 0.3), value: progress)
                 .transition(.opacity)
         } else if state == .waiting {
             Text(L("Action needed"))

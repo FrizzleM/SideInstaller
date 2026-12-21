@@ -209,9 +209,7 @@ mod tests {
     fn every_app_extension_is_provisioned() {
         let dir = TempDir::new();
         let app_dir = write_app_with_both_extension_kinds(&dir.0);
-        let mut app = Application {
-            bundle: Bundle::new(app_dir).unwrap(),
-        };
+        let mut app = Application::new(app_dir).unwrap();
         app.update_bundle_id("com.zarz.mornye", "com.zarz.mornye.TEAMID1234")
             .unwrap();
 

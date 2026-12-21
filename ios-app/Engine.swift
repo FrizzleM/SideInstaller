@@ -400,6 +400,10 @@ final class Engine {
     /// Install percentage (0…1) streamed from installation_proxy.
     var installProgress: Double = 0
 
+    /// How much of the build's download has arrived (0…1). It starts under the
+    /// steps before its own, which can so begin part-way.
+    private(set) var downloadProgress: Double = 0
+
     /// The pairing PIN to display prominently, when one has been issued.
     var pairingPIN: String?
 
@@ -507,9 +511,19 @@ final class Engine {
     var overallProgress: Double {
         let total = Double(Step.allCases.count)
         let done = Double(Step.allCases.filter { stepStates[$0] == .done }.count)
-        let frac = (stepStates[.install] == .active || stepStates[.install] == .waiting)
-            ? installProgress : 0
-        return min(1, (done + frac) / total)
+        let partial = Step.allCases.compactMap(progress(of:)).reduce(0, +)
+        return min(1, (done + partial) / total)
+    }
+
+    /// How far a step in flight has got (0…1), for the two that can tell: the
+    /// download, once some of it has arrived, and the install.
+    func progress(of step: Step) -> Double? {
+        guard stepStates[step] == .active || stepStates[step] == .waiting else { return nil }
+        switch step {
+        case .download: return downloadProgress > 0 ? downloadProgress : nil
+        case .install:  return installProgress
+        default:        return nil
+        }
     }
 
     // Long-lived device link over the loopback tunnel, serialized on deviceQueue.
@@ -518,7 +532,23 @@ final class Engine {
 
     // Apple ID sign-in and signing (isideload), serialized on signQueue.
     private let signQueue = DispatchQueue(label: "sideinstaller.sign")
-    @ObservationIgnored private var signSession: OpaquePointer?          // SignSession*
+    /// SignSession*. Used, replaced and freed on `signQueue` only
+    /// (`withAppleSession`); the main thread goes by `hasAppleSession`.
+    @ObservationIgnored private var signSession: OpaquePointer?
+    @ObservationIgnored private var hasAppleSession = false
+    /// How often `forgetAppleSession` has run. A sign-in that began before the
+    /// last time was for an Apple ID or team no longer in use.
+    @ObservationIgnored private var forgottenSignIns = 0
+    /// True while My apps or the Sideloaded apps page refreshes apps signed
+    /// with the saved Apple ID.
+    var refreshUsesSavedAccount = false
+    /// True while Side by Side signs with an Apple ID saved here.
+    var sideBySideUsesSavedAccount = false
+    /// True while something signs with a saved Apple ID. Changing the Apple ID
+    /// would sign it out halfway, so Settings waits for it to end.
+    var savedAccountInUse: Bool {
+        (isRunning && runIdentity == nil) || refreshUsesSavedAccount || sideBySideUsesSavedAccount
+    }
     /// Team ID of the signed-in account, parsed from the sign-in summary. Only
     /// apps signed by this team can be refreshed in place.
     private(set) var signingTeamID: String?
@@ -578,8 +608,10 @@ final class Engine {
     var customizeRequest: CustomizeRequest?
     /// True while a picked IPA is being copied in.
     private(set) var isImportingIPA = false
-    /// Download progress of a link import (0…1); nil for file imports.
-    private(set) var importProgress: Double?
+    /// Download progress of a link import; nil for file imports.
+    private(set) var importProgress: SideStoreDownloader.LinkProgress?
+    /// The link import's download, for `cancelLinkImport`.
+    @ObservationIgnored private var linkDownload: Task<URL, Error>?
     /// The App ID cost a custom IPA's run is waiting on the go-ahead for.
     private(set) var appIDCost: AppIDCost?
     /// Resumed with the answer to `appIDCost`: true to sign and install.
@@ -707,6 +739,7 @@ final class Engine {
         setMain {
             for s in Step.allCases { self.stepStates[s] = .pending }
             self.installProgress = 0
+            self.downloadProgress = 0
             self.pairingPIN = nil
             self.guide = nil
             self.deviceSummary = nil
@@ -744,8 +777,13 @@ final class Engine {
     @MainActor
     func runOneClick(afterProbe: Bool = false, customize: Bool = false) {
         guard !isRunning else { return }
+        // What stopped an earlier run isn't why this one can't start.
+        lastError = nil
+        guide = nil
         // Nothing downstream works on an older iOS.
         guard osSupported else {
+            lastError = ErrorHelp.explained(L("iOS %@ isn't supported — SideInstaller needs iOS %@ or later.",
+                                              osVersionText, Engine.minimumTunnelOSText))
             log("⛔️ iOS \(osVersionText) isn't supported — SideInstaller needs iOS \(Engine.minimumTunnelOSText) or later.")
             return
         }
@@ -780,8 +818,8 @@ final class Engine {
         if let needed = installSource.minimumOSMajorVersion,
            !ProcessInfo.processInfo.isOperatingSystemAtLeast(
                OperatingSystemVersion(majorVersion: needed, minorVersion: 0, patchVersion: 0)) {
-            lastError = ErrorHelp.explained(L("%@ needs iOS %d or later. This iPhone runs iOS %@.",
-                                              installSource.displayName, needed, osVersionText))
+            lastError = ErrorHelp.explained(L("%@ needs iOS %@ or later. This iPhone runs iOS %@.",
+                                              installSource.displayName, "\(needed)", osVersionText))
             log("⛔️ \(installSource.displayName) needs iOS \(needed) or later; this iPhone runs iOS \(osVersionText).")
             return
         }
@@ -829,6 +867,18 @@ final class Engine {
         if customize, installSource == .custom, let ipa = IPALibrary.customImport()?.url,
            IPALibrary.knownSource(ofIPAAt: ipa) == nil {
             customizeRequest = CustomizeRequest(ipa: ipa)
+            return
+        }
+        // iOS refuses an app made for a newer one, but only once it's signed
+        // and uploaded. The Customize sheet can lower what the app asks for.
+        if installSource == .custom, let ipa = IPALibrary.customImport()?.url,
+           let info = IPALibrary.appInfo(at: ipa)
+               .map({ IPACustomizationStore.forInstall(of: ipa).effectiveInfo(of: $0, ipa: ipa) }),
+           let needed = info.minimumOS,
+           !SideStoreDownloader.runs(on: ProcessInfo.processInfo.operatingSystemVersion, from: needed, to: nil) {
+            lastError = ErrorHelp.explained(L("%@ needs iOS %@ or later. This iPhone runs iOS %@.",
+                                              info.name, needed, osVersionText))
+            log("⛔️ \(info.name) needs iOS \(needed) or later; this iPhone runs iOS \(osVersionText).")
             return
         }
         resetRun()
@@ -897,6 +947,7 @@ final class Engine {
                 outcome = .stopped
             }
             stopBackgroundWork()
+            discardSignedApp()
             runIdentity = nil
             isRunning = false
             isCancelling = false
@@ -931,6 +982,8 @@ final class Engine {
         let candidate = release == nil ? selfResignCertificate : SigningIdentityStore.shared.selected
         guard !isRunning, let certificate = candidate, !Self.runsInLiveContainer,
               let current = Bundle.main.bundleIdentifier else { return }
+        lastError = nil
+        guide = nil
         guard canSelfPair || hasPairingFile else {
             setGuide(Guides.importPairing)
             log("⛔️ iOS \(osVersionText) can't create its own pairing file. Import one under “Pairing file”, then try again.")
@@ -976,6 +1029,8 @@ final class Engine {
         pipelineTask = Task { @MainActor in
           await MobileDataMode.shared.run(.install) {
             var outcome = InstallActivity.Outcome.cancelled
+            /// The copy to sign, once it's made.
+            var copy: URL?
             do {
                 try await ensureNetwork()
                 // Nothing is downloaded or asked of Apple: the device link is all
@@ -987,6 +1042,7 @@ final class Engine {
                     if let release { return try SelfResign.unpack(release, renamingTo: newID) }
                     return try SelfResign.copyOfThisApp(renaming: current, to: newID)
                 }.value
+                copy = app
                 downloadedIPAPath = app.path
                 setStep(.download, .done)
                 try await signApp()
@@ -1014,11 +1070,15 @@ final class Engine {
                 failActiveStep(to: .failed)
                 outcome = .stopped
             }
-            // Never taken for a download by the next Install.
-            if let path = downloadedIPAPath {
-                try? FileManager.default.removeItem(at: URL(fileURLWithPath: path).deletingLastPathComponent())
+            // The copy goes with the folder it's in, and is never taken for a
+            // download by the next Install. Only the copy: until it's made,
+            // `downloadedIPAPath` is an earlier run's download, in Documents.
+            if let copy {
+                let folder = Self.unpackFolder(of: copy.path) ?? copy.deletingLastPathComponent()
+                try? FileManager.default.removeItem(at: folder)
+                downloadedIPAPath = nil
             }
-            downloadedIPAPath = nil
+            signedAppPath = nil
             stopBackgroundWork()
             runIdentity = nil
             isRunning = false
@@ -1318,6 +1378,15 @@ final class Engine {
         }
     }
 
+    /// Deletes the bundle the run signed, which is on the iPhone now or isn't
+    /// going to be: nothing reads it once a run is over.
+    @MainActor
+    private func discardSignedApp() {
+        guard let path = signedAppPath else { return }
+        signedAppPath = nil
+        Self.discardUnpackedApp(at: path)
+    }
+
     /// Cancel whatever the run started early and never got to use.
     @MainActor
     private func stopBackgroundWork() {
@@ -1554,9 +1623,26 @@ final class Engine {
     }
 
     /// Frees the cached sign-in session so the next run signs in as the active
-    /// account. Called when credentials change. Runs on `signQueue`, which owns
-    /// `signSession`.
+    /// account. Called when credentials change. A sign-in still going ends
+    /// without leaving one.
+    @MainActor
     func forgetAppleSession() {
+        forgottenSignIns += 1
+        hasAppleSession = false
+        freeSignSession()
+    }
+
+    /// Ends a sign-in begun when `forgottenSignIns` was `began` if the Apple ID
+    /// or its team changed since: it was for the old one.
+    @MainActor
+    private func checkAppleIDUnchanged(since began: Int) throws {
+        guard forgottenSignIns != began else { return }
+        log("The Apple ID or its team changed during this sign-in — stopping it.")
+        throw CancellationError()
+    }
+
+    /// Frees the session on `signQueue`, once the call using it there is done.
+    private func freeSignSession() {
         signQueue.async { [weak self] in
             guard let self, let session = self.signSession else { return }
             si_sign_session_free(session)
@@ -1609,7 +1695,7 @@ final class Engine {
     /// device link.
     @MainActor
     private func startBackgroundSignIn() {
-        guard backgroundSignIn == nil, signSession == nil, runIdentity == nil else { return }
+        guard backgroundSignIn == nil, !hasAppleSession, runIdentity == nil else { return }
         let run = finishedRuns
         backgroundSignIn = Task { @MainActor in
             try await self.signIn(updatingChecklist: false, run: run)
@@ -1624,7 +1710,7 @@ final class Engine {
     @MainActor
     private func signIn(updatingChecklist: Bool = true, run: Int? = nil,
                         purpose: AppleSignInPurpose = .install) async throws {
-        if signSession != nil {
+        if hasAppleSession {
             log("Already signed in this session — skipping.")
             if updatingChecklist { setStep(.signIn, .done) }
             return
@@ -1635,10 +1721,12 @@ final class Engine {
         if updatingChecklist { setStep(.signIn, .active) }
 
         let id = normalizedAppleID, pw = applePassword, dir = storageDir
+        let began = forgottenSignIns
         let ticket = try await appleSignIns.waitForTurn(purpose, appleID: id, run: run)
         defer { appleSignIns.finished(ticket) }
+        try checkAppleIDUnchanged(since: began)
         // A sign-in that went first may have signed this session in.
-        if signSession != nil {
+        if hasAppleSession {
             log("Already signed in this session — skipping.")
             if updatingChecklist { setStep(.signIn, .done) }
             return
@@ -1655,6 +1743,7 @@ final class Engine {
 
         for (idx, ani) in servers.enumerated() {
             try Task.checkCancellation()
+            try checkAppleIDUnchanged(since: began)
             let name = anisetteName(for: ani)
             if appleRefusals.rulesOut(ani) {
                 log("Skipping anisette \(name): Apple has refused the device sign-in reports through it.")
@@ -1671,12 +1760,18 @@ final class Engine {
                 let summary = try await onSignQueue {
                     try self.performSignIn(id: id, pw: pw, ani: ani, dir: dir, team: team, ticket: ticket)
                 }
+                // The next sign-in waits for this one's turn to end, so what's
+                // freed is the old Apple ID's session, never the new one's.
+                if forgottenSignIns != began { freeSignSession() }
+                try checkAppleIDUnchanged(since: began)
+                hasAppleSession = true
                 anisetteSignedIn(ani)
                 AccountStore.shared.signedIn(id, withTeam: Self.teamID(inSummary: summary))
                 signInStatus = "signed in (\(summary))"
                 if updatingChecklist { setStep(.signIn, .done) }
                 return
             } catch let error as EngineError {
+                try checkAppleIDUnchanged(since: began)
                 let failure = error.errorDescription ?? "sign-in failed"
 
                 // A cancelled 2FA prompt isn't the server's fault.
@@ -2159,10 +2254,20 @@ final class Engine {
     private func downloadBuild(source: InstallSource, channel: ReleaseChannel,
                                version: ReleaseVersion?) async throws -> String {
         let log: (String) -> Void = { line in self.log(line) }
-        guard let version else {
-            return try await SideStoreDownloader.downloadLatest(source: source, channel: channel, log: log)
+        downloadProgress = 0
+        let report: @Sendable (Double) -> Void = { fraction in
+            Task { @MainActor in
+                // A percent at a time, as all that shows the run redraws with it.
+                guard fraction == 1 || abs(fraction - self.downloadProgress) >= 0.01 else { return }
+                self.downloadProgress = fraction
+            }
         }
-        return try await SideStoreDownloader.download(version, source: source, channel: channel, log: log)
+        return try await SideStoreDownloader.$reportProgress.withValue(report) {
+            guard let version else {
+                return try await SideStoreDownloader.downloadLatest(source: source, channel: channel, log: log)
+            }
+            return try await SideStoreDownloader.download(version, source: source, channel: channel, log: log)
+        }
     }
 
     /// A build as the log names it: "Nightly SideStore", or "SideStore 0.6.3".
@@ -2274,6 +2379,34 @@ final class Engine {
         }
     }
 
+    /// Takes in a file opened with SideInstaller, from the share sheet, “Open
+    /// with” or another app: `.mobiledevicepairing` and `.plist` are pairing
+    /// files, anything else is treated as an IPA. False, with the file left
+    /// out, while an install or a refresh goes: they read both as they go, and
+    /// a new pairing file closes the link they use.
+    @MainActor
+    func open(_ file: URL) -> Bool {
+        guard !isRunning, !SideloadedAppsManager.shared.isRefreshing else {
+            log("⛔️ Didn't take in \(file.lastPathComponent), opened with SideInstaller while an install was running.")
+            Self.discardInboxCopy(file)
+            return false
+        }
+        if ["mobiledevicepairing", "plist"].contains(file.pathExtension.lowercased()) {
+            Task { await importPairingFile(from: file) }
+        } else {
+            installSource = .custom
+            Task { await importCustomIPA(from: file) }
+        }
+        return true
+    }
+
+    /// Stops the download of a link import, which leaves the last import as it
+    /// was.
+    @MainActor
+    func cancelLinkImport() {
+        linkDownload?.cancel()
+    }
+
     /// Downloads an IPA from a pasted link and stores it as the custom import.
     /// Returns true once it's in.
     @MainActor
@@ -2286,15 +2419,25 @@ final class Engine {
             return false
         }
         isImportingIPA = true
-        importProgress = 0
-        defer { isImportingIPA = false; importProgress = nil }
+        importProgress = .fraction(0)
+        defer { isImportingIPA = false; importProgress = nil; linkDownload = nil }
         lastError = nil
         log("Downloading \(url.absoluteString) …")
-        do {
-            let downloaded = try await SideStoreDownloader.fetchDirect(
-                url, named: Self.importFileName(for: url)) { fraction in
-                    Task { @MainActor in self.importProgress = fraction }
+        let download = Task {
+            try await SideStoreDownloader.fetchDirect(url, named: Self.importFileName(for: url)) { progress in
+                Task { @MainActor in
+                    // The last of these can come after the import is over.
+                    if self.linkDownload != nil { self.importProgress = progress }
                 }
+            }
+        }
+        linkDownload = download
+        do {
+            let downloaded = try await withTaskCancellationHandler {
+                try await download.value
+            } onCancel: {
+                download.cancel()
+            }
             // The download lives in its own staging directory; remove all of it.
             defer { try? FileManager.default.removeItem(at: downloaded.deletingLastPathComponent()) }
             let dest = try await Self.copyImport(from: downloaded)
@@ -2424,7 +2567,7 @@ final class Engine {
     @MainActor
     private func confirmAppIDCost() async throws {
         // An imported certificate's profile has its App ID already.
-        guard runIdentity == nil, let session = signSession, let ipa = downloadedIPAPath else { return }
+        guard runIdentity == nil, hasAppleSession, let ipa = downloadedIPAPath else { return }
         // As the Customize sheet left it: a new bundle ID is a new App ID.
         let ipaURL = URL(fileURLWithPath: ipa)
         guard let bundleID = IPALibrary.appInfo(at: ipaURL)
@@ -2435,7 +2578,7 @@ final class Engine {
         setStep(.sign, .active)
         let cost: AppIDCost
         do {
-            cost = try await onSignQueue { try self.performAppIDQuota(session: session, bundleID: bundleID) }
+            cost = try await withAppleSession { try self.performAppIDQuota(session: $0, bundleID: bundleID) }
         } catch {
             log("⚠️ Couldn't check this Apple ID's App IDs (\(short(error))); signing goes ahead.")
             return
@@ -2496,7 +2639,6 @@ final class Engine {
     @MainActor
     private func signApp() async throws {
         if let identity = runIdentity { return try await signApp(with: identity) }
-        guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
         guard let ipa = downloadedIPAPath else { throw EngineError.message(L("No SideStore IPA downloaded.")) }
         // The signer registers this UDID with the team first, or Apple refuses
         // the provisioning profile with error 8220.
@@ -2512,8 +2654,8 @@ final class Engine {
         let source = downloadedSource ?? installSource
         setStep(.sign, .active)
         do {
-            let path = try await onSignQueue {
-                try self.performSign(session: session, ipa: ipa, udid: udid, deviceName: name,
+            let path = try await withAppleSession {
+                try self.performSign(session: $0, ipa: ipa, udid: udid, deviceName: name,
                                      pairingFilePath: pairingPath,
                                      forMadeira: source == .madeira || Self.isMadeira(ipaPath: ipa))
             }
@@ -2571,6 +2713,9 @@ final class Engine {
             ? try IPACustomizer.prepare(ipa: ipa, store: .forInstall(of: URL(fileURLWithPath: ipa))) { log($0) }
             : nil
         var ipa = customized?.app ?? ipa
+        // What was unpacked to be changed goes again unless it gets signed.
+        var isSigned = false
+        defer { if !isSigned { Self.discardUnpackedApp(at: ipa) } }
         if customizes, let renamed = try signsOverThisCopy(ipa, identity: identity) { ipa = renamed }
         log("Signing \(ipa) with your certificate …")
         var signed: UnsafeMutablePointer<CChar>?
@@ -2578,6 +2723,7 @@ final class Engine {
         let rc = si_sign_ipa_with_identity(ipa, identity.p12Path, identity.password, identity.profilePath,
                                            udid, customized?.entitlements, &signed, &error)
         if rc == 0 {
+            isSigned = true
             let path = signed.map { String(cString: $0) } ?? ""
             signed.map { si_string_free($0) }
             log("Signed bundle at \(path)")
@@ -2665,6 +2811,8 @@ final class Engine {
             log("Signed bundle at \(path)")
             return path
         } else {
+            // What was unpacked to be changed isn't getting signed.
+            Self.discardUnpackedApp(at: ipa)
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }
             log("Sign FAILED: \(msg)")
@@ -3098,13 +3246,14 @@ final class Engine {
         }
         if signedAppIsMadeira(source) { return await madeiraSigningAccountJSON() }
         guard accountConfigRemoteRelativePath(source: source) != nil else { return nil }
-        guard let session = signSession else {
+        guard hasAppleSession else {
             log("No Apple ID session to build the account config from — skipping the certificate hand-off.")
             return nil
         }
+        let app = signedAppPath
         do {
-            return try await onSignQueue { () -> String? in
-                guard self.importsAccountConfigSilently() else {
+            return try await withAppleSession { session -> String? in
+                guard self.importsAccountConfigSilently(signedApp: app) else {
                     self.log("This SideStore build asks for a file password before importing Account.sideconf, "
                              + "and re-asks on every launch until one decrypts — so nothing is handed over, "
                              + "the same as iLoader. It will offer to resign itself on first sign-in instead.")
@@ -3128,14 +3277,14 @@ final class Engine {
             log("This Madeira build doesn't renew its own signing, so no sign-in is handed to it. Refresh it under Tools › Sideloaded apps.")
             return nil
         }
-        guard let session = signSession else {
+        guard hasAppleSession else {
             log("No Apple ID session to hand to Madeira — it won't renew its own signing. Refresh it under Tools › Sideloaded apps.")
             return nil
         }
         // Only servers that can use the identity the hand-off carries.
         let servers = AnisetteServer.sameLibrary(asFirstOf: anisetteCandidates(), in: anisetteServers)
         do {
-            return try await onSignQueue { () -> String? in
+            return try await withAppleSession { session -> String? in
                 var json: UnsafeMutablePointer<CChar>?
                 var error: UnsafeMutablePointer<CChar>?
                 let rc = si_signing_account(session, &json, &error)
@@ -3169,8 +3318,8 @@ final class Engine {
     ///
     /// Detected by scanning the binary for `promptingImporterMarker`, because
     /// version numbers don't reliably tell the two apart.
-    private func importsAccountConfigSilently() -> Bool {
-        guard let exec = sideStoreExecutablePath() else {
+    private func importsAccountConfigSilently(signedApp: String?) -> Bool {
+        guard let exec = signedApp.flatMap(sideStoreExecutablePath) else {
             log("Couldn't find SideStore's binary in the signed bundle to check how it imports Account.sideconf.")
             return false
         }
@@ -3181,12 +3330,11 @@ final class Engine {
         return binary.range(of: Engine.promptingImporterMarker) == nil
     }
 
-    /// Path to the SideStore executable in the signed bundle: the
+    /// Path to the SideStore executable in the signed bundle at `app`: the
     /// `Frameworks/SideStoreApp.framework` copy under LiveContainer, otherwise the
     /// .app itself. Nil unless the bundle ID starts with `com.SideStore.SideStore`
     /// (isideload only appends ".<teamID>").
-    private func sideStoreExecutablePath() -> String? {
-        guard let app = signedAppPath else { return nil }
+    private func sideStoreExecutablePath(in app: String) -> String? {
         let framework = (app as NSString).appendingPathComponent("Frameworks/SideStoreApp.framework")
         return sideStoreExecutable(inBundle: framework) ?? sideStoreExecutable(inBundle: app)
     }
@@ -3731,7 +3879,7 @@ final class Engine {
         pairingFilePath = PrivateStore.pairingFile.path
         importedPairingName = name
         UserDefaults.standard.set(name, forKey: Engine.importedPairingNameKey)
-        connection.disconnect()
+        closeDeviceLink()
         deviceSummary = nil
         pairingStatus = L("imported pairing file")
         setGuide(nil)
@@ -4154,20 +4302,25 @@ final class Engine {
         let placement = try await onDeviceQueue {
             try self.resolvePlacement(rpPairingPath: path, udid: udid)
         }
-        var failures: [String] = []
+        var written: [String] = [], failures: [String] = []
         for target in targets {
+            let title = PairingTargets.title(of: target, among: targets)
             do {
                 try await onDeviceQueue {
                     try self.performInstallPairing(target: target, placementPath: placement, udid: udid)
                 }
+                written.append(title)
             } catch {
                 // One app refusing the write shouldn't cost the rest.
-                log("⚠️ Couldn't write into \(target.name) (\(short(error))).")
-                failures.append(target.name)
+                log("⚠️ Couldn't write into \(title) (\(short(error))).")
+                failures.append(title)
             }
         }
         guard failures.isEmpty else {
-            throw EngineError.message(L("Couldn't write into %@.", failures.joined(separator: ", ")))
+            let failed = failures.joined(separator: ", ")
+            guard !written.isEmpty else { throw EngineError.message(L("Couldn't write into %@.", failed)) }
+            throw EngineError.message(L("Couldn't write into %@. The pairing file went into %@.",
+                                        failed, written.joined(separator: ", ")))
         }
     }
 
@@ -4379,8 +4532,7 @@ final class Engine {
     @MainActor
     func refreshInstalledApp(named name: String, ipaPath: String) async throws {
         let identity = refreshIdentity
-        let session = signSession
-        guard identity != nil || session != nil else { throw EngineError.message(L("Not signed in.")) }
+        guard identity != nil || hasAppleSession else { throw EngineError.message(L("Not signed in.")) }
         let udid = deviceUDID ?? ""
         let device = deviceName ?? ""
         log("=== Refreshing \(name) from \((ipaPath as NSString).lastPathComponent) ===")
@@ -4391,21 +4543,19 @@ final class Engine {
         do {
             if let identity {
                 signed = try await onSignQueue { try self.performSign(with: identity, ipa: ipaPath, udid: udid) }
-            } else if let session {
-                signed = try await onSignQueue {
-                    try self.performSign(session: session, ipa: ipaPath, udid: udid, deviceName: device,
+            } else {
+                signed = try await withAppleSession {
+                    try self.performSign(session: $0, ipa: ipaPath, udid: udid, deviceName: device,
                                          pairingFilePath: path,
                                          forMadeira: Self.isMadeira(ipaPath: ipaPath))
                 }
-            } else {
-                throw EngineError.message(L("Not signed in."))
             }
         } catch EngineError.certExists {
             // Don't set `certConflict`: its retry button starts a full install
             // from the Install tab. Point to the Certificates page instead.
             throw EngineError.message(L("Apple won't issue a signing certificate for this Apple ID: it reports that one already exists (error 7460). Under Tools › Certificates, use SideStore's certificate or revoke that one, then refresh again."))
         }
-        defer { Self.discardSignedBundle(at: signed) }
+        defer { Self.discardUnpackedApp(at: signed) }
         installProgress = 0
         let ip = deviceHost
         // iOS may drop the tunnel during signing and `isConnected` doesn't
@@ -4423,18 +4573,45 @@ final class Engine {
         }
     }
 
-    /// Deletes a signed bundle after it's installed. A refresh extracts one
-    /// bundle per app, so each is removed right away to save space.
-    private static func discardSignedBundle(at path: String) {
-        // isideload extracts to <temp>/<ipa file name>_extracted/Payload/X.app.
-        // Remove that `_extracted` directory; leave any other path alone.
+    // MARK: Unpacked apps
+    //
+    // An IPA is unpacked into a folder of its own to be changed and signed,
+    // `<temp>/<uuid>_extracted/Payload/X.app` (isideload's `Application::new`,
+    // `si_extract_ipa`). It's as big as the app, so it goes as soon as the app
+    // is installed or isn't going to be.
+
+    private static let unpackFolderSuffix = "_extracted"
+
+    /// Deletes the folder the `.app` at `path` was unpacked into, in the
+    /// background. Any other path is left alone.
+    static func discardUnpackedApp(at path: String) {
+        guard let folder = unpackFolder(of: path) else { return }
+        DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    /// The folder the `.app` at `path` was unpacked into, or nil when it
+    /// wasn't unpacked by the signer.
+    static func unpackFolder(of path: String) -> URL? {
         let temp = URL(fileURLWithPath: NSTemporaryDirectory()).standardizedFileURL
-        let extraction = URL(fileURLWithPath: path).standardizedFileURL
+        let folder = URL(fileURLWithPath: path).standardizedFileURL
             .deletingLastPathComponent()        // Payload
-            .deletingLastPathComponent()        // <ipa file name>_extracted
-        guard extraction.deletingLastPathComponent().path == temp.path,
-              extraction.lastPathComponent.hasSuffix("_extracted") else { return }
-        try? FileManager.default.removeItem(at: extraction)
+            .deletingLastPathComponent()        // <uuid>_extracted
+        guard folder.deletingLastPathComponent().path == temp.path,
+              folder.lastPathComponent.hasSuffix(unpackFolderSuffix) else { return nil }
+        return folder
+    }
+
+    /// Deletes what runs that ended with the app left unpacked: a crash, or
+    /// SideInstaller installing over itself. For launch, before anything new
+    /// is unpacked.
+    static func discardLeftoverUnpackedApps() {
+        let left = ((try? FileManager.default.contentsOfDirectory(
+            at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasSuffix(unpackFolderSuffix) }
+        guard !left.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async {
+            for folder in left { try? FileManager.default.removeItem(at: folder) }
+        }
     }
 
     // MARK: - Location tab
@@ -4536,15 +4713,24 @@ final class Engine {
         }
     }
 
-    /// Give the device its real location back and close the session.
+    /// Give the device its real location back and close the session, which
+    /// closes even when it can't be asked to: one that no longer answers is
+    /// no use to the next location either.
     @MainActor
     func stopSimulatingLocation() async throws {
         guard connection.isSimulatingLocation else { return }
         try await onDeviceQueue {
+            defer { self.connection.endLocationSimulation() }
             try self.connection.clearSimulatedLocation()
-            self.connection.endLocationSimulation()
         }
         log("Simulated location cleared.")
+    }
+
+    /// Drop a location session that stopped answering, without asking it for
+    /// anything, so the next setup opens a new one even over a tunnel Mobile
+    /// Data Mode kept.
+    func dropLocationSession() {
+        deviceQueue.async { [connection] in connection.endLocationSimulation() }
     }
 
     // MARK: - JIT tab
@@ -4923,6 +5109,12 @@ final class Engine {
         (error as? LocalizedError)?.errorDescription ?? String(describing: error)
     }
 
+    /// Closes the device link once the call using it is done, so the next one
+    /// connects with the pairing file now in use.
+    func closeDeviceLink() {
+        deviceQueue.async { [connection] in connection.disconnect() }
+    }
+
     /// Bridge a blocking deviceQueue body to async.
     private func onDeviceQueue<T>(_ work: @escaping () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { cont in
@@ -4940,6 +5132,15 @@ final class Engine {
                 do { cont.resume(returning: try work()) }
                 catch { cont.resume(throwing: error) }
             }
+        }
+    }
+
+    /// Runs `work` on `signQueue` with the signed-in session, read there: one
+    /// freed in the meantime (`forgetAppleSession`) is never used.
+    private func withAppleSession<T>(_ work: @escaping (OpaquePointer) throws -> T) async throws -> T {
+        try await onSignQueue {
+            guard let session = self.signSession else { throw EngineError.message(L("Not signed in.")) }
+            return try work(session)
         }
     }
 

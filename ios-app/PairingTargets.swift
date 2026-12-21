@@ -113,6 +113,8 @@ enum PairingTargets {
 
     /// Match the installed apps against `PairingTargetApp.all` by display name,
     /// mapping sideloaded StikDebug to its own entry. Keeps the table's order.
+    /// An app installed more than once is listed once per copy: each has its
+    /// own container, and its bundle ID under its name tells it apart.
     static func match(installed apps: [DeviceConnection.InstalledApp]) -> [InstalledPairingTarget] {
         var out: [InstalledPairingTarget] = []
         var seen = Set<String>()
@@ -131,7 +133,7 @@ enum PairingTargets {
                 entry = PairingTargetApp.all.first { $0.name == display && $0.bundleIDContains == nil }
             }
 
-            guard let entry, seen.insert(entry.name).inserted else { continue }
+            guard let entry, seen.insert(app.bundleID).inserted else { continue }
             out.append(InstalledPairingTarget(app: entry, bundleID: app.bundleID))
         }
 
@@ -139,6 +141,14 @@ enum PairingTargets {
             (PairingTargetApp.all.firstIndex(of: $0.app) ?? .max)
                 < (PairingTargetApp.all.firstIndex(of: $1.app) ?? .max)
         }
+    }
+
+    /// What a message calls `target`: its name, and its bundle ID too when
+    /// `targets` has another copy of the app.
+    static func title(of target: InstalledPairingTarget,
+                      among targets: [InstalledPairingTarget]) -> String {
+        targets.filter { $0.name == target.name }.count > 1
+            ? "\(target.name) (\(target.bundleID))" : target.name
     }
 }
 

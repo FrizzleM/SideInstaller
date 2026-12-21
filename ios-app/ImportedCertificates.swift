@@ -696,8 +696,13 @@ enum SelfResign {
         }
         let app = URL(fileURLWithPath: String(cString: out), isDirectory: true)
         si_string_free(out)
-        guard let from = bundleID(ofAppAt: app) else { throw IPACustomizer.Failure.noInfoPlist }
-        try renameBundle(at: app, from: from, to: to)
+        do {
+            guard let from = bundleID(ofAppAt: app) else { throw IPACustomizer.Failure.noInfoPlist }
+            try renameBundle(at: app, from: from, to: to)
+        } catch {
+            Engine.discardUnpackedApp(at: app.path)
+            throw error
+        }
         return app
     }
 

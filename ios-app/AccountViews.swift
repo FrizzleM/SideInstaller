@@ -173,6 +173,13 @@ enum AccountEditorTarget: Identifiable {
 /// Sheet to add an Apple ID or update a saved one. Saving makes it the active
 /// account.
 struct AccountEditor: View {
+    /// Why the saved Apple IDs can't be changed right now
+    /// (`Engine.savedAccountInUse`).
+    static var inUseNote: String {
+        L("The Apple ID can't be changed while an app is being installed or refreshed.")
+    }
+
+    @Environment(Engine.self) private var engine
     @EnvironmentObject private var accounts: AccountStore
     @AppStorage(OfficialSourceCheck.defaultsKey) private var confirmedOfficialSource = false
     @EnvironmentObject private var loc: Localizer
@@ -239,7 +246,8 @@ struct AccountEditor: View {
             } footer: {
                 // Saved passwords aren't displayed, so editing requires
                 // entering the password again.
-                Text(target.account == nil
+                Text(engine.savedAccountInUse ? Self.inUseNote
+                     : target.account == nil
                      ? L("Saved in this iPhone's keychain, and sent only to Apple when signing in.")
                      : L("Enter the password again to save this Apple ID."))
             }
@@ -255,7 +263,7 @@ struct AccountEditor: View {
                     accounts.save(appleID: email, password: password, replacing: target.account)
                     dismiss()
                 }
-                .disabled(!canSave)
+                .disabled(!canSave || engine.savedAccountInUse)
             }
         }
     }

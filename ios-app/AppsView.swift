@@ -382,7 +382,11 @@ final class SideloadedAppsManager: ObservableObject {
     @Published private(set) var unrefreshable = 0
     /// The run in progress, or the last one's results until another starts.
     @Published private(set) var jobs: [RefreshJob] = []
-    @Published private(set) var isRefreshing = false
+    @Published private(set) var isRefreshing = false {
+        didSet {
+            engine.refreshUsesSavedAccount = isRefreshing && !engine.signsWithImportedCertificate
+        }
+    }
     /// What the refresh is doing right now, shown on the button.
     @Published private(set) var refreshStatus: String?
     /// How the last finished run went, e.g. "Refreshed 2 of 3 apps."

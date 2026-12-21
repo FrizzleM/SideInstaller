@@ -293,11 +293,13 @@ int32_t si_sign_ipa(SignSession *session,
                     char **out_error);
 
 // Unpack the IPA at ipa_path the way si_sign_ipa does, to
-// <temp>/<ipa file name>_extracted/Payload/<name>.app, and set *out_app_path to
-// that .app. BLOCKS. si_sign_ipa takes a .app directory as well as an .ipa and
-// signs a directory where it is, so the caller can change the bundle (name,
-// bundle ID, icon, files) in between. Returns 0 on success, non-zero on error
-// (*out_error set). Free strings with si_string_free.
+// <temp>/<uuid>_extracted/Payload/<name>.app, and set *out_app_path to that
+// .app. BLOCKS. si_sign_ipa takes a .app directory as well as an .ipa and signs
+// a directory where it is, so the caller can change the bundle (name, bundle
+// ID, icon, files) in between. The <uuid>_extracted folder is the caller's to
+// delete, here and after si_sign_ipa; a call that fails to unpack or sign an
+// IPA leaves none behind. Returns 0 on success, non-zero on error (*out_error
+// set). Free strings with si_string_free.
 int32_t si_extract_ipa(const char *ipa_path,
                        char **out_app_path,
                        char **out_error);

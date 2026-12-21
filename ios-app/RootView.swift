@@ -130,12 +130,13 @@ struct RootView: View {
         // signed with, inside it.
         .task { await engine.takeInBundledCertificate() }
         // When the active Apple ID changes, drop all four cached Apple sessions
-        // (Side by Side's included) so none is reused for the new account.
+        // (Side by Side's too, unless it's someone else's) so none is reused
+        // for the new account.
         .onChange(of: accounts.revision) { _, _ in
             engine.forgetAppleSession()
             certManager.signOut()
             entitlementsManager.signOut()
-            sideBySideManager.signOut()
+            sideBySideManager.savedAccountChanged()
             // A new Apple ID may be the one the handed-over certificate is for.
             certManager.importHandedOverCertificate()
         }

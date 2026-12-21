@@ -52,6 +52,8 @@ let turkishStrings: [String: String] = [
     "Enter the password again to save this Apple ID.": "Bu Apple kimliğini kaydetmek için parolayı yeniden gir.",
     "Account": "Hesap",
     "In use": "Kullanımda",
+    "The Apple ID can't be changed while an app is being installed or refreshed.":
+        "Bir uygulama yüklenirken veya yenilenirken Apple kimliği değiştirilemez.",
     "Edit": "Düzenle",
     "Remove": "Kaldır",
     "No Apple ID saved yet. Add one and SideInstaller will use it for every sign-in.":
@@ -139,6 +141,7 @@ let turkishStrings: [String: String] = [
     "SideInstaller recognizes this as %@ and sets it up just like its own download.":
         "SideInstaller bunu %@ olarak tanır ve kendi indirmesi gibi kurar.",
     "Downloading… %d%%": "İndiriliyor… %%%d",
+    "Downloading… %@": "İndiriliyor… %@",
     "iOS %@ required": "iOS %@ gerekli",
     "This iPhone runs iOS %@, which SideInstaller can't install on. Update to iOS %@ or later in Settings › General › Software Update.":
         "Bu iPhone iOS %@ çalıştırıyor; SideInstaller buna yükleme yapamaz. Ayarlar › Genel › Yazılım Güncelleme'den iOS %@ veya sonrasına güncelle.",
@@ -205,6 +208,8 @@ let turkishStrings: [String: String] = [
     "Installing into all apps": "Tüm uygulamalara yükleniyor",
     "Pairing file installed into all %d apps.": "Eşleme dosyası tüm %d uygulamaya yüklendi.",
     "Couldn't write into %@.": "%@ içine yazılamadı.",
+    "Couldn't write into %@. The pairing file went into %@.":
+        "%@ içine yazılamadı. Eşleme dosyası %@ içine yüklendi.",
     "The %@ record isn't a plist dictionary.": "%@ kaydı bir plist sözlüğü değil.",
     // Importing a pairing file (required below iOS 27, under Advanced from 27)
 
@@ -321,6 +326,7 @@ let turkishStrings: [String: String] = [
     "Search for a place": "Yer ara",
     "Nothing found for “%@”.": "“%@” için bir şey bulunamadı.",
     "Set location": "Konumu ayarla",
+    "Downloading the developer disk image… %d%%": "Geliştirici disk görüntüsü indiriliyor… %%%d",
     "Setting": "Ayarlanıyor",
     "Reset to real location": "Gerçek konuma sıfırla",
     "Location set to %@.": "Konum %@ olarak ayarlandı.",
@@ -333,6 +339,8 @@ let turkishStrings: [String: String] = [
 
     "Saved places": "Kayıtlı yerler",
     "Save this place": "Bu yeri kaydet",
+    "Rename this place": "Bu yeri yeniden adlandır",
+    "Rename": "Yeniden adlandır",
     "Name": "Ad",
     "Show on map": "Haritada göster",
     "Tap Save under the map to keep the spot under the pin. Tapping a saved place sets it straight away.":
@@ -352,6 +360,13 @@ let turkishStrings: [String: String] = [
     "Speed": "Hız",
     "Play route": "Rotayı oynat",
     "Playing route · %d%%": "Rota oynatılıyor · %%%d",
+    "Route paused · %d%%": "Rota duraklatıldı · %%%d",
+    "Pause": "Duraklat",
+    "Resume": "Sürdür",
+    "At the end": "Sonunda",
+    "Stay there": "Orada kal",
+    "Start again": "Baştan başla",
+    "Go back to the real location": "Gerçek konuma dön",
     "Stop here": "Burada dur",
     "%@ of %@": "%@ / %@",
     "Route finished. The device stays at its last point.": "Rota bitti. Cihaz son noktada kalır.",
@@ -994,7 +1009,10 @@ let turkishStrings: [String: String] = [
 
     // MARK: - Madeira
 
-    "%@ needs iOS %d or later. This iPhone runs iOS %@.": "%@ için iOS %d veya sonrası gerekir. Bu iPhone iOS %@ çalıştırıyor.",
+    "%@ needs iOS %@ or later. This iPhone runs iOS %@.":
+        "%@ için iOS %@ veya sonrası gerekir. Bu iPhone iOS %@ çalıştırıyor.",
+    "%@ needs iOS %@ or later. Their iPhone runs iOS %@.":
+        "%@ için iOS %@ veya sonrası gerekir. Diğer iPhone iOS %@ çalıştırıyor.",
     "Open Madeira from your Home Screen.": "Madeira'yı Ana Ekran'dan aç.",
     "In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.":
         "Kurulumunda “Set up JIT” altında “In-app with pairing file” seç: SideInstaller dosyayı zaten oraya koydu, “Continue”e dokun.",
@@ -1307,6 +1325,7 @@ let turkishStrings: [String: String] = [
     "%@ of JIT memory prepared": "%@ JIT belleği hazırlandı",
     "%d app can use JIT": "%d uygulama JIT kullanabilir",
     "%d apps can use JIT": "%d uygulama JIT kullanabilir",
+    "Search by name or bundle ID": "Ada veya paket kimliğine göre ara",
     "Attach and detach": "Bağlan ve ayrıl",
     "Attaching the debugger": "Hata ayıklayıcı bağlanıyor",
     "Auto: %@": "Otomatik: %@",

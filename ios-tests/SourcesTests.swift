@@ -99,6 +99,37 @@ struct SourcesTests {
         #expect(!listing(nil).isDowngrade(to: older))
     }
 
+    @Test("The version offered is the newest this iPhone's iOS takes")
+    func iOSRanges() throws {
+        let apps = try source("""
+        {"name": "Test", "apps": [
+          {"bundleIdentifier": "com.example.app", "name": "App", "versions": [
+             {"version": "4.0", "downloadURL": "https://example.com/4.ipa", "minOSVersion": "99.0"},
+             {"version": "3.0", "downloadURL": "https://example.com/3.ipa", "minOSVersion": "15.0", "maxOSVersion": "98.6"},
+             {"version": "2.0", "downloadURL": "https://example.com/2.ipa", "maxOSVersion": "14.8"},
+             {"version": "1.0", "downloadURL": "https://example.com/1.ipa"}]},
+          {"bundleIdentifier": "com.example.new", "name": "New", "version": "2.0", "minOSVersion": "99.0",
+           "downloadURL": "https://example.com/new.ipa"}
+        ]}
+        """).apps
+        let app = apps[0], tooNew = apps[1]
+        #expect(app.versions.map(\.runsHere) == [false, true, false, true])
+        #expect(app.versions.map(\.osRange) == ["iOS 99.0+", "iOS 15.0–98.6", "iOS ≤ 14.8", nil])
+        #expect(app.latest?.version == "3.0")
+        #expect(app.otherVersions.map(\.version) == ["4.0", "2.0", "1.0"])
+        // With none it takes, the newest shows, but is no update.
+        #expect(tooNew.latest?.version == "2.0")
+        #expect(tooNew.latest?.runsHere == false)
+        #expect(tooNew.otherVersions.isEmpty)
+
+        func hasUpdate(_ app: SourceApp, from version: String) -> Bool {
+            SourceListing(app: app, sourceURL: sourceURL, sourceName: "Test", installedVersion: version).hasUpdate
+        }
+        #expect(hasUpdate(app, from: "1.0"))
+        #expect(!hasUpdate(app, from: "3.0"))
+        #expect(!hasUpdate(tooNew, from: "1.0"))
+    }
+
     @Test("Builds of one app listed side by side keep apart")
     func listingIDs() throws {
         let apps = try source("""

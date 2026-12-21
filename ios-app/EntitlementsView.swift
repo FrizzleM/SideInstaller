@@ -111,8 +111,15 @@ final class EntitlementsManager: ObservableObject {
     @Published private var reportedID: String?
     @Published private(set) var hasLoaded = false
 
-    private var session: OpaquePointer?            // CertSession*
+    /// CertSession*. Used, replaced and freed on `queue` only; the main thread
+    /// goes by `isSignedIn`.
+    private var session: OpaquePointer?
     private let queue = DispatchQueue(label: "sideinstaller.entitlements")
+    /// True once `session` holds a sign-in.
+    private var isSignedIn = false
+    /// How often `signOut` has run. What began before the last time was for
+    /// the Apple ID signed out then, so its outcome is dropped.
+    private var signOuts = 0
 
     private var engine: Engine { Engine.shared }
 
@@ -177,69 +184,98 @@ final class EntitlementsManager: ObservableObject {
         isWorking = true
         lastError = nil
         engine.log("=== Entitlements: loading App IDs ===")
+        let began = signOuts
         Task { @MainActor in
             do {
-                if session == nil { try await signIn(id: id, pw: pw) }
+                if !isSignedIn { try await signIn(id: id, pw: pw) }
                 let list = try await onQueue { try self.performList() }
+                try checkNotSignedOut(since: began)
                 apps = list.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
                 hasLoaded = true
                 engine.log("Entitlements: \(list.count) App ID(s).")
             } catch {
-                lastError = short(error)
-                engine.log("⛔️ Entitlements: \(lastError ?? "failed")")
+                // Signed out meanwhile, it's no concern of the next Apple ID's.
+                if signOuts == began {
+                    lastError = short(error)
+                    engine.log("⛔️ Entitlements: \(lastError ?? "failed")")
+                }
             }
             isWorking = false
         }
+    }
+
+    /// Throws when `signOut` has run since `signOuts` was `began`.
+    @MainActor
+    private func checkNotSignedOut(since began: Int) throws {
+        guard signOuts == began else { throw CancellationError() }
     }
 
     /// Ask Apple to enable `ids` on `app`. Each is a separate request, so the
     /// result is per-capability rather than one pass/fail.
     @MainActor
     func enable(_ ids: [String], on app: AppIdentifier) {
-        guard session != nil, !isBusy, !ids.isEmpty else { return }
+        guard isSignedIn, !isBusy, !ids.isEmpty else { return }
         applyingID = app.id
         lastError = nil
         reportedID = nil
         outcomes[app.id] = nil
         engine.log("Entitlements: enabling \(ids.count) capability(ies) on \(app.identifier) …")
+        let began = signOuts
         Task { @MainActor in
             do {
                 let results = try await onQueue { try self.performEnable(appIdId: app.appIdId, ids: ids) }
+                try checkNotSignedOut(since: began)
                 outcomes[app.id] = results
                 reportedID = app.id
                 let granted = results.filter(\.ok).count
                 engine.log("Entitlements: Apple accepted \(granted)/\(results.count) on \(app.identifier).")
             } catch {
-                lastError = short(error)
-                engine.log("⛔️ Entitlements: \(lastError ?? "failed")")
+                if signOuts == began {
+                    lastError = short(error)
+                    engine.log("⛔️ Entitlements: \(lastError ?? "failed")")
+                }
             }
             applyingID = nil
         }
     }
 
     /// Frees the session and clears the page (e.g. when the Apple ID changes).
-    /// No-op if not signed in.
+    /// A sign-in or a call to Apple still going carries on to its end, and
+    /// then leaves nothing behind.
     @MainActor
     func signOut() {
-        guard let session else { return }
-        si_cert_session_free(session)
-        self.session = nil
+        signOuts += 1
+        didAutoLoad = false
+        freeSession()
+        guard isSignedIn else { return }
+        isSignedIn = false
         teamSummary = nil
         apps = []
         outcomes = [:]
+        reportedID = nil
         hasLoaded = false
-        didAutoLoad = false
         lastError = nil
         engine.log("Entitlements: signed out.")
+    }
+
+    /// Frees the session on `queue`, once the call using it there is done.
+    private func freeSession() {
+        queue.async { [self] in
+            guard let session else { return }
+            si_cert_session_free(session)
+            self.session = nil
+        }
     }
 
     // MARK: Sign-in
 
     @MainActor
     private func signIn(id: String, pw: String) async throws {
+        let began = signOuts
         // One Apple ID sign-in at a time (`AppleSignInQueue`).
         let ticket = try await engine.appleSignIns.waitForTurn(.entitlements, appleID: id)
         defer { engine.appleSignIns.finished(ticket) }
+        try checkNotSignedOut(since: began)
         // The team picked for this Apple ID, so the page shows the App IDs of
         // the team that signs.
         let team = AccountStore.shared.team(for: id)?.teamId
@@ -251,6 +287,7 @@ final class EntitlementsManager: ObservableObject {
         var appleUnreachable = 0
 
         for (idx, ani) in servers.enumerated() {
+            try checkNotSignedOut(since: began)
             if appleRefusals.rulesOut(ani) {
                 engine.log("Entitlements: skipping anisette \(idx + 1)/\(servers.count): Apple has refused the device sign-in reports through it.")
                 failures.skip()
@@ -260,12 +297,21 @@ final class EntitlementsManager: ObservableObject {
                 let summary = try await onQueue {
                     try self.performSignIn(id: id, pw: pw, ani: ani, dir: dir, team: team, ticket: ticket)
                 }
+                // Signed out while Apple was answering: this is the session of
+                // an Apple ID no longer in use. The next sign-in waits for this
+                // one's turn to end, so it can't be freed instead.
+                guard signOuts == began else {
+                    freeSession()
+                    throw CancellationError()
+                }
                 engine.anisetteSignedIn(ani)
                 AccountStore.shared.signedIn(id, withTeam: Engine.teamID(inSummary: summary))
                 teamSummary = summary
+                isSignedIn = true
                 engine.log("Entitlements: signed in (\(summary)).")
                 return
             } catch let error as EngineError {
+                try checkNotSignedOut(since: began)
                 let failure = error.errorDescription ?? "sign-in failed"
                 if ticket.twoFactorWasCancelled {
                     throw EngineError.message(L("Two-factor verification was cancelled."))

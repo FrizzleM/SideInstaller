@@ -317,9 +317,15 @@ final class SideBySideManager: ObservableObject {
     private let deviceQueue = DispatchQueue(label: "sideinstaller.sidebyside.device")
     private let signQueue = DispatchQueue(label: "sideinstaller.sidebyside.sign")
 
-    private var signSession: OpaquePointer?          // SignSession*
-    /// The Apple ID `signSession` belongs to, so another one signs out.
+    /// SignSession*. Used, replaced and freed on `signQueue` only
+    /// (`withAppleSession`); the main thread goes by `signedInAs`.
+    private var signSession: OpaquePointer?
+    /// The Apple ID `signSession` belongs to, so another one signs out; nil
+    /// while signed out.
     private var signedInAs: String?
+    /// How often `signOut` has run. A sign-in that began before the last time
+    /// was for details no longer in use.
+    private var signOuts = 0
     /// The temporary folder someone else's Apple ID signs in from, which holds
     /// its signing key once the app is signed. Nil for an Apple ID saved on
     /// this iPhone, which signs in from `PrivateStore.isideload`.
@@ -528,6 +534,7 @@ final class SideBySideManager: ObservableObject {
         runSetsUp = setsUp
         runSteps = SideBySideStep.steps(setsUp: setsUp != nil)
         isRunning = true
+        engine.sideBySideUsesSavedAccount = AccountStore.shared.isSaved(credentials.id)
         // Their iPhone has the user's attention while it pairs, and a locked
         // screen would stop the run, with the code on it.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -548,8 +555,14 @@ final class SideBySideManager: ObservableObject {
                 await ensureLocalNetwork()
                 let address = try await connectToTarget(app: app)
                 if let setsUp { try checkCompatibility(of: setsUp) }
+                if let custom {
+                    try checkMinimumOS(of: custom.file, named: custom.name, customizations: custom.customizations)
+                }
                 try await signIn(id: credentials.id, pw: credentials.password)
                 try await download(app, channel: channel, custom: custom)
+                if custom == nil, let downloadedIPA {
+                    try checkMinimumOS(of: downloadedIPA, named: app.displayName)
+                }
                 try await signApp(app)
                 try await install(ip: address)
                 if let setsUp { try await setUp(setsUp, ip: address, appleID: credentials.id) }
@@ -572,8 +585,12 @@ final class SideBySideManager: ObservableObject {
             pairingPIN = nil
             setTrustWait(false)
             remembersTheirIPhone = PrivateStore.hasPeerPairings
+            // On their iPhone now, or not going to be.
+            if let signedAppPath { Engine.discardUnpackedApp(at: signedAppPath) }
+            signedAppPath = nil
             isRunning = false
             isCancelling = false
+            engine.sideBySideUsesSavedAccount = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
     }
@@ -589,25 +606,46 @@ final class SideBySideManager: ObservableObject {
         task?.cancel()
     }
 
+    /// Signs out when the Apple ID saved in Settings changes, since the session
+    /// may be the old one's. Someone else's, which signs in from a folder of
+    /// its own, has nothing to do with it and stays.
+    func savedAccountChanged() {
+        guard temporarySignIn == nil else { return }
+        signOut()
+    }
+
     /// Frees the Apple ID session so the next run signs in again, and deletes
     /// the temporary folder someone else's Apple ID signed in from. Called when
     /// the Apple ID changes, once the app is set up on their iPhone, and by
-    /// Clear, so another person's session and signing key aren't kept.
+    /// Clear, so another person's session and signing key aren't kept. A
+    /// sign-in still going ends without leaving a session.
     ///
     /// Not main-actor isolated: the work runs on `signQueue`, and the session
     /// pointer isn't `Sendable`.
     func signOut() {
+        signOuts += 1
         signedInAs = nil
-        // Freed on `signQueue`, which owns `signSession`. It's serial, so this
-        // can't race the next sign-in.
+        freeSignSession()
+        // The key was made for this session, and a later one would make
+        // another.
+        discardTemporarySignIn()
+    }
+
+    /// Frees the session on `signQueue`, once the call using it there is done.
+    private func freeSignSession() {
         signQueue.async { [weak self] in
             guard let self, let session = self.signSession else { return }
             si_sign_session_free(session)
             self.signSession = nil
         }
-        // The key was made for this session, and a later one would make
-        // another.
-        discardTemporarySignIn()
+    }
+
+    /// Ends a sign-in begun when `signOuts` was `began` if it was signed out
+    /// since: the saved Apple ID it was for changed.
+    private func checkNotSignedOut(since began: Int) throws {
+        guard signOuts != began else { return }
+        engine.log("Side by Side: the Apple ID changed during this sign-in. Stopping it.")
+        throw CancellationError()
     }
 
     /// Deletes the temporary sign-in folder, signing key included. Queued on
@@ -658,7 +696,6 @@ final class SideBySideManager: ObservableObject {
         signOut()
         forgetTheirIPhone()
         discardDownload()
-        signedAppPath = nil
         signedBundleID = nil
         targetUDID = nil
         targetName = nil
@@ -1113,6 +1150,21 @@ final class SideBySideManager: ObservableObject {
         throw EngineError.message(ErrorHelp.explained(L("Their iPhone runs iOS %@. From iOS 26.4 on, %@ can't use the pairing their iPhone gives over Wi-Fi. iOS 27 pairs from its own Settings instead, which works: update their iPhone, then try again and answer No when asked for its IP.", version, app.displayName)))
     }
 
+    /// Stops before anything is signed when the app in `ipa` needs a newer iOS
+    /// than theirs, which would turn it down only once it's there. What
+    /// `customizations` sets instead of the app's own minimum counts.
+    @MainActor
+    private func checkMinimumOS(of ipa: URL, named name: String,
+                                customizations: IPACustomizationStore? = nil) throws {
+        guard let version = targetOSVersion, let theirs = SideStoreDownloader.osVersion(version),
+              let info = IPALibrary.appInfo(at: ipa),
+              let needed = (customizations?.effectiveInfo(of: info, ipa: ipa) ?? info).minimumOS,
+              !SideStoreDownloader.runs(on: theirs, from: needed, to: nil) else { return }
+        engine.log("\(name) needs iOS \(needed) or later, and their iPhone runs iOS \(version). Stopping before anything is signed.")
+        throw EngineError.message(ErrorHelp.explained(L("%@ needs iOS %@ or later. Their iPhone runs iOS %@.",
+                                                        name, needed, version)))
+    }
+
     /// What to say when the link to their iPhone didn't come up. The error's
     /// own advice is about the Install tab's loopback VPN, which Side by Side
     /// doesn't use. `typed` is true when `ip` was typed in here, rather than
@@ -1140,15 +1192,17 @@ final class SideBySideManager: ObservableObject {
 
     @MainActor
     private func signIn(id: String, pw: String) async throws {
-        if signSession != nil, signedInAs?.caseInsensitiveCompare(id) == .orderedSame {
+        if signedInAs?.caseInsensitiveCompare(id) == .orderedSame {
             engine.log("Already signed in as \(LogRedactor.maskAppleID(id)), skipping.")
             setStep(.signIn, .done)
             return
         }
         setStep(.signIn, .active)
+        let began = signOuts
         // One Apple ID sign-in at a time (`AppleSignInQueue`).
         let ticket = try await engine.appleSignIns.waitForTurn(.sideBySide, appleID: id)
         defer { engine.appleSignIns.finished(ticket) }
+        try checkNotSignedOut(since: began)
 
         // Anisette servers go down often, so with Auto on try each one before
         // giving up. A server picked in Settings is the only one tried.
@@ -1175,6 +1229,7 @@ final class SideBySideManager: ObservableObject {
 
         for (index, anisette) in servers.enumerated() {
             try Task.checkCancellation()
+            try checkNotSignedOut(since: began)
             if appleRefusals.rulesOut(anisette) {
                 engine.log("Side by Side: skipping anisette \(index + 1)/\(servers.count): Apple has refused the device sign-in reports through it.")
                 failures.skip()
@@ -1185,6 +1240,8 @@ final class SideBySideManager: ObservableObject {
                     try self.performSignIn(id: id, pw: pw, anisette: anisette, dir: dir,
                                            team: team, ticket: ticket)
                 }
+                if signOuts != began { freeSignSession() }
+                try checkNotSignedOut(since: began)
                 if isSavedHere {
                     engine.anisetteSignedIn(anisette)
                 } else {
@@ -1366,7 +1423,8 @@ final class SideBySideManager: ObservableObject {
         engine.log("Fetching the latest SideInstaller release from \(Self.releaseIPA.absoluteString) …")
         do {
             let file = try await SideStoreDownloader.fetchDirect(
-                Self.releaseIPA, named: Self.ipaFileName) { fraction in
+                Self.releaseIPA, named: Self.ipaFileName) { progress in
+                    guard case .fraction(let fraction) = progress else { return }
                     Task { @MainActor in self.downloadProgress = fraction }
                 }
             // Validate now, so an error page or truncated download doesn't fail
@@ -1434,7 +1492,6 @@ final class SideBySideManager: ObservableObject {
     @MainActor
     private func signApp(_ app: SideBySideApp) async throws {
         try Task.checkCancellation()
-        guard let session = signSession else { throw EngineError.message(L("Not signed in.")) }
         guard let ipa = downloadedIPA else {
             throw EngineError.message(app == .custom ? L("Pick an .ipa to install.")
                                       : app.source == nil ? L("No SideInstaller IPA downloaded.")
@@ -1451,8 +1508,8 @@ final class SideBySideManager: ObservableObject {
         // A custom IPA is signed as Customize left it; SideInstaller's own
         // builds never are.
         let customizations = app == .custom && customIPA?.build == nil ? customIPA?.customizations : nil
-        let path = try await onSignQueue {
-            try self.performSign(session: session, ipa: ipa.path, udid: udid, deviceName: name,
+        let path = try await withAppleSession {
+            try self.performSign(session: $0, ipa: ipa.path, udid: udid, deviceName: name,
                                  customizations: customizations)
         }
         signedAppPath = path
@@ -1483,6 +1540,8 @@ final class SideBySideManager: ObservableObject {
             engine.log("Signed bundle at \(path)")
             return path
         } else {
+            // What was unpacked to be changed isn't getting signed.
+            Engine.discardUnpackedApp(at: ipa)
             let message = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }
             engine.log("Sign FAILED: \(message)")
@@ -1774,17 +1833,19 @@ final class SideBySideManager: ObservableObject {
     /// their iPhone. Nil, with the reason logged, when nothing is handed over.
     @MainActor
     private func certificateHandOff(for app: SideBySideApp, appleID: String) async -> String? {
-        guard let session = signSession, let signed = signedAppPath else { return nil }
+        guard signedInAs != nil, let signed = signedAppPath else { return nil }
         if AccountStore.shared.isSaved(appleID) {
             engine.log("Not handing \(app.displayName) the signing certificate: it belongs to an Apple ID saved on this iPhone, and its private key shouldn't stay on theirs. \(app.displayName) asks to resign itself the first time it signs in.")
             return nil
         }
-        guard Self.importsAccountConfigSilently(signedApp: signed) else {
-            engine.log("This SideStore build asks for a file password before importing Account.sideconf, so nothing is handed over, the same as iLoader. It offers to resign itself on first sign-in instead.")
-            return nil
-        }
         do {
-            return try await onSignQueue { try Self.accountConfig(session: session) }
+            return try await withAppleSession { session -> String? in
+                guard Self.importsAccountConfigSilently(signedApp: signed) else {
+                    self.engine.log("This SideStore build asks for a file password before importing Account.sideconf, so nothing is handed over, the same as iLoader. It offers to resign itself on first sign-in instead.")
+                    return nil
+                }
+                return try Self.accountConfig(session: session)
+            }
         } catch {
             engine.log("⚠️ Couldn't build the certificate hand-off (\(short(error))). SideStore will ask to resign itself on first sign-in.")
             return nil
@@ -1901,6 +1962,15 @@ final class SideBySideManager: ObservableObject {
                 do { cont.resume(returning: try work()) }
                 catch { cont.resume(throwing: error) }
             }
+        }
+    }
+
+    /// The same, with the signed-in session, read there: one freed in the
+    /// meantime (`signOut`) is never used.
+    private func withAppleSession<T>(_ work: @escaping (OpaquePointer) throws -> T) async throws -> T {
+        try await onSignQueue {
+            guard let session = self.signSession else { throw EngineError.message(L("Not signed in.")) }
+            return try work(session)
         }
     }
 }

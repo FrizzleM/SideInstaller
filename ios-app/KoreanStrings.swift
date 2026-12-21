@@ -55,6 +55,8 @@ let koreanStrings: [String: String] = [
     "Enter the password again to save this Apple ID.": "이 Apple ID를 저장하려면 암호를 다시 입력하세요.",
     "Account": "계정",
     "In use": "사용 중",
+    "The Apple ID can't be changed while an app is being installed or refreshed.":
+        "앱을 설치하거나 갱신하는 동안에는 Apple ID를 변경할 수 없습니다.",
     "Edit": "편집",
     "Remove": "삭제",
     "No Apple ID saved yet. Add one and SideInstaller will use it for every sign-in.":
@@ -163,6 +165,7 @@ let koreanStrings: [String: String] = [
     "SideInstaller recognizes this as %@ and sets it up just like its own download.":
         "SideInstaller가 이 파일을 %@(으)로 인식하여 직접 다운로드한 경우와 똑같이 설정합니다.",
     "Downloading… %d%%": "다운로드 중… %d%%",
+    "Downloading… %@": "다운로드 중… %@",
     "iOS %@ required": "iOS %@ 필요",
     "This iPhone runs iOS %@, which SideInstaller can't install on. Update to iOS %@ or later in Settings › General › Software Update.":
         "이 iPhone의 iOS 버전은 %@이므로 SideInstaller로 설치할 수 없습니다. 설정 › 일반 › 소프트웨어 업데이트에서 iOS %@ 이상으로 업데이트하세요.",
@@ -233,6 +236,8 @@ let koreanStrings: [String: String] = [
     "Installing into all apps": "모든 앱에 넣는 중…",
     "Pairing file installed into all %d apps.": "앱 %d개 모두에 페어링 파일을 넣었습니다.",
     "Couldn't write into %@.": "%@에 파일을 쓰지 못했습니다.",
+    "Couldn't write into %@. The pairing file went into %@.":
+        "%@에 파일을 쓰지 못했습니다. %@에는 페어링 파일을 넣었습니다.",
     "The %@ record isn't a plist dictionary.": "%@ 레코드가 plist 딕셔너리가 아닙니다.",
 
     // Importing a pairing file (required below iOS 27, under Advanced from 27)
@@ -349,6 +354,7 @@ let koreanStrings: [String: String] = [
     "Search for a place": "장소 검색",
     "Nothing found for “%@”.": "“%@”에 대한 검색 결과가 없습니다.",
     "Set location": "위치 설정",
+    "Downloading the developer disk image… %d%%": "개발자 디스크 이미지 다운로드 중… %d%%",
     "Setting": "설정 중",
     "Reset to real location": "실제 위치로 되돌리기",
     "Location set to %@.": "위치를 %@(으)로 설정했습니다.",
@@ -361,6 +367,8 @@ let koreanStrings: [String: String] = [
     // Location › saved places and GPX routes.
     "Saved places": "저장된 장소",
     "Save this place": "이 장소 저장",
+    "Rename this place": "이 장소 이름 변경",
+    "Rename": "이름 변경",
     "Name": "이름",
     "Show on map": "지도에 표시",
     "Tap Save under the map to keep the spot under the pin. Tapping a saved place sets it straight away.":
@@ -380,6 +388,13 @@ let koreanStrings: [String: String] = [
     "Speed": "속도",
     "Play route": "경로 재생",
     "Playing route · %d%%": "경로 재생 중 · %d%%",
+    "Route paused · %d%%": "경로 일시 중지됨 · %d%%",
+    "Pause": "일시 중지",
+    "Resume": "계속",
+    "At the end": "끝에 도달하면",
+    "Stay there": "그 자리에 머물기",
+    "Start again": "처음부터 다시",
+    "Go back to the real location": "실제 위치로 되돌리기",
     "Stop here": "여기서 중지",
     "%@ of %@": "%@ / %@",
     "Route finished. The device stays at its last point.": "경로가 끝났습니다. 기기는 마지막 지점에 머뭅니다.",
@@ -1045,7 +1060,10 @@ let koreanStrings: [String: String] = [
 
     // MARK: - Madeira
 
-    "%@ needs iOS %d or later. This iPhone runs iOS %@.": "%@ 앱은 iOS %d 이상이 필요합니다. 이 iPhone의 iOS 버전은 %@입니다.",
+    "%@ needs iOS %@ or later. This iPhone runs iOS %@.":
+        "%@ 앱은 iOS %@ 이상이 필요합니다. 이 iPhone의 iOS 버전은 %@입니다.",
+    "%@ needs iOS %@ or later. Their iPhone runs iOS %@.":
+        "%@ 앱은 iOS %@ 이상이 필요합니다. 상대방 iPhone의 iOS 버전은 %@입니다.",
     "Open Madeira from your Home Screen.": "홈 화면에서 Madeira를 여세요.",
     "In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.":
         "설정 화면의 “Set up JIT”에서 “In-app with pairing file”을 선택하세요. SideInstaller가 이미 파일을 넣어 두었으니 “Continue”를 탭하면 됩니다.",
@@ -1362,6 +1380,7 @@ let koreanStrings: [String: String] = [
     "%@ of JIT memory prepared": "JIT 메모리 %@ 준비됨",
     "%d app can use JIT": "JIT를 쓸 수 있는 앱 %d개",
     "%d apps can use JIT": "JIT를 쓸 수 있는 앱 %d개",
+    "Search by name or bundle ID": "이름 또는 번들 ID로 검색",
     "Attach and detach": "연결 후 분리",
     "Attaching the debugger": "디버거 연결 중",
     "Auto: %@": "자동: %@",

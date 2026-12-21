@@ -123,7 +123,8 @@ from step 4.
 SideInstaller opens three kinds of `sideinstaller://` link, and asks before acting on any of them:
 
 - `sideinstaller://install?url=<percent-encoded https link to an .ipa>` downloads the IPA as the
-  custom .ipa and installs it, for one-tap installs from a website.
+  custom .ipa and installs it, for one-tap installs from a website. A link with a query of its own
+  also works unencoded, when `url=` comes last.
 - `sideinstaller://pairingFile?data=<base64 pairing file>` imports a pairing file. SideStore sends
   one back when asked with `sidestore://pairing?urlname=sideinstaller`, which is what **Get it from
   SideStore** on the Pairing file card does.

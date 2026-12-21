@@ -73,7 +73,9 @@ enum DeepLink: Hashable {
 
         switch action {
         case "install":
-            guard let raw = query["url"], let link = Engine.downloadLink(raw) else {
+            guard let raw = unencodedLink(in: components) ?? query["url"],
+                  let link = Engine.downloadLink(raw)
+            else {
                 return .invalid(L("That install link has no .ipa in it. It needs ?url= followed by the https:// address the .ipa downloads from."))
             }
             return .link(.install(link))
@@ -112,6 +114,22 @@ enum DeepLink: Hashable {
         default:
             return .ignored(action: action)
         }
+    }
+
+    /// The .ipa's link in an install link whose sender left it unencoded,
+    /// though it has a query of its own
+    /// (`install?url=https://example.com/App.ipa?token=a&sig=b%2Bc`): all that
+    /// follows `url=`, as it's written. Read as the install link's own query,
+    /// it would end at its first `&`, and what is encoded in it be decoded.
+    /// Nil for any other link.
+    private static func unencodedLink(in components: URLComponents) -> String? {
+        guard let parts = components.percentEncodedQuery?
+                .split(separator: "&", omittingEmptySubsequences: false),
+              let start = parts.firstIndex(where: { $0.lowercased().hasPrefix("url=") })
+        else { return nil }
+        let first = parts[start].dropFirst("url=".count)
+        guard first.contains("://"), first.contains("?") else { return nil }
+        return ([first] + parts[(start + 1)...]).joined(separator: "&")
     }
 
     /// Reads an `import-certificate` link, or a `certificate` one with a

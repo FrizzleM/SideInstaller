@@ -638,7 +638,7 @@ fn sign_app(pair: &Pair, app_path: PathBuf, udid: &str, extra: Option<&Dictionar
         settings.entitlements_by_bundle_id.len()
     );
     sign_bundle(&app.bundle.bundle_dir, &settings).map_err(|e| format!("couldn't sign the app: {e}"))?;
-    Ok(app.bundle.bundle_dir.clone())
+    Ok(app.into_bundle_dir())
 }
 
 /// The Info.plist values AltStore-family apps read about their install, as

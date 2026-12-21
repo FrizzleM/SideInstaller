@@ -138,6 +138,7 @@ final class InstallActivity {
         withObservationTracking {
             _ = engine.stepStates
             _ = engine.installProgress
+            _ = engine.downloadProgress
             _ = engine.isCancelling
             _ = engine.twoFactor
             _ = engine.teamQuestion

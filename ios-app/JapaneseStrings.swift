@@ -54,6 +54,8 @@ let japaneseStrings: [String: String] = [
     "Enter the password again to save this Apple ID.": "この Apple ID を保存するには、パスワードをもう一度入力してください。",
     "Account": "アカウント",
     "In use": "使用中",
+    "The Apple ID can't be changed while an app is being installed or refreshed.":
+        "アプリのインストール中や更新中は、Apple ID を変更できません。",
     "Edit": "編集",
     "Remove": "削除",
     "No Apple ID saved yet. Add one and SideInstaller will use it for every sign-in.":
@@ -162,6 +164,7 @@ let japaneseStrings: [String: String] = [
     "SideInstaller recognizes this as %@ and sets it up just like its own download.":
         "SideInstaller はこれを %@ と認識し、自分でダウンロードした場合と同じように設定します。",
     "Downloading… %d%%": "ダウンロード中… %d%%",
+    "Downloading… %@": "ダウンロード中… %@",
     "iOS %@ required": "iOS %@ が必要です",
     "This iPhone runs iOS %@, which SideInstaller can't install on. Update to iOS %@ or later in Settings › General › Software Update.":
         "この iPhone は iOS %@ で動作しており、SideInstaller ではインストールできません。「設定 › 一般 › ソフトウェア・アップデート」から iOS %@ 以降に更新してください。",
@@ -232,6 +235,8 @@ let japaneseStrings: [String: String] = [
     "Installing into all apps": "すべてのアプリにインストール中",
     "Pairing file installed into all %d apps.": "ペアリングファイルを %d 個のアプリすべてにインストールしました。",
     "Couldn't write into %@.": "%@ に書き込めませんでした。",
+    "Couldn't write into %@. The pairing file went into %@.":
+        "%@ に書き込めませんでした。ペアリングファイルは %@ にインストールしました。",
     "The %@ record isn't a plist dictionary.": "%@ レコードは plist 辞書ではありません。",
 
     // Importing a pairing file (required below iOS 27, under Advanced from 27)
@@ -348,6 +353,7 @@ let japaneseStrings: [String: String] = [
     "Search for a place": "場所を検索",
     "Nothing found for “%@”.": "「%@」の検索結果はありませんでした。",
     "Set location": "位置情報を設定",
+    "Downloading the developer disk image… %d%%": "Developer Disk Image をダウンロード中… %d%%",
     "Setting": "設定中",
     "Reset to real location": "実際の位置情報に戻す",
     "Location set to %@.": "位置情報を %@ に設定しました。",
@@ -360,6 +366,8 @@ let japaneseStrings: [String: String] = [
     // Location › saved places and GPX routes.
     "Saved places": "保存した場所",
     "Save this place": "この場所を保存",
+    "Rename this place": "この場所の名前を変更",
+    "Rename": "名前を変更",
     "Name": "名前",
     "Show on map": "地図で表示",
     "Tap Save under the map to keep the spot under the pin. Tapping a saved place sets it straight away.":
@@ -379,6 +387,13 @@ let japaneseStrings: [String: String] = [
     "Speed": "速度",
     "Play route": "ルートを再生",
     "Playing route · %d%%": "ルートを再生中 · %d%%",
+    "Route paused · %d%%": "ルートを一時停止中 · %d%%",
+    "Pause": "一時停止",
+    "Resume": "再開",
+    "At the end": "終点に着いたら",
+    "Stay there": "その場にとどまる",
+    "Start again": "最初から繰り返す",
+    "Go back to the real location": "実際の位置情報に戻す",
     "Stop here": "ここで停止",
     "%@ of %@": "%@ / %@",
     "Route finished. The device stays at its last point.": "ルートが終了しました。デバイスは最後の地点にとどまります。",
@@ -1044,7 +1059,10 @@ let japaneseStrings: [String: String] = [
 
     // MARK: - Madeira
 
-    "%@ needs iOS %d or later. This iPhone runs iOS %@.": "%@ には iOS %d 以降が必要です。この iPhone は iOS %@ です。",
+    "%@ needs iOS %@ or later. This iPhone runs iOS %@.":
+        "%@ には iOS %@ 以降が必要です。この iPhone は iOS %@ です。",
+    "%@ needs iOS %@ or later. Their iPhone runs iOS %@.":
+        "%@ には iOS %@ 以降が必要です。相手の iPhone は iOS %@ です。",
     "Open Madeira from your Home Screen.": "ホーム画面から Madeira を開いてください。",
     "In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.":
         "初期設定の「Set up JIT」で「In-app with pairing file」を選んでください。ファイルは SideInstaller がすでに入れてあるので、「Continue」をタップします。",
@@ -1360,6 +1378,7 @@ let japaneseStrings: [String: String] = [
     "%@ of JIT memory prepared": "JIT メモリ %@ を準備済み",
     "%d app can use JIT": "JIT を使えるアプリ %d 個",
     "%d apps can use JIT": "JIT を使えるアプリ %d 個",
+    "Search by name or bundle ID": "名前またはバンドル ID で検索",
     "Attach and detach": "アタッチしてデタッチ",
     "Attaching the debugger": "デバッガをアタッチ中",
     "Auto: %@": "自動: %@",

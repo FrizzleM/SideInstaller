@@ -308,6 +308,7 @@ struct CustomizeView: View {
                     .contentShape(Rectangle())
                 }
                 .tint(.primary)
+                .disabled(engine.savedAccountInUse)
             } else {
                 signingAccount
             }

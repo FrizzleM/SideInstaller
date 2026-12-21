@@ -1003,14 +1003,23 @@ enum SideStoreDownloader {
         }
     }
 
+    /// How much of a link's download has arrived.
+    enum LinkProgress: Equatable {
+        /// 0…1, when the server says how big the file is.
+        case fraction(Double)
+        /// The bytes so far, when it doesn't.
+        case bytes(Int64)
+    }
+
     /// Downloads a pasted link into its own temp directory, saved as `name`.
-    /// `progress` is called on an arbitrary queue.
+    /// `progress` is called on an arbitrary queue. Cancelling the task stops
+    /// the transfer, and nothing is left behind when it fails.
     ///
     /// Separate from `fetch`: there's no release tag to record, and errors refer
     /// to the link rather than GitHub.
     static func fetchDirect(_ url: URL,
                             named name: String,
-                            progress: @escaping (Double) -> Void) async throws -> URL {
+                            progress: @escaping (LinkProgress) -> Void) async throws -> URL {
         var req = URLRequest(url: url)
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
 
@@ -1019,35 +1028,81 @@ enum SideStoreDownloader {
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         let dest = staging.appendingPathComponent(name)
 
-        return try await withCheckedThrowingContinuation { cont in
-            // Progress is observed via KVO on the task's `Progress` instead of
-            // a download delegate, which would conflict over the downloaded file.
-            var observation: NSKeyValueObservation?
-            let task = URLSession.shared.downloadTask(with: req) { file, response, error in
-                observation?.invalidate()
-                do {
-                    if let error { throw error }
-                    guard let file, let http = response as? HTTPURLResponse else {
-                        throw DownloadError.badURL
+        do {
+            try await transfer(req, to: dest, refusal: DownloadError.linkStatus, progress: progress)
+            return dest
+        } catch {
+            try? FileManager.default.removeItem(at: staging)
+            if let error = error as? URLError { throw DownloadError.unreachable(error) }
+            throw error
+        }
+    }
+
+    /// Downloads `request` to `destination`, where nothing may be yet. An
+    /// answer other than a 2xx throws what `refusal` makes of its status.
+    /// `progress` is called on an arbitrary queue. Cancelling the task stops
+    /// the transfer.
+    static func transfer(_ request: URLRequest, to destination: URL,
+                         refusal: @escaping (Int) -> Error,
+                         progress: @escaping (LinkProgress) -> Void) async throws {
+        let transfer = CancellableTransfer()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                // Progress is observed via KVO on the task instead of a
+                // download delegate, which would conflict over the downloaded
+                // file.
+                var observation: NSKeyValueObservation?
+                let task = URLSession.shared.downloadTask(with: request) { file, response, error in
+                    observation?.invalidate()
+                    do {
+                        if let error { throw error }
+                        guard let file, let http = response as? HTTPURLResponse else {
+                            throw DownloadError.badURL
+                        }
+                        guard (200...299).contains(http.statusCode) else {
+                            throw refusal(http.statusCode)
+                        }
+                        // The temp file is deleted when this handler returns,
+                        // so move it now.
+                        try FileManager.default.moveItem(at: file, to: destination)
+                        cont.resume()
+                    } catch let error as URLError where error.code == .cancelled {
+                        cont.resume(throwing: CancellationError())
+                    } catch {
+                        cont.resume(throwing: error)
                     }
-                    guard (200...299).contains(http.statusCode) else {
-                        throw DownloadError.linkStatus(http.statusCode)
-                    }
-                    // The temp file is deleted when this handler returns, so
-                    // move it now.
-                    try FileManager.default.moveItem(at: file, to: dest)
-                    cont.resume(returning: dest)
-                } catch let urlError as URLError {
-                    cont.resume(throwing: urlError.code == .cancelled
-                                ? CancellationError() : DownloadError.unreachable(urlError))
-                } catch {
-                    cont.resume(throwing: error)
                 }
+                observation = task.observe(\.countOfBytesReceived) { task, _ in
+                    let done = task.countOfBytesReceived, total = task.countOfBytesExpectedToReceive
+                    progress(total > 0 ? .fraction(min(1, Double(done) / Double(total))) : .bytes(done))
+                }
+                transfer.start(task)
             }
-            observation = task.progress.observe(\.fractionCompleted) { done, _ in
-                progress(done.fractionCompleted)
+        } onCancel: {
+            transfer.cancel()
+        }
+    }
+
+    /// A transfer that can be cancelled from another thread, before it has
+    /// even started.
+    private final class CancellableTransfer: @unchecked Sendable {
+        private let lock = NSLock()
+        private var task: URLSessionTask?
+        private var isCancelled = false
+
+        func start(_ task: URLSessionTask) {
+            lock.withLock {
+                self.task = task
+                task.resume()
+                if isCancelled { task.cancel() }
             }
-            task.resume()
+        }
+
+        func cancel() {
+            lock.withLock {
+                isCancelled = true
+                task?.cancel()
+            }
         }
     }
 
@@ -1262,7 +1317,7 @@ enum SideStoreDownloader {
 
     /// True when iOS `os` is in a listing's range: `min` or later, and `max`
     /// or earlier when it gives one. A bound that isn't a version is no bound.
-    private static func runs(on os: OperatingSystemVersion, from min: String?, to max: String?) -> Bool {
+    static func runs(on os: OperatingSystemVersion, from min: String?, to max: String?) -> Bool {
         let key = { (v: OperatingSystemVersion) in (v.majorVersion, v.minorVersion, v.patchVersion) }
         if let min = min.flatMap(osVersion), key(os) < key(min) { return false }
         if let max = max.flatMap(osVersion), key(os) > key(max) { return false }
@@ -1281,7 +1336,7 @@ enum SideStoreDownloader {
     }
 
     /// "27.2", or "26.0.1" when there's a patch number.
-    private static func osText(_ os: OperatingSystemVersion) -> String {
+    static func osText(_ os: OperatingSystemVersion) -> String {
         os.patchVersion == 0 ? "\(os.majorVersion).\(os.minorVersion)"
                              : "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
     }
@@ -2068,6 +2123,8 @@ extension IPALibrary {
         let bundleID: String
         let name: String
         let version: String?
+        /// `MinimumOSVersion`: the oldest iOS that takes it, e.g. "17.0".
+        var minimumOS: String?
     }
 
     /// IPAs on disk with their app info, newest first, one per bundle ID (the
@@ -2095,7 +2152,8 @@ extension IPALibrary {
         let name = display?.isEmpty == false ? display!
             : (bundleName?.isEmpty == false ? bundleName! : bundleID)
         return AppInfo(bundleID: bundleID, name: name,
-                       version: dict["CFBundleShortVersionString"] as? String)
+                       version: dict["CFBundleShortVersionString"] as? String,
+                       minimumOS: dict["MinimumOSVersion"] as? String)
     }
 
     /// The build of SideInstaller's own that the IPA at `url` is, told by its

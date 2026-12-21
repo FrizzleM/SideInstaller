@@ -26,7 +26,7 @@ and an old standalone `Cargo.lock`, which cargo ignores for a path dependency.
 
 `Cargo.toml`, `build.rs`, `src/lib.rs` and `src/tunnel_provider.rs` differ from
 upstream, `src/cryptexd.rs` is upstream's from a later revision, and `idevice.h`
-is generated here. The fork branch (`forks.txt`) has changes 1–4; changes 5–7
+is generated here. The fork branch (`forks.txt`) has changes 1–4; changes 5–8
 are in this folder only until they're committed there too. To list them again:
 `git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- ffi`,
 or `diff -rq ~/.cargo/git/checkouts/idevice-*/7bd551c/ffi rust-core/vendor/idevice-ffi`.
@@ -109,10 +109,26 @@ here makes that run resolve `vendor/idevice` too. In rust-core's build only the
 workspace root's patches count, and they name the same folder, so nothing else
 changes. `Cargo.lock` here follows: `idevice` from the path, jktcp 0.1.8.
 
+**8. `src/tunnel_provider.rs` — time limits on the RPPairing dial.**
+
+`tunnel_create_rppairing_multihost` had none before the candidate sweep, so a
+route that went dead under the dial (a loopback VPN that went down, Airplane
+Mode) left the caller waiting for good, and with it everything else queued
+behind the device link. The connection now has 10 s, verifying the pairing file
+30 s, and the new pairing it falls back to when the device doesn't know the file
+120 s, since a person may have to allow that one. For a limit each,
+`RemotePairingClient::connect` is called here in its two parts,
+`attempt_pair_verify` with `validate_pairing`, then `pair`. A connection or a
+verification that runs out of time is reported as
+`TunnelFailureRsdUnreachable`, never as `TunnelFailurePairVerify`: silence says
+nothing against the pairing file, and the app would ask for a new one. The
+problem was found by [@wozofa-ship-it](https://github.com/wozofa-ship-it)
+(SideInstaller#174).
+
 ## Moving to a newer upstream
 
 None of changes 1–4 is upstream as of `master` @ `8970209` (2026-10-27); 5 and 6
 are from `master` @ `c8fff6d` (2026-11-22). They move with `vendor/idevice`, in
-the same rebase of the fork branch (NOTES.md, "Vendored crates"). Keep changes 1, 2 and 7 or the build breaks, and carry change
-4 over or the Swift side stops compiling. Regenerate `idevice.h` and copy it to
-`rust-core/include/` afterwards.
+the same rebase of the fork branch (NOTES.md, "Vendored crates"). Keep changes 1, 2 and 7 or the build breaks, and carry changes
+4 and 8 over or the Swift side stops compiling and a dead route hangs it. Regenerate
+`idevice.h` and copy it to `rust-core/include/` afterwards.

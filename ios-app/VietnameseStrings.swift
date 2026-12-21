@@ -54,6 +54,8 @@ let vietnameseStrings: [String: String] = [
     "Enter the password again to save this Apple ID.": "Nhập lại mật khẩu để lưu Apple ID này.",
     "Account": "Tài khoản",
     "In use": "Đang dùng",
+    "The Apple ID can't be changed while an app is being installed or refreshed.":
+        "Không thể đổi Apple ID khi đang cài đặt hoặc gia hạn ứng dụng.",
     "Edit": "Sửa",
     "Remove": "Xóa",
     "No Apple ID saved yet. Add one and SideInstaller will use it for every sign-in.":
@@ -164,6 +166,7 @@ let vietnameseStrings: [String: String] = [
     "SideInstaller recognizes this as %@ and sets it up just like its own download.":
         "SideInstaller nhận ra đây là %@ và thiết lập nó y như bản tự tải về.",
     "Downloading… %d%%": "Đang tải… %d%%",
+    "Downloading… %@": "Đang tải… %@",
     "iOS %@ required": "Yêu cầu iOS %@",
     "This iPhone runs iOS %@, which SideInstaller can't install on. Update to iOS %@ or later in Settings › General › Software Update.":
         "iPhone này đang chạy iOS %@, SideInstaller không thể cài đặt trên phiên bản đó. Cập nhật lên iOS %@ trở lên trong Cài đặt › Cài đặt chung › Cập nhật phần mềm.",
@@ -235,6 +238,8 @@ let vietnameseStrings: [String: String] = [
     "Installing into all apps": "Đang cài vào tất cả ứng dụng",
     "Pairing file installed into all %d apps.": "Đã cài tệp ghép nối vào cả %d ứng dụng.",
     "Couldn't write into %@.": "Không thể ghi vào %@.",
+    "Couldn't write into %@. The pairing file went into %@.":
+        "Không thể ghi vào %@. Đã cài tệp ghép nối vào %@.",
     "The %@ record isn't a plist dictionary.": "Bản ghi %@ không phải là từ điển plist.",
 
     // Importing a pairing file (required below iOS 27, under Advanced from 27)
@@ -352,6 +357,7 @@ let vietnameseStrings: [String: String] = [
     "Search for a place": "Tìm một địa điểm",
     "Nothing found for “%@”.": "Không tìm thấy kết quả cho “%@”.",
     "Set location": "Đặt vị trí",
+    "Downloading the developer disk image… %d%%": "Đang tải ảnh đĩa nhà phát triển… %d%%",
     "Setting": "Đang đặt",
     "Reset to real location": "Trở lại vị trí thật",
     "Location set to %@.": "Đã đặt vị trí thành %@.",
@@ -365,6 +371,8 @@ let vietnameseStrings: [String: String] = [
     // Location › saved places and GPX routes.
     "Saved places": "Địa điểm đã lưu",
     "Save this place": "Lưu địa điểm này",
+    "Rename this place": "Đổi tên địa điểm này",
+    "Rename": "Đổi tên",
     "Name": "Tên",
     "Show on map": "Xem trên bản đồ",
     "Tap Save under the map to keep the spot under the pin. Tapping a saved place sets it straight away.":
@@ -384,6 +392,13 @@ let vietnameseStrings: [String: String] = [
     "Speed": "Tốc độ",
     "Play route": "Phát lộ trình",
     "Playing route · %d%%": "Đang phát lộ trình · %d%%",
+    "Route paused · %d%%": "Đã tạm dừng lộ trình · %d%%",
+    "Pause": "Tạm dừng",
+    "Resume": "Tiếp tục",
+    "At the end": "Khi đến cuối",
+    "Stay there": "Ở lại đó",
+    "Start again": "Bắt đầu lại",
+    "Go back to the real location": "Trở lại vị trí thật",
     "Stop here": "Dừng tại đây",
     "%@ of %@": "%@ / %@",
     "Route finished. The device stays at its last point.":
@@ -1068,8 +1083,10 @@ let vietnameseStrings: [String: String] = [
 
     // MARK: - Madeira
 
-    "%@ needs iOS %d or later. This iPhone runs iOS %@.":
-        "%@ cần iOS %d trở lên. iPhone này đang chạy iOS %@.",
+    "%@ needs iOS %@ or later. This iPhone runs iOS %@.":
+        "%@ cần iOS %@ trở lên. iPhone này đang chạy iOS %@.",
+    "%@ needs iOS %@ or later. Their iPhone runs iOS %@.":
+        "%@ cần iOS %@ trở lên. iPhone của họ đang chạy iOS %@.",
     "Open Madeira from your Home Screen.": "Mở Madeira từ Màn hình chính.",
     "In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.":
         "Trong phần thiết lập của nó, ở mục “Set up JIT”, chọn “In-app with pairing file”: SideInstaller đã đặt sẵn tệp ở đó, nên hãy chạm vào “Continue”.",
@@ -1392,6 +1409,7 @@ let vietnameseStrings: [String: String] = [
     "%@ of JIT memory prepared": "Đã chuẩn bị %@ bộ nhớ JIT",
     "%d app can use JIT": "%d ứng dụng có thể dùng JIT",
     "%d apps can use JIT": "%d ứng dụng có thể dùng JIT",
+    "Search by name or bundle ID": "Tìm theo tên hoặc bundle id",
     "Attach and detach": "Gắn rồi tách",
     "Attaching the debugger": "Đang gắn trình gỡ lỗi",
     "Auto: %@": "Tự động: %@",

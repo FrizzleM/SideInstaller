@@ -43,6 +43,24 @@ struct PairingTargetsTests {
         #expect(target.app.takesRemoteRecordOnly)
     }
 
+    @Test("Each copy of an app is listed, once, in the table's order")
+    func copies() {
+        let targets = PairingTargets.match(installed: [
+            .init(bundleID: "com.armsx3.ARMSX3.X53M69UJ7U", displayName: "ARMSX3"),
+            .init(bundleID: "com.SideStore.SideStore.X53M69UJ7U", displayName: "SideStore"),
+            .init(bundleID: "com.SideStore.SideStore.ABCDE12345", displayName: "SideStore"),
+            .init(bundleID: "com.SideStore.SideStore.X53M69UJ7U", displayName: "SideStore"),
+        ])
+        #expect(targets.map(\.name) == ["SideStore", "SideStore", "ARMSX3"])
+        #expect(Set(targets.map(\.bundleID)) == ["com.SideStore.SideStore.X53M69UJ7U",
+                                                 "com.SideStore.SideStore.ABCDE12345",
+                                                 "com.armsx3.ARMSX3.X53M69UJ7U"])
+        // A message tells the copies apart by it too.
+        #expect(Set(targets.map { PairingTargets.title(of: $0, among: targets) })
+                == ["SideStore (com.SideStore.SideStore.X53M69UJ7U)",
+                    "SideStore (com.SideStore.SideStore.ABCDE12345)", "ARMSX3"])
+    }
+
     @Test("ARMSX3 gets the remote pairing record alone, cut out of a merged file")
     func armsx3RecordOnly() throws {
         let merged = try plist(lockdown.merging(remote) { _, new in new })

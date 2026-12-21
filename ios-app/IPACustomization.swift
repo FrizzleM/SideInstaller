@@ -268,7 +268,8 @@ struct IPACustomizationStore: Equatable {
               (IPALibrary.knownSource(ofIPAAt: ipa) != nil) == forKnownBuilds else { return info }
         return IPALibrary.AppInfo(bundleID: saved.bundleID ?? info.bundleID,
                                   name: saved.name ?? info.name,
-                                  version: saved.version ?? info.version)
+                                  version: saved.version ?? info.version,
+                                  minimumOS: saved.minimumOS ?? info.minimumOS)
     }
 
     private func file(_ bundleID: String, _ ext: String) -> URL {
@@ -436,6 +437,7 @@ enum IPACustomizer {
             let changes = try apply(customization, icon: icon, tweaks: tweaks, to: URL(fileURLWithPath: appPath))
             log(changes.isEmpty ? "Customize: nothing to change." : "Customize: \(changes.joined(separator: "; ")).")
         } catch {
+            Engine.discardUnpackedApp(at: appPath)
             throw EngineError.message(L("Couldn't change %@ before signing: %@", info.name, error.localizedDescription))
         }
         let entitlements = store.entitlements(bundleID: info.bundleID, customization)

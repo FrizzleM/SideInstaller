@@ -54,6 +54,8 @@ let portugueseStrings: [String: String] = [
         "Digite a senha novamente para salvar este Apple ID.",
     "Account": "Conta",
     "In use": "Em uso",
+    "The Apple ID can't be changed while an app is being installed or refreshed.":
+        "Não dá para trocar o Apple ID enquanto um app está sendo instalado ou renovado.",
     "Edit": "Editar",
     "Remove": "Remover",
     "No Apple ID saved yet. Add one and SideInstaller will use it for every sign-in.":
@@ -164,6 +166,7 @@ let portugueseStrings: [String: String] = [
     "SideInstaller recognizes this as %@ and sets it up just like its own download.":
         "O SideInstaller reconhece isto como %@ e o configura como se ele mesmo o tivesse baixado.",
     "Downloading… %d%%": "Baixando… %d%%",
+    "Downloading… %@": "Baixando… %@",
     "iOS %@ required": "É necessário o iOS %@",
     "This iPhone runs iOS %@, which SideInstaller can't install on. Update to iOS %@ or later in Settings › General › Software Update.":
         "Este iPhone tem o iOS %@, e nessa versão o SideInstaller não consegue instalar nada. Atualize para o iOS %@ ou mais recente em Ajustes › Geral › Atualização de Software.",
@@ -235,6 +238,8 @@ let portugueseStrings: [String: String] = [
     "Installing into all apps": "Instalando em todos os apps",
     "Pairing file installed into all %d apps.": "Arquivo de pareamento instalado nos %d apps.",
     "Couldn't write into %@.": "Não foi possível gravar em %@.",
+    "Couldn't write into %@. The pairing file went into %@.":
+        "Não foi possível gravar em %@. O arquivo de pareamento foi instalado em %@.",
     "The %@ record isn't a plist dictionary.": "O registro %@ não é um dicionário plist.",
 
     "Import pairing file": "Importar arquivo de pareamento",
@@ -351,6 +356,7 @@ let portugueseStrings: [String: String] = [
     "Search for a place": "Buscar um lugar",
     "Nothing found for “%@”.": "Nada encontrado para “%@”.",
     "Set location": "Definir localização",
+    "Downloading the developer disk image… %d%%": "Baixando a imagem de disco de desenvolvedor… %d%%",
     "Setting": "Definindo",
     "Reset to real location": "Voltar à localização real",
     "Location set to %@.": "Localização definida para %@.",
@@ -366,6 +372,8 @@ let portugueseStrings: [String: String] = [
     // Location › saved places and GPX routes.
     "Saved places": "Lugares salvos",
     "Save this place": "Salvar este lugar",
+    "Rename this place": "Renomear este lugar",
+    "Rename": "Renomear",
     "Name": "Nome",
     "Show on map": "Mostrar no mapa",
     "Tap Save under the map to keep the spot under the pin. Tapping a saved place sets it straight away.":
@@ -385,6 +393,13 @@ let portugueseStrings: [String: String] = [
     "Speed": "Velocidade",
     "Play route": "Reproduzir rota",
     "Playing route · %d%%": "Reproduzindo rota · %d%%",
+    "Route paused · %d%%": "Rota pausada · %d%%",
+    "Pause": "Pausar",
+    "Resume": "Retomar",
+    "At the end": "No final",
+    "Stay there": "Ficar lá",
+    "Start again": "Recomeçar",
+    "Go back to the real location": "Voltar à localização real",
     "Stop here": "Parar aqui",
     "%@ of %@": "%@ de %@",
     "Route finished. The device stays at its last point.":
@@ -1061,8 +1076,10 @@ let portugueseStrings: [String: String] = [
 
     // MARK: - Madeira
 
-    "%@ needs iOS %d or later. This iPhone runs iOS %@.":
-        "O %@ precisa do iOS %d ou posterior. Este iPhone usa o iOS %@.",
+    "%@ needs iOS %@ or later. This iPhone runs iOS %@.":
+        "O %@ precisa do iOS %@ ou posterior. Este iPhone usa o iOS %@.",
+    "%@ needs iOS %@ or later. Their iPhone runs iOS %@.":
+        "O %@ precisa do iOS %@ ou posterior. O iPhone dele usa o iOS %@.",
     "Open Madeira from your Home Screen.": "Abra o Madeira pela Tela de Início.",
     "In its setup, under “Set up JIT”, pick “In-app with pairing file”: SideInstaller already put the file there, so tap “Continue”.":
         "Na configuração dele, em “Set up JIT”, escolha “In-app with pairing file”: o SideInstaller já colocou o arquivo lá, então toque em “Continue”.",
@@ -1385,6 +1402,7 @@ let portugueseStrings: [String: String] = [
     "%@ of JIT memory prepared": "%@ de memória JIT preparada",
     "%d app can use JIT": "%d app pode usar JIT",
     "%d apps can use JIT": "%d apps podem usar JIT",
+    "Search by name or bundle ID": "Buscar por nome ou identificador do pacote",
     "Attach and detach": "Anexar e desanexar",
     "Attaching the debugger": "Anexando o depurador",
     "Auto: %@": "Automático: %@",

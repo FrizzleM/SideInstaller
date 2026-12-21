@@ -22,7 +22,21 @@ const ALT_PAIRING_FILE: &str = "ALTPairingFile.dat";
 
 pub struct Application {
     pub bundle: Bundle,
-    //pub temp_path: PathBuf,
+    unpacked: Unpacked,
+}
+
+/// The folder an IPA was unpacked into, deleted when this is dropped, so that
+/// signing that stops partway, or is dropped while it waits for Apple, leaves
+/// nothing behind. Empty for an app that's signed where it already was, and
+/// once [`Application::into_bundle_dir`] has handed the folder over.
+struct Unpacked(Option<PathBuf>);
+
+impl Drop for Unpacked {
+    fn drop(&mut self) {
+        if let Some(dir) = self.0.take() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
 }
 
 /// The first bytes of an AppleDouble file (`._name`), what macOS writes for a
@@ -166,6 +180,11 @@ fn stays_inside(root: &Path, path: &Path) -> bool {
 }
 
 impl Application {
+    /// Opens the `.app` folder at `path`, or unpacks the IPA there into a
+    /// folder of its own, `<temp>/<uuid>_extracted`: named after the IPA, two
+    /// signings of files with the same name would delete each other's app.
+    /// The folder goes with the `Application` unless
+    /// [`into_bundle_dir`](Self::into_bundle_dir) keeps it.
     pub fn new(path: PathBuf) -> Result<Self, Report> {
         if !path.exists() {
             bail!(SideloadError::InvalidBundle(
@@ -174,22 +193,13 @@ impl Application {
         }
 
         let mut bundle_path = path.clone();
-        //let mut temp_path = PathBuf::new();
+        let mut unpacked = Unpacked(None);
 
         if path.is_file() {
-            let temp_dir = std::env::temp_dir();
-            let temp_path = temp_dir.join(
-                path.file_name()
-                    .ok_or_report()?
-                    .to_string_lossy()
-                    .to_string()
-                    + "_extracted",
-            );
-            if temp_path.exists() {
-                std::fs::remove_dir_all(&temp_path)
-                    .context("Failed to remove existing temporary directory")?;
-            }
+            let temp_path =
+                std::env::temp_dir().join(format!("{}_extracted", uuid::Uuid::new_v4()));
             std::fs::create_dir_all(&temp_path).context("Failed to create temporary directory")?;
+            unpacked.0 = Some(temp_path.clone());
 
             let file = File::open(&path).context("Failed to open application archive")?;
             let mut archive =
@@ -225,9 +235,14 @@ impl Application {
         }
         let bundle = Bundle::new(bundle_path)?;
 
-        Ok(Application {
-            bundle, /*temp_path*/
-        })
+        Ok(Application { bundle, unpacked })
+    }
+
+    /// The app's folder, handed to the caller: an IPA's unpacked copy is no
+    /// longer deleted with the `Application`, and is the caller's to delete.
+    pub fn into_bundle_dir(mut self) -> PathBuf {
+        self.unpacked.0 = None;
+        self.bundle.bundle_dir
     }
 
     pub fn get_special_app(&self) -> Option<SpecialApp> {
@@ -592,9 +607,7 @@ mod tests {
             write_info(&app_dir, info);
             write_info(&widget_dir, &[("CFBundleIdentifier", "com.example.app.widget")]);
 
-            let app = Application {
-                bundle: Bundle::new(app_dir).unwrap(),
-            };
+            let app = Application::new(app_dir).unwrap();
             TestApp { root, app }
         }
 
@@ -617,6 +630,15 @@ mod tests {
         plist::Value::Array(vec![GROUP.into()])
     }
 
+    /// An Info.plist that holds only a bundle ID.
+    fn info_plist(bundle_id: &str) -> Vec<u8> {
+        let mut dict = plist::Dictionary::new();
+        dict.insert("CFBundleIdentifier".into(), bundle_id.into());
+        let mut out = Vec::new();
+        plist::to_writer_xml(&mut out, &dict).unwrap();
+        out
+    }
+
     /// An IPA with an Apple Watch app and what macOS added (Nightflix's
     /// newest has `Payload/._Nightflix.app` beside its app): the app alone is
     /// signed, a `._` file that isn't AppleDouble kept.
@@ -627,21 +649,14 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let ipa = root.join("Extras.ipa");
         let mut zip = zip::ZipWriter::new(File::create(&ipa).unwrap());
-        let info = |id: &str| {
-            let mut dict = plist::Dictionary::new();
-            dict.insert("CFBundleIdentifier".into(), id.into());
-            let mut out = Vec::new();
-            plist::to_writer_xml(&mut out, &dict).unwrap();
-            out
-        };
         let double = [&APPLE_DOUBLE[..], &[0, 2, 0, 0][..], &[0u8; 40][..]].concat();
         for (name, data) in [
-            ("Payload/T.app/Info.plist", info("com.example.t")),
+            ("Payload/T.app/Info.plist", info_plist("com.example.t")),
             ("Payload/._T.app", double.clone()),
             ("Payload/T.app/._Info.plist", double.clone()),
             ("Payload/T.app/._keep", b"not AppleDouble".to_vec()),
             ("__MACOSX/Payload/T.app/._Info.plist", double.clone()),
-            ("Payload/T.app/Watch/W.app/Info.plist", info("com.example.t.watchkitapp")),
+            ("Payload/T.app/Watch/W.app/Info.plist", info_plist("com.example.t.watchkitapp")),
         ] {
             zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
             zip.write_all(&data).unwrap();
@@ -654,7 +669,6 @@ mod tests {
         assert!(!dir.join("Watch").exists());
         assert!(!dir.join("._Info.plist").exists());
         assert!(dir.join("._keep").exists());
-        let _ = std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -702,13 +716,7 @@ mod tests {
     #[test]
     fn extracts_without_setuid_setgid_or_read_only_modes() {
         use std::os::unix::fs::PermissionsExt;
-        let info = {
-            let mut dict = plist::Dictionary::new();
-            dict.insert("CFBundleIdentifier".into(), "com.example.t".into());
-            let mut out = Vec::new();
-            plist::to_writer_xml(&mut out, &dict).unwrap();
-            out
-        };
+        let info = info_plist("com.example.t");
         let (root, ipa) = ipa_with(
             &[
                 ("Payload/T.app/Info.plist", &info, 0o644),
@@ -730,7 +738,54 @@ mod tests {
         assert_eq!(mode("ReadOnly.txt"), 0o644);
         assert_eq!(mode("Info.plist"), 0o644);
         assert_eq!(std::fs::read(dir.join("T")).unwrap(), b"binary");
-        let _ = std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Two IPAs with the same file name (an app installed here while it's
+    /// installed on another iPhone, or refreshed) are unpacked apart, and an
+    /// app that isn't handed over leaves nothing behind.
+    #[test]
+    fn unpacks_each_ipa_into_a_folder_of_its_own() {
+        let info = info_plist("com.example.t");
+        let entry = "Payload/T.app/Info.plist";
+        let (root, ipa) = ipa_with(&[(entry, &info, 0o644)], entry, 0);
+        let first = Application::new(ipa.clone()).unwrap();
+        let second = Application::new(ipa.clone()).unwrap();
+        let unpacked = |app: &Application| {
+            app.bundle.bundle_dir.parent().unwrap().parent().unwrap().to_path_buf()
+        };
+        let (gone, kept) = (unpacked(&first), unpacked(&second));
+        assert_ne!(gone, kept);
+        for dir in [&gone, &kept] {
+            // SideInstaller recognizes what to clean up by these two.
+            assert_eq!(dir.parent().unwrap(), std::env::temp_dir());
+            assert!(dir.to_string_lossy().ends_with("_extracted"));
+        }
+
+        drop(first);
+        assert!(!gone.exists());
+        let app = second.into_bundle_dir();
+        assert_eq!(app, kept.join("Payload").join("T.app"));
+        assert!(app.join("Info.plist").is_file());
+
+        // An app that's already a folder is signed there, and stays there.
+        drop(Application::new(app.clone()).unwrap());
+        assert!(app.join("Info.plist").is_file());
+        let _ = std::fs::remove_dir_all(&kept);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// An IPA that turns out not to hold an app is cleaned up after, too.
+    #[test]
+    fn a_failed_unpacking_leaves_nothing_behind() {
+        let marker = format!("marker-{}", uuid::Uuid::new_v4());
+        let (root, ipa) = ipa_with(&[(&marker, b"no app here", 0o644)], &marker, 0);
+        assert!(Application::new(ipa.clone()).is_err());
+        let left = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .flatten()
+            .any(|entry| entry.path().join(&marker).exists());
+        assert!(!left);
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -753,7 +808,6 @@ mod tests {
 
         assert!(Application::new(ipa.clone()).is_err());
         assert!(!outside.join("Evil").exists());
-        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("Link.ipa_extracted"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -765,9 +819,7 @@ mod tests {
 
         let dir = TempDir::new();
         let app_dir = write_app_with_both_extension_kinds(&dir.0);
-        let mut app = Application {
-            bundle: Bundle::new(app_dir.clone()).unwrap(),
-        };
+        let mut app = Application::new(app_dir.clone()).unwrap();
         app.update_bundle_id("com.zarz.mornye", "com.zarz.mornye.TEAMID1234")
             .unwrap();
 

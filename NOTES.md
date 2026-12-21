@@ -587,19 +587,20 @@ used to sign the other person in from `PrivateStore.isideload`, this iPhone's ow
 folder, so their private key stayed here after the run, able to sign as them with
 the certificate it made. Now an Apple ID that isn't saved in Settings › Account
 signs in from `tmp/peer-sign-ins/<UUID>/` (`PrivateStore.newPeerSignInFolder`).
-`SideBySideManager.signOut` deletes it with the session: when the Apple ID
-changes, at the end of a successful run (`finishSuccess` signs out now) and on
-Clear their details. Folders left by a launch that ended mid-run go when the next
-launch creates the manager (`RootView`'s `@StateObject`). A failed or cancelled
-run keeps both, so a retry signs with the same key and finds the certificate it
-made.
+`SideBySideManager.signOut` deletes it with the session: when another Apple ID
+signs in, at the end of a successful run (`finishSuccess` signs out now) and on
+Clear their details. A new Apple ID or team in Settings signs out only a session
+of this iPhone's own (`savedAccountChanged`), not theirs. Folders left by a launch
+that ended mid-run go when the next launch creates the manager (`RootView`'s
+`@StateObject`). A failed or cancelled run keeps both, so a retry signs with the
+same key and finds the certificate it made.
 
 - **The key is needed until the run ends, not just until the install.** `setUp`
   builds SideStore's `Account.sideconf` from it (`si_account_config` reads the
   session's `storage_dir`), so the folder goes in `finishSuccess`, after `setUp`;
   the deletion is queued on `signQueue`, behind anything still signing. The
   signed `.app` isn't in the folder: isideload unpacks it into
-  `tmp/<name>_extracted`.
+  `tmp/<uuid>_extracted`, deleted when the run ends (`Engine.discardUnpackedApp`).
 - **Install another app signs in again.** The finished run signed out, so someone
   else's Apple ID gets a new folder: a new anisette identity, so Apple may ask
   their iPhone for a code again, and a new certificate. Keeping the session until

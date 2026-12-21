@@ -2,6 +2,49 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
+
+### Added
+- **Pause a route, and choose how it ends.** Location can pause a route it's playing and go on from
+  the same spot. "At the end" picks what happens after the last point: stay there, start again, or
+  go back to the real location.
+- **Rename saved places**, from the menu beside each one.
+- **Location shows the developer disk image downloading**, with how far along it is and a Cancel
+  button.
+- **Downloads show how far along they are.** The Install tab's download step has a percentage. An
+  .ipa coming from a link shows its size, or how much has arrived when the server doesn't say, and
+  can be stopped; the last import then stays.
+- **Search in JIT**, by name or bundle ID, once there are 8 apps or more.
+- **Sources offers the newest version your iOS runs.** Versions it can't run are greyed out with the
+  iOS they need, and a source that couldn't be refreshed is marked, with the reason.
+
+### Fixed
+- **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
+  cancelled or stopped early, and another app had been installed since SideInstaller was opened, it
+  deleted everything in SideInstaller's Documents: downloaded and imported IPAs and the developer
+  disk image. It now deletes only the copy it made.
+- **Switching Apple ID while something was loading** could crash SideInstaller, or show the old
+  account's certificates and App IDs under the new one. What was loading for the old account is
+  dropped now, and Settings leaves the Apple ID alone while an app is installed or refreshed with it.
+- **An app that needs a newer iOS stops before it's signed**, and says which iOS it needs, on this
+  iPhone and in Side by Side. iOS refused it only at the end.
+- **Installs leave nothing behind.** The unpacked copy of an app is deleted once it's installed, or
+  when the install stops. Two IPAs of the same name no longer share a folder while they're signed.
+- **A VPN that's on but doesn't answer** no longer leaves the connection to the iPhone waiting
+  forever: it stops after 10 to 120 seconds, depending on the step.
+- **Pairing lists every copy of an app**, such as two SideStores signed by different Apple IDs. When
+  one app refuses the file, installing into all of them says which ones got it.
+- **Install links with an unencoded address** (`sideinstaller://install?url=https://…?a=1&b=2`) no
+  longer lose what follows the first `&`.
+- **A certificate that was revoked** is no longer reported as failed when only the list couldn't be
+  loaded again.
+- **Location says when the iPhone stops taking the location**, after three tries in a row, instead of
+  showing one that's no longer set.
+- **A file opened during an install or a refresh is left out**, with an alert. It could change the
+  app or the pairing file being used.
+
 ## 2.6.0
 
 ### Changed

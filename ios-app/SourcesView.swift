@@ -51,12 +51,17 @@ struct SourceApp: Decodable, Equatable {
     /// `downloadURL` for a source that has no `versions` list.
     let versions: [SourceVersion]
 
-    var latest: SourceVersion? { versions.first }
+    /// The newest version this iPhone's iOS takes; the newest of all when it
+    /// takes none of them.
+    var latest: SourceVersion? { versions.first(where: \.runsHere) ?? versions.first }
+
+    /// The versions but `latest`, newest first.
+    var otherVersions: [SourceVersion] { versions.filter { $0.id != latest?.id } }
 
     private enum CodingKeys: String, CodingKey {
         case bundleIdentifier, name, developerName, subtitle, localizedDescription,
              iconURL, versions, version, versionDate, versionDescription, downloadURL, size,
-             patreon
+             minOSVersion, maxOSVersion, patreon
     }
 
     init(from decoder: Decoder) throws {
@@ -84,7 +89,9 @@ struct SourceApp: Decodable, Equatable {
                 date: SourceVersion.date(try? c.decode(String.self, forKey: .versionDate)),
                 notes: try? c.decode(String.self, forKey: .versionDescription),
                 downloadURL: link,
-                size: try? c.decode(Int64.self, forKey: .size))]
+                size: try? c.decode(Int64.self, forKey: .size),
+                minimumOS: try? c.decode(String.self, forKey: .minOSVersion),
+                maximumOS: try? c.decode(String.self, forKey: .maxOSVersion))]
         }
         guard !versions.isEmpty else {
             throw DecodingError.dataCorruptedError(forKey: .versions, in: c,
@@ -114,19 +121,42 @@ struct SourceVersion: Decodable, Equatable, Identifiable {
     let notes: String?
     let downloadURL: URL
     let size: Int64?
+    /// The oldest and the newest iOS it takes, e.g. "17.4", where the source
+    /// says.
+    let minimumOS: String?
+    let maximumOS: String?
 
     var id: String { version + "|" + downloadURL.absoluteString }
 
-    init(version: String, date: Date?, notes: String?, downloadURL: URL, size: Int64?) {
+    /// True when this iPhone's iOS is one it takes, as far as the source says.
+    var runsHere: Bool {
+        SideStoreDownloader.runs(on: ProcessInfo.processInfo.operatingSystemVersion,
+                                 from: minimumOS, to: maximumOS)
+    }
+
+    /// The iOS versions it takes, e.g. "iOS 18.0+"; nil when it takes all.
+    var osRange: String? {
+        switch (minimumOS, maximumOS) {
+        case (nil, nil):          return nil
+        case (let min?, nil):     return "iOS \(min)+"
+        case (nil, let max?):     return "iOS ≤ \(max)"
+        case (let min?, let max?): return "iOS \(min)–\(max)"
+        }
+    }
+
+    init(version: String, date: Date?, notes: String?, downloadURL: URL, size: Int64?,
+         minimumOS: String?, maximumOS: String?) {
         self.version = version
         self.date = date
         self.notes = notes
         self.downloadURL = downloadURL
         self.size = size
+        self.minimumOS = minimumOS
+        self.maximumOS = maximumOS
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, date, localizedDescription, downloadURL, size
+        case version, date, localizedDescription, downloadURL, size, minOSVersion, maxOSVersion
     }
 
     init(from decoder: Decoder) throws {
@@ -140,6 +170,8 @@ struct SourceVersion: Decodable, Equatable, Identifiable {
         date = Self.date(try? c.decode(String.self, forKey: .date))
         notes = try? c.decode(String.self, forKey: .localizedDescription)
         size = try? c.decode(Int64.self, forKey: .size)
+        minimumOS = try? c.decode(String.self, forKey: .minOSVersion)
+        maximumOS = try? c.decode(String.self, forKey: .maxOSVersion)
     }
 
     /// Sources write dates as ISO 8601, with or without the time.
@@ -173,10 +205,11 @@ struct SourceListing: Identifiable, Equatable {
             .joined(separator: "|")
     }
 
-    /// True when the source has a newer version than the installed one.
+    /// True when the source has a newer version than the installed one, and
+    /// this iPhone's iOS takes it.
     var hasUpdate: Bool {
-        guard let installedVersion, let latest = app.latest?.version else { return false }
-        return UpdateChecker.isNewer(latest, than: installedVersion)
+        guard let installedVersion, let latest = app.latest, latest.runsHere else { return false }
+        return UpdateChecker.isNewer(latest.version, than: installedVersion)
     }
 
     /// True when this iPhone has a newer version than `version`, so installing
@@ -208,6 +241,15 @@ final class SourcesManager: ObservableObject {
     /// The sources, in the order they were added.
     @Published private(set) var urls: [URL] = []
     @Published private(set) var states: [URL: SourceState] = [:]
+    /// Why fetching a loaded source again failed. It keeps the apps it had,
+    /// and its row says so.
+    @Published private(set) var refreshErrors: [URL: String] = [:]
+    /// True when a source couldn't be fetched the last time it was asked for.
+    var hasErrors: Bool {
+        urls.contains { url in
+            if case .failed? = states[url] { true } else { refreshErrors[url] != nil }
+        }
+    }
     @Published private(set) var isAdding = false
     /// Why the last add failed, shown under the field.
     @Published var addError: String?
@@ -366,6 +408,7 @@ final class SourcesManager: ObservableObject {
         guard !isBuiltIn(url) else { return }
         urls.removeAll { $0 == url }
         states[url] = nil
+        refreshErrors[url] = nil
         save()
         Engine.shared.log("Sources: removed \(url.absoluteString).")
     }
@@ -389,11 +432,17 @@ final class SourcesManager: ObservableObject {
 
     // MARK: Fetching
 
-    /// Fetches every source again. Called when the page opens and on pull.
+    /// Fetches every source again. Called when the page opens and on pull. It
+    /// runs to its end even when the page that asked is gone by then: cut off,
+    /// it would leave every source reading as failed.
     func refresh() async {
+        await Task { await fetchAll() }.value
+    }
+
+    private func fetchAll() async {
         let all = urls
         guard !all.isEmpty else { return }
-        for url in all where states[url] == nil { states[url] = .loading }
+        for url in all where !isLoaded(url) { states[url] = .loading }
         await withTaskGroup(of: (URL, SourceState).self) { group in
             for url in all {
                 group.addTask {
@@ -403,16 +452,32 @@ final class SourcesManager: ObservableObject {
             }
             for await (url, state) in group where urls.contains(url) {
                 // A source that fetched before keeps its apps if this fetch fails.
-                if case .failed = state, case .loaded? = states[url] { continue }
+                if case .failed(let message) = state, isLoaded(url) {
+                    refreshErrors[url] = message
+                    continue
+                }
+                refreshErrors[url] = nil
                 states[url] = state
             }
         }
     }
 
-    /// Fetches the sources not fetched yet, when the page opens. The rest
-    /// were fetched at launch; pull down or Check for updates fetches them again.
+    private func isLoaded(_ url: URL) -> Bool {
+        if case .loaded? = states[url] { return true }
+        return false
+    }
+
+    /// Fetches the sources when the page opens, if one of them hasn't been
+    /// fetched yet or failed (offline at launch, say). The rest were fetched at
+    /// launch; pull down or Check for updates fetches them again.
     func refreshMissing() async {
-        guard urls.contains(where: { states[$0] == nil }) else { return }
+        let isMissing = urls.contains { url in
+            switch states[url] {
+            case nil, .failed?:      return true
+            case .loading?, .loaded?: return false
+            }
+        }
+        guard isMissing else { return }
         await refresh()
     }
 
@@ -714,6 +779,14 @@ struct SourcesView: View {
                 Text(L("Your sources"))
                     .font(.body.weight(.medium))
                 Spacer(minLength: 8)
+                // The list says which source, and why.
+                if manager.hasErrors {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.negative)
+                        .accessibilityLabel(L("Something went wrong"))
+                        .transition(.opacity)
+                }
                 Text("\(manager.urls.count)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -761,6 +834,9 @@ struct SourceRowsCard: View {
                         Text(sourceName(url) + " · " + (source.apps.count == 1
                                 ? L("%d app", source.apps.count)
                                 : L("%d apps", source.apps.count)))
+                        if let message = manager.refreshErrors[url] {
+                            Text(message).foregroundStyle(Theme.negative)
+                        }
                     case .failed(let message)?:
                         Text(message).foregroundStyle(Theme.negative)
                     default:
@@ -936,7 +1012,7 @@ struct SourceAppView: View {
                     }
                     .cascadeItem(3)
                 }
-                if app.versions.count > 1 {
+                if !app.otherVersions.isEmpty {
                     history.cascadeItem(4)
                 }
             }
@@ -1016,12 +1092,27 @@ struct SourceAppView: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                Text(L("Downloads the IPA from the source, then signs it with your Apple ID and installs it, as a custom .ipa would be."))
+                .disabled(!latest.runsHere)
+                Text(installNote(latest))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
             }
         }
+    }
+
+    /// Under the Install button: what it does, or why it can't.
+    private func installNote(_ latest: SourceVersion) -> String {
+        if !latest.runsHere {
+            let iOS = ProcessInfo.processInfo.operatingSystemVersion
+            if let needed = latest.minimumOS,
+               !SideStoreDownloader.runs(on: iOS, from: needed, to: nil) {
+                return L("%@ needs iOS %@ or later. This iPhone runs iOS %@.",
+                         app.name, needed, SideStoreDownloader.osText(iOS))
+            }
+            return latest.osRange ?? ""
+        }
+        return L("Downloads the IPA from the source, then signs it with your Apple ID and installs it, as a custom .ipa would be.")
     }
 
     private func whatsNew(_ latest: SourceVersion) -> some View {
@@ -1049,7 +1140,7 @@ struct SourceAppView: View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 cardTitle(L("Version history"))
-                ForEach(Array(app.versions.dropFirst().enumerated()), id: \.element.id) { index, version in
+                ForEach(Array(app.otherVersions.enumerated()), id: \.element.id) { index, version in
                     if index > 0 { Divider().overlay(Theme.hairline) }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
@@ -1062,6 +1153,7 @@ struct SourceAppView: View {
                             Button(L("Install")) { confirm = version }
                                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                                 .controlSize(.small)
+                                .disabled(!version.runsHere)
                         }
                         if let notes = version.notes, !notes.isEmpty {
                             ReleaseNotesText(text: notes)
@@ -1078,7 +1170,8 @@ struct SourceAppView: View {
             .foregroundStyle(.secondary)
     }
 
-    /// "16 Nov 2026 · 10.4 MB", with what the source gives.
+    /// "16 Nov 2026 · 10.4 MB", with what the source gives, and the iOS it's
+    /// for when this iPhone's isn't one.
     private func versionMeta(_ version: SourceVersion) -> String {
         var parts: [String] = []
         if let date = version.date {
@@ -1088,6 +1181,7 @@ struct SourceAppView: View {
         if let size = version.size, size > 0 {
             parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
         }
+        if !version.runsHere, let range = version.osRange { parts.append(range) }
         return parts.joined(separator: " · ")
     }
 }

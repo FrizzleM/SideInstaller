@@ -988,6 +988,13 @@ struct JITApp: Identifiable, Equatable {
 
     var id: String { bundleID }
 
+    /// True when `query` is in the app's name or bundle ID, or is blank.
+    func matches(_ query: String) -> Bool {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || name.localizedStandardContains(text)
+            || bundleID.localizedStandardContains(text)
+    }
+
     /// Nil unless the app's signature lets a debugger attach.
     init?(plist: [String: Any]) {
         guard let bundleID = plist["CFBundleIdentifier"] as? String, !bundleID.isEmpty,
