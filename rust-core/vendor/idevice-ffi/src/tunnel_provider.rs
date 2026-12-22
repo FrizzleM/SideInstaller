@@ -99,8 +99,8 @@ impl HostSource {
 const RPPAIRING_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const PAIR_VERIFY_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a new pairing has, which the dial falls back to when the device
-/// doesn't know the pairing file. Longer, since a person may have to allow it
-/// on the device.
+/// doesn't know the pairing file and the caller gave a PIN callback. Longer,
+/// since a person may have to allow it on the device.
 const NEW_PAIRING_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Total wall clock the whole candidate sweep may spend, across every round.
@@ -771,8 +771,9 @@ pub unsafe extern "C" fn tunnel_create_remotexpc(
 /// Use this when connecting to a device discovered via `_remotepairing._tcp`.
 /// The connection goes: direct TCP → RPPairing (JSON) → tunnel.
 ///
-/// This path only supports pair-verify (existing pairing file required).
-/// For initial pairing, use `tunnel_pair_usb`.
+/// Without a `pin_callback` this path only does pair-verify (existing pairing
+/// file required): a file the device refuses is an error. For initial pairing,
+/// use `tunnel_pair_usb`.
 ///
 /// Equivalent to [`tunnel_create_rppairing_multihost`] with no extra candidate
 /// hosts and no interest in the failure kind.
@@ -819,6 +820,13 @@ pub unsafe extern "C" fn tunnel_create_rppairing(
 /// the whole sweep is bounded by one wall-clock budget, so extra candidates
 /// never lengthen a run that was going to fail anyway. The host that works is
 /// remembered and dialled first for the rest of the process.
+///
+/// A null `pin_callback` means the pairing file is only to be verified: a file
+/// the device refuses fails the call as `TunnelFailurePairVerify`. Only with a
+/// `pin_callback` does a refused file fall back to a new pairing, as
+/// `RemotePairingClient::connect` does. Pair-verify doesn't prove who answered,
+/// so that pairing would be with whatever did, which a caller that only reuses
+/// a file hasn't asked for.
 ///
 /// `out_failure_kind`, when non-null, is set on every return: `TunnelFailureNone`
 /// on success, otherwise which wall was hit. The raw error is still in the
@@ -903,7 +911,7 @@ pub unsafe extern "C" fn tunnel_create_rppairing_multihost(
         // `RemotePairingClient::connect` in its two parts, for a limit each.
         let verify = async {
             rpc.attempt_pair_verify().await?;
-            Ok::<_, IdeviceError>(rpc.validate_pairing(rpf).await.is_ok())
+            Ok::<_, IdeviceError>(rpc.validate_pairing(rpf).await)
         };
         // No answer says nothing against the pairing file, so it counts as a
         // device that can't be reached, not as one that refused the file.
@@ -918,8 +926,9 @@ pub unsafe extern "C" fn tunnel_create_rppairing_multihost(
                 )
             })?;
         let paired = match verified {
-            Ok(true) => Ok(()),
-            Ok(false) => {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(refused)) if pin_callback.is_none() => Err(refused),
+            Ok(Err(_)) => {
                 let pair = rpc.pair(rpf, async || get_pin(pin_callback, &ctx));
                 tokio::time::timeout(NEW_PAIRING_TIMEOUT, pair)
                     .await

@@ -7065,8 +7065,9 @@ struct IdeviceFfiError *tunnel_create_remotexpc(const idevice_sockaddr *addr,
  * Use this when connecting to a device discovered via `_remotepairing._tcp`.
  * The connection goes: direct TCP → RPPairing (JSON) → tunnel.
  *
- * This path only supports pair-verify (existing pairing file required).
- * For initial pairing, use `tunnel_pair_usb`.
+ * Without a `pin_callback` this path only does pair-verify (existing pairing
+ * file required): a file the device refuses is an error. For initial pairing,
+ * use `tunnel_pair_usb`.
  *
  * Equivalent to `tunnel_create_rppairing_multihost` with no extra candidate
  * hosts and no interest in the failure kind.
@@ -7096,6 +7097,13 @@ struct IdeviceFfiError *tunnel_create_rppairing(const idevice_sockaddr *addr,
  * the whole sweep is bounded by one wall-clock budget, so extra candidates
  * never lengthen a run that was going to fail anyway. The host that works is
  * remembered and dialled first for the rest of the process.
+ *
+ * A null `pin_callback` means the pairing file is only to be verified: a file
+ * the device refuses fails the call as `TunnelFailurePairVerify`. Only with a
+ * `pin_callback` does a refused file fall back to a new pairing, as
+ * `RemotePairingClient::connect` does. Pair-verify doesn't prove who answered,
+ * so that pairing would be with whatever did, which a caller that only reuses
+ * a file hasn't asked for.
  *
  * `out_failure_kind`, when non-null, is set on every return: `TunnelFailureNone`
  * on success, otherwise which wall was hit. The raw error is still in the

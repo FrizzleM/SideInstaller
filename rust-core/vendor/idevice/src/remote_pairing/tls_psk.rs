@@ -383,11 +383,21 @@ fn parse_handshake_messages(data: &[u8]) -> Vec<(u8, Vec<u8>)> {
 
 /// Perform TLS 1.2 PSK handshake and return an encrypted stream.
 pub async fn tls_psk_handshake<S: AsyncRead + AsyncWrite + Unpin + Send>(
-    mut stream: S,
+    stream: S,
     psk: &[u8],
 ) -> Result<TlsPskStream<S>, IdeviceError> {
     let mut client_random = [0u8; 32];
     rand::fill(&mut client_random);
+    handshake_with_random(stream, psk, client_random).await
+}
+
+/// The handshake with the client random given, so a recorded server side can
+/// be played back against it.
+async fn handshake_with_random<S: AsyncRead + AsyncWrite + Unpin + Send>(
+    mut stream: S,
+    psk: &[u8],
+    client_random: [u8; 32],
+) -> Result<TlsPskStream<S>, IdeviceError> {
     let mut server_random = [0u8; 32];
     let mut selected_cipher = [0u8; 2];
     let mut transcript = Vec::new();
@@ -519,11 +529,15 @@ pub async fn tls_psk_handshake<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 if plaintext.len() >= 4 && plaintext[0] == HS_FINISHED {
                     let server_vd =
                         finished_verify_data(&master, b"server finished", &transcript, suite);
-                    if plaintext[4..] == server_vd {
-                        debug!("Server Finished verified!");
-                    } else {
-                        debug!("Server Finished verify_data mismatch (continuing anyway)");
+                    // The record's MAC only shows the peer holds the key. The
+                    // verify_data is what shows it saw the same handshake,
+                    // cipher suite included, so a mismatch ends it.
+                    if plaintext[4..] != server_vd {
+                        return Err(IdeviceError::InternalError(
+                            "TLS server Finished doesn't match the handshake".into(),
+                        ));
                     }
+                    debug!("Server Finished verified!");
                     break;
                 }
             }
@@ -765,5 +779,109 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send + Sync> AsyncWrite for TlsPskStrea
 
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         Pin::new(&mut self.get_mut().inner).poll_shutdown(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What OpenSSL 4.1.0 sent to this client (`openssl s_server -nocert -psk …
+    /// -tls1_2 -cipher PSK-AES256-CBC-SHA384`, then `PSK-AES128-CBC-SHA`) with
+    /// the key and client random below: ServerHello, ServerHelloDone,
+    /// ChangeCipherSpec and Finished, after it had accepted the client's
+    /// Finished. A second implementation's Finished, so the tests don't check
+    /// this file against itself.
+    const OPENSSL_AES256_SHA384: &str = "160303004a0200004603036be4ac4de80c8babb4df4af275603f0d578e56fc4471c9af2a093f3b6c848f0620cf9e94113b79a775a9171c98d02a4ae86bcaf80f55af366dce740536d28a35d600af0016030300040e0000001403030001011603030060740d1d78ae343ea57f08d365a1e18f70880d33d8662b39fe7e3bd0fd2095cc301eaf2dc57a5c2ce8b806befe26bed79b4a303f32505666d7fdcc8fea1fe6f33e8f8ef56deab0ebdd601f132ba22349d60887860c480b54b48f6dce021ae50afb";
+    const OPENSSL_AES128_SHA: &str = "160303004a020000460303dd867bd5e8935fc02c2444169892f2f8c1994b0834fdaa157000feb6de836bf8202234297a31b02eb14845ce4ff5b9fea6aec2bb3b6ac49a53673025320875271e008c0016030300040e0000001403030001011603030040e4baa6116a518715192b1f4a3baadd298139b9870b06fe44bb8ed580b59a8a7065ee30082b26764c71ba3886f0de5c22568fa79751c10b1c94b972d8a74db6ad";
+
+    fn psk() -> Vec<u8> {
+        (0u8..32).map(|i| i * 7 + 3).collect()
+    }
+
+    fn client_random() -> [u8; 32] {
+        std::array::from_fn(|i| 0xA0 ^ i as u8)
+    }
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// The handshake against a server that sends `flight` and nothing else.
+    async fn play(flight: &[u8]) -> Result<TlsPskStream<tokio::io::DuplexStream>, IdeviceError> {
+        let (ours, mut theirs) = tokio::io::duplex(4096);
+        theirs.write_all(flight).await.unwrap();
+        handshake_with_random(ours, &psk(), client_random()).await
+    }
+
+    /// `flight` split into its records, each with its 5-byte header.
+    fn records(flight: &[u8]) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        let mut pos = 0;
+        while pos < flight.len() {
+            let len = u16::from_be_bytes([flight[pos + 3], flight[pos + 4]]) as usize;
+            out.push(flight[pos..pos + 5 + len].to_vec());
+            pos += 5 + len;
+        }
+        out
+    }
+
+    #[tokio::test]
+    async fn openssl_finished_is_accepted_aes256_sha384() {
+        let stream = play(&unhex(OPENSSL_AES256_SHA384)).await.unwrap();
+        assert!(matches!(stream.keys.suite, CipherSuite::Aes256CbcSha384));
+        assert_eq!(stream.read_seq, 1);
+    }
+
+    #[tokio::test]
+    async fn openssl_finished_is_accepted_aes128_sha() {
+        let stream = play(&unhex(OPENSSL_AES128_SHA)).await.unwrap();
+        assert!(matches!(stream.keys.suite, CipherSuite::Aes128CbcSha));
+        assert_eq!(stream.read_seq, 1);
+    }
+
+    /// A Finished from a peer that holds the key, so its record MAC is right,
+    /// but whose verify_data is for another handshake.
+    #[tokio::test]
+    async fn finished_for_another_handshake_is_refused() {
+        for recorded in [OPENSSL_AES256_SHA384, OPENSSL_AES128_SHA] {
+            let mut records = records(&unhex(recorded));
+            let hello = &records[0];
+            let server_random: [u8; 32] = hello[11..43].try_into().unwrap();
+            let suite = CipherSuite::from_bytes([hello[76], hello[77]]).unwrap();
+            let master = derive_master_secret(&psk(), &client_random(), &server_random, suite);
+            let keys = derive_key_block(&master, &client_random(), &server_random, suite);
+
+            let finished = records.pop().unwrap();
+            let mut plaintext =
+                decrypt_record(&keys, true, 0, CT_HANDSHAKE, &finished[5..]).unwrap();
+            *plaintext.last_mut().unwrap() ^= 1;
+            let as_server = KeyBlock {
+                client_mac_key: keys.server_mac_key.clone(),
+                client_write_key: keys.server_write_key.clone(),
+                ..keys
+            };
+            records.push(make_record(
+                CT_HANDSHAKE,
+                &encrypt_record(&as_server, 0, CT_HANDSHAKE, &plaintext),
+            ));
+
+            let err = play(&records.concat()).await.unwrap_err();
+            assert!(
+                format!("{err:?}").contains("Finished doesn't match"),
+                "{err:?}"
+            );
+        }
+    }
+
+    /// Without the key the record itself doesn't check out.
+    #[tokio::test]
+    async fn finished_under_another_key_is_refused() {
+        let mut flight = unhex(OPENSSL_AES256_SHA384);
+        *flight.last_mut().unwrap() ^= 1;
+        assert!(play(&flight).await.is_err());
     }
 }

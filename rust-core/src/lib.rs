@@ -18,6 +18,8 @@ mod identity;
 mod ipa;
 mod logging;
 mod p12;
+#[cfg(test)]
+mod pair_verify_tests;
 mod pairing;
 mod pairing_port;
 mod team;

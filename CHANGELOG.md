@@ -22,6 +22,14 @@ All notable changes to SideInstaller are documented here.
   with an absolute target, or with a `..` after a name (`Versions/Current/../A`), are left out
   with a line in the log, and the app installs without them. The links frameworks carry
   (`Versions/Current`, `X -> Versions/Current/X`) are kept.
+- **A pairing file this iPhone refuses is reported, not replaced behind your back.** When the
+  iPhone didn't accept the pairing file, the connection went on to start a new pairing with
+  whatever had answered on that address, with the PIN `000000`. It now stops with the message
+  that the iPhone rejected the pairing file and has to be paired again, and sooner, since the
+  pairing attempt is no longer waited for.
+- **The encrypted tunnel is refused when its handshake doesn't check out.** The last check of the
+  handshake with the iPhone (the server's Finished) was worked out and logged, but a mismatch
+  was ignored. It now ends the connection.
 
 ## 2.7.0
 

@@ -2147,3 +2147,36 @@ even when it would have stayed inside. Neither is usual in an iOS bundle.
 
 Not yet run on an iPhone. The Rust side has tests; the Swift branch has none, since
 `bundleEntries` is private and needs a bundle on disk.
+
+## Pair-verify without the fallback, and the Finished check (2026-12-22)
+
+Two things in the RPPairing dial that were looser than they read.
+
+`tunnel_create_rppairing_multihost` is documented as verify-only and the app calls it with no PIN
+callback (`DeviceConnection`, to reuse a pairing file), but a file the device refused fell
+through to `rpc.pair`, with PIN `000000`. Pair-verify doesn't prove who answered, so that pairing
+would have been with whatever was listening on the address dialled. Decided: the fallback runs
+only when a `pin_callback` is passed (idevice-ffi change 9). Without one the verification's own
+error comes back as `TunnelFailurePairVerify`, the kind the app already handles with its own
+re-pair or the pair-again advice. Rejected: removing the fallback for every caller, which would
+change `RemotePairingClient::connect`'s behaviour for callers that do ask to pair.
+
+What this leaves open: the device still isn't authenticated. `validate_pairing` doesn't check
+the device's signature and the pairing file holds no device key, so something that answers
+pair-verify without an error is accepted and knows the secret the TLS-PSK key comes from.
+Closing that means keeping the device's key at pairing and checking it at every verify, which
+changes the pairing file and needs a device.
+
+The TLS-PSK client compared the server's Finished `verify_data` and went on when it didn't match
+("continuing anyway"). The record MAC shows the peer holds the key; the `verify_data` is what
+shows both ends saw the same handshake, cipher suite included. Decided: a mismatch is an error
+(idevice change 13), reported by the dial as `TunnelFailureTlsHandshake`. A peer that follows
+TLS 1.2 can't mismatch, and the device log of 2026-08-24 ("Tunnel dial") has
+`Server Finished verified!`.
+
+Tested without a device: `rust-core/src/pair_verify_tests.rs` dials a stand-in pairing service
+that refuses the file, and `tls_psk.rs` plays back what OpenSSL 4.1.0's `s_server` sent for both
+suites, as recorded and with other `verify_data`. Not yet run on an iPhone. Two things only a
+device shows: whether anyone connects today only because the `000000` pairing succeeds after a
+refused file (they would now get the pair-again advice), and whether any iOS version sends a
+Finished that used to be ignored.
