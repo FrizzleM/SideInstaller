@@ -1929,3 +1929,14 @@ awaits the account hand-off, the last Apple call, then `ensureNetwork(holding: .
 for Loopback, and `install` opens the device link again as it always does. The mode is skipped
 with an imported certificate and on mobile data alone, and `prestage` stays nil. Not yet run on an
 iPhone.
+
+## Refreshing with a profile only (2026-12-22, #209)
+
+`Engine.refreshProfileOnly` runs before `performSign` when `profileOnlyRefresh` is on:
+`si_fetch_profile`, then `ProfileRefresh.replacementProblem`, then `openDeviceLink`,
+`misagent_install`, and `misagent_copy_all` again to confirm the new UUID is there. The old
+profile is left on the device. Every failure returns `.fullRefresh(reason:usedDeviceLink:)`, the
+reason is logged, and the existing path runs unchanged; `requireInternet(.signing)` is asked again
+if the device link was opened. Not yet run on an iPhone: `misagent_install` over the RSD tunnel,
+and an app launching after the old profile's expiry with only the new one installed, are the two
+things to confirm before the Beta badge comes off.

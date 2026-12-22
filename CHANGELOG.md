@@ -18,6 +18,14 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   and tap Continue, signs in, downloads and signs, then waits for Loopback again and installs.
   Off by default. Install only: Refresh isn't covered. The download and the staging don't run
   alongside other steps in this mode, so it is slower.
+- **Refresh with profiles only (Beta), off by default, under Settings › Advanced** (#209). With it
+  on, a refresh asks Apple for a new provisioning profile and installs only that, which takes
+  seconds and almost no free space, instead of signing and installing the whole app again. It is
+  used only when the new profile is for the same App ID, lasts longer, trusts the same
+  certificates, grants every entitlement the current one does and lists this iPhone, and when the
+  IPA on disk is the installed version with no Customize changes. Anything else, and any error,
+  falls back to the full refresh. SideStore, AltStore, StikStore, LiveContainer, Madeira and apps
+  signed with an imported certificate always get the full refresh.
 - **Pick the app's colors.** Settings has a main and a secondary color, each with eight presets, a hex
   code field and the color picker. Buttons, icons, the glow at the top of each page and the Live
   Activities follow the main one; cards, popups and quiet buttons take a dark shade of the secondary
