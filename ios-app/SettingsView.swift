@@ -293,13 +293,17 @@ struct SettingsView: View {
                     Label(L("Start LocalDevVPN now"), systemImage: "bolt.horizontal.circle")
                 }
             }
+            Toggle(L("Pause to switch VPNs"), isOn: Bindable(engine).pausesForVPNSwitch)
         } header: {
             Text(L("Loopback"))
         } footer: {
-            if engine.wireGuardTaken {
-                Text(Loopback.wireGuardTakenMessage)
-            } else if localDevVPNDidntOpen {
-                Text(L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead."))
+            VStack(alignment: .leading, spacing: 8) {
+                if engine.wireGuardTaken {
+                    Text(Loopback.wireGuardTakenMessage)
+                } else if localDevVPNDidntOpen {
+                    Text(L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead."))
+                }
+                Text(L("For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install."))
             }
         }
     }

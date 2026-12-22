@@ -1850,4 +1850,18 @@ let spanishStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Ese archivo no se pudo abrir: la contraseña es incorrecta o no es un certificado .p12. No se ha cambiado nada.",
     "Choose File": "Elegir archivo",
+    "Pause to switch VPNs":
+        "Pausar para cambiar de VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Para donde solo se llega a Apple a través de otra VPN: iOS ejecuta una VPN a la vez. La instalación espera entonces mientras cambias a tu VPN para el inicio de sesión en Apple, la descarga y la firma, y otra vez mientras vuelves a Loopback para instalar.",
+    "Switch to your VPN":
+        "Cambia a tu VPN",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller ya tiene lo que necesita de este iPhone por ahora. A continuación inicia sesión en Apple, descarga la app y hace que Apple la firme.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Activa la VPN con la que llegas a Apple. iOS desactiva Loopback por sí solo.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Vuelve aquí y toca Continuar. SideInstaller vuelve a pedir Loopback cuando toque instalar.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Activa tu propia VPN, luego abre SideInstaller y toca Continuar.",
 ]

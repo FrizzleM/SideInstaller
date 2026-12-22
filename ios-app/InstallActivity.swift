@@ -143,6 +143,7 @@ final class InstallActivity {
             _ = engine.twoFactor
             _ = engine.teamQuestion
             _ = engine.appIDCost
+            _ = engine.vpnSwitchPrompt
             _ = engine.guide
         } onChange: {
             // `shared` lives for the app's lifetime, so holding it costs nothing.
@@ -299,7 +300,13 @@ final class InstallActivity {
         if engine.attention.isHeld {
             return (L("Tap Trust"), L("Unlock this iPhone and tap Trust when it asks."), "hand.tap.fill")
         }
-        if engine.stepStates[.network] == .waiting, let guide = engine.guide {
+        if engine.vpnSwitchPrompt {
+            return (L("Switch to your VPN"), L("Turn on your own VPN, then open SideInstaller and tap Continue."),
+                    "arrow.left.arrow.right")
+        }
+        // Loopback, at the start or when a run comes back to it to install.
+        if engine.stepStates[.network] == .waiting || engine.stepStates[.install] == .waiting,
+           let guide = engine.guide {
             return (guide.title, guide.steps.first ?? "", guide.systemImage)
         }
         return nil

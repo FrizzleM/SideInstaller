@@ -1846,4 +1846,18 @@ let vietnameseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Không mở được tệp đó: mật khẩu sai, hoặc đó không phải chứng chỉ .p12. Không có gì bị thay đổi.",
     "Choose File": "Chọn tệp",
+    "Pause to switch VPNs":
+        "Tạm dừng để đổi VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Dành cho nơi chỉ truy cập được Apple qua một VPN khác: iOS chỉ chạy một VPN tại một thời điểm. Khi bật, quá trình cài đặt sẽ chờ bạn chuyển sang VPN của mình để đăng nhập Apple, tải về và ký, rồi chờ lần nữa để bạn chuyển lại Loopback và cài đặt.",
+    "Switch to your VPN":
+        "Chuyển sang VPN của bạn",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller tạm thời đã có những gì cần từ iPhone này. Tiếp theo, nó đăng nhập Apple, tải ứng dụng về và nhờ Apple ký.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Bật VPN bạn dùng để truy cập Apple. iOS sẽ tự tắt Loopback.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Quay lại đây và chạm vào Tiếp tục. SideInstaller sẽ yêu cầu Loopback lần nữa khi đến lúc cài đặt.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Bật VPN của bạn, rồi mở SideInstaller và chạm vào Tiếp tục.",
 ]

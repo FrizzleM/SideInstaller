@@ -1763,4 +1763,18 @@ let turkishStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Bu dosya açılamadı: parola yanlış veya dosya bir .p12 sertifikası değil. Hiçbir şey değişmedi.",
     "Choose File": "Dosya Seç",
+    "Pause to switch VPNs":
+        "VPN değiştirmek için duraklat",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Apple'a yalnızca başka bir VPN üzerinden ulaşılabilen yerler için: iOS aynı anda tek VPN çalıştırır. Yükleme; Apple oturumu, indirme ve imzalama için kendi VPN'ine geçmeni, ardından yüklemek için Loopback'e dönmeni bekler.",
+    "Switch to your VPN":
+        "Kendi VPN'ine geç",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller şimdilik bu iPhone'dan ihtiyacı olanı aldı. Şimdi Apple'da oturum açacak, uygulamayı indirecek ve Apple'a imzalatacak.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Apple'a ulaşmak için kullandığın VPN'i aç. iOS, Loopback'i kendiliğinden kapatır.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Buraya dön ve Devam et'e dokun. Yükleme zamanı geldiğinde SideInstaller yeniden Loopback'i ister.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Kendi VPN'ini aç, sonra SideInstaller'ı açıp Devam et'e dokun.",
 ]

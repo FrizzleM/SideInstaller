@@ -1803,4 +1803,18 @@ let japaneseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "このファイルを開けませんでした。パスワードが間違っているか、.p12 証明書ではありません。何も変更されていません。",
     "Choose File": "ファイルを選択",
+    "Pause to switch VPNs":
+        "VPN を切り替えるために一時停止",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "別の VPN を通さないと Apple に接続できない地域向けです。iOS では一度に 1 つの VPN しか動作しません。オンにすると、インストールは Apple へのサインイン、ダウンロード、署名のためにご自身の VPN に切り替えるまで待機し、その後インストールのために Loopback に戻すまでもう一度待機します。",
+    "Switch to your VPN":
+        "ご自身の VPN に切り替える",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "この iPhone から必要なものは、ひとまず取得できました。次に Apple にサインインし、アプリをダウンロードして、Apple に署名してもらいます。",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Apple への接続に使っている VPN をオンにしてください。Loopback は iOS が自動的にオフにします。",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "ここに戻って「続ける」をタップしてください。インストールの段階になると、SideInstaller がもう一度 Loopback を求めます。",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "ご自身の VPN をオンにしてから、SideInstaller を開いて「続ける」をタップしてください。",
 ]

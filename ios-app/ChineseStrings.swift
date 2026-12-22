@@ -1782,4 +1782,18 @@ let chineseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "无法打开该文件：密码错误，或它不是 .p12 证书。未做任何更改。",
     "Choose File": "选择文件",
+    "Pause to switch VPNs":
+        "暂停以切换 VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "适用于只能通过其他 VPN 访问 Apple 的地区：iOS 一次只能运行一个 VPN。开启后，安装会先等你切换到自己的 VPN，以完成 Apple 登录、下载和签名，然后再等你切换回 Loopback 进行安装。",
+    "Switch to your VPN":
+        "切换到你的 VPN",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller 暂时已从此 iPhone 取得所需的信息。接下来它会登录 Apple、下载应用并让 Apple 为其签名。",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "打开你用来访问 Apple 的 VPN。iOS 会自动关闭 Loopback。",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "回到这里并轻点“继续”。到安装时，SideInstaller 会再次要求打开 Loopback。",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "打开你自己的 VPN，然后打开 SideInstaller 并轻点“继续”。",
 ]

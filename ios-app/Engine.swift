@@ -187,6 +187,29 @@ final class Engine {
     /// carries over.
     static let autoStartVPNKey = "autoStartLocalDevVPN"
 
+    /// Settings › Loopback › "Pause to switch VPNs": for where Apple is only
+    /// reached through another VPN, which can't run beside Loopback. An install
+    /// then waits while the user switches to that VPN, and again for Loopback.
+    /// Off by default.
+    var pausesForVPNSwitch: Bool = UserDefaults.standard.bool(forKey: Engine.pausesForVPNSwitchKey) {
+        didSet {
+            guard pausesForVPNSwitch != oldValue else { return }
+            UserDefaults.standard.set(pausesForVPNSwitch, forKey: Engine.pausesForVPNSwitchKey)
+            log(pausesForVPNSwitch
+                ? "Install will pause for you to switch VPNs."
+                : "Install no longer pauses to switch VPNs.")
+        }
+    }
+
+    static let pausesForVPNSwitchKey = "pausesForVPNSwitch"
+
+    /// Whether a run pauses for the switch: not with an imported certificate,
+    /// which asks Apple nothing, and not on mobile data alone, where Mobile
+    /// Data Mode has its own Airplane Mode steps.
+    static func runPausesForVPNSwitch(setting: Bool, importedCertificate: Bool, mobileDataOnly: Bool) -> Bool {
+        setting && !importedCertificate && !mobileDataOnly
+    }
+
     /// Settings › Activity Log › Verbose logging: idevice's DEBUG lines, every
     /// plist, XPC message and pairing step exchanged with iOS, go into the log.
     /// Off by default, since they quickly fill it.
@@ -615,6 +638,11 @@ final class Engine {
     private(set) var appIDCost: AppIDCost?
     /// Resumed with the answer to `appIDCost`: true to sign and install.
     @ObservationIgnored private var appIDCostReply: CheckedContinuation<Bool, Never>?
+    /// True while a run waits for the user to switch to their own VPN
+    /// (`pausesForVPNSwitch`).
+    private(set) var vpnSwitchPrompt = false
+    /// Resumed with the answer to `vpnSwitchPrompt`: true to go on.
+    @ObservationIgnored private var vpnSwitchReply: CheckedContinuation<Bool, Never>?
     /// The `sideinstaller://` link waiting for the go-ahead.
     private(set) var pendingLink: DeepLink?
     /// True for a run that re-signs SideInstaller itself (`resignItself`),
@@ -752,6 +780,7 @@ final class Engine {
             self.resignedFromRelease = false
             self.certConflict = false
             self.appIDCost = nil
+            self.vpnSwitchPrompt = false
             self.madeiraHandoff = MadeiraHandoff()
             self.altStoreHoldsPairing = false
         }
@@ -904,10 +933,15 @@ final class Engine {
                 // (`MobileDataMode`), which takes the internet away, so the
                 // download and the sign-in wait until it's off again.
                 let mobileDataOnly = NetworkStatus.links().mobileDataOnly
+                // With "Pause to switch VPNs" on, nothing asks Apple or the
+                // internet until the user's own VPN is on (`waitForOwnVPN`).
+                let switchesVPN = Engine.runPausesForVPNSwitch(setting: pausesForVPNSwitch,
+                                                               importedCertificate: runIdentity != nil,
+                                                               mobileDataOnly: mobileDataOnly)
                 // The download needs neither the device nor the Apple ID, so it
                 // starts now and runs while those steps do.
-                if !mobileDataOnly { startPrefetch() }
-                try await pairAndConnect(signsInEarly: !mobileDataOnly)
+                if !mobileDataOnly, !switchesVPN { startPrefetch() }
+                try await pairAndConnect(signsInEarly: !mobileDataOnly && !switchesVPN)
                 if mobileDataOnly {
                     try await MobileDataMode.shared.requireInternet(.install)
                     startPrefetch()
@@ -916,6 +950,10 @@ final class Engine {
                 // Device work that doesn't need the signed app starts on the fresh
                 // link and runs through sign-in, download and signing.
                 startDevicePreparation()
+                if switchesVPN {
+                    try await waitForOwnVPN()
+                    startPrefetch()
+                }
                 try await signInStep()
                 try await download()
                 // Signing registers App IDs, which a free Apple ID has few of,
@@ -928,12 +966,22 @@ final class Engine {
                     try await confirmAppIDCost()
                 }
                 // Most of the app is the same signed or not, so that part goes
-                // to the device while signing runs.
-                startPrestage()
+                // to the device while signing runs. Not while the user's own
+                // VPN is on, which leaves no device link to send it over.
+                if !switchesVPN { startPrestage() }
                 try await signApp()
                 // The certificate hand-off is built on the sign queue, which the
                 // install doesn't use, so it's ready once the install is done.
                 let accountConfig = startAccountConfig()
+                if switchesVPN {
+                    // The hand-off is the last thing that asks Apple, so it
+                    // ends before Loopback takes the user's VPN's place.
+                    setStep(.install, .active)
+                    _ = await accountConfig.value
+                    try Task.checkCancellation()
+                    log("Pause to switch VPNs: Apple's part is done. Waiting for Loopback to install.")
+                    try await ensureNetwork(holding: .install)
+                }
                 // Both share the device queue with the install.
                 let prepared = await devicePreparation?.value
                 let staged = await prestage?.value
@@ -1300,6 +1348,8 @@ final class Engine {
         case liveContainerImport
         /// What signing an imported IPA costs in App IDs, before it's signed.
         case appIDCost(AppIDCost)
+        /// The wait for the user's own VPN, with "Pause to switch VPNs" on.
+        case vpnSwitch
         /// A `sideinstaller://` link, asking before it's acted on.
         case link(DeepLink)
         /// A certificate bought on sideinstaller.net, downloading.
@@ -1321,7 +1371,8 @@ final class Engine {
         if isRunning {
             guard isWaitingOnUser else { return [] }
             return [pairingPIN.map(Popup.pairingCode), guide.map(Popup.guide),
-                    appIDCost.map(Popup.appIDCost)].compactMap { $0 }
+                    appIDCost.map(Popup.appIDCost),
+                    vpnSwitchPrompt ? Popup.vpnSwitch : nil].compactMap { $0 }
         }
         // A link that came in during a run asks once the run is over.
         let link = pendingLink.map(Popup.link)
@@ -1354,8 +1405,8 @@ final class Engine {
     /// True for a popup the run is waiting on: closing it cancels the install.
     func blocks(_ popup: Popup) -> Bool {
         switch popup {
-        case .pairingCode, .guide, .appIDCost: return isWaitingOnUser
-        default:                               return false
+        case .pairingCode, .guide, .appIDCost, .vpnSwitch: return isWaitingOnUser
+        default:                                           return false
         }
     }
 
@@ -1378,6 +1429,7 @@ final class Engine {
         case .error:               lastError = nil
         case .liveContainerImport: liveContainerImportClosed = true
         case .appIDCost:           appIDCost = nil
+        case .vpnSwitch:           answerVPNSwitch(false)
         case .link:                answerLink(false)
         case .storeOrder:          cancelStoreOrder()
         case .oldCopy:             selfResignArrival = nil; oldCopyError = nil
@@ -1415,9 +1467,12 @@ final class Engine {
         !fileExistsNonEmpty(pairingFilePath ?? PairingController.pairingFilePath())
     }
 
+    /// `step` is the checklist row that shows the wait: the first one, or
+    /// Install when a run comes back to Loopback after the user's own VPN
+    /// (`pausesForVPNSwitch`), which then goes on from that row.
     @MainActor
-    private func ensureNetwork() async throws {
-        setStep(.network, .active)
+    private func ensureNetwork(holding step: Step = .network) async throws {
+        setStep(step, .active)
         // With “Start LocalDevVPN when needed” on, a missing tunnel is started
         // now; if it still doesn't come up, the wait below asks for it.
         _ = await tunnelUp()
@@ -1442,7 +1497,7 @@ final class Engine {
                 // WireGuard is up by its route alone; only an answer at
                 // 127.0.0.1:51820 brings anything back.
                 if let problem = await wireGuardProblem() {
-                    setStep(.network, .waiting)
+                    setStep(step, .waiting)
                     if wireGuardSaid != problem {
                         log(problem.logText)
                         wireGuardSaid = problem
@@ -1452,11 +1507,11 @@ final class Engine {
                     continue
                 }
                 log("Network OK: \(detail)")
-                setStep(.network, .done)
+                setStep(step, step == .network ? .done : .active)
                 setGuide(nil)
                 return
             }
-            setStep(.network, .waiting)
+            setStep(step, .waiting)
             if announced != "vpn" {
                 log("Waiting for the loopback tunnel… turn on Loopback in WireGuard (or LocalDevVPN, whichever loopback VPN you use).")
                 announced = "vpn"
@@ -2621,6 +2676,39 @@ final class Engine {
             reply.resume(returning: false)
             cancelOneClick()
         }
+    }
+
+    /// With "Pause to switch VPNs" on: waits for the user to turn on the VPN
+    /// they reach Apple with, once the device work on the fresh link has ended,
+    /// as Loopback goes when that VPN comes on. The sign-in, the download and
+    /// the signing follow.
+    @MainActor
+    private func waitForOwnVPN() async throws {
+        _ = await devicePreparation?.value
+        try Task.checkCancellation()
+        log("Pause to switch VPNs: done with this iPhone for now. Waiting for Continue, once your own VPN is on.")
+        vpnSwitchPrompt = true
+        setStep(.signIn, .waiting)
+        let proceed = await withTaskCancellationHandler {
+            await withCheckedContinuation { vpnSwitchReply = $0 }
+        } onCancel: {
+            Task { @MainActor in self.answerVPNSwitch(false) }
+        }
+        vpnSwitchPrompt = false
+        guard proceed else { throw CancellationError() }
+        log("Pause to switch VPNs: going on with the sign-in, download and signing.")
+        setStep(.signIn, .active)
+    }
+
+    /// Answers the switch-VPN popup: true goes on with the run, false stops
+    /// it. Does nothing once answered.
+    @MainActor
+    func answerVPNSwitch(_ proceed: Bool) {
+        guard let reply = vpnSwitchReply else { return }
+        vpnSwitchReply = nil
+        reply.resume(returning: proceed)
+        // The run ends cancelled, the same as closing the popup.
+        if !proceed { cancelOneClick() }
     }
 
     private func performAppIDQuota(session: OpaquePointer, bundleID: String) throws -> AppIDCost {
