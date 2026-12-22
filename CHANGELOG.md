@@ -7,6 +7,17 @@ All notable changes to SideInstaller are documented here.
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
 
 ### Added
+- **Import a certificate on the Certificates page.** A .p12 exported from SideInstaller on another
+  iPhone or iPad (Certificates › Export) can be imported with "Import Certificate", with its
+  password if it has one, so both devices sign with the same certificate and a free Apple ID
+  doesn't have to revoke one. The certificate has to belong to the Apple ID that's signed in;
+  otherwise nothing is changed (#222).
+- **Pause to switch VPNs, for where Apple is only reached through another VPN** (#211). iOS runs
+  one VPN at a time, so that VPN and Loopback can't both be on. With the new toggle under
+  Settings › Loopback, Install opens the device link, then waits while you turn on your own VPN
+  and tap Continue, signs in, downloads and signs, then waits for Loopback again and installs.
+  Off by default. Install only: Refresh isn't covered. The download and the staging don't run
+  alongside other steps in this mode, so it is slower.
 - **Pick the app's colors.** Settings has a main and a secondary color, each with eight presets, a hex
   code field and the color picker. Buttons, icons, the glow at the top of each page and the Live
   Activities follow the main one; cards, popups and quiet buttons take a dark shade of the secondary

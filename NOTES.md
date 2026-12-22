@@ -1910,3 +1910,22 @@ sim. The pieces that need a physical device, LocalDevVPN, or a real Apple ID
 signing, install, house_arrest write) are written but **unverified** — they
 cannot run in this environment. No step fakes success; failures surface raw
 errors in the log.
+
+## Certificates › Import Certificate (2026-12-22, #222)
+
+A fifth caller of `CertManager.runImport`, through `importCertificateFile`. It takes a .p12 alone,
+for the Apple ID's own certificate; Settings › Signing › Import Certificate
+(`CertificateImportSheet`) stays the path for a certificate with a provisioning profile. The
+picker hands over a copy, so there is no security-scoped access. A wrong password and a file that
+isn't a .p12 share one message, since the Rust core can't tell them apart. Not yet run on an
+iPhone.
+
+## Pause to switch VPNs (2026-12-22, #211)
+
+Step order is unchanged, because the UDID comes from the device link and signing needs it, so the
+link goes first and the user switches twice. Before the first pause the run awaits
+`devicePreparation`, so nothing touches the device while Loopback is off. Before the second it
+awaits the account hand-off, the last Apple call, then `ensureNetwork(holding: .install)` waits
+for Loopback, and `install` opens the device link again as it always does. The mode is skipped
+with an imported certificate and on mobile data alone, and `prestage` stays nil. Not yet run on an
+iPhone.
