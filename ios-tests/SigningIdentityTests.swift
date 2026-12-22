@@ -453,7 +453,8 @@ struct SigningIdentityTests {
         var entry = try #require(object as? [String: Any])
         var saved = try #require(entry["info"] as? [String: Any])
         var savedProfile = try #require(saved["profile"] as? [String: Any])
-        _ = try #require(savedProfile.removeValue(forKey: "app_groups"))
+        let recorded: Any? = savedProfile.removeValue(forKey: "app_groups")
+        #expect(recorded is [Any])
         saved["profile"] = savedProfile
         entry["info"] = saved
         let earlier = try JSONSerialization.data(withJSONObject: [entry])
