@@ -150,7 +150,8 @@ final class PairingLiveActivity: PairingCodeSurface {
             title = L("Paired")
             detail = L("Tap to return to SideInstaller.")
         }
-        return ActivityContent(state: ContentState(stage: stage, title: title, detail: detail),
+        return ActivityContent(state: ContentState(stage: stage, title: title, detail: detail,
+                                                   accent: AppColor.shared.color),
                                staleDate: nil)
     }
 

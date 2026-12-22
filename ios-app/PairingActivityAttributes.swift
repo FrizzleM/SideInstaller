@@ -24,5 +24,8 @@ struct PairingActivityAttributes: ActivityAttributes {
         /// has neither the app's translations nor its language setting.
         var title: String
         var detail: String
+        /// The colour picked in Settings, which the extension can't read; nil
+        /// in an activity from before there was one.
+        var accent: RGBColor?
     }
 }

@@ -30,7 +30,7 @@ struct InstallActivityWidget: Widget {
                             // Where a tap goes: back to the app.
                             Image(systemName: "arrow.up.forward.app.fill")
                                 .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(state.stage.tint)
+                                .foregroundStyle(state.tint)
                         }
                     }
                     .frame(minWidth: 36, minHeight: 36)
@@ -39,7 +39,7 @@ struct InstallActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     Text(state.title)
                         .font(.headline)
-                        .foregroundStyle(state.needsUser ? AnyShapeStyle(state.stage.tint)
+                        .foregroundStyle(state.needsUser ? AnyShapeStyle(state.tint)
                                                          : AnyShapeStyle(.primary))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -55,7 +55,7 @@ struct InstallActivityWidget: Widget {
                             Bar(state: state)
                         }
                         if let action = state.action {
-                            ActionLabel(text: action, tint: state.stage.tint)
+                            ActionLabel(text: action, tint: state.tint)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -70,12 +70,12 @@ struct InstallActivityWidget: Widget {
                 if state.stage == .running {
                     ProgressView(value: state.progress)
                         .progressViewStyle(.circular)
-                        .tint(state.stage.tint)
+                        .tint(state.tint)
                 } else {
                     InstallSymbol(state: state)
                 }
             }
-            .keylineTint(state.stage.tint)
+            .keylineTint(state.tint)
         }
     }
 }
@@ -103,21 +103,6 @@ private extension Stage {
         }
     }
 
-    /// Amber for the user's turn, as the Install tab's "Action needed", and
-    /// red for an error, as its error popup.
-    var tint: Color {
-        switch self {
-        case .running:          Brand.accent
-        case .waiting, .paused: Brand.warning
-        case .installed:        Brand.positive
-        case .stopped:          Brand.negative
-        }
-    }
-
-    /// The badge's fill: the filled blue while running, so its white symbol
-    /// reads, and the stage's colour after.
-    var fill: AnyShapeStyle { AnyShapeStyle(self == .running ? Brand.blue : tint) }
-
     /// The compact island's mark where the percentage was: the user's turn,
     /// or how the install ended.
     var mark: String? {
@@ -132,6 +117,24 @@ private extension Stage {
 
 private extension ContentState {
     var shownSymbol: String { symbol ?? stage.symbol }
+
+    /// The picked colour while running, amber for the user's turn, as the
+    /// Install tab's "Action needed", and red for an error, as its error popup.
+    var tint: Color {
+        switch stage {
+        case .running:          palette.accent.color
+        case .waiting, .paused: Brand.warning
+        case .installed:        Brand.positive
+        case .stopped:          Brand.negative
+        }
+    }
+
+    /// The badge's fill: the main button's while running, and the stage's
+    /// colour after.
+    var fill: Color { stage == .running ? palette.fill.color : tint }
+
+    /// The badge's symbol, on `fill`.
+    var onFill: Color { stage == .running ? palette.onFill.color : .white }
 }
 
 // MARK: - Lock Screen
@@ -164,7 +167,7 @@ private struct InstallLockScreenCard: View {
                 Bar(state: state)
             }
             if let action = state.action {
-                ActionLabel(text: action, tint: state.stage.tint)
+                ActionLabel(text: action, tint: state.tint)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -175,7 +178,7 @@ private struct InstallLockScreenCard: View {
             // The user's turn, outlined.
             if state.needsUser {
                 ContainerRelativeShape()
-                    .strokeBorder(state.stage.tint.opacity(0.75), lineWidth: 2)
+                    .strokeBorder(state.tint.opacity(0.75), lineWidth: 2)
             }
         }
         .activityBackgroundTint(.black)
@@ -193,12 +196,12 @@ private struct InstallGlyph: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(state.stage.fill)
+            .fill(state.fill)
             .frame(width: size, height: size)
             .overlay {
                 Image(systemName: state.shownSymbol)
                     .font(.system(size: size * 0.46, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(state.onFill)
             }
     }
 }
@@ -209,7 +212,7 @@ private struct InstallSymbol: View {
     var body: some View {
         Image(systemName: state.shownSymbol)
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(state.stage.tint)
+            .foregroundStyle(state.tint)
     }
 }
 
@@ -222,7 +225,7 @@ private struct CompactTrailing: View {
         if let mark = state.stage.mark {
             Image(systemName: mark)
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(state.stage.tint)
+                .foregroundStyle(state.tint)
         } else {
             Percent(state: state, font: .system(size: 15, weight: .bold, design: .rounded))
         }
@@ -237,7 +240,7 @@ private struct Percent: View {
     var body: some View {
         Text("\(Int(state.progress * 100))%")
             .font(font.monospacedDigit())
-            .foregroundStyle(state.stage == .running ? .white : state.stage.tint)
+            .foregroundStyle(state.stage == .running ? .white : state.tint)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
     }
@@ -249,7 +252,7 @@ private struct Bar: View {
     var body: some View {
         ProgressView(value: state.progress)
             .progressViewStyle(.linear)
-            .tint(state.stage.tint)
+            .tint(state.tint)
     }
 }
 

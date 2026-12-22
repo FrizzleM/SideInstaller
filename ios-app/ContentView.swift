@@ -522,7 +522,7 @@ struct ContentView: View {
     /// The Install button and the progress card it turns into, as one surface:
     /// starting a run reshapes the button instead of swapping it for a card.
     /// Only the two sets of content cross-fade; the surface itself changes
-    /// size and corners, and the button's blue gives way to the card's fill.
+    /// size and corners, and the button's fill gives way to the card's fill.
     private var installSurface: some View {
         let shape = RoundedRectangle(cornerRadius: showProgress ? Theme.cardRadius : Theme.controlRadius,
                                      style: .continuous)
@@ -536,7 +536,7 @@ struct ContentView: View {
                 Button(action: startInstall) {
                     installLabel
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onFill)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .contentShape(Rectangle())
                 }
@@ -547,10 +547,10 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
         // Clips the incoming content to the surface while it's still growing.
         .clipShape(shape)
-        // The button's blue, which gives way to the card's fill.
+        // The button's fill, which gives way to the card's fill.
         .background(
             shape
-                .fill(Theme.blue)
+                .fill(Theme.fill)
                 .opacity(showProgress ? 0 : 1)
         )
         .cardSurface(in: shape, shown: showProgress)
@@ -1030,7 +1030,7 @@ struct ContentView: View {
         .accessibilityLabel(L("Cancel"))
     }
 
-    /// Progress color: red on failure, green when finished, the blue while
+    /// Progress color: red on failure, green when finished, the accent while
     /// running.
     private var progressTint: Color {
         if runFailed { return Theme.negative }

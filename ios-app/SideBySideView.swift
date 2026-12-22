@@ -3061,7 +3061,7 @@ private struct AppGlyph: View {
     var body: some View {
         Group {
             if let image = app.image {
-                Image(image).logoArt()
+                LogoArt(image)
             } else {
                 ZStack {
                     Rectangle().fill(Theme.raised)
@@ -3117,7 +3117,7 @@ private struct AppChoiceCard: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // A picked card takes a tint of the light blue, under its content.
+            // A picked card takes a tint of the accent, under its content.
             .background(shape.fill(Theme.accent.opacity(selected ? 0.08 : 0)))
             .cardSurface(in: shape)
             .overlay(shape.strokeBorder(Theme.accent.opacity(selected ? 0.6 : 0), lineWidth: 1))
@@ -3171,7 +3171,7 @@ private struct OptionRow: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // A picked card takes a tint of the light blue, under its content.
+            // A picked card takes a tint of the accent, under its content.
             .background(shape.fill(Theme.accent.opacity(selected ? 0.08 : 0)))
             .cardSurface(in: shape)
             .overlay(shape.strokeBorder(Theme.accent.opacity(selected ? 0.6 : 0), lineWidth: 1))

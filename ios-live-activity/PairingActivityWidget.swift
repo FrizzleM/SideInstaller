@@ -24,11 +24,11 @@ struct PairingActivityWidget: Widget {
             let state = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Glyph(stage: state.stage, size: 36)
+                    Glyph(state: state, size: 36)
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Destination(stage: state.stage)
+                    Destination(state: state)
                         .padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -53,46 +53,53 @@ struct PairingActivityWidget: Widget {
                     .padding(.bottom, 6)
                 }
             } compactLeading: {
-                StageSymbol(stage: state.stage)
+                StageSymbol(state: state)
             } compactTrailing: {
-                CompactTrailing(stage: state.stage)
+                CompactTrailing(state: state)
             } minimal: {
-                StageSymbol(stage: state.stage, codeReady: "ellipsis.rectangle.fill")
+                StageSymbol(state: state, codeReady: "ellipsis.rectangle.fill")
             }
-            .keylineTint(Brand.accent)
+            .keylineTint(state.palette.accent.color)
         }
     }
 }
 
 // MARK: - Brand
 
-/// The app's colours (`Theme`), repeated here: the extension is its own
-/// binary and takes none of the app's views.
+/// The app's fixed colours (`Theme`), repeated here: the extension is its own
+/// binary and takes none of the app's views. The picked colour comes with each
+/// activity's state, as `palette`.
 enum Brand {
-    /// The light blue the app draws on the dark.
-    static let accent = Color(red: 96 / 255, green: 167 / 255, blue: 253 / 255)
-    /// The filled blue, behind a white symbol.
-    static let blue = Color(red: 38 / 255, green: 105 / 255, blue: 237 / 255)
     static let positive = Color(red: 76 / 255, green: 195 / 255, blue: 138 / 255)
     static let warning = Color(red: 229 / 255, green: 161 / 255, blue: 64 / 255)
     static let negative = Color(red: 229 / 255, green: 72 / 255, blue: 77 / 255)
 
     /// The app's page, behind a Lock Screen card: a navy so deep it reads
     /// as night.
-    static let backdrop = Color(red: 5 / 255, green: 11 / 255, blue: 24 / 255)
+    static let backdrop = RGBColor.page.color
 }
 
-private typealias Stage = PairingActivityAttributes.ContentState.Stage
+extension PairingActivityAttributes.ContentState {
+    /// The shades of the colour picked in the app.
+    var palette: AccentPalette { AccentPalette(accent ?? .standardAccent) }
+}
+
+extension InstallActivityAttributes.ContentState {
+    /// The shades of the colour picked in the app.
+    var palette: AccentPalette { AccentPalette(accent ?? .standardAccent) }
+}
+
+private typealias ContentState = PairingActivityAttributes.ContentState
 
 // MARK: - Lock Screen
 
 private struct LockScreenCard: View {
-    var state: PairingActivityAttributes.ContentState
+    var state: ContentState
 
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
-                Glyph(stage: state.stage, size: 40)
+                Glyph(state: state, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title)
                         .font(.headline)
@@ -147,20 +154,21 @@ private struct CodeDigits: View {
     }
 }
 
-/// The activity's badge: the pairing lock on the blue, or a tick once
+/// The activity's badge: the pairing lock on the picked colour, or a tick once
 /// paired.
 private struct Glyph: View {
-    var stage: Stage
+    var state: ContentState
     var size: CGFloat
 
     var body: some View {
+        let paired = state.stage == .paired
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(stage == .paired ? Brand.positive : Brand.blue)
+            .fill(paired ? Brand.positive : state.palette.fill.color)
             .frame(width: size, height: size)
             .overlay {
-                Image(systemName: stage == .paired ? "checkmark" : "lock.iphone")
+                Image(systemName: paired ? "checkmark" : "lock.iphone")
                     .font(.system(size: size * 0.5, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(paired ? .white : state.palette.onFill.color)
             }
     }
 }
@@ -168,13 +176,14 @@ private struct Glyph: View {
 /// The expanded island's other corner: where this is headed. Settings while
 /// pairing, back to the app once paired.
 private struct Destination: View {
-    var stage: Stage
+    var state: ContentState
 
     var body: some View {
-        Image(systemName: stage == .paired ? "arrow.up.forward.app.fill" : "gearshape.fill")
+        let paired = state.stage == .paired
+        Image(systemName: paired ? "arrow.up.forward.app.fill" : "gearshape.fill")
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(stage == .paired ? AnyShapeStyle(Brand.accent)
-                                              : AnyShapeStyle(.secondary))
+            .foregroundStyle(paired ? AnyShapeStyle(state.palette.accent.color)
+                                    : AnyShapeStyle(.secondary))
             .frame(width: 36, height: 36)
     }
 }
@@ -183,29 +192,29 @@ private struct Destination: View {
 /// swaps the lock for a symbol that says a code is waiting, where the code
 /// itself doesn't fit.
 private struct StageSymbol: View {
-    var stage: Stage
+    var state: ContentState
     var codeReady: String? = nil
 
     var body: some View {
-        switch stage {
+        switch state.stage {
         case .paired:
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(Brand.positive)
         case .code:
             Image(systemName: codeReady ?? "lock.iphone")
-                .foregroundStyle(Brand.accent)
+                .foregroundStyle(state.palette.accent.color)
         case .waiting:
             Image(systemName: "lock.iphone")
-                .foregroundStyle(Brand.accent)
+                .foregroundStyle(state.palette.accent.color)
         }
     }
 }
 
 private struct CompactTrailing: View {
-    var stage: Stage
+    var state: ContentState
 
     var body: some View {
-        switch stage {
+        switch state.stage {
         case .waiting:
             Image(systemName: "ellipsis")
                 .foregroundStyle(.secondary)
@@ -216,7 +225,7 @@ private struct CompactTrailing: View {
                 .minimumScaleFactor(0.7)
         case .paired:
             Image(systemName: "arrow.up.forward.app.fill")
-                .foregroundStyle(Brand.accent)
+                .foregroundStyle(state.palette.accent.color)
         }
     }
 }

@@ -209,13 +209,11 @@ private struct TermsPage: View {
     /// The app's logo tile, the page's one picture.
     private var logo: some View {
         let tile = RoundedRectangle(cornerRadius: 96 * 23 / 86, style: .continuous)
-        return Image("AppLogo")
-            .logoArt()
+        return LogoArt("AppLogo")
             .frame(width: 96, height: 96)
             .clipShape(tile)
             // The art's dark tile would melt into the page without it.
             .overlay(tile.strokeBorder(Theme.hairline, lineWidth: 1))
-            .accessibilityHidden(true)
     }
 
     /// The tickbox row, where only "TOS" itself opens the terms page.
@@ -227,12 +225,12 @@ private struct TermsPage: View {
                 HStack(spacing: 12) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(accepted ? Theme.blue : Theme.control)
+                            .fill(accepted ? Theme.fill : Theme.control)
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(Theme.ice.opacity(accepted ? 0 : 0.3), lineWidth: 1)
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.onFill)
                             .opacity(accepted ? 1 : 0)
                     }
                     .frame(width: 24, height: 24)

@@ -59,6 +59,7 @@ struct SettingsView: View {
                 accountSection
                 SigningSection()
                 languageSection
+                ColorSections()
                 soundsSection
                 tunnelSection
                 developerModeSection
@@ -245,6 +246,7 @@ struct SettingsView: View {
                     Text(language.displayName).tag(language)
                 }
             }
+            .redrawsWithAppColor()
         } header: {
             Text(L("Language"))
         }
@@ -459,6 +461,7 @@ struct SettingsView: View {
                 Divider()
                 Text(L("Custom…")).tag(AnisetteChoice.custom)
             }
+            .redrawsWithAppColor()
             if engine.anisetteAuto {
                 Text(L("Starts with %@", anisetteName))
                     .font(.caption)

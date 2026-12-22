@@ -41,6 +41,9 @@ struct InstallActivityAttributes: ActivityAttributes {
         var symbol: String?
         /// The Install tab's percentage, 0…1.
         var progress: Double
+        /// The colour picked in Settings, which the extension can't read; nil
+        /// in an activity from before there was one.
+        var accent: RGBColor?
 
         /// True for the stages that are the user's turn: the activity alerts
         /// when one comes up, and shows what to do instead of the progress.

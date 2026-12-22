@@ -7,6 +7,11 @@ All notable changes to SideInstaller are documented here.
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
 
 ### Added
+- **Pick the app's colors.** Settings has a main and a secondary color, each with eight presets, a hex
+  code field and the color picker. Buttons, icons, the glow at the top of each page and the Live
+  Activities follow the main one; cards, popups and quiet buttons take a dark shade of the secondary
+  one. The black behind them stays, and a main color too dark or too light to read is adjusted only
+  where it has to be.
 - **Pause a route, and choose how it ends.** Location can pause a route it's playing and go on from
   the same spot. "At the end" picks what happens after the last point: stay there, start again, or
   go back to the real location.

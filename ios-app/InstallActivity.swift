@@ -610,7 +610,9 @@ final class InstallActivity {
     /// What the user's turn is gets in front of the run's progress, here and
     /// beside other apps' activities.
     private static func content(_ state: State) -> ActivityContent<State> {
-        ActivityContent(state: state, staleDate: nil, relevanceScore: state.needsUser ? 100 : 50)
+        var state = state
+        state.accent = AppColor.shared.color
+        return ActivityContent(state: state, staleDate: nil, relevanceScore: state.needsUser ? 100 : 50)
     }
 
     /// The alert for an update. Its text only shows on a paired Apple Watch; on
