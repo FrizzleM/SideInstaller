@@ -179,10 +179,6 @@ let koreanStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "이 팝업을 닫으면 작업이 종료됩니다. 계속하시겠습니까?",
     "Cancel the install?": "설치를 취소하시겠습니까?",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ 앱이 설치되었습니다. 위 안내에 따라 개발자 앱을 신뢰하면 열 수 있습니다.",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ 앱이 설치되었습니다. 아래 안내에 따라 개발자 앱을 신뢰하면 열 수 있습니다.",
     "Success: last steps": "설치 완료: 마지막 단계",
     "Action needed": "직접 진행 필요",
     "Step %@ of %@": "%@/%@단계",
@@ -1712,7 +1708,6 @@ let koreanStrings: [String: String] = [
     "Tap “%@” under “Enterprise App”, then tap Trust.": "“엔터프라이즈 앱” 아래의 “%@”을(를) 탭한 뒤 신뢰를 탭하세요.",
     "Next: set up %@": "다음 단계: %@ 설정",
     "Signs with your certificate “%@”": "내 인증서 “%@”(으)로 서명",
-    "%@ is installed. Open it from your Home Screen.": "%@ 앱이 설치되었습니다. 홈 화면에서 여세요.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "링크를 통해 SideInstaller에 인증서와 프로비저닝 프로파일이 전달되었습니다. 직접 요청한 경우에만 가져오세요. 이후 설치와 갱신은 Apple ID 대신 이것으로 서명합니다. 설정 › 서명에서 다시 바꿀 수 있습니다.",
     "Refreshed.": "갱신했습니다.",

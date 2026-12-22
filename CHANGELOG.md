@@ -20,6 +20,10 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **Sources offers the newest version your iOS runs.** Versions it can't run are greyed out with the
   iOS they need, and a source that couldn't be refreshed is marked, with the reason.
 
+### Changed
+- **A finished install shows only the steps left to do.** The "Installed" card beside them is gone:
+  the progress card already says so.
+
 ### Fixed
 - **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
   cancelled or stopped early, and another app had been installed since SideInstaller was opened, it

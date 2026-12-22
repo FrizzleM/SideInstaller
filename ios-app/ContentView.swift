@@ -1117,7 +1117,8 @@ struct ContentView: View {
 
 /// One of the Install tab's popups, which `RootView` stacks over the whole app:
 /// what a waiting step needs (Wi-Fi, the tunnel, the pairing code), a guide for
-/// a run that couldn't start, or how the run ended. See `Engine.Popup`.
+/// a run that couldn't start, why one stopped, or the steps left after one
+/// that finished. See `Engine.Popup`.
 struct InstallPopup: View {
     let popup: Engine.Popup
 
@@ -1157,15 +1158,6 @@ struct InstallPopup: View {
                 }
             }
             .sheet(isPresented: $showReport) { ReportProblemView() }
-        case .success(let name, let leads, let trust):
-            PopupCard(title: L("Installed"), systemImage: "checkmark.seal", tint: Theme.positive,
-                      onClose: close) {
-                Text(!trust ? L("%@ is installed. Open it from your Home Screen.", name)
-                     : leads ? L("%@ is installed. Finish the trust step below to open it.", name)
-                             : L("%@ is installed. Finish the trust step above to open it.", name))
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         case .liveContainerImport:
             guidePopup(Guides.liveContainerImport)
         case .appIDCost(let cost):

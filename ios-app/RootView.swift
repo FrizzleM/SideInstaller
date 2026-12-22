@@ -36,11 +36,18 @@ struct RootView: View {
         /// Why an install stopped: the error, the guide for it, and
         /// revoke-and-retry.
         case installStopped
-        /// A finished install: the news, the trust step, and LiveContainer's
-        /// certificate import.
+        /// The steps left after a finished install: the trust step and
+        /// LiveContainer's certificate import.
         case installFinished
         /// The Pairing page's code and the steps for Settings.
         case pairingPage
+    }
+
+    /// What calls for a sound as it changes: the popups up, and an install
+    /// having finished, which has no popup of its own.
+    private struct Announcement: Equatable {
+        var popups: [PopupItem]
+        var installed: Bool
     }
 
     /// One card in the popup stack: a popup, or popups that come up together.
@@ -114,8 +121,11 @@ struct RootView: View {
         .popupStack(entries, onBackdropTap: backdropTap) { entry in
             card(for: entry)
         }
-        .onChange(of: popups) { old, new in
-            playSound(forShown: new.filter { !old.contains($0) })
+        // Together, so an install that ends with popups makes one sound.
+        .onChange(of: Announcement(popups: popups,
+                                   installed: engine.finished && !engine.isRunning)) { old, new in
+            playSound(forShown: new.popups.filter { !old.popups.contains($0) },
+                      installed: new.installed && !old.installed)
         }
         // The Install tab's revoke-and-retry runs through this same manager
         // (declared below the popups, which use it too).
@@ -232,10 +242,12 @@ struct RootView: View {
         }
     }
 
-    /// Plays the sound for popups that just came up: an error over a success
-    /// over a request for the user, when several come up at once.
-    private func playSound(forShown items: [PopupItem]) {
-        let sounds = Set(items.compactMap(sound(for:)))
+    /// Plays the sound for popups that just came up, or for an install that
+    /// just finished: an error over a success over a request for the user, when
+    /// several come at once.
+    private func playSound(forShown items: [PopupItem], installed: Bool) {
+        var sounds = Set(items.compactMap(sound(for:)))
+        if installed { sounds.insert(.success) }
         if let sound = [UISound.error, .success, .attention].first(where: sounds.contains) {
             SoundEffects.play(sound)
         }
@@ -248,14 +260,14 @@ struct RootView: View {
              .certificates(.error), .entitlements(.error), .location(.error), .apps(.error),
              .jit(.error):
             .error
-        case .install(.success), .pairing(.success),
-             .certificates(.success), .location(.success), .apps(.success), .jit(.success):
+        case .pairing(.success), .certificates(.success), .location(.success), .apps(.success),
+             .jit(.success):
             .success
         // Apple granting nothing it was asked for is a failure.
         case .entitlements(.results(_, let outcomes)):
             outcomes.contains(where: \.ok) ? .success : .error
         // A guide that comes up mid-run is what the run waits on; after one,
-        // it comes with the error or the success, which speak for it.
+        // it comes with the error or the finished install, which speak for it.
         case .install(.guide):
             engine.isRunning ? .attention : nil
         // A download under way: the popup that follows it speaks.
@@ -306,7 +318,7 @@ struct RootView: View {
             engine.isRunning ? .installWaiting : engine.finished ? .installFinished : .installStopped
         case .install(.certConflict), .install(.error):
             .installStopped
-        case .install(.success), .install(.liveContainerImport):
+        case .install(.liveContainerImport):
             .installFinished
         // Up on its own, waiting for the go-ahead to sign, or to act on a link.
         case .install(.appIDCost), .install(.link), .install(.storeOrder), .install(.oldCopy):

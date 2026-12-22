@@ -179,10 +179,6 @@ let italianStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "Chiudere questo popup interromperà il processo. Vuoi continuare?",
     "Cancel the install?": "Annullare l'installazione?",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ è installato. Completa il passaggio di autorizzazione qui sopra per aprirlo.",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ è installato. Completa il passaggio di autorizzazione qui sotto per aprirlo.",
     "Success: last steps": "Fatto: ultimi passaggi",
     "Action needed": "Serve il tuo intervento",
     "Step %@ of %@": "Passaggio %@ di %@",
@@ -1752,7 +1748,6 @@ let italianStrings: [String: String] = [
     "Tap “%@” under “Enterprise App”, then tap Trust.": "Tocca “%@” sotto “App aziendale”, poi tocca Autorizza.",
     "Next: set up %@": "Prossimo passo: configura %@",
     "Signs with your certificate “%@”": "Firma con il tuo certificato “%@”",
-    "%@ is installed. Open it from your Home Screen.": "%@ è installato. Aprilo dalla schermata Home.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "Un link ha inviato a SideInstaller un certificato e il suo profilo di provisioning. Importali solo se li hai chiesti tu: l'installazione e i rinnovi firmeranno con essi al posto del tuo Apple ID. Puoi tornare indietro in Impostazioni › Firma.",
     "Refreshed.": "Rinnovata.",

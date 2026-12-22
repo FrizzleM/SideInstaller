@@ -180,10 +180,6 @@ let vietnameseStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "Đóng cửa sổ này sẽ dừng quá trình. Bạn có chắc không?",
     "Cancel the install?": "Hủy cài đặt?",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ đã được cài đặt. Hoàn tất bước tin cậy ở trên để mở ứng dụng.",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ đã được cài đặt. Hoàn tất bước tin cậy ở dưới để mở ứng dụng.",
     "Success: last steps": "Thành công: các bước cuối",
     "Action needed": "Cần thao tác",
     "Step %@ of %@": "Bước %@ trên %@",
@@ -1751,7 +1747,6 @@ let vietnameseStrings: [String: String] = [
         "Chạm vào “%@” trong mục “Ứng dụng doanh nghiệp”, rồi chạm vào Tin cậy.",
     "Next: set up %@": "Tiếp theo: thiết lập %@",
     "Signs with your certificate “%@”": "Ký bằng chứng chỉ của bạn “%@”",
-    "%@ is installed. Open it from your Home Screen.": "%@ đã được cài đặt. Hãy mở từ Màn hình chính.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "Một liên kết đã gửi cho SideInstaller một chứng chỉ và hồ sơ cấp phép của nó. Chỉ nhập nếu chính bạn đã yêu cầu: việc cài đặt và gia hạn sẽ ký bằng chúng thay cho Apple ID của bạn. Bạn có thể chuyển lại trong Cài đặt › Ký.",
     "Refreshed.": "Đã gia hạn.",

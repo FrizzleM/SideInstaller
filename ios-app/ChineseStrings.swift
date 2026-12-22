@@ -177,10 +177,6 @@ let chineseStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "关闭此弹窗将终止当前流程。确定要关闭吗？",
     "Cancel the install?": "要取消安装吗？",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ 已安装。完成上面的信任步骤即可打开。",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ 已安装。完成下面的信任步骤即可打开。",
     "Success: last steps": "成功：最后几步",
     "Action needed": "需要操作",
     "Step %@ of %@": "第 %@ 步，共 %@ 步",
@@ -1695,7 +1691,6 @@ let chineseStrings: [String: String] = [
     "Tap “%@” under “Enterprise App”, then tap Trust.": "在“企业级 App”下轻点“%@”，然后轻点“信任”。",
     "Next: set up %@": "下一步：设置 %@",
     "Signs with your certificate “%@”": "使用你的证书“%@”签名",
-    "%@ is installed. Open it from your Home Screen.": "%@ 已安装。从主屏幕打开即可。",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "某个链接向 SideInstaller 发送了证书及其描述文件。只有在你主动请求时才导入：之后安装和续签将用它们代替你的 Apple ID 签名。你可以在“设置 › 签名”中切换回来。",
     "Refreshed.": "已续签。",

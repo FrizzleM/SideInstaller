@@ -153,8 +153,6 @@ let turkishStrings: [String: String] = [
     "No": "Hayır",
     "Closing this popup will end the process. Are you sure?": "Bu pencereyi kapatmak işlemi sonlandırır. Emin misin?",
     "Cancel the install?": "Yükleme iptal edilsin mi?",
-    "%@ is installed. Finish the trust step above to open it.": "%@ yüklendi. Açmak için yukarıdaki güven adımını tamamla.",
-    "%@ is installed. Finish the trust step below to open it.": "%@ yüklendi. Açmak için aşağıdaki güven adımını tamamla.",
     "Success: last steps": "Başarılı: son adımlar",
     "Action needed": "İşlem gerekli",
     "Step %@ of %@": "Adım %@ / %@",
@@ -1667,7 +1665,6 @@ let turkishStrings: [String: String] = [
         "“Kurumsal Uygulama” altındaki “%@” ögesine dokun, sonra Güven'e dokun.",
     "Next: set up %@": "Sıradaki: %@ kurulumu",
     "Signs with your certificate “%@”": "“%@” sertifikanla imzalar",
-    "%@ is installed. Open it from your Home Screen.": "%@ yüklendi. Ana Ekran'dan aç.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "Bir bağlantı SideInstaller'a bir sertifika ve sağlama profilini gönderdi. Yalnızca sen istediysen içe aktar: Yükleme ve yenilemeler bundan sonra Apple kimliğin yerine bunlarla imzalayacak. Ayarlar › İmzalama bölümünden geri dönebilirsin.",
     "Refreshed.": "Yenilendi.",

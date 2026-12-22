@@ -439,9 +439,11 @@ final class Engine {
     /// AltServer setup then skips pairing.
     private var altStoreHoldsPairing = false
 
-    /// Set when the success popup, or the LiveContainer certificate popup, is
-    /// closed; a new run brings them back.
-    private var successClosed = false
+    /// The guide a finished run ended on, if any: what `clearStartGuide`
+    /// leaves up.
+    @ObservationIgnored private var lastSteps: Guide?
+    /// Set when the LiveContainer certificate popup is closed; a new run brings
+    /// it back.
     private var liveContainerImportClosed = false
 
     /// True once the Local Network prompt has been raised this launch, so the
@@ -558,9 +560,6 @@ final class Engine {
     private(set) var runIdentity: SigningFiles?
     /// The same for a refresh, read by `prepareRefresh`.
     @ObservationIgnored private var refreshIdentity: SigningFiles?
-    /// False when the finished run's app needs no trusting in Settings, as a
-    /// paid account's development and ad hoc apps don't.
-    private(set) var finishedNeedsTrust = true
 
     /// True when Install signs with an imported certificate: the one the run
     /// going now started with, or, between runs, the one picked in Settings.
@@ -747,7 +746,7 @@ final class Engine {
             self.deviceName = nil
             self.lastError = nil
             self.finished = false
-            self.successClosed = false
+            self.lastSteps = nil
             self.liveContainerImportClosed = false
             self.resignedItself = false
             self.resignedFromRelease = false
@@ -763,7 +762,7 @@ final class Engine {
     /// going (`resetRun`).
     @MainActor
     private func clearStartGuide() {
-        if !finished || successClosed { guide = nil }
+        if guide != lastSteps { guide = nil }
     }
 
     /// Move whichever step is active or waiting into a terminal state.
@@ -1064,8 +1063,8 @@ final class Engine {
                 selfResignedBundleID = installed
                 UserDefaults.standard.set(installed, forKey: Self.selfResignedBundleIDKey)
                 finished = true
-                finishedNeedsTrust = certificate.info.profile.kind == .enterprise
                 setGuide(Guides.selfResigned(certificate.info, oldCopyIsFree: SelfResign.freeSignatureExpiry != nil))
+                lastSteps = guide
                 let until = certificate.info.expires.formatted(.iso8601.year().month().day())
                 log("✅ Done — the new SideInstaller (\(installed)) is installed, signed with your certificate until \(until). Open it: it offers to remove this copy.")
                 outcome = .installed
@@ -1288,8 +1287,8 @@ final class Engine {
 
     /// One of the Install tab's popups. Each was a card under the progress
     /// before; they stack in this order, which the copy relies on ("Revoke and
-    /// retry above", "see the steps above", "the trust step above"). Each
-    /// carries what it shows, so it keeps its content while it closes.
+    /// retry above", "see the steps above"). Each carries what it shows, so
+    /// it keeps its content while it closes.
     enum Popup: Hashable {
         /// The code Settings asks for while this iPhone pairs.
         case pairingCode(String)
@@ -1297,9 +1296,6 @@ final class Engine {
         case certConflict
         case guide(Guide)
         case error(String, stoppedRun: Bool)
-        /// The build is on the device, named; `leads` when the trust step
-        /// follows it instead of coming first; `trust` unless it needs none.
-        case success(String, leads: Bool, trust: Bool)
         /// LiveContainer still needs SideStore's certificate imported.
         case liveContainerImport
         /// What signing an imported IPA costs in App IDs, before it's signed.
@@ -1346,18 +1342,13 @@ final class Engine {
         return shown
     }
 
-    /// A finished run's popups: the trust step, the news, and LiveContainer's
-    /// certificate import. With all three up the news leads, so both steps
-    /// follow it; otherwise it comes after the trust step it points to.
+    /// A finished run's popups, the steps it leaves to the user: the trust
+    /// step, then LiveContainer's certificate import. That it's installed is
+    /// for the progress card to say, so with nothing left there are none.
     private var finishedPopups: [Popup] {
-        let trust = guide.map(Popup.guide)
         let certificate: Popup? = installedIsLiveContainer && !liveContainerImportClosed
             ? .liveContainerImport : nil
-        let leads = trust != nil && certificate != nil
-        let success: Popup? = successClosed ? nil
-            : .success(installedSourceName, leads: leads, trust: finishedNeedsTrust)
-        return (leads ? [success, trust, certificate] : [trust, success, certificate])
-            .compactMap { $0 }
+        return [guide.map(Popup.guide), certificate].compactMap { $0 }
     }
 
     /// True for a popup the run is waiting on: closing it cancels the install.
@@ -1385,7 +1376,6 @@ final class Engine {
         case .certConflict:        certConflict = false
         case .guide:               guide = nil
         case .error:               lastError = nil
-        case .success:             successClosed = true
         case .liveContainerImport: liveContainerImportClosed = true
         case .appIDCost:           appIDCost = nil
         case .link:                answerLink(false)
@@ -3402,8 +3392,8 @@ final class Engine {
     @MainActor
     private func finishSuccess() {
         finished = true
+        defer { lastSteps = guide }
         let source = installedBuild
-        finishedNeedsTrust = true
         // iOS checks a paid account's apps itself; an enterprise one's
         // developer is trusted once, under its own heading.
         if let identity = runIdentity, !identity.info.isFreeAccountProfile {
@@ -3411,9 +3401,9 @@ final class Engine {
                 identity.info, appName: installedAppName,
                 madeira: signedAppIsMadeira(source) ? madeiraHandoff : nil,
                 altStorePairing: source == .altStore ? altStoreHoldsPairing : nil))
-            finishedNeedsTrust = identity.info.profile.kind == .enterprise
+            let needsTrust = identity.info.profile.kind == .enterprise
             let until = identity.info.expires.formatted(.iso8601.year().month().day())
-            log("✅ Done — \(installedSourceName) is installed, signed with your certificate until \(until).\(finishedNeedsTrust ? " One trust step left (see the card)." : "")")
+            log("✅ Done — \(installedSourceName) is installed, signed with your certificate until \(until).\(needsTrust ? " One trust step left (see the card)." : "")")
             return
         }
         if signedAppIsMadeira(source) {
@@ -5535,7 +5525,7 @@ enum Guides {
             return guide
         }
         guide.steps.removeFirst(2)
-        // Only “Open it from your Home Screen”, which the success popup says.
+        // Only “Open it from your Home Screen”, which needs no popup.
         guard guide.steps.count > 1 else { return nil }
         guide.title = L("Next: set up %@", appName)
         guide.systemImage = "list.bullet"

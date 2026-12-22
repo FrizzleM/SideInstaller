@@ -178,10 +178,6 @@ let japaneseStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "このポップアップを閉じると処理が終了します。よろしいですか？",
     "Cancel the install?": "インストールをキャンセルしますか？",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ はインストールされています。上記の信頼手順を完了すると開けます。",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ はインストールされています。下記の信頼手順を完了すると開けます。",
     "Success: last steps": "完了：最後の手順",
     "Action needed": "対応が必要です",
     "Step %@ of %@": "手順 %@／%@",
@@ -1711,7 +1707,6 @@ let japaneseStrings: [String: String] = [
     "Tap “%@” under “Enterprise App”, then tap Trust.": "「エンタープライズ App」の下にある「%@」をタップし、「信頼」をタップしてください。",
     "Next: set up %@": "次の手順：%@ の設定",
     "Signs with your certificate “%@”": "自分の証明書「%@」で署名",
-    "%@ is installed. Open it from your Home Screen.": "%@ はインストールされています。ホーム画面から開いてください。",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "リンクから SideInstaller に証明書とそのプロビジョニングプロファイルが送られてきました。自分で要求した場合のみインポートしてください。今後のインストールと更新は Apple ID の代わりにこれらで署名されます。「設定 › 署名」で元に戻せます。",
     "Refreshed.": "更新しました。",
