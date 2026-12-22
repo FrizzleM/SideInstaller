@@ -718,6 +718,9 @@ let frenchStrings: [String: String] = [
         "Apple a refusé la connexion avant de vérifier votre mot de passe (erreur -29004, « possible environment mismatch »). Votre Apple ID et votre mot de passe ne sont pas en cause : Apple n'a pas accepté les informations d'appareil envoyées par le serveur Anisette. Réessayez plus tard, choisissez un autre serveur dans Réglages › Serveur Anisette, ou vérifiez s'il existe une mise à jour de SideInstaller.",
     "Device IP": "IP de l'appareil",
     "Advanced": "Avancé",
+    "Refresh with profiles only": "Renouveler avec les profils seuls",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Un renouvellement installe seulement un nouveau profil de provisionnement, ce qui économise de l'espace et du temps. Si le nouveau profil ne peut pas remplacer l'ancien, l'app est signée et installée à nouveau comme d'habitude.",
     "Clear": "Effacer",
     "Activity Log (%d)": "Journal d'activité (%d)",
     "Verbose logging": "Journal détaillé",
@@ -1856,4 +1859,28 @@ let frenchStrings: [String: String] = [
         "Il a déjà votre certificat et votre fichier de jumelage, et propose de supprimer cette copie.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "Il est signé avec « %@ » jusqu'au %@, et a votre certificat et votre fichier de jumelage. L'ancienne copie peut partir : la supprimer efface aussi ses données.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Vous avez exporté le certificat de cet Apple ID sur un autre iPhone ou iPad ? Importez le fichier .p12 et SideInstaller signe aussi avec lui ici : avec un Apple ID gratuit, aucun des deux appareils n'a plus à révoquer celui de l'autre.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "Le mot de passe choisi lors de l'exportation du certificat. Laissez le champ vide s'il n'y en avait pas.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Ce certificat n'appartient pas à cet Apple ID : il a été révoqué, ou il appartient à un autre Apple ID. Rien n'a été modifié.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Ce fichier n'a pas pu être ouvert : le mot de passe est incorrect, ou ce n'est pas un certificat .p12. Rien n'a été modifié.",
+    "Choose File": "Choisir un fichier",
+    "Pause to switch VPNs":
+        "Pause pour changer de VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Pour les endroits où Apple n'est joignable qu'à travers un autre VPN : iOS n'exécute qu'un VPN à la fois. L'installation attend alors que vous passiez à votre VPN pour la connexion à Apple, le téléchargement et la signature, puis de nouveau que vous reveniez à Loopback pour installer.",
+    "Switch to your VPN":
+        "Passez à votre VPN",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller a ce qu'il lui faut de cet iPhone pour l'instant. Ensuite, il se connecte à Apple, télécharge l'app et la fait signer par Apple.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Activez le VPN avec lequel vous joignez Apple. iOS désactive Loopback de lui-même.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Revenez ici et touchez Continuer. SideInstaller redemande Loopback au moment d'installer.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Activez votre propre VPN, puis ouvrez SideInstaller et touchez Continuer.",
 ]

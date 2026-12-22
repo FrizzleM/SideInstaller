@@ -629,6 +629,9 @@ let japaneseStrings: [String: String] = [
         "Apple はパスワードを確認する前にサインインを拒否しました（エラー -29004、「possible environment mismatch」）。Apple ID やパスワードの問題ではありません。Anisette サーバーが送ったデバイス情報を Apple が受け付けませんでした。しばらくしてからもう一度試すか、「設定 › Anisette サーバー」で別のサーバーを選ぶか、SideInstaller のアップデートを確認してください。",
     "Device IP": "デバイス IP",
     "Advanced": "詳細設定",
+    "Refresh with profiles only": "プロファイルのみで更新",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "更新時に新しいプロビジョニングプロファイルだけをインストールするので、容量と時間を節約できます。新しいプロファイルが古いものの代わりにならない場合は、通常どおりアプリを署名してインストールし直します。",
     "Clear": "消去",
     "Activity Log (%d)": "アクティビティログ（%d）",
     "Verbose logging": "詳細ログ",
@@ -1803,4 +1806,28 @@ let japaneseStrings: [String: String] = [
         "証明書とペアリングファイルはすでに入っていて、このコピーの削除を勧めます。",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "「%@」で %@ まで署名されていて、証明書とペアリングファイルも入っています。古いコピーは削除できます。削除するとそのデータも消えます。",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "この Apple ID の証明書を別の iPhone や iPad で書き出しましたか？その .p12 ファイルを読み込むと、SideInstaller はここでも同じ証明書で署名するので、無料の Apple ID でもどちらのデバイスも相手の証明書を失効させる必要がなくなります。",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "証明書を書き出したときに決めたパスワード。設定しなかった場合は空欄のままにしてください。",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "この証明書はこの Apple ID のものではありません。失効しているか、別の Apple ID のものです。何も変更されていません。",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "このファイルを開けませんでした。パスワードが間違っているか、.p12 証明書ではありません。何も変更されていません。",
+    "Choose File": "ファイルを選択",
+    "Pause to switch VPNs":
+        "VPN を切り替えるために一時停止",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "別の VPN を通さないと Apple に接続できない地域向けです。iOS では一度に 1 つの VPN しか動作しません。オンにすると、インストールは Apple へのサインイン、ダウンロード、署名のためにご自身の VPN に切り替えるまで待機し、その後インストールのために Loopback に戻すまでもう一度待機します。",
+    "Switch to your VPN":
+        "ご自身の VPN に切り替える",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "この iPhone から必要なものは、ひとまず取得できました。次に Apple にサインインし、アプリをダウンロードして、Apple に署名してもらいます。",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Apple への接続に使っている VPN をオンにしてください。Loopback は iOS が自動的にオフにします。",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "ここに戻って「続ける」をタップしてください。インストールの段階になると、SideInstaller がもう一度 Loopback を求めます。",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "ご自身の VPN をオンにしてから、SideInstaller を開いて「続ける」をタップしてください。",
 ]

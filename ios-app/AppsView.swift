@@ -21,6 +21,12 @@ struct ProvisioningProfile: Identifiable, Equatable {
     let expirationDate: Date?
     /// Entitlements granted by the profile, as a plist dictionary.
     let entitlements: [String: Any]
+    /// The signing certificates the profile trusts, DER-encoded.
+    let developerCertificates: [Data]
+    /// The UDIDs the profile lists.
+    let provisionedDevices: [String]
+    /// True for a profile that covers any device, as an enterprise one does.
+    let provisionsAllDevices: Bool
 
     var id: String { uuid }
 
@@ -91,6 +97,9 @@ struct ProvisioningProfile: Identifiable, Equatable {
         self.uuid = dict["UUID"] as? String ?? UUID().uuidString
         self.creationDate = dict["CreationDate"] as? Date
         self.expirationDate = dict["ExpirationDate"] as? Date
+        self.developerCertificates = dict["DeveloperCertificates"] as? [Data] ?? []
+        self.provisionedDevices = dict["ProvisionedDevices"] as? [String] ?? []
+        self.provisionsAllDevices = dict["ProvisionsAllDevices"] as? Bool ?? false
     }
 
     /// Find the plist inside the CMS wrapper: XML between `<?xml` and `</plist>`,
@@ -596,7 +605,9 @@ final class SideloadedAppsManager: ObservableObject {
                     jobs[index].state = .working
                     refreshStatus = L("Refreshing %@", job.name)
                     do {
-                        try await engine.refreshInstalledApp(named: job.name, ipaPath: job.ipa.path)
+                        try await engine.refreshInstalledApp(
+                            named: job.name, ipaPath: job.ipa.path,
+                            installed: entries.first { $0.app.bundleID == job.bundleID })
                         jobs[index].state = .done
                         refreshed += 1
                     } catch {

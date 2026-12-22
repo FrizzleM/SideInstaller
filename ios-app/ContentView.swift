@@ -1162,6 +1162,8 @@ struct InstallPopup: View {
             guidePopup(Guides.liveContainerImport)
         case .appIDCost(let cost):
             appIDCostPopup(cost)
+        case .vpnSwitch:
+            vpnSwitchPopup
         case .link(let link):
             linkPopup(link)
         case .oldCopy(let arrival):
@@ -1272,6 +1274,35 @@ struct InstallPopup: View {
                     }
                     .buttonStyle(SecondaryButtonStyle(tint: cost.isAffordable ? nil : Theme.warning),
                                  sound: .tap)
+                }
+            }
+        }
+    }
+
+    // MARK: Switching VPNs
+
+    /// The wait for the user's own VPN, with "Pause to switch VPNs" on: what
+    /// to turn on, and the Continue that takes the run to Apple.
+    private var vpnSwitchPopup: some View {
+        PopupCard(title: L("Switch to your VPN"), systemImage: "arrow.left.arrow.right",
+                  tint: Theme.accent, onClose: close) {
+            VStack(alignment: .leading, spacing: 16) {
+                NumberedSteps(steps: [
+                    L("SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it."),
+                    L("Turn on the VPN you reach Apple with. iOS turns Loopback off by itself."),
+                    L("Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install."),
+                ])
+                VStack(spacing: 12) {
+                    Button { engine.answerVPNSwitch(true) } label: {
+                        Label(L("Continue"), systemImage: "arrow.right")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    Button(role: .cancel) { engine.answerVPNSwitch(false) } label: {
+                        Text(L("Cancel"))
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 }
             }
         }

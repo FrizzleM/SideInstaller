@@ -688,6 +688,9 @@ let chineseStrings: [String: String] = [
         "Apple 在检查密码之前就拒绝了登录（错误 -29004，“possible environment mismatch”）。这与你的 Apple ID 或密码无关：Apple 没有接受 anisette 服务器发送的设备信息。请稍后再试，在“设置 › Anisette 服务器”中换一个服务器，或检查 SideInstaller 是否有更新。",
     "Device IP": "设备 IP",
     "Advanced": "高级",
+    "Refresh with profiles only": "仅用描述文件续签",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "续签时只安装新的描述文件，省空间也省时间。新描述文件无法替代旧的时，会照常重新签名并安装 App。",
     "Clear": "清除",
     "Activity Log (%d)": "活动日志（%d）",
     "Verbose logging": "详细日志",
@@ -1782,4 +1785,28 @@ let chineseStrings: [String: String] = [
     "It already has your certificate and pairing file, and offers to remove this copy.": "它已带有你的证书和配对文件，并会提出移除这个副本。",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "它由“%@”签名，有效期至 %@，并已带有你的证书和配对文件。旧副本可以移除：移除时其数据也会被删除。",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "在另一台 iPhone 或 iPad 上导出了此 Apple ID 的证书？导入该 .p12 文件，SideInstaller 在这里也用它签名，这样在免费 Apple ID 上两台设备都不必吊销对方的证书。",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "导出证书时设置的密码。如果当时没有设置，请留空。",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "该证书不属于此 Apple ID：它已被吊销，或属于另一个 Apple ID。未做任何更改。",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "无法打开该文件：密码错误，或它不是 .p12 证书。未做任何更改。",
+    "Choose File": "选择文件",
+    "Pause to switch VPNs":
+        "暂停以切换 VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "适用于只能通过其他 VPN 访问 Apple 的地区：iOS 一次只能运行一个 VPN。开启后，安装会先等你切换到自己的 VPN，以完成 Apple 登录、下载和签名，然后再等你切换回 Loopback 进行安装。",
+    "Switch to your VPN":
+        "切换到你的 VPN",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller 暂时已从此 iPhone 取得所需的信息。接下来它会登录 Apple、下载应用并让 Apple 为其签名。",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "打开你用来访问 Apple 的 VPN。iOS 会自动关闭 Loopback。",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "回到这里并轻点“继续”。到安装时，SideInstaller 会再次要求打开 Loopback。",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "打开你自己的 VPN，然后打开 SideInstaller 并轻点“继续”。",
 ]

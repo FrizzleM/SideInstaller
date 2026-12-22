@@ -674,6 +674,9 @@ let turkishStrings: [String: String] = [
         "Apple, parolanı denetlemeden önce girişi reddetti (hata -29004, “possible environment mismatch”). Sorun Apple ID'nde ya da parolanda değil: Apple, anisette sunucusunun gönderdiği cihaz bilgilerini kabul etmedi. Daha sonra yeniden dene, Ayarlar › Anisette sunucusu'nda başka bir sunucu seç ya da SideInstaller güncellemesi olup olmadığına bak.",
     "Device IP": "Cihaz IP",
     "Advanced": "Gelişmiş",
+    "Refresh with profiles only": "Yalnızca profillerle yenile",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Yenileme yalnızca yeni bir sağlama profili yükler; bu da yerden ve zamandan tasarruf sağlar. Yeni profil eskisinin yerini alamıyorsa uygulama her zamanki gibi yeniden imzalanıp yüklenir.",
     "Clear": "Temizle",
     "Activity Log (%d)": "Etkinlik günlüğü (%d)",
     "Verbose logging": "Ayrıntılı günlük",
@@ -1763,4 +1766,28 @@ let turkishStrings: [String: String] = [
         "Sertifikan ve eşleştirme dosyan zaten onda; bu kopyayı kaldırmayı da önerir.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "“%@” ile %@ tarihine kadar imzalı; sertifikan ve eşleştirme dosyan da onda. Eski kopya gidebilir: kaldırmak verilerini de siler.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Bu Apple kimliğinin sertifikasını başka bir iPhone veya iPad'de dışa mı aktardın? .p12 dosyasını içe aktar, SideInstaller burada da onunla imzalar; böylece ücretsiz bir Apple kimliğinde iki cihaz birbirinin sertifikasını iptal etmek zorunda kalmaz.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "Sertifika dışa aktarılırken seçilen parola. Parola yoksa boş bırak.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Bu sertifika bu Apple kimliğine ait değil: iptal edilmiş veya başka bir Apple kimliğine ait. Hiçbir şey değişmedi.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Bu dosya açılamadı: parola yanlış veya dosya bir .p12 sertifikası değil. Hiçbir şey değişmedi.",
+    "Choose File": "Dosya Seç",
+    "Pause to switch VPNs":
+        "VPN değiştirmek için duraklat",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Apple'a yalnızca başka bir VPN üzerinden ulaşılabilen yerler için: iOS aynı anda tek VPN çalıştırır. Yükleme; Apple oturumu, indirme ve imzalama için kendi VPN'ine geçmeni, ardından yüklemek için Loopback'e dönmeni bekler.",
+    "Switch to your VPN":
+        "Kendi VPN'ine geç",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller şimdilik bu iPhone'dan ihtiyacı olanı aldı. Şimdi Apple'da oturum açacak, uygulamayı indirecek ve Apple'a imzalatacak.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Apple'a ulaşmak için kullandığın VPN'i aç. iOS, Loopback'i kendiliğinden kapatır.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Buraya dön ve Devam et'e dokun. Yükleme zamanı geldiğinde SideInstaller yeniden Loopback'i ister.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Kendi VPN'ini aç, sonra SideInstaller'ı açıp Devam et'e dokun.",
 ]

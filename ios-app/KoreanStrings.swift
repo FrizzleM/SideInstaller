@@ -630,6 +630,9 @@ let koreanStrings: [String: String] = [
         "Apple이 암호를 확인하기 전에 로그인을 거부했습니다(오류 -29004, “possible environment mismatch”). Apple ID나 암호 문제가 아닙니다. Anisette 서버가 보낸 기기 정보를 Apple이 받아들이지 않았습니다. 나중에 다시 시도하거나, 설정 › Anisette 서버에서 다른 서버를 선택하거나, SideInstaller 업데이트를 확인하세요.",
     "Device IP": "기기 IP",
     "Advanced": "고급",
+    "Refresh with profiles only": "프로파일만으로 갱신",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "갱신할 때 새 프로비저닝 프로파일만 설치하므로 공간과 시간이 절약됩니다. 새 프로파일이 기존 프로파일을 대신할 수 없으면 평소처럼 앱을 다시 서명하고 설치합니다.",
     "Clear": "지우기",
     "Activity Log (%d)": "활동 로그 (%d)",
     "Verbose logging": "상세 로그",
@@ -1804,4 +1807,28 @@ let koreanStrings: [String: String] = [
         "인증서와 페어링 파일이 이미 들어 있으며, 이 사본을 제거하도록 안내합니다.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "“%@”(으)로 %@까지 서명되어 있으며, 인증서와 페어링 파일도 들어 있습니다. 이전 사본은 지워도 됩니다. 제거하면 그 데이터도 삭제됩니다.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "이 Apple ID의 인증서를 다른 iPhone이나 iPad에서 내보냈나요? 그 .p12 파일을 가져오면 SideInstaller가 여기서도 같은 인증서로 서명하므로, 무료 Apple ID에서도 두 기기가 서로의 인증서를 폐기할 필요가 없습니다.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "인증서를 내보낼 때 정한 암호입니다. 암호가 없었다면 비워 두세요.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "이 Apple ID의 인증서가 아닙니다. 이미 폐기되었거나 다른 Apple ID의 인증서입니다. 변경된 것은 없습니다.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "파일을 열 수 없었습니다. 암호가 틀렸거나 .p12 인증서가 아닙니다. 변경된 것은 없습니다.",
+    "Choose File": "파일 선택",
+    "Pause to switch VPNs":
+        "VPN 전환을 위해 일시 정지",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "다른 VPN을 통해서만 Apple에 연결할 수 있는 지역을 위한 설정입니다. iOS는 한 번에 VPN을 하나만 실행합니다. 켜 두면 설치는 Apple 로그인, 다운로드, 서명을 위해 사용자의 VPN으로 전환할 때까지 기다리고, 설치를 위해 Loopback으로 다시 전환할 때까지 한 번 더 기다립니다.",
+    "Switch to your VPN":
+        "사용자의 VPN으로 전환",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller가 이 iPhone에서 필요한 것을 일단 모두 받았습니다. 이제 Apple에 로그인하고, 앱을 다운로드한 뒤 Apple의 서명을 받습니다.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Apple에 연결할 때 쓰는 VPN을 켜세요. Loopback은 iOS가 알아서 끕니다.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "여기로 돌아와 계속을 탭하세요. 설치할 차례가 되면 SideInstaller가 Loopback을 다시 요청합니다.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "사용자의 VPN을 켠 다음 SideInstaller를 열고 계속을 탭하세요.",
 ]

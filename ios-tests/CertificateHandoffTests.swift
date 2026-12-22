@@ -47,4 +47,13 @@ struct CertificateHandoffTests {
         #expect(CertManager.isWrongPassword(EngineError.message("Impossible d'utiliser ce certificat : \(rust)")))
         #expect(!CertManager.isWrongPassword(EngineError.message("Not signed in.")))
     }
+
+    @Test("Only a DER sequence of a certificate's size can be a .p12")
+    func plausibleArchive() {
+        #expect(LinkedCertificate.isPlausibleArchive(Data([0x30, 0x82, 0x09, 0xC4])))
+        #expect(!LinkedCertificate.isPlausibleArchive(Data()))
+        #expect(!LinkedCertificate.isPlausibleArchive(Data("-----BEGIN CERTIFICATE-----".utf8)))
+        #expect(LinkedCertificate.isPlausibleArchive(Data([0x30]) + Data(count: (64 << 10) - 1)))
+        #expect(!LinkedCertificate.isPlausibleArchive(Data([0x30]) + Data(count: 64 << 10)))
+    }
 }

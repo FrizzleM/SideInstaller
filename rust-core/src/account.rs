@@ -16,7 +16,11 @@ use idevice::remote_pairing::RpPairingFile;
 use isideload::{
     anisette::remote_v3::{state::AnisetteState, state_key_for},
     auth::apple_account::{TwoFactorCallbackParams, TwoFactorCallbackResponse},
-    dev::app_ids::{AppIdsApi, ListAppIdsResponse},
+    dev::{
+        app_groups::AppGroupsApi,
+        app_ids::{AppIdsApi, ListAppIdsResponse},
+        devices::DevicesApi,
+    },
     sideload::{
         builder::MaxCertsBehavior,
         cert_identity::CertificateIdentity,
@@ -794,6 +798,154 @@ pub unsafe fn appid_quota(
     }
 }
 
+/// Whether `app_id`, an installed app's bundle ID, is one `sign_app` registers
+/// for the team `team_id`: the app's own bundle ID suffixed by the team ID.
+fn is_team_app_id(app_id: &str, team_id: &str) -> bool {
+    !team_id.is_empty()
+        && app_id
+            .strip_suffix(team_id)
+            .and_then(|rest| rest.strip_suffix('.'))
+            .is_some_and(|bundle_id| !bundle_id.is_empty())
+}
+
+/// The team's App ID whose identifier is `app_id`, if it's listed still.
+fn listed_app_id(
+    listing: &ListAppIdsResponse,
+    app_id: &str,
+) -> Option<isideload::dev::app_ids::AppId> {
+    listing.app_ids.iter().find(|a| a.identifier == app_id).cloned()
+}
+
+/// The app group `sign_app` gives the App ID `app_id`.
+fn app_group_identifier(app_id: &str) -> String {
+    format!("group.{app_id}")
+}
+
+/// Set `*out_profile` to a new provisioning profile, base64-encoded, for the
+/// installed app whose bundle ID is `app_id` (team suffix included), so that
+/// it can be refreshed without being signed again.
+///
+/// Sets the App ID up as `sign_app` does for an app that isn't an app store:
+/// registers the device, registers the App ID again when Apple has expired it,
+/// gives it its app group and, where Apple allows, Increased Memory Limit.
+/// Never asks for a certificate, so it can't revoke one.
+///
+/// # Safety
+/// `session` must be a valid pointer from `apple_signin`; string pointers null
+/// or valid C strings; out pointers valid.
+pub unsafe fn fetch_profile(
+    session: *mut SignSession,
+    app_id: *const c_char,
+    app_name: *const c_char,
+    udid: *const c_char,
+    device_name: *const c_char,
+    out_profile: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    if session.is_null() {
+        *out_error = cstr("null session");
+        return 2;
+    }
+    let session = &mut *session;
+    let app_id = opt(app_id, "").trim().to_string();
+    if app_id.is_empty() {
+        *out_error = cstr("no App ID");
+        return 2;
+    }
+    let app_name = opt(app_name, "");
+    let udid = opt(udid, "");
+    let device_name = opt(device_name, "");
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        session.rt.block_on(async {
+            let team = session
+                .sideloader
+                .get_team()
+                .await
+                .map_err(|e| format!("get_team: {}", report_text(&e)))?;
+            if !is_team_app_id(&app_id, &team.team_id) {
+                return Err(format!(
+                    "{app_id} isn't an App ID of the team {}",
+                    team.team_id
+                ));
+            }
+            let dev = session.sideloader.get_dev_session();
+
+            if !udid.is_empty() {
+                let name = if device_name.is_empty() {
+                    "iPhone"
+                } else {
+                    device_name.as_str()
+                };
+                dev.ensure_device_registered(&team, name, &udid, None)
+                    .await
+                    .map_err(|e| format!("device registration failed: {}", report_text(&e)))?;
+            }
+
+            let listing = dev
+                .list_app_ids(&team, None)
+                .await
+                .map_err(|e| format!("list app IDs failed: {}", report_text(&e)))?;
+            let mut target = match listed_app_id(&listing, &app_id) {
+                Some(found) => found,
+                None => {
+                    tracing::info!("App ID {app_id} has expired, registering it again");
+                    dev.add_app_id(&team, &app_name, &app_id, None)
+                        .await
+                        .map_err(|e| format!("add app ID failed: {}", report_text(&e)))?;
+                    let listing = dev
+                        .list_app_ids(&team, None)
+                        .await
+                        .map_err(|e| format!("list app IDs failed: {}", report_text(&e)))?;
+                    listed_app_id(&listing, &app_id)
+                        .ok_or_else(|| format!("App ID {app_id} not found after registering it"))?
+                }
+            };
+
+            let group = dev
+                .ensure_app_group(&team, &app_name, &app_group_identifier(&app_id), None)
+                .await
+                .map_err(|e| format!("app group failed: {}", report_text(&e)))?;
+            target
+                .ensure_group_feature(dev, &team)
+                .await
+                .map_err(|e| format!("app group feature failed: {}", report_text(&e)))?;
+            dev.assign_app_group(&team, &group, &target, None)
+                .await
+                .map_err(|e| format!("assign app group failed: {}", report_text(&e)))?;
+            if let Err(e) = dev.add_increased_memory_limit(&team, &target).await {
+                tracing::warn!(
+                    "Couldn't enable Increased Memory Limit for {app_id}: {}",
+                    report_text(&e)
+                );
+            }
+
+            let profile = dev
+                .download_team_provisioning_profile(&team, &target, None)
+                .await
+                .map_err(|e| format!("download profile failed: {}", report_text(&e)))?;
+            tracing::info!("Acquired provisioning profile for {app_id}");
+            let bytes: &[u8] = profile.encoded_profile.as_ref();
+            Ok::<_, String>(BASE64_STANDARD.encode(bytes))
+        })
+    }));
+
+    match result {
+        Ok(Ok(profile)) => {
+            *out_profile = cstr(profile);
+            0
+        }
+        Ok(Err(e)) => {
+            *out_error = cstr(e);
+            1
+        }
+        Err(_) => {
+            *out_error = cstr("panic while fetching a provisioning profile");
+            2
+        }
+    }
+}
+
 /// Free a `SignSession`.
 ///
 /// # Safety
@@ -1175,5 +1327,59 @@ mod app_id_quota_tests {
         assert_eq!(quota.available, None);
         assert_eq!(quota.new_ids, ids(&["a.b.T"]));
         assert_eq!(quota.next_expiry, None);
+    }
+}
+
+#[cfg(test)]
+mod fetch_profile_tests {
+    use super::*;
+    use isideload::dev::app_ids::AppId;
+
+    fn app_id(identifier: &str) -> AppId {
+        AppId {
+            app_id_id: format!("ID-{identifier}"),
+            identifier: identifier.into(),
+            name: identifier.into(),
+            features: plist::Dictionary::new(),
+            expiration_date: None,
+        }
+    }
+
+    fn listing(app_ids: Vec<AppId>) -> ListAppIdsResponse {
+        ListAppIdsResponse { app_ids, max_quantity: Some(10), available_quantity: Some(5) }
+    }
+
+    #[test]
+    fn an_app_id_carries_its_teams_suffix() {
+        assert!(is_team_app_id("com.example.App.TEAM123456", "TEAM123456"));
+        assert!(!is_team_app_id("com.example.App.OTHER00000", "TEAM123456"));
+        assert!(!is_team_app_id("com.example.App", "TEAM123456"));
+        assert!(!is_team_app_id("com.example.AppTEAM123456", "TEAM123456"));
+        assert!(!is_team_app_id(".TEAM123456", "TEAM123456"));
+        assert!(!is_team_app_id("TEAM123456", "TEAM123456"));
+        assert!(!is_team_app_id("com.example.App.", ""));
+    }
+
+    #[test]
+    fn the_listed_app_id_is_matched_whole() {
+        let listing = listing(vec![
+            app_id("com.example.App.TEAM123456.Widget"),
+            app_id("com.example.App.TEAM123456"),
+        ]);
+        let found = listed_app_id(&listing, "com.example.App.TEAM123456");
+        assert_eq!(
+            found.map(|a| a.app_id_id),
+            Some("ID-com.example.App.TEAM123456".to_string())
+        );
+        assert!(listed_app_id(&listing, "com.example.App").is_none());
+        assert!(listed_app_id(&listing, "com.example.app.TEAM123456").is_none());
+    }
+
+    #[test]
+    fn the_app_group_is_named_after_the_app_id() {
+        assert_eq!(
+            app_group_identifier("com.example.App.TEAM123456"),
+            "group.com.example.App.TEAM123456"
+        );
     }
 }

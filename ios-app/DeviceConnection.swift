@@ -1401,6 +1401,25 @@ final class DeviceConnection {
         return out
     }
 
+    /// Installs a provisioning profile, the bytes of a `.mobileprovision`
+    /// file, next to the ones the device has.
+    func installProvisioningProfile(_ profile: Data) throws {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        guard !profile.isEmpty else { throw fail("the provisioning profile is empty") }
+        var client: OpaquePointer?
+        try check(misagent_connect_rsd(adapter, handshake, &client),
+                  "misagent_connect_rsd failed")
+        guard let client else { throw fail("misagent client was null") }
+        defer { misagent_client_free(client) }
+
+        try profile.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Void in
+            guard let bytes = raw.bindMemory(to: UInt8.self).baseAddress else {
+                throw fail("the provisioning profile is empty")
+            }
+            try check(misagent_install(client, bytes, raw.count), "misagent_install failed")
+        }
+    }
+
     // MARK: Install (AFC upload to /PublicStaging + installation_proxy)
 
     /// Upload a signed `.app` bundle to /PublicStaging and install it over RSD.

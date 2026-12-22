@@ -713,6 +713,9 @@ let vietnameseStrings: [String: String] = [
         "Apple đã từ chối đăng nhập trước khi kiểm tra mật khẩu của bạn (lỗi -29004, “possible environment mismatch”). Vấn đề không nằm ở Apple ID hay mật khẩu của bạn: Apple không chấp nhận thông tin thiết bị mà máy chủ Anisette gửi. Hãy thử lại sau, chọn máy chủ khác trong Cài đặt › Máy chủ Anisette, hoặc kiểm tra bản cập nhật SideInstaller.",
     "Device IP": "IP thiết bị",
     "Advanced": "Nâng cao",
+    "Refresh with profiles only": "Chỉ gia hạn bằng hồ sơ",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Việc gia hạn chỉ cài một hồ sơ cấp phép mới, giúp tiết kiệm dung lượng và thời gian. Khi hồ sơ mới không thể thay cho hồ sơ cũ, ứng dụng sẽ được ký và cài đặt lại như thường lệ.",
     "Clear": "Xóa hết",
     "Activity Log (%d)": "Nhật ký hoạt động (%d)",
     "Verbose logging": "Nhật ký chi tiết",
@@ -1846,4 +1849,28 @@ let vietnameseStrings: [String: String] = [
         "Bản mới đã có chứng chỉ và tệp ghép đôi của bạn, và sẽ đề nghị gỡ bản này.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "Bản này được ký bằng “%@” đến %@, và đã có chứng chỉ cùng tệp ghép đôi của bạn. Bản cũ có thể gỡ đi: gỡ nó cũng xóa dữ liệu của nó.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Bạn đã xuất chứng chỉ của Apple ID này trên một iPhone hoặc iPad khác? Hãy nhập tệp .p12 và SideInstaller cũng ký bằng chứng chỉ đó ở đây, nên với Apple ID miễn phí, không thiết bị nào phải thu hồi chứng chỉ của thiết bị kia.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "Mật khẩu đã chọn khi xuất chứng chỉ. Để trống nếu không có mật khẩu.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Chứng chỉ đó không thuộc Apple ID này: nó đã bị thu hồi, hoặc thuộc một Apple ID khác. Không có gì bị thay đổi.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Không mở được tệp đó: mật khẩu sai, hoặc đó không phải chứng chỉ .p12. Không có gì bị thay đổi.",
+    "Choose File": "Chọn tệp",
+    "Pause to switch VPNs":
+        "Tạm dừng để đổi VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Dành cho nơi chỉ truy cập được Apple qua một VPN khác: iOS chỉ chạy một VPN tại một thời điểm. Khi bật, quá trình cài đặt sẽ chờ bạn chuyển sang VPN của mình để đăng nhập Apple, tải về và ký, rồi chờ lần nữa để bạn chuyển lại Loopback và cài đặt.",
+    "Switch to your VPN":
+        "Chuyển sang VPN của bạn",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller tạm thời đã có những gì cần từ iPhone này. Tiếp theo, nó đăng nhập Apple, tải ứng dụng về và nhờ Apple ký.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Bật VPN bạn dùng để truy cập Apple. iOS sẽ tự tắt Loopback.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Quay lại đây và chạm vào Tiếp tục. SideInstaller sẽ yêu cầu Loopback lần nữa khi đến lúc cài đặt.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Bật VPN của bạn, rồi mở SideInstaller và chạm vào Tiếp tục.",
 ]
