@@ -12,6 +12,17 @@ All notable changes to SideInstaller are documented here.
   SideStore, LiveContainer + SideStore, Madeira and AltStore, downloaded here or brought as an
   IPA. For the other apps it knows to use one, Tools › Pairing puts it in.
 
+### Fixed
+- **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and
+  one named like a file that signing writes (`embedded.mobileprovision`, `Info.plist`) and
+  pointing out of the folder the app is unpacked into had that file written over one of
+  SideInstaller's own, such as the pairing file. Under any other name, the file it pointed to on
+  this iPhone was sent along as part of the app. A link is now kept only when it can't lead out:
+  a relative target, with any `..` at its start and no more of them than the link is deep. Links
+  with an absolute target, or with a `..` after a name (`Versions/Current/../A`), are left out
+  with a line in the log, and the app installs without them. The links frameworks carry
+  (`Versions/Current`, `X -> Versions/Current/X`) are kept.
+
 ## 2.7.0
 
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).

@@ -104,7 +104,9 @@ const KEPT_MODE: u32 = 0o777;
 /// and write it: signing rewrites files, and a read-only one (as a Windows
 /// zip's read-only attribute comes out) would stop it. zip's own extract sets
 /// the whole mode. As there, a path that would leave `dir`, by `..` or through
-/// a symbolic link extracted before it, is refused.
+/// a symbolic link extracted before it, is refused. A link that could lead out
+/// of `dir` is left out, which zip's extract doesn't do: see
+/// [`link_stays_inside`].
 fn extract_archive<R: std::io::Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
     dir: &Path,
@@ -142,6 +144,25 @@ fn extract_archive<R: std::io::Read + std::io::Seek>(
             entry
                 .read_to_string(&mut target)
                 .context("Failed to read a link in the archive")?;
+            // Where the link really is: its entry's path may go through a link
+            // to a folder nearer the root.
+            let depth = parent
+                .canonicalize()
+                .ok()
+                .and_then(|real| real.strip_prefix(&root).ok().map(|below| below.components().count()))
+                .ok_or_else(|| {
+                    SideloadError::InvalidBundle(format!(
+                        "The archive's entry {} goes through a link out of the app",
+                        entry.name()
+                    ))
+                })?;
+            if !link_stays_inside(&target, depth) {
+                warn!(
+                    "Left out the link {}: its target {target:?} could be outside the app",
+                    entry.name()
+                );
+                continue;
+            }
             #[cfg(unix)]
             std::os::unix::fs::symlink(&target, &out).context("Failed to create a link in the app")?;
             // Where links can't be made, the file holds its target, as zip does.
@@ -162,6 +183,43 @@ fn extract_archive<R: std::io::Read + std::io::Seek>(
             .context("Failed to set a file's permissions")?;
     }
     Ok(())
+}
+
+/// True when a link to `target`, in a folder `depth` folders below the
+/// extraction root, can only lead to somewhere under that root. Signing writes
+/// `Info.plist`, `embedded.mobileprovision` and `ALTCertificate.p12` by name
+/// into the app, following links, and the upload reads every file the same way:
+/// a link out of the folder (four `..` from `Payload/X.app` reach SideInstaller's
+/// own container) would have those overwrite, or send to the device, a file
+/// that isn't the app's.
+///
+/// The target has to be relative, with every `..` before its first name and no
+/// more of them than `depth`, which is the form of the links a bundle carries
+/// (`Versions/Current/X`, `A`, `../Shared`). A `..` after a name isn't followed
+/// from where it's written but from where that name leads, once it is a link
+/// itself, so `a/../../x` can't be judged by reading it, and can't be judged by
+/// following it either while later entries and signing still add to the app.
+/// Without one, a target goes up from the folder the link is really in, by real
+/// folders, and then only down, through names that are files, folders or links
+/// held to the same rule, so it stays under the root whatever is added later.
+/// An empty target leads nowhere and can't be made into a link.
+fn link_stays_inside(target: &str, depth: usize) -> bool {
+    use std::path::Component;
+
+    if target.is_empty() {
+        return false;
+    }
+    let mut ups = 0;
+    let mut named = false;
+    for component in Path::new(target).components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir if !named => ups += 1,
+            Component::Normal(_) => named = true,
+            _ => return false,
+        }
+    }
+    ups <= depth
 }
 
 /// True when the deepest part of `path` that exists is inside `root` once its
@@ -789,7 +847,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A link in the archive can't take a later entry's write out of the app.
+    /// An entry can't be written through a link that leads out of the app. The
+    /// archive can't make such a link any more, so one is put in the folder
+    /// first to reach the refusal; the archive's own is left out, and what was
+    /// to go through it lands in the app.
+    #[cfg(unix)]
     #[test]
     fn refuses_to_write_through_a_link_out_of_the_app() {
         use std::io::Write;
@@ -806,8 +868,164 @@ mod tests {
         zip.write_all(b"evil").unwrap();
         zip.finish().unwrap();
 
-        assert!(Application::new(ipa.clone()).is_err());
+        // The same file with no link entry before it, which would replace
+        // the one put here.
+        let through = root.join("Through.ipa");
+        let mut zip = zip::ZipWriter::new(File::create(&through).unwrap());
+        zip.start_file("Payload/T.app/out/Evil/evil.txt", options).unwrap();
+        zip.write_all(b"evil").unwrap();
+        zip.finish().unwrap();
+        let planted = root.join("planted");
+        std::fs::create_dir_all(planted.join("Payload/T.app")).unwrap();
+        std::os::unix::fs::symlink(&outside, planted.join("Payload/T.app/out")).unwrap();
+        let mut archive = zip::ZipArchive::new(File::open(&through).unwrap()).unwrap();
+        assert!(extract_archive(&mut archive, &planted).is_err());
         assert!(!outside.join("Evil").exists());
+
+        let unpacked = root.join("unpacked");
+        std::fs::create_dir_all(&unpacked).unwrap();
+        let mut archive = zip::ZipArchive::new(File::open(&ipa).unwrap()).unwrap();
+        extract_archive(&mut archive, &unpacked).unwrap();
+        let app = unpacked.join("Payload/T.app");
+        assert!(is_link(&app.join("Current")));
+        assert!(!is_link(&app.join("out")));
+        assert_eq!(std::fs::read(app.join("out/Evil/evil.txt")).unwrap(), b"evil");
+        assert!(!outside.join("Evil").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Extracts an archive of `links` (name, target) and `files` (name,
+    /// content), in that order, into `<root>/unpacked`.
+    fn extract_links(links: &[(&str, &str)], files: &[(&str, &[u8])]) -> (PathBuf, PathBuf) {
+        use std::io::Write;
+        let root = std::env::temp_dir().join(format!("isideload-link-{}", uuid::Uuid::new_v4()));
+        let unpacked = root.join("unpacked");
+        std::fs::create_dir_all(&unpacked).unwrap();
+        let ipa = root.join("Link.ipa");
+        let mut zip = zip::ZipWriter::new(File::create(&ipa).unwrap());
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, target) in links {
+            zip.add_symlink(*name, *target, options).unwrap();
+        }
+        for (name, content) in files {
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(content).unwrap();
+        }
+        zip.finish().unwrap();
+        let mut archive = zip::ZipArchive::new(File::open(&ipa).unwrap()).unwrap();
+        extract_archive(&mut archive, &unpacked).unwrap();
+        (root, unpacked)
+    }
+
+    fn is_link(path: &Path) -> bool {
+        std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink())
+    }
+
+    /// A link to an absolute path is left out, whether the path is outside the
+    /// extraction folder or not, as is one with no target, and the rest of the
+    /// app is extracted.
+    #[test]
+    fn leaves_out_a_link_with_an_absolute_target() {
+        let root = std::env::temp_dir().join(format!("isideload-target-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let secret = root.join("pairing.plist");
+        std::fs::write(&secret, b"secret").unwrap();
+        let secret_path = secret.to_string_lossy().into_owned();
+        let info = info_plist("com.example.t");
+        let (unpack_root, unpacked) = extract_links(
+            &[
+                ("Payload/T.app/embedded.mobileprovision", secret_path.as_str()),
+                ("Payload/T.app/a.dat", "/etc/hosts"),
+                ("Payload/T.app/empty", ""),
+            ],
+            &[("Payload/T.app/Info.plist", &info)],
+        );
+        let app = unpacked.join("Payload/T.app");
+        assert!(std::fs::symlink_metadata(app.join("embedded.mobileprovision")).is_err());
+        assert!(std::fs::symlink_metadata(app.join("a.dat")).is_err());
+        assert!(std::fs::symlink_metadata(app.join("empty")).is_err());
+        assert!(app.join("Info.plist").is_file());
+
+        // What signing does next lands in the app.
+        std::fs::write(app.join("embedded.mobileprovision"), b"profile").unwrap();
+        assert_eq!(std::fs::read(&secret).unwrap(), b"secret");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&unpack_root);
+    }
+
+    /// A relative link is left out when it climbs out of the extraction folder:
+    /// by more `..` than the folder it's in is deep, by fewer when it's reached
+    /// through a link to a folder nearer the root, or by a `..` after a name.
+    #[test]
+    fn leaves_out_a_relative_link_that_escapes() {
+        let (root, unpacked) = extract_links(
+            &[
+                // `<root>` stands in for SideInstaller's container: three `..`
+                // from `Payload/T.app` reach it.
+                ("Payload/T.app/embedded.mobileprovision", "../../../pairing.plist"),
+                ("Payload/T.app/Frameworks/up", "../.."),
+                ("Payload/T.app/Frameworks/up/through", "../../pairing.plist"),
+                ("Payload/T.app/back", "Frameworks/../../../../pairing.plist"),
+                ("Payload/T.app/Frameworks/turn", "up/../../pairing.plist"),
+            ],
+            &[("Payload/T.app/Frameworks/keep", b"kept")],
+        );
+        let secret = root.join("pairing.plist");
+        std::fs::write(&secret, b"secret").unwrap();
+        let app = unpacked.join("Payload/T.app");
+        // Stays inside, so it's kept: it leads to `Payload`.
+        assert!(is_link(&app.join("Frameworks/up")));
+        for left_out in [
+            app.join("embedded.mobileprovision"),
+            unpacked.join("Payload/through"),
+            app.join("back"),
+            app.join("Frameworks/turn"),
+        ] {
+            assert!(std::fs::symlink_metadata(&left_out).is_err(), "{left_out:?}");
+        }
+
+        std::fs::write(app.join("embedded.mobileprovision"), b"profile").unwrap();
+        assert_eq!(std::fs::read(&secret).unwrap(), b"secret");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The links a bundle carries, relative and inside it, come out as they
+    /// were: a versioned framework's, and one that goes up to a shared folder.
+    #[test]
+    fn keeps_relative_links_that_stay_inside() {
+        let framework = "Payload/T.app/Frameworks/X.framework";
+        let links = [
+            (format!("{framework}/Versions/Current"), "A"),
+            (format!("{framework}/X"), "Versions/Current/X"),
+            (format!("{framework}/Resources"), "./Versions/Current/Resources/"),
+            ("Payload/T.app/PlugIns/W.appex/Shared".to_string(), "../../Shared"),
+            ("Payload/T.app/top".to_string(), "../.."),
+        ];
+        let links: Vec<(&str, &str)> = links.iter().map(|(name, target)| (name.as_str(), *target)).collect();
+        let binary = format!("{framework}/Versions/A/X");
+        let resource = format!("{framework}/Versions/A/Resources/Info.plist");
+        let (root, unpacked) = extract_links(
+            &links,
+            &[
+                (&binary, b"binary"),
+                (&resource, b"info"),
+                ("Payload/T.app/Shared/data", b"shared"),
+            ],
+        );
+        for (name, target) in &links {
+            assert_eq!(std::fs::read_link(unpacked.join(name)).unwrap(), Path::new(target), "{name}");
+        }
+        let framework = unpacked.join(framework);
+        assert_eq!(std::fs::read(framework.join("X")).unwrap(), b"binary");
+        assert_eq!(std::fs::read(framework.join("Resources/Info.plist")).unwrap(), b"info");
+        assert_eq!(
+            std::fs::read(unpacked.join("Payload/T.app/PlugIns/W.appex/Shared/data")).unwrap(),
+            b"shared"
+        );
+        assert_eq!(
+            unpacked.join("Payload/T.app/top").canonicalize().unwrap(),
+            unpacked.canonicalize().unwrap()
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

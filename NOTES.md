@@ -2121,3 +2121,29 @@ needs a popup, new strings and a run on a device. Not changed: an IPA that carri
 known bundle ids is still set up as that app, and the copy signing seals inside an AltStore
 bundle is a separate path. A SideStore fork under another bundle id loses the automatic write
 and is covered by Tools › Pairing when its name is "SideStore". Not yet run on an iPhone.
+
+## Links in an IPA that lead out of the app (2026-12-22)
+
+`extract_archive` checked where a link itself lands and then made it with whatever target the
+archive gave. Signing writes `Info.plist`, `embedded.mobileprovision` and `ALTCertificate.p12` by
+name into the app, following links, and the app is unpacked under SideInstaller's own container
+(`tmp/<uuid>_extracted/Payload/X.app`), so `embedded.mobileprovision -> ../../../../Library/…`
+had the profile written over a file of SideInstaller's. The upload read files through links too
+(`DeviceConnection.bundleEntries`), so a link under any name sent its target's content to the
+device as a file of the app.
+
+Decided: a link is made only when reading its target shows it can't lead out
+(`link_stays_inside`, isideload change 22): relative, every `..` before the first name, no more
+of them than the folder the link is really in is deep. Everything else is left out with a
+warning and the install goes on. `bundleEntries` leaves out a link that resolves outside the
+bundle as well, for anything that reaches the upload another way.
+
+Rejected: refusing the whole IPA. A link like that could never have worked once installed, so an
+IPA with a stray one should install as it did. Rejected: resolving the target at extraction time
+and keeping the link when it lands inside. A `..` after a name is followed from wherever that
+name leads, and later entries and signing still add to the app, so what is inside when the link
+is made can be outside afterwards. The cost is that an absolute target, or `a/../b`, is left out
+even when it would have stayed inside. Neither is usual in an iOS bundle.
+
+Not yet run on an iPhone. The Rust side has tests; the Swift branch has none, since
+`bundleEntries` is private and needs a bundle on disk.
