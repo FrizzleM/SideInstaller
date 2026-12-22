@@ -1707,6 +1707,8 @@ let chineseStrings: [String: String] = [
         "你的描述文件“%@”中没有这台 iPhone（%@）。请在开发者账户中将这台 iPhone 加入该描述文件，然后重新下载描述文件，并在“设置 › 签名”中导入。",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@”已到期。请在“设置 › 签名”中导入新的证书和描述文件，或在那里改用你的 Apple ID。",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore 无法用你的证书签名：它的描述文件没有 SideStore 的 App Group，而 SideStore 没有它就无法启动。请在“设置 › 签名”中选择你的 Apple ID，然后重新安装 SideStore。",
     "Couldn't import the certificate from that link: %@": "无法从该链接导入证书：%@",
     "Its signing lasts until %@, when your certificate or profile runs out.": "它的签名有效期至 %@，届时你的证书或描述文件将到期。",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "在“企业级 App”下轻点“%@”，然后轻点“信任”。",

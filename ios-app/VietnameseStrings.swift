@@ -1761,6 +1761,8 @@ let vietnameseStrings: [String: String] = [
         "Hồ sơ cấp phép “%@” của bạn không có iPhone này (%@). Hãy thêm iPhone vào hồ sơ trong tài khoản nhà phát triển, rồi tải lại hồ sơ và nhập trong Cài đặt › Ký.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@” đã hết hạn. Hãy nhập chứng chỉ và hồ sơ mới trong Cài đặt › Ký, hoặc chọn Apple ID của bạn ở đó.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "Không thể ký SideStore bằng chứng chỉ của bạn: hồ sơ của chứng chỉ không có nhóm ứng dụng SideStore, và SideStore sẽ không khởi động nếu thiếu nhóm đó. Hãy chọn Apple ID của bạn trong Cài đặt › Ký, rồi cài lại SideStore.",
     "Couldn't import the certificate from that link: %@": "Không thể nhập chứng chỉ từ liên kết đó: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "Chữ ký của nó có hiệu lực đến %@, khi chứng chỉ hoặc hồ sơ của bạn hết hạn.",

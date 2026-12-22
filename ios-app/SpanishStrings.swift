@@ -1765,6 +1765,8 @@ let spanishStrings: [String: String] = [
         "Tu perfil de aprovisionamiento “%@” no incluye este iPhone (%@). Añade el iPhone al perfil en tu cuenta de desarrollador, vuelve a descargar el perfil e impórtalo en Ajustes › Firma.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@” ha caducado. Importa un certificado y un perfil nuevos en Ajustes › Firma, o elige ahí tu Apple ID.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore no se puede firmar con tu certificado: su perfil no tiene un grupo de apps de SideStore, y SideStore no arranca sin él. Elige tu Apple ID en Ajustes › Firma y vuelve a instalar SideStore.",
     "Couldn't import the certificate from that link: %@": "No se ha podido importar el certificado de ese enlace: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "Su firma dura hasta el %@, cuando caduca tu certificado o tu perfil.",

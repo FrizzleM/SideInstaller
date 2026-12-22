@@ -1679,6 +1679,8 @@ let turkishStrings: [String: String] = [
         "“%@” sağlama profilin bu iPhone'u (%@) içermiyor. Geliştirici hesabında iPhone'u profile ekle, ardından profili yeniden indir ve Ayarlar › İmzalama bölümünden içe aktar.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@” süresi doldu. Ayarlar › İmzalama bölümünden yeni bir sertifika ve profil içe aktar ya da orada Apple kimliğini seç.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore sertifikanla imzalanamıyor: profilinde SideStore uygulama grubu yok ve SideStore bu olmadan açılmıyor. Ayarlar › İmzalama bölümünden Apple kimliğini seç, sonra SideStore'u yeniden yükle.",
     "Couldn't import the certificate from that link: %@": "Bu bağlantıdaki sertifika içe aktarılamadı: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "İmzası, sertifikanın veya profilin süresinin dolduğu %@ tarihine kadar geçerli.",

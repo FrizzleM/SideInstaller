@@ -1724,6 +1724,8 @@ let koreanStrings: [String: String] = [
         "프로비저닝 프로파일 “%@”에 이 iPhone(%@)이 없습니다. 개발자 계정에서 이 iPhone을 프로파일에 추가한 뒤, 프로파일을 다시 다운로드해 설정 › 서명에서 가져오세요.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@”이(가) 만료되었습니다. 설정 › 서명에서 새 인증서와 프로파일을 가져오거나, 그곳에서 Apple ID를 선택하세요.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore는 내 인증서로 서명할 수 없습니다. 프로파일에 SideStore 앱 그룹이 없고, 앱 그룹 없이는 SideStore가 시작되지 않습니다. 설정 › 서명에서 Apple ID를 선택한 뒤 SideStore를 다시 설치하세요.",
     "Couldn't import the certificate from that link: %@": "이 링크에서 인증서를 가져오지 못했습니다: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.": "서명은 인증서나 프로파일이 만료되는 %@까지 유지됩니다.",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "“엔터프라이즈 앱” 아래의 “%@”을(를) 탭한 뒤 신뢰를 탭하세요.",

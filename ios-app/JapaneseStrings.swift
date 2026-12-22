@@ -1723,6 +1723,8 @@ let japaneseStrings: [String: String] = [
         "プロビジョニングプロファイル「%@」にこの iPhone（%@）が含まれていません。デベロッパアカウントでこの iPhone をプロファイルに追加し、プロファイルをダウンロードし直して「設定 › 署名」でインポートしてください。",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "「%@」の期限が切れました。「設定 › 署名」で新しい証明書とプロファイルをインポートするか、そこで Apple ID を選んでください。",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore は自分の証明書では署名できません。プロファイルに SideStore の App Group がなく、それがないと SideStore は起動しません。「設定 › 署名」で Apple ID を選んでから、SideStore をもう一度インストールしてください。",
     "Couldn't import the certificate from that link: %@": "そのリンクから証明書をインポートできませんでした：%@",
     "Its signing lasts until %@, when your certificate or profile runs out.": "署名は %@ まで有効です。その日に証明書かプロファイルの期限が切れます。",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "「エンタープライズ App」の下にある「%@」をタップし、「信頼」をタップしてください。",
