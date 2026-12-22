@@ -1410,6 +1410,11 @@ it).
   something at the address took the connection but didn't answer as the
   pairing port; check that LocalDevVPN is the VPN that's on and that Developer
   Mode is on, then restart the iPhone. A new string, in all nine tables.
+  From iOS 27 the advice is another (2026-12-22, `takenAdvice`): close any
+  other pairing app and tap “Regenerate” under Tools › Pairing, which is what
+  brought the listener back in #182. Loopback and Developer Mode were on in
+  #183, #208 and #220. It still doesn't pair again by itself: whether pairing
+  always brings the listener back hasn't been tried on a device.
 - Neither took nor refused the connection within 8 s: not dialled, and nothing
   else is tried. The error is the unreachable one (“Couldn't reach the device
   at … at all”), after 8 s where the dial waited for the OS to give up on the

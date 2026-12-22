@@ -134,6 +134,7 @@ struct ProfileInfo<'a> {
     all_devices: bool,
     platforms: &'a [String],
     entitlements: Vec<&'a str>,
+    app_groups: Option<Vec<&'a str>>,
 }
 
 /// What `si_identity_inspect` reports, as Swift decodes it.
@@ -280,6 +281,16 @@ impl Profile {
             .get("keychain-access-groups")
             .and_then(Value::as_array)
             .is_some_and(|groups| groups.iter().any(|g| g.as_string() == Some(wildcard.as_str())))
+    }
+
+    /// The app groups the profile grants, which an app signed with it gets as
+    /// they are: empty when it names none, and `None` when the entitlement
+    /// isn't the list of names it should be.
+    fn app_groups(&self) -> Option<Vec<&str>> {
+        match self.entitlements.get("com.apple.security.application-groups") {
+            None => Some(Vec::new()),
+            Some(groups) => groups.as_array()?.iter().map(Value::as_string).collect(),
+        }
     }
 
     /// The entitlements the app is signed with as `bundle_id`: the profile's,
@@ -449,6 +460,7 @@ fn info_json(pair: &Pair, problem: Option<Problem>) -> Result<String, String> {
             all_devices: profile.all_devices,
             platforms: &profile.platforms,
             entitlements: profile.entitlements.keys().map(String::as_str).collect(),
+            app_groups: profile.app_groups(),
         },
         problem,
     };
@@ -796,6 +808,30 @@ mod tests {
         assert_eq!(json["profile"]["app_id"], "TEAM123456.*");
         assert_eq!(json["profile"]["expires"], 2_106_496_800u64);
         assert_eq!(json["problem"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn the_profiles_app_groups_are_reported() {
+        let mut pair = read_pair(OPENSSL, OPENSSL_PASSWORD, PROFILE.to_vec()).ok().unwrap();
+        let mut reported = |groups: Option<Value>| {
+            let mut plist = fixture_plist();
+            if let Some(groups) = groups {
+                entitlements_of(&mut plist).insert("com.apple.security.application-groups".into(), groups);
+            }
+            pair.profile = profile_from(plist);
+            let json: serde_json::Value = serde_json::from_str(&info_json(&pair, None).unwrap()).unwrap();
+            json["profile"]["app_groups"].clone()
+        };
+
+        // The fixture grants none.
+        assert_eq!(reported(None), serde_json::json!([]));
+        assert_eq!(reported(Some(Value::Array(Vec::new()))), serde_json::json!([]));
+        let names = ["group.com.SideStore.SideStore.TEAM123456", "group.com.example"];
+        let groups = names.iter().map(|g| Value::String((*g).into())).collect();
+        assert_eq!(reported(Some(Value::Array(groups))), serde_json::json!(names));
+        // Anything but a list of names isn't guessed at.
+        assert_eq!(reported(Some(Value::String("group.com.example".into()))), serde_json::Value::Null);
+        assert_eq!(reported(Some(Value::Array(vec![Value::Boolean(true)]))), serde_json::Value::Null);
     }
 
     #[test]

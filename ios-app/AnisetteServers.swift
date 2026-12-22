@@ -385,14 +385,15 @@ extension AnisetteServer {
         /// How much an attempt's error says about why sign-in failed:
         /// 2, Apple's answer about this account (anything not below);
         /// 1, Apple refusing the device sign-in reported (HTTP 503, or too
-        /// old) or the anisette it used (the token, -80046), which servers of
-        /// another kind may get past;
+        /// old) or the anisette it used (the token, -80046, or the environment
+        /// mismatch, -29004), which servers of another kind may get past;
         /// 0, no answer from Apple at all, since the anisette server failed or
         /// Apple couldn't be reached.
         static func weight(of error: String) -> Int {
             if RecentFailures.isServerFault(error) || Engine.isAppleUnreachable(error) { return 0 }
             if Engine.isAppleServiceRefusal(error) || Engine.isAppleOutdatedMacRefusal(error)
-                || Engine.isAppleTokenRefusal(error) { return 1 }
+                || Engine.isAppleTokenRefusal(error)
+                || Engine.isAppleEnvironmentMismatch(error) { return 1 }
             return 2
         }
     }

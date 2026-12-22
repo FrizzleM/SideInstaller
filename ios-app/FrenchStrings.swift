@@ -714,6 +714,8 @@ let frenchStrings: [String: String] = [
         "Seul ce serveur est essayé. S'il échoue, la connexion échoue aussi : choisissez Automatique pour que SideInstaller essaie les autres.",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "Seul le serveur choisi dans Réglages › Serveur Anisette a été essayé. Choisissez Automatique à cet endroit pour que SideInstaller essaie les autres quand l'un échoue.",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple a refusé la connexion avant de vérifier votre mot de passe (erreur -29004, « possible environment mismatch »). Votre Apple ID et votre mot de passe ne sont pas en cause : Apple n'a pas accepté les informations d'appareil envoyées par le serveur Anisette. Réessayez plus tard, choisissez un autre serveur dans Réglages › Serveur Anisette, ou vérifiez s'il existe une mise à jour de SideInstaller.",
     "Device IP": "IP de l'appareil",
     "Advanced": "Avancé",
     "Clear": "Effacer",
@@ -825,6 +827,8 @@ let frenchStrings: [String: String] = [
     "Not signed in.": "Non connecté.",
     "No SideStore IPA downloaded.": "Aucun IPA de SideStore téléchargé.",
     "Signing failed: %@": "Échec de la signature : %@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller a perdu la connexion avec Apple pendant la signature de l'app. L'app et votre Apple ID ne sont pas en cause : vérifiez la connexion à internet, puis réessayez. En données mobiles, le Wi-Fi est plus fiable.",
     "No signed bundle to install.": "Aucun paquet signé à installer.",
     "Device link dropped — reconnect.":
         "Liaison avec l'appareil perdue — relancez la connexion.",
@@ -972,6 +976,8 @@ let frenchStrings: [String: String] = [
         "iOS autorise trois apps signées avec un Apple ID gratuit à la fois sur un iPhone, et en a refusé une quatrième.",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "Les apps expirées comptent aussi. Supprimez de l'écran d'accueil une app dont vous n'avez plus besoin.",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "Pas sur l'écran d'accueil ? Outils › Apps sideloadées les liste toutes. Supprimez-la depuis la bibliothèque d'apps, ou dans Réglages › Général › Stockage iPhone.",
 
     // Guide: import a pairing file
 
@@ -1539,6 +1545,8 @@ let frenchStrings: [String: String] = [
         "Cet iPhone utilise les données cellulaires, et iOS garde alors son port de jumelage fermé : %@:%d a donc refusé la connexion. Activez le mode Avion, laissez Loopback connecté, puis réessayez.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "Quelque chose sur %@:%d a accepté la connexion mais n'a pas répondu comme le port de jumelage de cet iPhone, et aucun autre port n'a répondu comme tel non plus. Vérifiez que le VPN activé est bien Loopback et que le mode développeur est activé (Réglages › Confidentialité et sécurité › Mode développeur), puis réessayez. Si ça échoue encore, redémarrez l'iPhone.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "Quelque chose sur %@:%d a accepté la connexion mais n'a pas répondu comme le port de jumelage de cet iPhone, et aucun autre port n'a répondu comme tel non plus. Le service de jumelage de l'iPhone ne répond pas. Fermez toute autre app de jumelage ou de sideloading, touchez « Régénérer » dans Outils › Jumelage pour jumeler à nouveau cet iPhone, puis réessayez. Si ça échoue encore, redémarrez l'iPhone et vérifiez que le VPN activé est bien Loopback.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "LocalDevVPN n'est pas installé, et il a été retiré de l'App Store. Activez plutôt Loopback dans WireGuard : Réglages › Loopback, dans SideInstaller, explique comment.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1761,6 +1769,8 @@ let frenchStrings: [String: String] = [
         "Votre profil de provisionnement « %@ » ne contient pas cet iPhone (%@). Ajoutez l'iPhone au profil dans votre compte développeur, puis téléchargez à nouveau le profil et importez-le dans Réglages › Signature.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "« %@ » a expiré. Importez un nouveau certificat et un nouveau profil dans Réglages › Signature, ou choisissez-y votre Apple ID.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore ne peut pas être signé avec votre certificat : son profil n'a pas de groupe d'apps SideStore, et SideStore ne démarre pas sans. Choisissez votre Apple ID dans Réglages › Signature, puis installez SideStore à nouveau.",
     "Couldn't import the certificate from that link: %@": "Impossible d'importer le certificat depuis ce lien : %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "Sa signature dure jusqu'au %@, date d'expiration de votre certificat ou de votre profil.",

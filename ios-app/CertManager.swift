@@ -711,7 +711,7 @@ final class CertManager: ObservableObject {
                 if Engine.isAppleUnreachable(failure) {
                     appleUnreachable += 1
                     if let message = await engine.appleUnreachableStop(
-                        failures: appleUnreachable, logPrefix: "Certificates: ") {
+                        failures: appleUnreachable, failure: failure, logPrefix: "Certificates: ") {
                         throw EngineError.message(message)
                     }
                 } else {

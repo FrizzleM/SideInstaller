@@ -251,6 +251,18 @@ final class DeviceConnection {
         }
     }
 
+    /// The advice when something that isn't the pairing listener holds the
+    /// port and no other port answers as one. An iPhone that can pair with
+    /// itself is told to do that: it's what brought the listener back in
+    /// #182, and closing the other pairing app was the other half.
+    static func takenAdvice(deviceIP: String, port: UInt16, canSelfPair: Bool) -> String {
+        canSelfPair
+            ? L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.",
+                deviceIP, Int(port))
+            : L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.",
+                deviceIP, Int(port))
+    }
+
     /// True if the connection was refused rather than timed out. Both are
     /// classified as `RsdUnreachable`, so this checks the raw message.
     static func wasRefused(_ raw: FFIError?) -> Bool {
@@ -598,8 +610,8 @@ final class DeviceConnection {
             // answer a new pairing file either, so nothing pairs again.
             return TunnelError(
                 kind: TunnelFailureRsdUnreachable,
-                advice: L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.",
-                          deviceIP, Int(port)),
+                advice: Self.takenAdvice(deviceIP: deviceIP, port: port,
+                                         canSelfPair: Engine.deviceCanSelfPair),
                 underlying: fail("port \(port) \(said)"))
         case .silent(let said):
             let raw = fail("port \(port) \(said)")
