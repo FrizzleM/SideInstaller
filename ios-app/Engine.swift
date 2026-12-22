@@ -3299,6 +3299,12 @@ final class Engine {
             throw EngineError.message(L("%@ isn't installed yet — install must run first.", source.displayName))
         }
         log("Resolved \(appName) bundle id: \(bundleID)")
+        // An imported IPA that isn't an app known to read the pairing file is
+        // left without it, and without everything else this step hands over.
+        guard source.receivesPairingFile(signedBundleID: signedAppBundleID()) else {
+            log("\(appName) isn't an app SideInstaller knows to read a pairing file, so it wasn't given this iPhone's. Tools › Pairing puts it into the apps that use one.")
+            return Handed()
+        }
         if signedAppIsMadeira(source) {
             // Neither hand-off depends on the other, and Madeira works without both.
             var handed = MadeiraHandoff()

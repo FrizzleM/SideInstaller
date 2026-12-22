@@ -2,6 +2,16 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Changed
+- **An app from your own IPA no longer gets the pairing file.** After installing a custom .ipa, from
+  a file, a link or a source, SideInstaller wrote this iPhone's pairing file into the app's
+  Documents, whatever the app was. That file lets its holder install apps on the iPhone, read the
+  data of sideloaded apps and attach a debugger. Only the apps known to read it get it now:
+  SideStore, LiveContainer + SideStore, Madeira and AltStore, downloaded here or brought as an
+  IPA. For the other apps it knows to use one, Tools › Pairing puts it in.
+
 ## 2.7.0
 
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).

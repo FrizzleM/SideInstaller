@@ -2104,3 +2104,20 @@ reason is logged, and the existing path runs unchanged; `requireInternet(.signin
 if the device link was opened. Not yet run on an iPhone: `misagent_install` over the RSD tunnel,
 and an app launching after the old profile's expiry with only the new one installed, are the two
 things to confirm before the Beta badge comes off.
+
+## No pairing file for an unrecognised custom IPA (2026-12-22)
+
+`performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing
+the whole pairing file to `Documents/ALTPairingFile.mobiledevicepairing` of whatever was
+installed. `pairingIsOptional` only made a failed write harmless. An app that sets
+`UIFileSharingEnabled` could count on getting the file, and with it this iPhone's developer
+services, without the user being asked or told. `InstallSource.receivesPairingFile` now decides:
+the four builds offered here always, a custom IPA only when its signed bundle id is SideStore's
+or Madeira's (the two the step already recognised that way). Everything else returns before any
+hand-off, with a log line pointing to Tools › Pairing, which stays the deliberate route.
+
+Rejected for now: asking at install time whether the app should get the file, off by default. It
+needs a popup, new strings and a run on a device. Not changed: an IPA that carries one of the
+known bundle ids is still set up as that app, and the copy signing seals inside an AltStore
+bundle is a separate path. A SideStore fork under another bundle id loses the automatic write
+and is covered by Tools › Pairing when its name is "SideStore". Not yet run on an iPhone.
