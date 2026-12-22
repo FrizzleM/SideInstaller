@@ -708,6 +708,8 @@ let italianStrings: [String: String] = [
         "Viene provato solo questo server. Se non funziona, l'accesso non riesce: scegli Automatica perché SideInstaller provi gli altri.",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "È stato provato solo il server scelto in Impostazioni › Server Anisette. Scegli Automatica lì perché SideInstaller provi gli altri quando uno non funziona.",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple ha rifiutato l'accesso prima di controllare la password (errore -29004, “possible environment mismatch”). Non riguarda il tuo Apple ID né la password: Apple non ha accettato i dati del dispositivo inviati dal server Anisette. Riprova più tardi, scegli un altro server in Impostazioni › Server Anisette, oppure controlla se c'è un aggiornamento di SideInstaller.",
     "Device IP": "IP del dispositivo",
     "Advanced": "Avanzate",
     "Clear": "Cancella",
@@ -819,6 +821,8 @@ let italianStrings: [String: String] = [
     "Not signed in.": "Accesso non effettuato.",
     "No SideStore IPA downloaded.": "Nessun IPA di SideStore scaricato.",
     "Signing failed: %@": "Firma non riuscita: %@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller ha perso la connessione con Apple durante la firma dell'app. L'app e il tuo Apple ID sono a posto: controlla la connessione a internet e riprova. Con i dati mobili, il Wi-Fi è più affidabile.",
     "No signed bundle to install.": "Nessun pacchetto firmato da installare.",
     "Device link dropped — reconnect.":
         "Collegamento al dispositivo perso: riconnettilo.",
@@ -966,6 +970,8 @@ let italianStrings: [String: String] = [
         "iOS consente tre app firmate con un Apple ID gratuito su un iPhone alla volta, e ne ha rifiutata una quarta.",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "Contano anche le app scadute. Elimina dalla schermata Home una che non ti serve più.",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "Non è nella schermata Home? Strumenti › App sideloadate le elenca tutte. Eliminala dalla Libreria app, o in Impostazioni › Generali › Spazio iPhone.",
 
     // Guide: import a pairing file
 
@@ -1533,6 +1539,8 @@ let italianStrings: [String: String] = [
         "Questo iPhone usa i dati cellulare, e in quel caso iOS tiene chiusa la sua porta di abbinamento, quindi %@:%d ha rifiutato la connessione. Attiva la modalità aereo, lascia Loopback connesso, poi riprova.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "Qualcosa su %@:%d ha accettato la connessione ma non ha risposto come la porta di abbinamento di questo iPhone, e nessun'altra porta ha risposto come tale. Controlla che la VPN attiva sia Loopback e che la Modalità sviluppatore sia attiva (Impostazioni › Privacy e sicurezza › Modalità sviluppatore), poi riprova. Se non funziona ancora, riavvia l'iPhone.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "Qualcosa su %@:%d ha accettato la connessione ma non ha risposto come la porta di abbinamento di questo iPhone, e nessun'altra porta ha risposto come tale. Il servizio di abbinamento dell'iPhone non risponde. Chiudi qualsiasi altra app di abbinamento o di sideloading, tocca “Rigenera” in Strumenti › Abbinamento per abbinare di nuovo questo iPhone, poi riprova. Se non funziona ancora, riavvia l'iPhone e controlla che la VPN attiva sia Loopback.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "LocalDevVPN non è installata, e non è più sull'App Store. Attiva invece Loopback in WireGuard: Impostazioni › Loopback, in SideInstaller, spiega come.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":

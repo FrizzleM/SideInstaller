@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import SideInstaller
+
+/// Which message a failure gets, from the raw error text alone.
+@Suite("Failure messages")
+struct FailureMessagesTests {
+
+    // MARK: A signing request that never reached Apple
+
+    /// The error of #217, as the report showed it.
+    private let signingTimedOut = "sign_app failed:   ● Failed to list app IDs for the developer team  ├ vendor/isideload/src/sideload/application.rs:326  │  ● Failed to list developer app IDs  ├ vendor/isideload/src/dev/app_ids.rs:94  │  ● error sending request for url (https://developerservices2.apple.com/services/QH65B2/ios/listAppIds.action?clientId=X)  ╰ vendor/isideload/src/dev/developer_session.rs:116  ↳ cause: client error (Connect): tcp connect error: Operation timed out (os error 60)"
+
+    @Test("A connect timeout while signing is a lost connection")
+    func signingUnreachable() {
+        #expect(Engine.isSigningUnreachableError(signingTimedOut))
+        #expect(Engine.isSigningUnreachableError(
+            "● error sending request for url (https://developerservices2.apple.com/x)\n ↳ cause: client error (Connect): dns error: failed to lookup address information"))
+    }
+
+    @Test("Apple's own answers while signing aren't a lost connection")
+    func signingAnswered() {
+        #expect(!Engine.isSigningUnreachableError(
+            "sign_app failed: ● Failed to register app ID ● Developer error 9120: You already have a current iOS Development certificate or a pending certificate request."))
+        #expect(!Engine.isSigningUnreachableError("sign_app failed: ● Device registration failed ● HTTP 500"))
+        // A request that failed some other way keeps its own error.
+        #expect(!Engine.isSigningUnreachableError("● error sending request for url (https://x)\n ↳ cause: builder error"))
+    }
+
+    // MARK: Why Apple's sign-in server couldn't be reached
+
+    @Test("The cause line of a sign-in that never reached Apple")
+    func unreachableCause() {
+        let raw = "login failed: ● Failed to fetch URL Bag ● error sending request for url (https://gsa.apple.com/grandslam/GsService2/lookup)\n ↳ cause: client error (Connect): dns error: failed to lookup address information: nodename nor servname provided, or not known"
+        #expect(Engine.appleUnreachableCause(raw)
+            == "client error (Connect): dns error: failed to lookup address information: nodename nor servname provided, or not known")
+        #expect(Engine.appleUnreachableCause(raw + "\nanother line") == Engine.appleUnreachableCause(raw))
+    }
+
+    @Test("No cause line, no cause")
+    func unreachableWithoutCause() {
+        #expect(Engine.appleUnreachableCause("login failed: ● Failed to fetch URL Bag") == nil)
+        #expect(Engine.appleUnreachableCause("x\n ↳ cause:   ") == nil)
+    }
+
+    @Test("A long cause is cut at 200 characters")
+    func unreachableCauseIsCapped() {
+        let cause = Engine.appleUnreachableCause("x\n ↳ cause: " + String(repeating: "a", count: 500))
+        #expect(cause?.count == 200)
+    }
+
+    // MARK: Apple's "environment mismatch" at sign-in
+
+    /// The error of #223.
+    private let mismatch = "login failed:   ● Failed to log in to Apple ID  ├ vendor/isideload/src/auth/apple_account.rs:247  │  ● GrandSlam error during initial login request  ├ vendor/isideload/src/auth/apple_account.rs:914  │  ● Auth error -29004: This action could not be completed due to possible environment mismatch.  ╰ vendor/isideload/src/auth/grandslam.rs:334"
+    private let wrongPassword = "login failed: ● Auth error -22406: Your Apple ID or password was incorrect."
+
+    @Test("-29004 is told apart from an answer about the account")
+    func environmentMismatch() {
+        #expect(Engine.isAppleEnvironmentMismatch(mismatch))
+        #expect(!Engine.isAppleEnvironmentMismatch(wrongPassword))
+        #expect(!Engine.isAppleEnvironmentMismatch("login failed: ● HTTP 503 Service Temporarily Unavailable"))
+        #expect(AnisetteServer.SignInFailures.weight(of: mismatch) == 1)
+        #expect(AnisetteServer.SignInFailures.weight(of: wrongPassword) == 2)
+    }
+
+    @Test("An answer about the account from another server is shown over -29004")
+    func accountAnswerWins() {
+        var failures = AnisetteServer.SignInFailures()
+        failures.failed("https://a.example", error: mismatch)
+        failures.failed("https://b.example", error: wrongPassword)
+        #expect(failures.shown?.error == wrongPassword)
+
+        var onlyMismatch = AnisetteServer.SignInFailures()
+        onlyMismatch.failed("https://a.example", error: mismatch)
+        onlyMismatch.failed("https://b.example", error: mismatch)
+        #expect(onlyMismatch.shown?.server == "https://a.example")
+    }
+
+    // MARK: A pairing port that answers nobody
+
+    @Test("An iPhone that can pair with itself is told to, and both name the port")
+    func takenAdvice() {
+        let selfPair = DeviceConnection.takenAdvice(deviceIP: "10.7.0.1", port: 49152, canSelfPair: true)
+        let older = DeviceConnection.takenAdvice(deviceIP: "10.7.0.1", port: 49152, canSelfPair: false)
+        #expect(selfPair.contains("10.7.0.1:49152"))
+        #expect(older.contains("10.7.0.1:49152"))
+        #expect(selfPair != older)
+    }
+}

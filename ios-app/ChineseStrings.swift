@@ -684,6 +684,8 @@ let chineseStrings: [String: String] = [
         "只会尝试这个服务器。它失败时登录也会失败：选择“自动”，让 SideInstaller 尝试其他服务器。",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "只尝试了在“设置 › Anisette 服务器”中选择的服务器。在那里选择“自动”，SideInstaller 就会在一个服务器失败时尝试其他服务器。",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple 在检查密码之前就拒绝了登录（错误 -29004，“possible environment mismatch”）。这与你的 Apple ID 或密码无关：Apple 没有接受 anisette 服务器发送的设备信息。请稍后再试，在“设置 › Anisette 服务器”中换一个服务器，或检查 SideInstaller 是否有更新。",
     "Device IP": "设备 IP",
     "Advanced": "高级",
     "Clear": "清除",
@@ -792,6 +794,8 @@ let chineseStrings: [String: String] = [
     "Not signed in.": "尚未登录。",
     "No SideStore IPA downloaded.": "尚未下载 SideStore 的 IPA。",
     "Signing failed: %@": "签名失败：%@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller 在签名 App 时与 Apple 的连接中断。App 和你的 Apple ID 都没有问题：请检查网络连接后重试。使用蜂窝数据时，Wi-Fi 更稳定。",
     "No signed bundle to install.": "没有可安装的已签名程序包。",
     "Device link dropped — reconnect.":
         "与设备的连接已断开 —— 请重新连接。",
@@ -936,6 +940,8 @@ let chineseStrings: [String: String] = [
         "iOS 只允许一台 iPhone 同时安装三个用免费 Apple ID 签名的 App，因此拒绝了第四个。",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "已过期的 App 也算在内。从主屏幕删除一个不再需要的 App。",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "不在主屏幕上？“工具 › 侧载应用”会列出全部。从 App 资源库删除，或在“设置 › 通用 › iPhone 储存空间”中删除。",
 
     // Guide: import a pairing file
 
@@ -1486,6 +1492,8 @@ let chineseStrings: [String: String] = [
         "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请打开飞行模式，保持 Loopback 连接，然后重试。",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d 上有东西接受了连接，但没有像这台 iPhone 的配对端口那样应答，其他端口也没有。请确认当前打开的 VPN 是 Loopback，并且开发者模式已打开（设置 › 隐私与安全性 › 开发者模式），然后重试。如果仍然失败，请重启 iPhone。",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "%@:%d 上有东西接受了连接，但没有像这台 iPhone 的配对端口那样应答，其他端口也没有。iPhone 的配对服务没有应答。请关闭其他配对或侧载 App，在 工具 › 配对 中轻点“重新生成”让这台 iPhone 重新配对，然后重试。如果仍然失败，请重启 iPhone，并确认当前打开的 VPN 是 Loopback。",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "未安装 LocalDevVPN，而且它已从 App Store 下架。请改为在 WireGuard 中打开 Loopback：SideInstaller 的“设置 › Loopback”里有说明。",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
