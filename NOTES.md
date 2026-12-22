@@ -2201,3 +2201,27 @@ has the action's name and no outcome line.
 Not yet run on an iPhone: what the question looks like in Shortcuts, Siri and an automation, and
 whether `.requiresAuthentication` behaves as the actions' descriptions say, are the things to
 confirm.
+
+## The release waits for the checks (2026-12-22)
+
+`main` has no branch protection and a merge doesn't wait for `checks.yml`, whose macOS jobs are
+often cancelled before a runner takes them. So `release-sideinstaller.yml` could build and
+publish a commit that no check had passed for. Decided: before building, the release job reads
+the commit's check runs and stops unless each of the three job names in `REQUIRED_CHECKS` has a
+run that passed for that very commit. Any attempt that passed counts, so a later re-run that was
+cancelled takes nothing away. A dry run skips the step, since it publishes nothing.
+
+Rejected: branch protection with required checks, which is the owner's setting to make and would
+also block merges while the macOS runners are short. Rejected: calling `checks.yml` from the
+release (`workflow_call`), which adds the macOS queue to every release even when the commit is
+already green.
+
+What to keep in mind: the jobs are found by name, so a job renamed, added or removed in
+`checks.yml` has to be changed in `REQUIRED_CHECKS` too (a comment in `checks.yml` says so), and
+a job of the same name in another workflow would count. A pull request's run doesn't count for a
+merge commit, which is another commit: the push run on `main` has to be green, or `checks` run
+by hand on it. The step can't be tried by a pull request, since the release only starts by hand.
+Its script was run on its own against commits of this repo (2026-12-22): it stops at `a723386`,
+whose Rust and simulator jobs were cancelled, at a commit with no check runs and at a sha that
+doesn't exist, and lets `527d4a6` through, where all three passed. Its first run inside the
+workflow is the next release.

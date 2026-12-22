@@ -15,6 +15,9 @@ All notable changes to SideInstaller are documented here.
   hands the file to the shortcut, and says what the file allows. Import Pairing File asks before
   it replaces a pairing file in use, as a pairing file link already does. Both need the iPhone
   unlocked.
+- **A release is only built from a commit whose checks passed.** The release workflow stops unless
+  the three jobs of the checks workflow (Rust tests and clippy, simulator build and Swift tests,
+  translations) passed for the commit it's run on. A dry run skips this.
 
 ### Fixed
 - **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and
