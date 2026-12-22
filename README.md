@@ -69,6 +69,7 @@ anyone to read, audit, or contribute to, so you can see exactly what's running o
 [siboot](https://github.com/FrizzleM/siboot) installs SideInstaller from the iPhone itself, signed
 with your own Apple account: no computer and no certificate. It's one command in a-Shell mini (or
 a-Shell), with Loopback on in WireGuard. You need iOS 27 or later, Wi-Fi and Developer Mode on.
+An iPad on iPadOS 27 works the same way: read "iPad" wherever these steps say iPhone.
 [sideinstaller.net](https://sideinstaller.net/install.html) shows the same steps.
 
 1. **Get the apps.** Install [a-Shell mini](https://apps.apple.com/app/id1543537943) and
@@ -77,7 +78,8 @@ a-Shell), with Loopback on in WireGuard. You need iOS 27 or later, Wi-Fi and Dev
    download [Loopback.conf](https://sideinstaller.net/loopback), then in WireGuard tap **+** ›
    **Create from file or archive** and pick it.
 2. **Turn on Developer Mode** in Settings › Privacy & Security › Developer Mode, then restart. Not
-   there yet? It appears once siboot is waiting to pair, so turn it on then.
+   there yet? On iOS 27 it appears once siboot is waiting to pair, so turn it on then. Before
+   iOS 27, see [Legacy](#legacy-enterprise-certificates).
 3. **Run siboot.** Turn on Loopback in WireGuard, then open a-Shell mini, paste this and press
    Return:
 
@@ -94,6 +96,11 @@ a-Shell), with Loopback on in WireGuard. You need iOS 27 or later, Wi-Fi and Dev
    email, password and verification code. The first time, trust your Apple account in **Settings ›
    General › VPN & Device Management**. Keep a-Shell open while siboot works; later, just type
    `siboot` in it.
+
+   **"Pair with siboot" isn't listed?** iOS shows it at the bottom of the Developer Mode page only
+   while siboot is waiting to pair, so tap **Start pairing** first and keep its Picture in Picture
+   open. It needs iOS or iPadOS 27, and a-Shell allowed on the local network. The same goes for
+   "Pair with SideInstaller" inside the app.
 4. **Open SideInstaller.** With Loopback on, log in with your Apple account and tap
    **Install SideStore** or **Install SideStore + LiveContainer**.
 
@@ -117,6 +124,11 @@ SideStore's em_proxy does. That means:
 Before iOS 27, or if siboot doesn't work for you, install SideInstaller with one of the enterprise
 certificates at [sideinstaller.net/#legacy](https://sideinstaller.net/#legacy) instead, then go on
 from step 4.
+
+Before iOS 27, siboot can't pair the iPhone, and Developer Mode doesn't show in Settings by itself.
+Import a pairing file first (see [Compatibility](#compatibility)), then open SideInstaller's
+**Settings** and tap **Show Developer Mode in Settings**. The switch then appears under Settings ›
+Privacy & Security › Developer Mode: turn it on and let the iPhone restart.
 
 ### Links
 
@@ -167,6 +179,17 @@ shortcut stays set until Reset Location: SideInstaller keeps running in the back
 as it does when you set one in the app. Siri knows “Spoof my location to *saved place* with
 SideInstaller”, “Reset my location with SideInstaller” and “Refresh my apps with SideInstaller”.
 The actions' names are in English; what they say when they run is in SideInstaller's language.
+
+
+### JIT
+
+**Tools › JIT** turns JIT on for apps signed for development, which is how SideStore and
+SideInstaller sign them, the way StikDebug does. With Loopback on, tap **Load apps**, then
+**Enable JIT** under the app: SideInstaller opens it under the debugger. It needs Developer Mode.
+
+For an app inside LiveContainer, enable JIT for **LiveContainer** itself, then open the app in
+LiveContainer. SideInstaller follows LiveContainer when it relaunches itself to open the app
+(2.6.0 or later on an iPhone with TXM). Keep SideInstaller in the background while the app runs.
 
 
 ## Compatibility
@@ -238,7 +261,9 @@ this repository's vendored crates through a submodule pinned to one commit.
 ## Contributing
 
 Issues and pull requests are welcome. If you're reporting a bug, please include your iOS version, the app
-version, and the step where it failed.
+version, and the step where it failed. The quickest way is **Report a problem** in SideInstaller's
+Settings, or **Report this problem** on the error itself: it fills those in and attaches the
+activity log. An issue with only a title can't be looked into.
 
 Every pull request is checked by the `checks` workflow: the Rust tests and clippy, a simulator build with
 the app's unit tests, and the translations (a string added to the app needs an entry in each
