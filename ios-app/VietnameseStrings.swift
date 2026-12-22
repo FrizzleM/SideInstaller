@@ -1342,6 +1342,8 @@ let vietnameseStrings: [String: String] = [
         "Không có lộ trình nào đang phát.",
     "Open SideInstaller and accept its terms first.":
         "Hãy mở SideInstaller và chấp nhận điều khoản của ứng dụng trước.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "Giao tệp ghép nối của SideInstaller? Ai giữ tệp này có thể cài ứng dụng lên iPhone này, đọc dữ liệu của chúng và gỡ lỗi chúng. Chỉ tiếp tục nếu bạn tin nơi nhận tệp.",
     "Pick where the route starts, or set a location first.":
         "Hãy chọn nơi lộ trình bắt đầu, hoặc đặt một vị trí trước.",
     "Route started: %@, about %@.":

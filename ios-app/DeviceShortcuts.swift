@@ -66,9 +66,13 @@ struct ConnectLocalDevVPNIntent: AppIntent, ForegroundContinuableIntent {
 struct GetPairingFileIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Pairing File"
     static let description = IntentDescription(
-        "Gives the pairing file SideInstaller connects to this iPhone with, as Export pairing file does: the one SideStore, StikDebug and other apps read, once it has been installed into one. Keep it private, as it lets its holder control this iPhone.",
+        "Gives the pairing file SideInstaller connects to this iPhone with, as Export pairing file does: the one SideStore, StikDebug and other apps read, once it has been installed into one. Asks first, every time, and needs this iPhone unlocked. Keep it private, as it lets its holder control this iPhone.",
         categoryName: "Pairing",
         searchKeywords: ["pairing", "export", "plist", "mobiledevicepairing", "stikdebug"])
+
+    /// The file is the credential for this iPhone's developer services, so
+    /// iOS asks for the iPhone to be unlocked before the action runs.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
@@ -85,6 +89,13 @@ struct GetPairingFileIntent: AppIntent {
             return IntentFile(data: try Data(contentsOf: url), filename: url.lastPathComponent,
                               type: .propertyList)
         }
+        // A shortcut can send what it's given anywhere, and the export in the
+        // app is a share sheet somebody drives: here the question stands in
+        // for it. Turning it down throws, and nothing is handed over. It's
+        // asked outside `Shortcuts.run`, which would report that as a failure.
+        try await requestConfirmation(result: .result(dialog: Shortcuts.dialog(
+            L("Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going."))))
+        Engine.shared.log("Shortcuts: Get Pairing File: handed over after being confirmed.")
         return .result(value: file)
     }
 }
@@ -92,9 +103,13 @@ struct GetPairingFileIntent: AppIntent {
 struct ImportPairingFileIntent: AppIntent {
     static let title: LocalizedStringResource = "Import Pairing File"
     static let description = IntentDescription(
-        "Makes a pairing file made elsewhere (iLoader, idevice_pair, jitterbugpair, pymobiledevice3…) the one SideInstaller uses, replacing the one it has, as Import pairing file does.",
+        "Makes a pairing file made elsewhere (iLoader, idevice_pair, jitterbugpair, pymobiledevice3…) the one SideInstaller uses, as Import pairing file does. Asks before replacing the one it has, and needs this iPhone unlocked.",
         categoryName: "Pairing",
         searchKeywords: ["pairing", "import", "plist", "mobiledevicepairing"])
+
+    /// What SideInstaller connects with isn't swapped while the iPhone is
+    /// locked.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     // What the pairing-file picker takes (`UTType.pairingFileTypes`), and
     // plain data, as type identifiers: UTTypes need iOS 18 here.
@@ -109,6 +124,17 @@ struct ImportPairingFileIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        // Checked here as well as in `Shortcuts.run`, so the question below
+        // isn't asked before the terms are accepted.
+        try Shortcuts.requireAcceptedTerms()
+        // A pairing file in use is only replaced once that's confirmed, as a
+        // `sideinstaller://pairingFile` link asks: the one that's lost may be
+        // the only one that connects. Turning it down throws, outside
+        // `Shortcuts.run`, which would report that as a failure.
+        if Engine.shared.hasPairingFile {
+            try await requestConfirmation(result: .result(dialog: Shortcuts.dialog(
+                L("Import this pairing file?") + " " + L("It replaces the pairing file in use now."))))
+        }
         try await Shortcuts.run("Import Pairing File") {
             let copy = try Shortcuts.temporaryCopy(of: file, defaultName: "pairingFile.plist")
             defer { Shortcuts.discard(copy) }

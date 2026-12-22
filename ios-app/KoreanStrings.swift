@@ -1312,6 +1312,8 @@ let koreanStrings: [String: String] = [
         "재생 중인 경로가 없습니다.",
     "Open SideInstaller and accept its terms first.":
         "먼저 SideInstaller를 열고 약관에 동의하세요.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "SideInstaller의 페어링 파일을 넘겨줄까요? 이 파일을 가진 사람은 이 iPhone에 앱을 설치하고, 앱 데이터를 읽고, 디버깅할 수 있습니다. 파일이 가는 곳을 신뢰할 때만 계속하세요.",
     "Pick where the route starts, or set a location first.":
         "경로의 출발 지점을 고르거나, 먼저 위치를 설정하세요.",
     "Route started: %@, about %@.":

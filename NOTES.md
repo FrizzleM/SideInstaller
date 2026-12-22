@@ -2180,3 +2180,24 @@ suites, as recorded and with other `verify_data`. Not yet run on an iPhone. Two 
 device shows: whether anyone connects today only because the `000000` pairing succeeds after a
 refused file (they would now get the pair-again advice), and whether any iOS version sends a
 Finished that used to be ignored.
+
+## Shortcuts: the pairing file actions ask first (2026-12-22)
+
+Get Pairing File returned the file to whatever shortcut called it, with nothing on screen, and a
+shortcut can send what it gets anywhere. Import Pairing File replaced the file in use without a
+question, where a `sideinstaller://pairingFile` link asks. Decided: both get
+`authenticationPolicy = .requiresAuthentication`, Get Pairing File calls `requestConfirmation`
+every time, after the file is read and before it is returned, and Import Pairing File calls it
+when a pairing file is already in use. The question is asked outside `Shortcuts.run`, because a
+refusal throws and `run` would log and report it as a failure. Import Pairing File checks the
+terms itself first (`Shortcuts.requireAcceptedTerms`), so the question isn't asked and then
+turned down.
+
+Rejected: a setting to allow the export without asking. An automation that needs the file
+unattended is the case the question is for. Known gap: when the question is turned down, the log
+has the action's name and no outcome line.
+
+`requestConfirmation(result:)` and `authenticationPolicy` aren't used anywhere else in the app.
+Not yet run on an iPhone: what the question looks like in Shortcuts, Siri and an automation, and
+whether `.requiresAuthentication` behaves as the actions' descriptions say, are the things to
+confirm.

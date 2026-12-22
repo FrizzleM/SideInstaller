@@ -11,6 +11,10 @@ All notable changes to SideInstaller are documented here.
   data of sideloaded apps and attach a debugger. Only the apps known to read it get it now:
   SideStore, LiveContainer + SideStore, Madeira and AltStore, downloaded here or brought as an
   IPA. For the other apps it knows to use one, Tools › Pairing puts it in.
+- **The pairing file Shortcuts actions ask first.** Get Pairing File now asks every time before it
+  hands the file to the shortcut, and says what the file allows. Import Pairing File asks before
+  it replaces a pairing file in use, as a pairing file link already does. Both need the iPhone
+  unlocked.
 
 ### Fixed
 - **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and
