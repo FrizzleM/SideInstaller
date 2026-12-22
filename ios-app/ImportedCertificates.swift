@@ -68,9 +68,13 @@ struct SigningIdentityInfo: Codable, Hashable {
         let allDevices: Bool
         let platforms: [String]
         let entitlements: [String]
+        /// The app groups it grants. Nil for a certificate imported before
+        /// they were recorded, or when the profile doesn't list them by name.
+        let appGroups: [String]?
 
         enum CodingKeys: String, CodingKey {
             case name, uuid, kind, created, expires, devices, platforms, entitlements
+            case appGroups = "app_groups"
             case teamID = "team_id"
             case teamName = "team_name"
             case appID = "app_id"
@@ -141,6 +145,17 @@ struct SigningIdentityInfo: Codable, Hashable {
         let prefix = String(pattern.dropLast())
         if prefix.isEmpty || (original.hasPrefix(prefix) && original.count > prefix.count) { return original }
         return prefix + original
+    }
+
+    /// False when the profile is known to grant no app group SideStore takes
+    /// as its own, one whose name contains "group.com.SideStore.SideStore":
+    /// an app is signed with the profile's groups as they are, and SideStore
+    /// won't start without that one. True whenever that can't be told.
+    var canSignSideStore: Bool {
+        guard let groups = profile.appGroups else {
+            return profile.entitlements.contains("com.apple.security.application-groups")
+        }
+        return groups.contains { $0.contains("group.com.SideStore.SideStore") || $0.contains("*") }
     }
 
     /// The team, as Settings shows it.

@@ -369,7 +369,7 @@ final class EntitlementsManager: ObservableObject {
                 if Engine.isAppleUnreachable(failure) {
                     appleUnreachable += 1
                     if let message = await engine.appleUnreachableStop(
-                        failures: appleUnreachable, logPrefix: "Entitlements: ") {
+                        failures: appleUnreachable, failure: failure, logPrefix: "Entitlements: ") {
                         throw EngineError.message(message)
                     }
                 } else {

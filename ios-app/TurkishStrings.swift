@@ -670,6 +670,8 @@ let turkishStrings: [String: String] = [
         "Yalnızca bu sunucu denenir. Başarısız olursa oturum açma da başarısız olur: diğerlerini denemesi için Otomatik'i seç.",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "Yalnızca Ayarlar › Anisette sunucusu'nda seçilen sunucu denendi. Biri başarısız olunca SideInstaller'ın diğerlerini denemesi için orada Otomatik'i seç.",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple, parolanı denetlemeden önce girişi reddetti (hata -29004, “possible environment mismatch”). Sorun Apple ID'nde ya da parolanda değil: Apple, anisette sunucusunun gönderdiği cihaz bilgilerini kabul etmedi. Daha sonra yeniden dene, Ayarlar › Anisette sunucusu'nda başka bir sunucu seç ya da SideInstaller güncellemesi olup olmadığına bak.",
     "Device IP": "Cihaz IP",
     "Advanced": "Gelişmiş",
     "Refresh with profiles only": "Yalnızca profillerle yenile",
@@ -778,6 +780,8 @@ let turkishStrings: [String: String] = [
     "Not signed in.": "Oturum açılmadı.",
     "No SideStore IPA downloaded.": "SideStore IPA indirilmedi.",
     "Signing failed: %@": "İmzalama başarısız: %@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller, uygulamayı imzalarken Apple ile bağlantıyı kaybetti. Uygulamada ya da Apple ID'nde sorun yok: internet bağlantısını denetle, sonra yeniden dene. Mobil veride Wi-Fi daha güvenilirdir.",
     "No signed bundle to install.": "Yüklenecek imzalı paket yok.",
     "Device link dropped — reconnect.": "Cihaz bağlantısı koptu — yeniden bağlan.",
     "Pairing didn't finish — no pairing file yet.": "Eşleme bitmedi — henüz eşleme dosyası yok.",
@@ -911,6 +915,8 @@ let turkishStrings: [String: String] = [
         "iOS bir iPhone'da ücretsiz Apple kimliğiyle imzalanmış en fazla üç uygulamaya izin verir ve dördüncüyü reddetti.",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "Süresi dolmuş uygulamalar da sayılır. Artık ihtiyacın olmayan birini Ana Ekran'dan sil.",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "Ana Ekran'da yok mu? Araçlar › Yan yüklenen uygulamalar hepsini listeler. Uygulama Arşivi'nden ya da Ayarlar › Genel › iPhone Saklama Alanı'ndan sil.",
     // Guide: import a pairing file
 
     "Import a pairing file": "Bir eşleme dosyası içe aktar",
@@ -1452,6 +1458,8 @@ let turkishStrings: [String: String] = [
         "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Uçak Modu'nu aç, Loopback'i bağlı tut, sonra yeniden dene.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d adresindeki bir şey bağlantıyı kabul etti ama bu iPhone'un eşleme bağlantı noktası gibi yanıt vermedi, başka hiçbir bağlantı noktası da öyle yanıt vermedi. Açık olan VPN'in Loopback olduğunu ve Geliştirici Modu'nun açık olduğunu (Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu) denetle, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "%@:%d adresindeki bir şey bağlantıyı kabul etti ama bu iPhone'un eşleme bağlantı noktası gibi yanıt vermedi, başka hiçbir bağlantı noktası da öyle yanıt vermedi. iPhone'un eşleme servisi yanıt vermiyor. Başka eşleme ya da yan yükleme uygulamalarını kapat, bu iPhone'u yeniden eşlemek için Araçlar › Eşleme altında “Yeniden oluştur”a dokun, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat ve açık olan VPN'in Loopback olduğunu denetle.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "LocalDevVPN yüklü değil ve App Store'dan kaldırıldı. Bunun yerine WireGuard'da Loopback'i aç: SideInstaller'ın Ayarlar › Loopback bölümü nasıl yapılacağını gösterir.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1674,6 +1682,8 @@ let turkishStrings: [String: String] = [
         "“%@” sağlama profilin bu iPhone'u (%@) içermiyor. Geliştirici hesabında iPhone'u profile ekle, ardından profili yeniden indir ve Ayarlar › İmzalama bölümünden içe aktar.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@” süresi doldu. Ayarlar › İmzalama bölümünden yeni bir sertifika ve profil içe aktar ya da orada Apple kimliğini seç.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore sertifikanla imzalanamıyor: profilinde SideStore uygulama grubu yok ve SideStore bu olmadan açılmıyor. Ayarlar › İmzalama bölümünden Apple kimliğini seç, sonra SideStore'u yeniden yükle.",
     "Couldn't import the certificate from that link: %@": "Bu bağlantıdaki sertifika içe aktarılamadı: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "İmzası, sertifikanın veya profilin süresinin dolduğu %@ tarihine kadar geçerli.",

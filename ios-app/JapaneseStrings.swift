@@ -625,6 +625,8 @@ let japaneseStrings: [String: String] = [
         "このサーバーだけを試します。失敗するとサインインも失敗します。「自動」を選ぶと、SideInstaller が他のサーバーも試します。",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "「設定 › Anisette サーバー」で選んだサーバーだけを試しました。そこで「自動」を選ぶと、1 つが失敗したときに SideInstaller が他のサーバーも試します。",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple はパスワードを確認する前にサインインを拒否しました（エラー -29004、「possible environment mismatch」）。Apple ID やパスワードの問題ではありません。Anisette サーバーが送ったデバイス情報を Apple が受け付けませんでした。しばらくしてからもう一度試すか、「設定 › Anisette サーバー」で別のサーバーを選ぶか、SideInstaller のアップデートを確認してください。",
     "Device IP": "デバイス IP",
     "Advanced": "詳細設定",
     "Refresh with profiles only": "プロファイルのみで更新",
@@ -738,6 +740,8 @@ let japaneseStrings: [String: String] = [
     "Not signed in.": "サインインしていません。",
     "No SideStore IPA downloaded.": "SideStore の IPA がダウンロードされていません。",
     "Signing failed: %@": "署名に失敗しました：%@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "アプリの署名中に Apple との接続が切れました。アプリにも Apple ID にも問題はありません。インターネット接続を確認して、もう一度お試しください。モバイルデータ通信より Wi-Fi のほうが安定します。",
     "No signed bundle to install.": "インストールできる署名済みのバンドルがありません。",
     "Device link dropped — reconnect.":
         "デバイスとの接続が切断されました。再接続してください。",
@@ -882,6 +886,8 @@ let japaneseStrings: [String: String] = [
         "iOS では、無料の Apple ID で署名されたアプリは 1 台の iPhone に同時に 3 つまでしかインストールできず、4 つ目が拒否されました。",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "期限切れのアプリも数に含まれます。不要になったアプリをホーム画面から削除してください。",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "ホーム画面にない場合は、ツール › サイドロード済みアプリですべて確認できます。アプリライブラリ、または設定 › 一般 › iPhoneストレージから削除してください。",
 
     // Guide: import a pairing file
 
@@ -1501,6 +1507,8 @@ let japaneseStrings: [String: String] = [
         "この iPhone はモバイルデータ通信を使っています。その間 iOS はペアリング用のポートを閉じているため、%@:%d が接続を拒否しました。機内モードをオンにし、Loopback は接続したままで、もう一度お試しください。",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d で接続は受け付けられましたが、この iPhone のペアリング用のポートとして応答せず、ほかのポートにも応答するものはありませんでした。オンになっている VPN が Loopback であることと、デベロッパモードがオンであること（設定 › プライバシーとセキュリティ › デベロッパモード）を確認してから、もう一度お試しください。それでも失敗する場合は、iPhone を再起動してください。",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "%@:%d で接続は受け付けられましたが、この iPhone のペアリング用のポートとして応答せず、ほかのポートにも応答するものはありませんでした。iPhone のペアリングサービスが応答していません。ほかのペアリングアプリやサイドロードアプリを閉じ、「ツール › ペアリング」で「再生成」をタップしてこの iPhone をもう一度ペアリングしてから、お試しください。それでも失敗する場合は、iPhone を再起動し、オンになっている VPN が Loopback であることを確認してください。",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "LocalDevVPN がインストールされておらず、App Store からも削除されています。代わりに WireGuard で Loopback をオンにしてください。方法は SideInstaller の「設定 › Loopback」で確認できます。",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1718,6 +1726,8 @@ let japaneseStrings: [String: String] = [
         "プロビジョニングプロファイル「%@」にこの iPhone（%@）が含まれていません。デベロッパアカウントでこの iPhone をプロファイルに追加し、プロファイルをダウンロードし直して「設定 › 署名」でインポートしてください。",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "「%@」の期限が切れました。「設定 › 署名」で新しい証明書とプロファイルをインポートするか、そこで Apple ID を選んでください。",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore は自分の証明書では署名できません。プロファイルに SideStore の App Group がなく、それがないと SideStore は起動しません。「設定 › 署名」で Apple ID を選んでから、SideStore をもう一度インストールしてください。",
     "Couldn't import the certificate from that link: %@": "そのリンクから証明書をインポートできませんでした：%@",
     "Its signing lasts until %@, when your certificate or profile runs out.": "署名は %@ まで有効です。その日に証明書かプロファイルの期限が切れます。",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "「エンタープライズ App」の下にある「%@」をタップし、「信頼」をタップしてください。",

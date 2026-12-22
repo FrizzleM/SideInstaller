@@ -170,6 +170,9 @@ struct SigningIdentityTests {
         #expect(info.expires == info.profile.expires)
         #expect(info.covers(udid: "00008101-000a1b2c3d4e5f60"))
         #expect(!info.covers(udid: "00008140-000000000000001E"))
+        // It grants no app group, so SideStore signed with it wouldn't start.
+        #expect(info.profile.appGroups == [String]())
+        #expect(!info.canSignSideStore)
     }
 
     @Test("A wrong password is told apart from files that can't be read")
@@ -382,7 +385,7 @@ struct SigningIdentityTests {
                                appID: "\(p.teamID).\(pattern)", bundleID: pattern, kind: p.kind,
                                created: p.created, expires: p.expires, devices: p.devices,
                                allDevices: p.allDevices, platforms: p.platforms,
-                               entitlements: p.entitlements),
+                               entitlements: p.entitlements, appGroups: p.appGroups),
                 problem: nil)
         }
         #expect(under("*").bundleID(for: "com.example.app") == "com.example.app")
@@ -390,6 +393,80 @@ struct SigningIdentityTests {
         #expect(under("com.example.*").bundleID(for: "org.other.app") == "com.example.org.other.app")
         // An explicit App ID keeps the app's own, as Feather signs.
         #expect(under("com.example.one").bundleID(for: "org.other.app") == "org.other.app")
+    }
+
+    /// The test pair's info with a profile that grants `appGroups`, among
+    /// `entitlements`.
+    private func info(appGroups: [String]?, entitlements: [String]) throws -> SigningIdentityInfo {
+        let read = try SigningIdentityStore.inspect(p12: p12, password: password, profile: profile)
+        let p = read.profile
+        return SigningIdentityInfo(
+            certificate: read.certificate,
+            profile: .init(name: p.name, uuid: p.uuid, teamID: p.teamID, teamName: p.teamName,
+                           appID: p.appID, bundleID: p.bundleID, kind: p.kind,
+                           created: p.created, expires: p.expires, devices: p.devices,
+                           allDevices: p.allDevices, platforms: p.platforms,
+                           entitlements: entitlements, appGroups: appGroups),
+            problem: nil)
+    }
+
+    @Test("SideStore is signed only with a profile that may grant its app group")
+    func sideStoreAppGroup() throws {
+        let key = "com.apple.security.application-groups"
+        func canSign(_ appGroups: [String]?, among entitlements: [String]) throws -> Bool {
+            try info(appGroups: appGroups, entitlements: entitlements).canSignSideStore
+        }
+        let none = try canSign([], among: [])
+        let empty = try canSign([], among: [key])
+        let another = try canSign(["group.com.other"], among: [key])
+        let withTeam = try canSign(["group.com.other", "group.com.SideStore.SideStore.TEAM123456"], among: [key])
+        let plain = try canSign(["group.com.SideStore.SideStore"], among: [key])
+        let pattern = try canSign(["group.*"], among: [key])
+        let unnamed = try canSign(nil, among: [key])
+        let unnamedNone = try canSign(nil, among: ["get-task-allow"])
+        #expect(!none)
+        #expect(!empty)
+        #expect(!another)
+        #expect(withTeam)
+        #expect(plain)
+        // A group that isn't one name isn't judged.
+        #expect(pattern)
+        // The names aren't known: only a profile with no app groups at all is
+        // turned away.
+        #expect(unnamed)
+        #expect(!unnamedNone)
+    }
+
+    @Test("A certificate saved before app groups were recorded still decodes")
+    func decodesWithoutAppGroups() throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let granting = try info(appGroups: ["group.com.other"],
+                                entitlements: ["com.apple.security.application-groups"])
+        let current = ImportedCertificate(id: UUID(), info: granting,
+                                          added: Date(timeIntervalSince1970: 1_800_000_000))
+
+        let data = try encoder.encode(current)
+        let object = try JSONSerialization.jsonObject(with: data)
+        var entry = try #require(object as? [String: Any])
+        var saved = try #require(entry["info"] as? [String: Any])
+        var savedProfile = try #require(saved["profile"] as? [String: Any])
+        let recorded: Any? = savedProfile.removeValue(forKey: "app_groups")
+        #expect(recorded is [Any])
+        saved["profile"] = savedProfile
+        entry["info"] = saved
+        let earlier = try JSONSerialization.data(withJSONObject: [entry])
+
+        let decoded = try decoder.decode([ImportedCertificate].self, from: earlier)
+        let first = try #require(decoded.first)
+        #expect(decoded.count == 1)
+        #expect(first.id == current.id)
+        #expect(first.info.certificate == current.info.certificate)
+        #expect(first.info.profile.name == current.info.profile.name)
+        #expect(first.info.profile.appGroups == nil)
+        #expect(first.info.canSignSideStore)
     }
 }
 

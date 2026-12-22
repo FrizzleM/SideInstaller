@@ -872,6 +872,13 @@ final class Engine {
             log("⛔️ \(installSource.displayName) needs iOS \(needed) or later; this iPhone runs iOS \(osVersionText).")
             return
         }
+        // SideStore signed with a profile that grants it no app group stops at
+        // "App Group Container Inaccessible" every time it's opened.
+        if let identity, installSource == .sideStore, !identity.info.canSignSideStore {
+            lastError = ErrorHelp.explained(L("SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again."))
+            log("⛔️ The profile “\(identity.info.profile.name)” grants no app group SideStore accepts, so SideStore wouldn't start. Not installing it with this certificate: pick your Apple ID under Settings › Signing, then tap Install again.")
+            return
+        }
         // A custom install needs its IPA before anything else runs.
         if installSource == .custom, IPALibrary.customImport() == nil {
             setGuide(Guides.customIPA)
@@ -1937,7 +1944,7 @@ final class Engine {
                 // when that can't even be sent, more of them won't help.
                 if Self.isAppleUnreachable(failure) {
                     appleUnreachable += 1
-                    if let message = await appleUnreachableStop(failures: appleUnreachable) {
+                    if let message = await appleUnreachableStop(failures: appleUnreachable, failure: failure) {
                         signInStatus = "sign-in failed"
                         throw EngineError.message(message)
                     }
@@ -2036,6 +2043,11 @@ final class Engine {
     /// Settings, the only one tried, it names that server and points to Auto,
     /// which would have tried the others.
     func anisetteSignInFailure(_ failures: AnisetteServer.SignInFailures) -> String {
+        // No server got a better answer than this one, which reads as the
+        // Apple ID being wrong when shown raw.
+        if let shown = failures.shown, Self.isAppleEnvironmentMismatch(shown.error) {
+            return Self.appleEnvironmentMismatchMessage
+        }
         let error = failures.shown?.error ?? "no anisette servers configured"
         guard anisetteAuto else {
             return L("Apple ID sign-in failed on %@. Error: %@", anisetteName(for: anisetteURL), error)
@@ -2137,6 +2149,18 @@ final class Engine {
         raw.contains("-80046")
     }
 
+    /// Detects GrandSlam -29004, "This action could not be completed due to
+    /// possible environment mismatch": Apple turning down the first sign-in
+    /// request, before the password is checked (#223). It says nothing about
+    /// the account, and a server of another kind may get past it.
+    static func isAppleEnvironmentMismatch(_ raw: String) -> Bool {
+        raw.contains("-29004") || raw.lowercased().contains("environment mismatch")
+    }
+
+    static var appleEnvironmentMismatchMessage: String {
+        L("Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.")
+    }
+
     /// Detects isideload's `ANDROID_ADI_SKIP`: a sign-in through a server on
     /// Apple's Android ADI library wasn't started, so nothing reached Apple.
     static func isAndroidADISkip(_ raw: String) -> Bool {
@@ -2172,15 +2196,28 @@ final class Engine {
     /// Apple. Logs how iOS sees this app's internet access, and returns the
     /// message to stop the sign-in with, or nil to try once more.
     @MainActor
-    func appleUnreachableStop(failures: Int, logPrefix: String = "") async -> String? {
+    func appleUnreachableStop(failures: Int, failure: String, logPrefix: String = "") async -> String? {
         let path = await NetworkStatus.internetPath()
         log("\(logPrefix)Couldn't reach Apple's sign-in server (gsa.apple.com). iOS reports this app's internet path as: \(path.debugDescription)")
-        let message = Self.appleUnreachableMessage(
+        guard let message = Self.appleUnreachableMessage(
             satisfied: path.status == .satisfied, reason: path.unsatisfiedReason, failures: failures)
-        if message != nil {
-            log("\(logPrefix)Stopping: the anisette server isn't the problem, so trying more of them won't help.")
+        else { return nil }
+        log("\(logPrefix)Stopping: the anisette server isn't the problem, so trying more of them won't help.")
+        // With internet up, the cause is what tells a DNS filter from a
+        // firewall, and the message is what reaches a problem report.
+        if path.status == .satisfied, let cause = Self.appleUnreachableCause(failure) {
+            return message + "\n\n(" + cause + ")"
         }
         return message
+    }
+
+    /// The reason the request to Apple never got out, as Rust appended it
+    /// ("↳ cause: …"): a DNS, connection or TLS error. Nil when there's none.
+    static func appleUnreachableCause(_ raw: String) -> String? {
+        guard let marker = raw.range(of: "↳ cause: ") else { return nil }
+        let line = raw[marker.upperBound...].prefix { !$0.isNewline }
+        let cause = line.trimmingCharacters(in: .whitespaces)
+        return cause.isEmpty ? nil : String(cause.prefix(200))
     }
 
     /// iOS saying this app has no usable internet is conclusive, so that stops
@@ -2926,6 +2963,9 @@ final class Engine {
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }
             log("Sign FAILED: \(msg)")
+            // First: a request that never reached Apple names the step it
+            // was on, which the checks below would read as that step failing.
+            if Self.isSigningUnreachableError(msg) { throw EngineError.message(Self.signingUnreachableMessage) }
             if Self.isCertExistsError(msg) { throw EngineError.certExists }
             if Self.isAppIDLimitError(msg) { throw EngineError.appIDLimit }
             if Self.isUnderageError(msg) { throw EngineError.underage }
@@ -2944,6 +2984,20 @@ final class Engine {
         IPALibrary.appInfo(at: URL(fileURLWithPath: ipaPath)).map {
             MadeiraPairingHandoff.isMadeira(bundleID: $0.bundleID)
         } ?? false
+    }
+
+    /// Detect a signing request that never reached Apple's developer server:
+    /// no connection, or no answer in time. Trying again is the fix.
+    static func isSigningUnreachableError(_ raw: String) -> Bool {
+        let m = raw.lowercased()
+        guard m.contains("error sending request") else { return false }
+        return m.contains("(connect)") || m.contains("timed out") || m.contains("dns error")
+            || m.contains("connection reset") || m.contains("network is unreachable")
+    }
+
+    /// What a signing run says when `isSigningUnreachableError`.
+    static var signingUnreachableMessage: String {
+        ErrorHelp.explained(L("SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable."))
     }
 
     /// Detect Apple error 7460 in a raw signing error, by code or wording.
@@ -5507,6 +5561,7 @@ enum Guides {
             steps: [
                 L("iOS allows three apps signed with a free Apple ID on an iPhone at a time, and it refused a fourth."),
                 L("Expired apps count too. Delete one you no longer need from the Home Screen."),
+                L("Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage."),
                 L("Then tap Install again."),
             ],
             actionLabel: nil, actionURLString: nil)

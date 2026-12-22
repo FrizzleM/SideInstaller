@@ -47,8 +47,27 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 ### Changed
 - **A finished install shows only the steps left to do.** The "Installed" card beside them is gone:
   the progress card already says so.
+- **A pairing port that answers nobody: pair again.** When something takes the connection on the
+  iPhone's pairing port and no port answers as one, an iPhone on iOS 27 is now told to close any
+  other pairing app and tap "Regenerate" under Tools › Pairing, which is what fixed it before. The
+  old advice asked to check Loopback and Developer Mode, which were on (#183, #208, #220).
+- **"Three sideloaded apps already" says where to find them.** An expired app that isn't on the
+  Home Screen still counts: the steps now point to Tools › Sideloaded apps, the App Library and
+  Settings › General › iPhone Storage (#216).
+- **A sign-in that can't reach Apple says why.** With the iPhone online, the message now ends with
+  the reason the connection failed (DNS, connection or TLS), so it shows in problem reports
+  too (#186).
 
 ### Fixed
+- **SideStore isn't installed with a certificate that can't run it.** A certificate whose profile
+  has no SideStore app group gave a SideStore that stopped at "App Group Container Inaccessible".
+  Install now says so before it starts and points to the Apple ID under Settings › Signing (#224).
+- **A connection lost while signing says so**, and to try again, instead of "Signing failed" with
+  the raw error. It could also be read as Apple refusing to register the iPhone (#217).
+- **Error -29004 at sign-in is explained.** Apple answers some sign-ins with "possible environment
+  mismatch" before it checks the password. SideInstaller showed it raw, as if the Apple ID were
+  wrong. It now says the Apple ID isn't the problem and what to try, and another server's answer
+  about the account is shown over it (#223).
 - **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
   cancelled or stopped early, and another app had been installed since SideInstaller was opened, it
   deleted everything in SideInstaller's Documents: downloaded and imported IPAs and the developer
