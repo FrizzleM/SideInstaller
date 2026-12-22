@@ -40,6 +40,9 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   too (#186).
 
 ### Fixed
+- **SideStore isn't installed with a certificate that can't run it.** A certificate whose profile
+  has no SideStore app group gave a SideStore that stopped at "App Group Container Inaccessible".
+  Install now says so before it starts and points to the Apple ID under Settings › Signing (#224).
 - **A connection lost while signing says so**, and to try again, instead of "Signing failed" with
   the raw error. It could also be read as Apple refusing to register the iPhone (#217).
 - **Error -29004 at sign-in is explained.** Apple answers some sign-ins with "possible environment
