@@ -536,8 +536,16 @@ struct SettingsView: View {
                     .multilineTextAlignment(.trailing)
                     .foregroundStyle(.secondary)
             }
+            Toggle(isOn: Bindable(engine).profileOnlyRefresh) {
+                HStack(spacing: 8) {
+                    Text(L("Refresh with profiles only"))
+                    BetaBadge()
+                }
+            }
         } header: {
             Text(L("Advanced"))
+        } footer: {
+            Text(L("A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual."))
         }
     }
 

@@ -672,6 +672,9 @@ let turkishStrings: [String: String] = [
         "Yalnızca Ayarlar › Anisette sunucusu'nda seçilen sunucu denendi. Biri başarısız olunca SideInstaller'ın diğerlerini denemesi için orada Otomatik'i seç.",
     "Device IP": "Cihaz IP",
     "Advanced": "Gelişmiş",
+    "Refresh with profiles only": "Yalnızca profillerle yenile",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Yenileme yalnızca yeni bir sağlama profili yükler; bu da yerden ve zamandan tasarruf sağlar. Yeni profil eskisinin yerini alamıyorsa uygulama her zamanki gibi yeniden imzalanıp yüklenir.",
     "Clear": "Temizle",
     "Activity Log (%d)": "Etkinlik günlüğü (%d)",
     "Verbose logging": "Ayrıntılı günlük",

@@ -686,6 +686,9 @@ let chineseStrings: [String: String] = [
         "只尝试了在“设置 › Anisette 服务器”中选择的服务器。在那里选择“自动”，SideInstaller 就会在一个服务器失败时尝试其他服务器。",
     "Device IP": "设备 IP",
     "Advanced": "高级",
+    "Refresh with profiles only": "仅用描述文件续签",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "续签时只安装新的描述文件，省空间也省时间。新描述文件无法替代旧的时，会照常重新签名并安装 App。",
     "Clear": "清除",
     "Activity Log (%d)": "活动日志（%d）",
     "Verbose logging": "详细日志",

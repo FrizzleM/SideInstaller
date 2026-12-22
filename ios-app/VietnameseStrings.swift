@@ -711,6 +711,9 @@ let vietnameseStrings: [String: String] = [
         "Chỉ máy chủ đã chọn trong Cài đặt › Máy chủ Anisette được thử. Chọn Tự động ở đó để SideInstaller thử các máy chủ khác khi một máy chủ lỗi.",
     "Device IP": "IP thiết bị",
     "Advanced": "Nâng cao",
+    "Refresh with profiles only": "Chỉ gia hạn bằng hồ sơ",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Việc gia hạn chỉ cài một hồ sơ cấp phép mới, giúp tiết kiệm dung lượng và thời gian. Khi hồ sơ mới không thể thay cho hồ sơ cũ, ứng dụng sẽ được ký và cài đặt lại như thường lệ.",
     "Clear": "Xóa hết",
     "Activity Log (%d)": "Nhật ký hoạt động (%d)",
     "Verbose logging": "Nhật ký chi tiết",

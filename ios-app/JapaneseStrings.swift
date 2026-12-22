@@ -627,6 +627,9 @@ let japaneseStrings: [String: String] = [
         "「設定 › Anisette サーバー」で選んだサーバーだけを試しました。そこで「自動」を選ぶと、1 つが失敗したときに SideInstaller が他のサーバーも試します。",
     "Device IP": "デバイス IP",
     "Advanced": "詳細設定",
+    "Refresh with profiles only": "プロファイルのみで更新",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "更新時に新しいプロビジョニングプロファイルだけをインストールするので、容量と時間を節約できます。新しいプロファイルが古いものの代わりにならない場合は、通常どおりアプリを署名してインストールし直します。",
     "Clear": "消去",
     "Activity Log (%d)": "アクティビティログ（%d）",
     "Verbose logging": "詳細ログ",

@@ -226,6 +226,19 @@ final class Engine {
 
     static let verboseLoggingKey = "verboseLogging"
 
+    /// Settings › Advanced › Refresh with profiles only: a refresh installs a
+    /// new provisioning profile for an app instead of signing and installing
+    /// the app again, where that is safe (`ProfileRefresh`). Off by default.
+    var profileOnlyRefresh: Bool = UserDefaults.standard.bool(forKey: ProfileRefresh.enabledKey) {
+        didSet {
+            guard profileOnlyRefresh != oldValue else { return }
+            UserDefaults.standard.set(profileOnlyRefresh, forKey: ProfileRefresh.enabledKey)
+            log(profileOnlyRefresh
+                ? "Refresh with profiles only is on: a refresh installs a new provisioning profile where it can, and signs and installs the app again where it can't."
+                : "Refresh with profiles only is off: a refresh signs and installs each app again.")
+        }
+    }
+
     // The loopback VPN's device-side IP; configurable in Advanced, and kept
     // from one launch to the next (a reflector reached over Tailscale has its
     // own: #198). The default isn't stored, so a later default applies.
@@ -4626,8 +4639,13 @@ final class Engine {
     /// Re-signs `ipaPath` (issuing a new provisioning profile) and installs it
     /// over the existing copy. Bundle ID, team and certificate are unchanged, so
     /// installd treats it as an upgrade and app data is kept.
+    ///
+    /// With Refresh with profiles only on, and `installed` saying what the
+    /// device has of the app, a new profile alone is installed first where
+    /// that is safe (`refreshProfileOnly`).
     @MainActor
-    func refreshInstalledApp(named name: String, ipaPath: String) async throws {
+    func refreshInstalledApp(named name: String, ipaPath: String,
+                             installed: SideloadedAppStatus? = nil) async throws {
         let identity = refreshIdentity
         guard identity != nil || hasAppleSession else { throw EngineError.message(L("Not signed in.")) }
         let udid = deviceUDID ?? ""
@@ -4636,6 +4654,17 @@ final class Engine {
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         // The app before this one may have needed Airplane Mode again.
         if identity == nil { try await MobileDataMode.shared.requireInternet(.signing) }
+        if identity == nil, profileOnlyRefresh, let installed {
+            switch try await refreshProfileOnly(installed, named: name, ipaPath: ipaPath, udid: udid,
+                                                deviceName: device, pairingFilePath: path) {
+            case .refreshed:
+                return
+            case .fullRefresh(let reason, let usedDeviceLink):
+                log("\(name) can't be refreshed with a profile only (\(reason)): signing and installing it again.")
+                // The device link may have needed Airplane Mode.
+                if usedDeviceLink { try await MobileDataMode.shared.requireInternet(.signing) }
+            }
+        }
         let signed: String
         do {
             if let identity {
@@ -4668,6 +4697,115 @@ final class Engine {
         } else {
             log("\(name) refreshed — its seven days start again now.")
         }
+    }
+
+    // MARK: Refreshing with a profile only
+    //
+    // An installed app keeps running as long as the device holds a profile
+    // that covers it, so a refresh needs no more than a new profile from Apple,
+    // installed through misagent: a few kilobytes, where signing and installing
+    // the app again takes two to three times its size in free space. It is only
+    // done where the new profile is known to stand in for the old one
+    // (`ProfileRefresh`); anything else, and any error, leaves the app to the
+    // full refresh.
+
+    /// How a refresh by profile alone ended.
+    private enum ProfileRefreshOutcome {
+        case refreshed
+        /// The app is to be signed and installed again, and why, for the log.
+        /// `usedDeviceLink` is set once the device link was opened for it.
+        case fullRefresh(reason: String, usedDeviceLink: Bool)
+    }
+
+    /// Refreshes `installed` by installing a new provisioning profile for it,
+    /// leaving the app itself as it is. Throws only when the user stops it.
+    @MainActor
+    private func refreshProfileOnly(_ installed: SideloadedAppStatus, named name: String, ipaPath: String,
+                                    udid: String, deviceName: String,
+                                    pairingFilePath path: String) async throws -> ProfileRefreshOutcome {
+        let ipa = URL(fileURLWithPath: ipaPath)
+        // The IPA is read off the main thread.
+        let (ipaVersion, isCustomized) = await Task.detached(priority: .userInitiated) {
+            (IPALibrary.appInfo(at: ipa)?.version,
+             IPACustomizationStore.forInstall(of: ipa).applicable(to: ipa) != nil)
+        }.value
+        if let reason = ProfileRefresh.fullRefreshReason(bundleID: installed.app.bundleID,
+                                                         installedVersion: installed.app.version,
+                                                         ipaVersion: ipaVersion,
+                                                         isCustomized: isCustomized) {
+            return .fullRefresh(reason: reason, usedDeviceLink: false)
+        }
+        guard let old = installed.current else {
+            return .fullRefresh(reason: "its current profile isn't known", usedDeviceLink: false)
+        }
+
+        let appID = installed.app.bundleID
+        let fetched: Data
+        do {
+            fetched = try await withAppleSession {
+                try self.performFetchProfile(session: $0, appID: appID, name: name,
+                                             udid: udid, deviceName: deviceName)
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return .fullRefresh(reason: "no new profile: \(Self.logText(for: error))", usedDeviceLink: false)
+        }
+        guard let new = ProvisioningProfile(data: fetched) else {
+            return .fullRefresh(reason: "the new profile couldn't be read", usedDeviceLink: false)
+        }
+        if let problem = ProfileRefresh.replacementProblem(old: old, new: new, udid: udid, now: Date()) {
+            return .fullRefresh(reason: problem, usedDeviceLink: false)
+        }
+
+        let ip = deviceHost
+        let onDevice: [Data]
+        do {
+            // iOS may drop the tunnel meanwhile, as during signing.
+            try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+            onDevice = try await onDeviceQueue { () -> [Data] in
+                guard self.connection.isConnected else { throw EngineError.message("the device link dropped") }
+                try self.connection.installProvisioningProfile(fetched)
+                return try self.connection.provisioningProfiles()
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return .fullRefresh(reason: "the profile couldn't be installed: \(Self.logText(for: error))",
+                                usedDeviceLink: true)
+        }
+        guard onDevice.compactMap({ ProvisioningProfile(data: $0) }).contains(where: { $0.uuid == new.uuid }) else {
+            return .fullRefresh(reason: "the device doesn't list the new profile", usedDeviceLink: true)
+        }
+        let until = new.expirationDate.map { $0.formatted(.iso8601.year().month().day()) } ?? "?"
+        log("\(name) refreshed with a new provisioning profile, good until \(until). The app wasn't installed again.")
+        return .refreshed
+    }
+
+    /// A thrown error as a log line prints it.
+    private static func logText(for error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+    }
+
+    /// `si_fetch_profile`: a new provisioning profile for the installed app
+    /// whose bundle ID is `appID`, as the bytes of a `.mobileprovision` file.
+    private func performFetchProfile(session: OpaquePointer, appID: String, name: String,
+                                     udid: String, deviceName: String) throws -> Data {
+        log("Asking Apple for a new provisioning profile for \(appID) …")
+        var profile: UnsafeMutablePointer<CChar>?
+        var error: UnsafeMutablePointer<CChar>?
+        let rc = si_fetch_profile(session, appID, name, udid, deviceName, &profile, &error)
+        guard rc == 0 else {
+            let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
+            error.map { si_string_free($0) }
+            throw EngineError.message(msg)
+        }
+        let text = profile.map { String(cString: $0) } ?? ""
+        profile.map { si_string_free($0) }
+        guard let data = Data(base64Encoded: text), !data.isEmpty else {
+            throw EngineError.message("the profile Apple sent couldn't be decoded")
+        }
+        return data
     }
 
     // MARK: Unpacked apps

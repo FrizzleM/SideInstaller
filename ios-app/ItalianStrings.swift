@@ -710,6 +710,9 @@ let italianStrings: [String: String] = [
         "È stato provato solo il server scelto in Impostazioni › Server Anisette. Scegli Automatica lì perché SideInstaller provi gli altri quando uno non funziona.",
     "Device IP": "IP del dispositivo",
     "Advanced": "Avanzate",
+    "Refresh with profiles only": "Rinnova solo con i profili",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Un rinnovo installa solo un nuovo profilo di provisioning, risparmiando spazio e tempo. Se il nuovo profilo non può sostituire quello vecchio, l'app viene firmata e installata di nuovo come al solito.",
     "Clear": "Cancella",
     "Activity Log (%d)": "Registro attività (%d)",
     "Verbose logging": "Registrazione dettagliata",

@@ -474,6 +474,24 @@ pub unsafe extern "C" fn si_appid_quota(
     account::appid_quota(session, bundle_id, out_json, out_error)
 }
 
+/// Set `*out_profile` to a new provisioning profile, base64-encoded, for the
+/// installed app whose bundle ID is `app_id`. Blocks.
+///
+/// # Safety
+/// See `account::fetch_profile`.
+#[no_mangle]
+pub unsafe extern "C" fn si_fetch_profile(
+    session: *mut SignSession,
+    app_id: *const c_char,
+    app_name: *const c_char,
+    udid: *const c_char,
+    device_name: *const c_char,
+    out_profile: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    account::fetch_profile(session, app_id, app_name, udid, device_name, out_profile, out_error)
+}
+
 /// Free a sign session.
 ///
 /// # Safety
