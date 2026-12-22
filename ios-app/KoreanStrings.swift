@@ -1794,4 +1794,14 @@ let koreanStrings: [String: String] = [
         "인증서와 페어링 파일이 이미 들어 있으며, 이 사본을 제거하도록 안내합니다.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "“%@”(으)로 %@까지 서명되어 있으며, 인증서와 페어링 파일도 들어 있습니다. 이전 사본은 지워도 됩니다. 제거하면 그 데이터도 삭제됩니다.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "이 Apple ID의 인증서를 다른 iPhone이나 iPad에서 내보냈나요? 그 .p12 파일을 가져오면 SideInstaller가 여기서도 같은 인증서로 서명하므로, 무료 Apple ID에서도 두 기기가 서로의 인증서를 폐기할 필요가 없습니다.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "인증서를 내보낼 때 정한 암호입니다. 암호가 없었다면 비워 두세요.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "이 Apple ID의 인증서가 아닙니다. 이미 폐기되었거나 다른 Apple ID의 인증서입니다. 변경된 것은 없습니다.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "파일을 열 수 없었습니다. 암호가 틀렸거나 .p12 인증서가 아닙니다. 변경된 것은 없습니다.",
+    "Choose File": "파일 선택",
 ]

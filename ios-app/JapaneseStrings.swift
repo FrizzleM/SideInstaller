@@ -1793,4 +1793,14 @@ let japaneseStrings: [String: String] = [
         "証明書とペアリングファイルはすでに入っていて、このコピーの削除を勧めます。",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "「%@」で %@ まで署名されていて、証明書とペアリングファイルも入っています。古いコピーは削除できます。削除するとそのデータも消えます。",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "この Apple ID の証明書を別の iPhone や iPad で書き出しましたか？その .p12 ファイルを読み込むと、SideInstaller はここでも同じ証明書で署名するので、無料の Apple ID でもどちらのデバイスも相手の証明書を失効させる必要がなくなります。",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "証明書を書き出したときに決めたパスワード。設定しなかった場合は空欄のままにしてください。",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "この証明書はこの Apple ID のものではありません。失効しているか、別の Apple ID のものです。何も変更されていません。",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "このファイルを開けませんでした。パスワードが間違っているか、.p12 証明書ではありません。何も変更されていません。",
+    "Choose File": "ファイルを選択",
 ]

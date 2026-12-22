@@ -1772,4 +1772,14 @@ let chineseStrings: [String: String] = [
     "It already has your certificate and pairing file, and offers to remove this copy.": "它已带有你的证书和配对文件，并会提出移除这个副本。",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "它由“%@”签名，有效期至 %@，并已带有你的证书和配对文件。旧副本可以移除：移除时其数据也会被删除。",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "在另一台 iPhone 或 iPad 上导出了此 Apple ID 的证书？导入该 .p12 文件，SideInstaller 在这里也用它签名，这样在免费 Apple ID 上两台设备都不必吊销对方的证书。",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "导出证书时设置的密码。如果当时没有设置，请留空。",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "该证书不属于此 Apple ID：它已被吊销，或属于另一个 Apple ID。未做任何更改。",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "无法打开该文件：密码错误，或它不是 .p12 证书。未做任何更改。",
+    "Choose File": "选择文件",
 ]

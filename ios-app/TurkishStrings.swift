@@ -1753,4 +1753,14 @@ let turkishStrings: [String: String] = [
         "Sertifikan ve eşleştirme dosyan zaten onda; bu kopyayı kaldırmayı da önerir.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "“%@” ile %@ tarihine kadar imzalı; sertifikan ve eşleştirme dosyan da onda. Eski kopya gidebilir: kaldırmak verilerini de siler.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Bu Apple kimliğinin sertifikasını başka bir iPhone veya iPad'de dışa mı aktardın? .p12 dosyasını içe aktar, SideInstaller burada da onunla imzalar; böylece ücretsiz bir Apple kimliğinde iki cihaz birbirinin sertifikasını iptal etmek zorunda kalmaz.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "Sertifika dışa aktarılırken seçilen parola. Parola yoksa boş bırak.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Bu sertifika bu Apple kimliğine ait değil: iptal edilmiş veya başka bir Apple kimliğine ait. Hiçbir şey değişmedi.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Bu dosya açılamadı: parola yanlış veya dosya bir .p12 sertifikası değil. Hiçbir şey değişmedi.",
+    "Choose File": "Dosya Seç",
 ]

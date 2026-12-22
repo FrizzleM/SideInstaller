@@ -80,9 +80,9 @@ private struct CertImportResult: Decodable {
 }
 
 /// Lists, revokes and exports the Apple ID's development certificates, and
-/// signs with SideStore's instead when asked, using the engine's credentials
-/// and 2FA prompt. Developer-portal only (no device); blocking FFI calls run on a
-/// background queue.
+/// signs with SideStore's or one from a .p12 file instead when asked, using
+/// the engine's credentials and 2FA prompt. Developer-portal only (no device);
+/// blocking FFI calls run on a background queue.
 final class CertManager: ObservableObject {
 
     @Published private(set) var certs: [DevCert] = []
@@ -359,6 +359,34 @@ final class CertManager: ObservableObject {
         runImport([ImportCandidate(certificate: cert, source: source)], title: source,
                   retryInstall: request.retryInstall,
                   notOnTeam: L("That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed."))
+    }
+
+    /// What a picked file that isn't a .p12, or whose password is wrong, is
+    /// answered with: the two can't be told apart.
+    static var unopenedFileMessage: String {
+        L("That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.")
+    }
+
+    /// Signs with the certificate in a .p12 picked on the Certificates page,
+    /// e.g. one exported on another of the user's devices (issue #222), once
+    /// the Apple ID's own certificates include it.
+    @MainActor
+    func importCertificateFile(_ data: Data, password: String) {
+        guard !isBusy else { return }
+        guard LinkedCertificate.isPlausibleArchive(data) else {
+            lastSuccess = nil
+            lastError = Self.unopenedFileMessage
+            engine.log("⛔️ Certificates: the picked file isn't a .p12 (\(data.count) bytes).")
+            return
+        }
+        let source = "the certificate from a file"
+        let cert = LinkedCertificate(data: data, password: password, fromSideStore: false)
+        runImport([ImportCandidate(certificate: cert, source: source)], title: source,
+                  retryInstall: false,
+                  notOnTeam: L("That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.")) { [weak self] outcome in
+            // In place of the Rust core's own words for it.
+            if outcome == .wrongPassword { self?.lastError = Self.unopenedFileMessage }
+        }
     }
 
     // MARK: The certificate siboot hands over

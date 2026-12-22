@@ -1836,4 +1836,14 @@ let vietnameseStrings: [String: String] = [
         "Bản mới đã có chứng chỉ và tệp ghép đôi của bạn, và sẽ đề nghị gỡ bản này.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "Bản này được ký bằng “%@” đến %@, và đã có chứng chỉ cùng tệp ghép đôi của bạn. Bản cũ có thể gỡ đi: gỡ nó cũng xóa dữ liệu của nó.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Bạn đã xuất chứng chỉ của Apple ID này trên một iPhone hoặc iPad khác? Hãy nhập tệp .p12 và SideInstaller cũng ký bằng chứng chỉ đó ở đây, nên với Apple ID miễn phí, không thiết bị nào phải thu hồi chứng chỉ của thiết bị kia.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "Mật khẩu đã chọn khi xuất chứng chỉ. Để trống nếu không có mật khẩu.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Chứng chỉ đó không thuộc Apple ID này: nó đã bị thu hồi, hoặc thuộc một Apple ID khác. Không có gì bị thay đổi.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Không mở được tệp đó: mật khẩu sai, hoặc đó không phải chứng chỉ .p12. Không có gì bị thay đổi.",
+    "Choose File": "Chọn tệp",
 ]

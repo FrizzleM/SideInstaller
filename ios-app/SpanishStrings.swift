@@ -1840,4 +1840,14 @@ let spanishStrings: [String: String] = [
         "Ya tiene tu certificado y tu archivo de emparejamiento, y te ofrece eliminar esta copia.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "Está firmado con “%@” hasta el %@, y tiene tu certificado y tu archivo de emparejamiento. La copia antigua puede irse: eliminarla borra también sus datos.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "¿Has exportado el certificado de este Apple ID en otro iPhone o iPad? Importa el archivo .p12 y SideInstaller también firma con él aquí, así que con un Apple ID gratuito ninguno de los dos dispositivos tiene que revocar el del otro.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "La contraseña elegida al exportar el certificado. Deja el campo vacío si no tenía ninguna.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Ese certificado no es de este Apple ID: se ha revocado o pertenece a otro Apple ID. No se ha cambiado nada.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Ese archivo no se pudo abrir: la contraseña es incorrecta o no es un certificado .p12. No se ha cambiado nada.",
+    "Choose File": "Elegir archivo",
 ]

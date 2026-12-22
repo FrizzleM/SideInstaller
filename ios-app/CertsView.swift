@@ -1,8 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Lists and revokes the Apple ID's development certificates (e.g. to fix error
 /// 7460), exports the one SideInstaller signs with, or signs with SideStore's
-/// instead. Pushed from Tools (relies on its `NavigationStack`).
+/// or one imported from a .p12 file instead. Pushed from Tools (relies on its
+/// `NavigationStack`).
 struct CertsView: View {
     /// Observed so labels redraw when the language changes.
     @EnvironmentObject private var loc: Localizer
@@ -14,6 +16,7 @@ struct CertsView: View {
     /// The certificate the user tapped "Export" on, pending a password (or none).
     @State private var pendingExport: DevCert?
     @State private var exportPassword = ""
+    @State private var showImport = false
 
     var body: some View {
         ScrollView {
@@ -23,6 +26,7 @@ struct CertsView: View {
                 if manager.canUseSideStoreCertificate {
                     sideStoreCard.cascadeItem(2)
                 }
+                importCard.cascadeItem(3)
                 // Errors show as a popup, which `RootView` lays over the app.
                 certList
             }
@@ -136,6 +140,40 @@ struct CertsView: View {
                 .disabled(manager.isBusy)
             }
         }
+    }
+
+    // MARK: A certificate from a file
+
+    /// Signs with a certificate exported on another of the user's devices, so
+    /// a free Apple ID's one certificate serves both (issue #222).
+    private var importCard: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    showImport = true
+                } label: {
+                    HStack(spacing: 8) {
+                        if manager.isImporting {
+                            ProgressView().controlSize(.small)
+                            Text(L("Checking the certificate"))
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                            Text(L("Import Certificate"))
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                .disabled(manager.isBusy)
+            }
+        }
+        // Here rather than on the page, which presents Settings.
+        .sheet(isPresented: $showImport) { AppleIDCertificateImportSheet(manager: manager) }
     }
 
     // MARK: Certificate list
@@ -327,5 +365,92 @@ struct CertsView: View {
         sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY,
                                                                  width: 0, height: 0)
         top.present(sheet, animated: true)
+    }
+}
+
+/// Certificates › Import Certificate: a .p12 holding one of the Apple ID's own
+/// certificates, e.g. exported on another device, and its password. The import
+/// answers with a popup once the sheet is gone. A certificate with a
+/// provisioning profile goes through `CertificateImportSheet` instead.
+struct AppleIDCertificateImportSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var loc: Localizer
+    @ObservedObject var manager: CertManager
+
+    private struct Picked {
+        let name: String
+        let data: Data
+    }
+
+    @State private var p12: Picked?
+    @State private var password = ""
+    @State private var showPicker = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 12) {
+                        Image(systemName: "key")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24)
+                        Text(L("Certificate"))
+                        Spacer(minLength: 8)
+                        Text(p12?.name ?? L("None"))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .font(.subheadline)
+                    Button { showPicker = true } label: {
+                        Label(L("Choose File"), systemImage: "folder")
+                    }
+                }
+                Section {
+                    SecureField(L("Password (optional)"), text: $password)
+                } footer: {
+                    Text(L("The password chosen when the certificate was exported. Leave it empty if there was none."))
+                }
+                if let error {
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.negative)
+                    }
+                }
+            }
+            .navigationTitle(L("Import Certificate"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L("Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("Import")) {
+                        if let p12 { manager.importCertificateFile(p12.data, password: password) }
+                        dismiss()
+                    }
+                    .disabled(p12 == nil || manager.isBusy)
+                }
+            }
+            .sheet(isPresented: $showPicker) {
+                FileImporterRepresentableView(allowedContentTypes: [.pkcs12]) { take($0) }
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
+    /// Keeps the picked file when it can be a .p12. The picker hands over a
+    /// copy, so nothing is security-scoped.
+    private func take(_ urls: [URL]) {
+        guard let url = urls.first else { return }
+        guard let data = try? Data(contentsOf: url), LinkedCertificate.isPlausibleArchive(data) else {
+            p12 = nil
+            error = CertManager.unopenedFileMessage
+            return
+        }
+        p12 = Picked(name: url.lastPathComponent, data: data)
+        error = nil
     }
 }
