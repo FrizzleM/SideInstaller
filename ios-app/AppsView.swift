@@ -763,6 +763,9 @@ struct AppsView: View {
         ScrollView {
             VStack(spacing: 16) {
                 header.cascadeItem(0)
+                if engine.showsConnectionNote {
+                    PanelCard { ConnectionNote() }.cascadeItem(1)
+                }
                 refreshAllButton
                 loadButton
                 refreshRunCard
@@ -777,6 +780,7 @@ struct AppsView: View {
             .animation(.smooth(duration: 0.3), value: manager.isWorking)
             .animation(.smooth(duration: 0.35), value: manager.jobs)
             .animation(.smooth(duration: 0.35), value: manager.refreshable)
+            .animation(.smooth(duration: 0.3), value: engine.reach)
         }
         .background(AppBackground())
         .toolbar { settingsToolbarItem(isPresented: $showSettings) }

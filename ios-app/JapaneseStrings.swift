@@ -128,9 +128,6 @@ let japaneseStrings: [String: String] = [
 
     // MARK: - Install tab
 
-    "Tunnel connected": "トンネル接続済み",
-    "Tunnel off": "トンネル未接続",
-    "No VPN needed": "VPN は不要",
     "Update available": "アップデートがあります",
     "SideInstaller %@ is available — you're on %@.":
         "SideInstaller %@ が公開されています（現在お使いのバージョン：%@）。",
@@ -188,8 +185,6 @@ let japaneseStrings: [String: String] = [
     // MARK: - LocalDevVPN
 
     "LocalDevVPN isn't connected. Connect it, then try again.": "LocalDevVPN が接続されていません。接続してから再度お試しください。",
-    "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
-        "お住まいの地域で GitHub がブロックされている場合は、通信もプロキシできる VPN を使用してください。iOS では一度に 1 つの VPN しか動作しないため、ローカル通信専用のトンネルだけでは SideStore をダウンロードする経路がなくなってしまいます。",
 
     // MARK: - Install steps
 
@@ -956,8 +951,6 @@ let japaneseStrings: [String: String] = [
     "Tap “Import Certificate From SideStore”.":
         "「Import Certificate From SideStore」をタップしてください。",
     "Wrong device IP": "デバイス IP が正しくありません",
-    "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
-        "「設定 › 詳細設定 › デバイス IP」に入力されているアドレスは、この iPhone が既に持っているものです。そのため、接続先が存在しません。",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "LocalDevVPN のアドレスを変更している場合は、その Device IP をここにコピーしてください。末尾に /32 が付いていれば、そのまま含めて構いません。",
 
@@ -1494,32 +1487,95 @@ let japaneseStrings: [String: String] = [
     "Its IPA is gone. Install it again to refresh it.":
         "IPA が残っていません。更新するには、もう一度インストールしてください。",
 
+    // MARK: - Connecting: this iPhone by itself, and the backup connection for when that fails
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Backup connection, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS がこの iPhone 上で %@ への接続を拒否しました（何も送信されていません）。iOS は、トンネルのこの iPhone 側の端点のような、この iPhone 自身のアドレスへの接続を拒否します。「設定 › 予備の接続 › デバイス IP」は、トンネルの向こう側の端点である初期値の 10.7.0.1 でなければなりません。既にそうなっている場合は、Loopback をオフにしてからオンに戻し、もう一度お試しください。",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "この iPhone は、接続が開いた直後に切断しました。iOS 26.4 以降、lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されます。代わりにこの iPhone を自分自身とペアリングしてください。「ツール › ペアリング」で「再生成」をタップするか、「インストール」をタップすると最初にペアリングが行われます。",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "この iPhone は、接続が開いた直後に切断しました。iOS 26.4 以降、lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されるため、同じ形式のファイルを作り直しても解決しません。「Remote pairing」形式のペアリングファイルなら今でも使えます。パソコンで idevice_pair を開き、「Remote pairing」を選んで「Create」、続けて「Save to file…」をクリックし、そのファイルを「ペアリングファイル」からインポートしてください。",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
+        "この iPhone はモバイルデータ通信を使っています。その間 iOS はペアリング用のポートを閉じているため、%@:%d が接続を拒否しました。Wi-Fi に接続するか、LocalDevVPN を接続したまま機内モードをオンにして、もう一度お試しください。",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
+        "LocalDevVPN がインストールされておらず、App Store からも削除されています。代わりに WireGuard の Loopback を使ってください。方法は SideInstaller の設定の「予備の接続」で確認できます。",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
+        "この iPhone が接続を切断しました。iOS 26.4 以降、lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されます。上記の手順をご覧ください。",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Backup connection, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "デバイス IP が %@ になっています。これはこの iPhone 自身のアドレスの一つで、iOS はアプリがそこへ接続することを許可しません。「設定 › 予備の接続 › デバイス IP」を初期値の 10.7.0.1 に戻してください。これはトンネルの向こう側の端点で、この iPhone 側の端点ではありません。",
+    "Join Wi-Fi": "Wi-Fi に接続",
+    "SideInstaller connects to this iPhone over Wi-Fi. In the Settings app, open Wi-Fi and join a network.":
+        "SideInstaller は Wi-Fi を通じてこの iPhone に接続します。「設定」アプリで「Wi-Fi」を開き、ネットワークに接続してください。",
+    "No Wi-Fi around? In the Settings app, open Personal Hotspot and turn on “Allow Others to Join”. Nobody has to join it.":
+        "Wi-Fi がない場合は、「設定」アプリで「インターネット共有」を開き、「ほかの人の接続を許可」をオンにします。実際に誰かが接続する必要はありません。",
+    "Couldn't connect to this iPhone": "この iPhone に接続できませんでした",
+    "Add Loopback to it from SideInstaller: Settings › Backup connection.":
+        "SideInstaller から Loopback を追加します：設定 › 予備の接続。",
+    "The address in Settings › Backup connection › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
+        "「設定 › 予備の接続 › デバイス IP」に入力されているアドレスは、この iPhone が既に持っているものです。そのため、接続先が存在しません。",
+    "If you reach GitHub through a VPN or proxy app, turn it on, then tap Install again.":
+        "VPN やプロキシのアプリで GitHub に接続している場合は、そのアプリをオンにしてから、もう一度「インストール」をタップしてください。",
+    "Then tap Install.": "その後、「インストール」をタップしてください。",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on apps that use a lockdown one, like jitterbugpair's.":
+        "iOS 26.4 以降は「Remote pairing」形式のファイルが必要です。jitterbugpair で作るような lockdown 形式のファイルを使うアプリは、この iPhone に切断されます。",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on apps that use those, so it can't connect, and a new one of the same kind won't either.":
+        "インポートしたペアリングファイルは lockdown 形式です。iOS 26.4 以降、この iPhone は lockdown 形式のファイルを使うアプリを切断するため、このファイルでは接続できず、同じ形式で作り直しても同じです。",
+    "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
+        "WireGuard はオンですが、何も返ってきません。WireGuard で「Loopback」という名前のトンネルをオンにして、もう一度お試しください。",
+    "Ready": "準備完了",
+    "Backup connection on": "予備の接続がオン",
+    "No Wi-Fi or hotspot": "Wi-Fi もインターネット共有もオフ",
+    "Couldn't connect": "接続できませんでした",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again.":
+        "SideInstaller は Wi-Fi を通じてこの iPhone に接続します。ネットワークに接続するか、インターネット共有をオンにして、もう一度お試しください。",
+    "Try the other network first: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot.":
+        "まず、もう一方のネットワークをお試しください。Wi-Fi をお使いならインターネット共有、インターネット共有をお使いなら Wi-Fi です。",
+    "SideInstaller couldn't connect to this iPhone. Try the other network: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot. If that doesn't work either, set up the backup connection: it's in SideInstaller's Settings, under Backup connection.":
+        "SideInstaller はこの iPhone に接続できませんでした。もう一方のネットワークをお試しください。Wi-Fi をお使いならインターネット共有、インターネット共有をお使いなら Wi-Fi です。それでもうまくいかない場合は、SideInstaller の設定にある「予備の接続」を設定してください。",
+    "SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.":
+        "SideInstaller は Wi-Fi を通じてこの iPhone に接続します。Wi-Fi がない場合は、代わりにインターネット共有をオンにしてください。実際に誰かが接続する必要はありません。",
+    "Use the backup connection": "予備の接続を使う",
+    "Still not connecting? Use the backup connection:": "まだ接続できない場合は、予備の接続を使います：",
+    "You only need this when SideInstaller can't connect to this iPhone by itself.":
+        "必要になるのは、SideInstaller が自力でこの iPhone に接続できないときだけです。",
+    "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "無料の WireGuard アプリでオンにする VPN「Loopback」を通ります。この iPhone の中だけで動作し、運ぶのは SideInstaller の接続だけで、インターネットの通信は通りません。",
+    "Loopback works only on Wi-Fi, and only while SideInstaller is open.":
+        "Loopback が動作するのは、Wi-Fi に接続していて、SideInstaller が開いている間だけです。",
+    "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
+        "iOS では一度に 1 つの VPN しか動作しないため、Loopback をオンにすると他の VPN はオフになります。",
+    "Backup connection": "予備の接続",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
+        "この iPhone はモバイルデータ通信を使っています。その間 iOS は LocalDevVPN 経由の新しい接続を受け付けません。",
+    "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
+        "Wi-Fi かインターネット共有のほうが簡単です。どちらかがオンなら、SideInstaller は自力で接続します。どちらかをオンにして、もう一度お試しください。",
+    "Use Wi-Fi or Hotspot Instead": "Wi-Fi かインターネット共有を使う",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
+        "機内モードをタップしてオンにします。Wi-Fi はオフのまま、LocalDevVPN は接続したままにしてください。",
+    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
+        "機内モードはオンですが、LocalDevVPN が接続されていません。もう一度接続してください。",
+    "Connection": "接続",
+    "Backup app": "予備の接続のアプリ",
+    "This iPhone": "この iPhone",
+    "SideInstaller connects to this iPhone by itself, over Wi-Fi or Personal Hotspot. The backup connection is only for when that doesn't work.":
+        "SideInstaller は、Wi-Fi またはインターネット共有を通じて自力でこの iPhone に接続します。予備の接続は、それがうまくいかないときのためのものです。",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. An install over the backup connection then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "別の VPN を通さないと Apple に接続できない地域向けです。iOS では一度に 1 つの VPN しか動作しません。オンにすると、予備の接続でのインストールは Apple へのサインイン、ダウンロード、署名のためにご自身の VPN に切り替えるまで待機し、その後インストールのために Loopback に戻すまでもう一度待機します。",
+    "Where the backup connection finds this iPhone. Leave it at 10.7.0.1 unless you changed LocalDevVPN's addresses.":
+        "予備の接続がこの iPhone を見つけるためのアドレスです。LocalDevVPN のアドレスを変更していなければ、10.7.0.1 のままにしてください。",
+    "Started only when SideInstaller can't connect to this iPhone by itself.":
+        "SideInstaller が自力でこの iPhone に接続できないときだけ開始します。",
+    "Needs Wi-Fi on their iPhone": "相手の iPhone に Wi-Fi が必要",
+    "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
+        "相手の iPhone は Wi-Fi に接続したままにしてください。SideInstaller は Wi-Fi を通じて動作します。",
+
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
-    "Turn on Loopback": "Loopback をオンにする",
-    "Set up Loopback": "Loopback を設定",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
-        "iOS がこの iPhone 上で %@ への接続を拒否しました（何も送信されていません）。iOS は、トンネルのこの iPhone 側の端点のような、この iPhone 自身のアドレスへの接続を拒否します。「設定 › 詳細設定 › デバイス IP」は、トンネルの向こう側の端点である初期値の 10.7.0.1 でなければなりません。既にそうなっている場合は、Loopback をオフにしてからオンに戻し、もう一度お試しください。",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "この iPhone は、接続が開いた直後に切断しました。iOS 26.4 以降、Loopback を経由する lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されます。代わりにこの iPhone を自分自身とペアリングしてください。「ツール › ペアリング」で「再生成」をタップするか、「インストール」をタップすると最初にペアリングが行われます。",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "この iPhone は、接続が開いた直後に切断しました。iOS 26.4 以降、Loopback を経由する lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されるため、同じ形式のファイルを作り直しても解決しません。「Remote pairing」形式のペアリングファイルなら今でも使えます。パソコンで idevice_pair を開き、「Remote pairing」を選んで「Create」、続けて「Save to file…」をクリックし、そのファイルを「ペアリングファイル」からインポートしてください。",
     "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
         "この iPhone はモバイルデータ通信を使っています。その間 iOS はペアリング用のポートを閉じているため、%@:%d が接続を拒否しました。Wi-Fi に接続してから、もう一度お試しください。WireGuard は機内モードでは停止するため、モバイルデータ通信中は接続を折り返せません。",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
-        "この iPhone はモバイルデータ通信を使っています。その間 iOS はペアリング用のポートを閉じているため、%@:%d が接続を拒否しました。機内モードをオンにし、Loopback は接続したままで、もう一度お試しください。",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d で接続は受け付けられましたが、この iPhone のペアリング用のポートとして応答せず、ほかのポートにも応答するものはありませんでした。オンになっている VPN が Loopback であることと、デベロッパモードがオンであること（設定 › プライバシーとセキュリティ › デベロッパモード）を確認してから、もう一度お試しください。それでも失敗する場合は、iPhone を再起動してください。",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
         "%@:%d で接続は受け付けられましたが、この iPhone のペアリング用のポートとして応答せず、ほかのポートにも応答するものはありませんでした。iPhone のペアリングサービスが応答していません。ほかのペアリングアプリやサイドロードアプリを閉じ、「ツール › ペアリング」で「再生成」をタップしてこの iPhone をもう一度ペアリングしてから、お試しください。それでも失敗する場合は、iPhone を再起動し、オンになっている VPN が Loopback であることを確認してください。",
-    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
-        "LocalDevVPN がインストールされておらず、App Store からも削除されています。代わりに WireGuard で Loopback をオンにしてください。方法は SideInstaller の「設定 › Loopback」で確認できます。",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
-        "この iPhone が接続を切断しました。iOS 26.4 以降、Loopback を経由する lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されます。上記の手順をご覧ください。",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
-        "デバイス IP が %@ になっています。これはこの iPhone 自身のアドレスの一つで、iOS はアプリがそこへ接続することを許可しません。「設定 › 詳細設定 › デバイス IP」を初期値の 10.7.0.1 に戻してください。これはトンネルの向こう側の端点で、この iPhone 側の端点ではありません。",
     "Get WireGuard from the App Store.": "App Store から WireGuard を入手します。",
-    "Add Loopback to it from SideInstaller: Settings › Loopback.":
-        "SideInstaller から Loopback を追加します：設定 › Loopback。",
     "Turn on Loopback in it. Then come back here — this continues automatically.":
         "そのアプリで Loopback をオンにします。その後こちらに戻ってください。続きは自動的に進みます。",
     "Close the other app": "もう一方のアプリを閉じる",
@@ -1531,41 +1587,16 @@ let japaneseStrings: [String: String] = [
     "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
         "VPN やプロキシのアプリで GitHub に接続している場合は、Loopback をオフにしてそのアプリをオンにしてください。iOS では一度に 1 つの VPN しか動作しません。",
     "Turn Loopback back on, then tap Install.": "Loopback をもう一度オンにしてから、「インストール」をタップしてください。",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
-        "iOS 26.4 以降は「Remote pairing」形式のファイルが必要です。jitterbugpair で作るような lockdown 形式のファイルは、Loopback を経由するとこの iPhone に切断されます。",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
-        "インポートしたペアリングファイルは lockdown 形式です。iOS 26.4 以降、この iPhone は Loopback を経由する lockdown 形式のファイルを切断するため、このファイルでは接続できず、同じ形式で作り直しても同じです。",
     "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
         "今後は、Madeira を開いていて Loopback が接続されているときに、Madeira が自分で署名を更新します。そのために SideInstaller がサインイン情報を渡しました。Apple の開発者サービス用のトークンで、パスワードではありません。Madeira の Settings › Signing で削除できます。",
-    "Turn on Loopback. Spoofing runs over it, like everything else here.":
-        "Loopback をオンにしてください。位置情報の偽装も、ここでの他の処理と同様に Loopback 経由で行われます。",
-    "Loopback isn't on. Turn it on in WireGuard, then try again.":
-        "Loopback がオンになっていません。WireGuard でオンにしてから、もう一度お試しください。",
     "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
         "WireGuard はオンですが、別のアプリ（SideStore か siboot）が応答しているため、SideInstaller は応答できません。そのアプリを閉じてください。Appスイッチャーで上にスワイプします。その後、もう一度お試しください。",
-    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
-        "SideInstaller は、この iPhone の接続をこの iPhone 自身に折り返す VPN を通じて、この iPhone に接続します。これまでは LocalDevVPN がその役割でしたが、App Store から削除されました。WireGuard を使ってください。",
     "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
         "「Loopback.conf を共有」をタップして WireGuard を選び、VPN 構成の追加を許可します。",
     "Turn on Loopback in WireGuard, then come back here.":
         "WireGuard で Loopback をオンにしてから、こちらに戻ってください。",
     "Share Loopback.conf": "Loopback.conf を共有",
-    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
-        "WireGuard は SideInstaller を開いている間だけ動作し、機内モードでは停止するため、モバイルデータモードでは使えません。",
-    "Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there.":
-        "または Wi-Fi に接続してください。このバージョンの iOS では、Wi-Fi 接続中の SideInstaller に VPN は必要ありません。",
     "Still have LocalDevVPN? Connecting it works too.": "まだ LocalDevVPN がありますか？それを接続しても使えます。",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
-        "この iPhone は Wi-Fi ではなくモバイルデータ通信を使っています。その間 iOS は Loopback からの新しい接続を受け付けません。Wi-Fi に接続してください。WireGuard は機内モードでは停止するため、モバイルデータモードでは使えません。",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
-        "この iPhone は Wi-Fi ではなくモバイルデータ通信を使っています。その間 iOS は Loopback からの新しい接続を受け付けません。",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
-        "機内モードをタップしてオンにします。Wi-Fi はオフのまま、Loopback は接続したままにしてください。",
-    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
-        "機内モードはオンですが、Loopback が接続されていません。もう一度オンにしてください。",
-    "Turn on Loopback to scan and install. The write runs over it.":
-        "スキャンとインストールを行うには Loopback をオンにしてください。書き込みは Loopback 経由で行われます。",
-    "Loopback app": "Loopback のアプリ",
     "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone.":
         "SideInstaller 自身のクラッシュは、次に開いたときに iOS から渡されます。SideStore、LiveContainer、Madeira のクラッシュログはこの iPhone から読み取ります。",
     "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
@@ -1573,11 +1604,7 @@ let japaneseStrings: [String: String] = [
     "Off": "オフ",
     "On": "オン",
     "On · %@": "オン · %@",
-    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
-        "Loopback がオンになっていません。このアクションの実行前にオンにしてください。ショートカットの VPN アクションで WireGuard の Loopback をオンにできます。",
     "Needs Loopback on their iPhone": "相手の iPhone に Loopback が必要",
-    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
-        "App Store から WireGuard を入手します。SideInstaller は Loopback を通じて動作し、オンにする方法も表示します。",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "App Store から WireGuard を入手し、sideinstaller.net/loopback から Loopback を追加します。SideStore の設定で「EMProxy (WireGuard) Server」をオンにします。SideStore はそれを通じて動作します。",
 
@@ -1802,8 +1829,6 @@ let japaneseStrings: [String: String] = [
     "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
         "「%@」で署名された SideInstaller がこのコピーの横にインストールされています。ホーム画面の最後のページか App ライブラリにあるので開いてください。このコピーの削除を勧めます。",
     "This is your new SideInstaller": "これが新しい SideInstaller です",
-    "Turn on Loopback first: SideInstaller removes the old copy over it.":
-        "まず Loopback をオンにしてください。SideInstaller はそれを通じて古いコピーを削除します。",
     "Sign it with your certificate": "証明書で署名",
     "Unpack the new version": "新しいバージョンを展開",
     "It already has your certificate and pairing file, and offers to remove this copy.":
@@ -1822,8 +1847,6 @@ let japaneseStrings: [String: String] = [
     "Choose File": "ファイルを選択",
     "Pause to switch VPNs":
         "VPN を切り替えるために一時停止",
-    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
-        "別の VPN を通さないと Apple に接続できない地域向けです。iOS では一度に 1 つの VPN しか動作しません。オンにすると、インストールは Apple へのサインイン、ダウンロード、署名のためにご自身の VPN に切り替えるまで待機し、その後インストールのために Loopback に戻すまでもう一度待機します。",
     "Switch to your VPN":
         "ご自身の VPN に切り替える",
     "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":

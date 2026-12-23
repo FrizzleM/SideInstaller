@@ -128,11 +128,14 @@ struct DirectLockdownTransportTests {
         #expect(!hangsUp(peer, withinMs: 600))
     }
 
-    @Test("A port nothing listens on gives no socket")
+    @Test("A port nothing listens on gives no socket, and says it was refused")
     func refusedSocket() throws {
         let listener = try listen()
         close(listener.fd)
-        #expect(DirectLockdownTransport.openSocket(from: thisMachine, port: listener.port) == nil)
+        var error: Int32?
+        #expect(DirectLockdownTransport.openSocket(from: thisMachine, port: listener.port,
+                                                   refused: { error = $0 }) == nil)
+        #expect(error == ECONNREFUSED)
     }
 
     /// A TCP listener on 127.0.0.1, on a port of the system's choosing.

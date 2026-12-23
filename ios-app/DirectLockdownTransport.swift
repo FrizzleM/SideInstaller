@@ -2,8 +2,9 @@ import Foundation
 import Darwin
 import os
 
-/// Opens a TCP socket to *this* iPhone's own `lockdownd` (port 62078) without a
-/// loopback VPN, for iOS 26.4 and later on Wi-Fi or Personal Hotspot.
+/// Opens a TCP socket to *this* iPhone's own `lockdownd` (port 62078) with no
+/// VPN, on Wi-Fi or Personal Hotspot: how SideInstaller connects to this
+/// iPhone. The loopback VPN is only the backup, for when this doesn't open.
 ///
 /// ## Why this exists
 ///
@@ -35,7 +36,11 @@ import os
 /// (`172.20.10.1/28`) even with no tethered client, which gives a usable on-link
 /// address on cellular with no Wi-Fi. Pure cellular without Hotspot
 /// (`pdp_ip0` is point-to-point) and Airplane Mode have no such address and are
-/// not reachable — the caller falls back to the loopback VPN there.
+/// not reachable: the app asks for one of the two then.
+///
+/// Built for 26.4's peer check, and tried first on every iOS the app runs on.
+/// Whether it opens below 26.4 isn't known; where it doesn't, the backup is
+/// asked for, as the VPN was before.
 ///
 /// ## Provenance
 ///
@@ -53,17 +58,9 @@ enum DirectLockdownTransport {
     /// lockdownd's fixed TCP port.
     static let lockdownPort: UInt16 = DeviceConnection.lockdownPort
 
-    /// True on the iOS versions whose lockdownd applies the source-address peer
-    /// check this transport is built for. Below 26.4 the plain loopback routes
-    /// still work, so there is no reason to prefer this one.
-    static var isSupportedOS: Bool {
-        ProcessInfo.processInfo.isOperatingSystemAtLeast(
-            OperatingSystemVersion(majorVersion: 26, minorVersion: 4, patchVersion: 0))
-    }
-
-    /// Whether this route can be dialled here: the iOS it's for, and an address
-    /// to source from. Whether lockdownd takes the connection shows only then.
-    static var isAvailable: Bool { isSupportedOS && !candidates().isEmpty }
+    /// Whether this route can be dialled here: there's an address to source
+    /// from. Whether lockdownd takes the connection shows only then.
+    static var isAvailable: Bool { !candidates().isEmpty }
 
     /// The addresses this iPhone was last dialled from in vain without a VPN;
     /// nil once it was reached that way.
@@ -75,8 +72,9 @@ enum DirectLockdownTransport {
     }
 
     /// True when none did the last time, from the addresses this iPhone still
-    /// has. Another Wi-Fi, or the hotspot coming on, starts afresh. Only for
-    /// what the pages say: `connect` tries the direct route first every time.
+    /// has. Another Wi-Fi, or the hotspot coming on, starts afresh. The pages
+    /// offer the backup connection then, and `connect` goes over it first while
+    /// it's on (`DeviceConnection.triesBackupFirst`).
     static func failedHere(_ now: [Candidate] = candidates()) -> Bool {
         failedFrom.withLock { $0 == now }
     }
@@ -121,10 +119,11 @@ enum DirectLockdownTransport {
     /// Opens a connected socket to lockdownd sourced from `candidate`, or nil
     /// when it doesn't connect. The caller closes the returned descriptor
     /// (`SetupLimit`), also after `idevice_from_fd`, which works on a duplicate
-    /// of its own.
+    /// of its own. `refused` gets the errno of a connection that didn't open.
     static func openSocket(from candidate: Candidate,
                            port: UInt16 = lockdownPort,
-                           timeoutMs: Int32 = 2500) -> Int32? {
+                           timeoutMs: Int32 = 2500,
+                           refused: (Int32) -> Void = { _ in }) -> Int32? {
         let fd = socket(AF_INET6, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         var ok = false
@@ -164,12 +163,15 @@ enum DirectLockdownTransport {
         }
         if rc != 0 {
             let err = errno
-            if err != EINPROGRESS && err != EWOULDBLOCK { return nil }
+            if err != EINPROGRESS && err != EWOULDBLOCK { refused(err); return nil }
             var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-            if poll(&pfd, 1, timeoutMs) <= 0 { return nil }
+            if poll(&pfd, 1, timeoutMs) <= 0 { refused(ETIMEDOUT); return nil }
             var soErr: Int32 = 0
             var len = socklen_t(MemoryLayout<Int32>.size)
-            guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &soErr, &len) == 0, soErr == 0 else { return nil }
+            guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &soErr, &len) == 0, soErr == 0 else {
+                refused(soErr)
+                return nil
+            }
         }
 
         // Back to blocking: idevice's FFI does blocking reads and writes.
@@ -212,9 +214,12 @@ enum DirectLockdownTransport {
     /// Opens a socket to lockdownd over the first candidate that connects.
     /// Returns the connected descriptor (caller owns it) and which interface
     /// it came from, or nil when there is no direct path on this network.
+    /// Why each one didn't goes to the log.
     static func dial(port: UInt16 = lockdownPort) -> (fd: Int32, candidate: Candidate)? {
         for candidate in candidates() {
-            if let fd = openSocket(from: candidate, port: port) {
+            if let fd = openSocket(from: candidate, port: port, refused: { error in
+                Engine.shared.log("Direct lockdown: no connection over \(candidate.name) (\(candidate.role)): \(String(cString: strerror(error))) (errno \(error)).")
+            }) {
                 return (fd, candidate)
             }
         }

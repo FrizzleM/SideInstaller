@@ -6,6 +6,7 @@ import SwiftUI
 struct JITView: View {
     /// Observed so labels redraw when the language changes.
     @EnvironmentObject private var loc: Localizer
+    @Environment(Engine.self) private var engine
     @ObservedObject var manager: JITManager
 
     @State private var showSettings = false
@@ -15,6 +16,9 @@ struct JITView: View {
         ScrollView {
             VStack(spacing: 16) {
                 header.cascadeItem(0)
+                if engine.showsConnectionNote {
+                    PanelCard { ConnectionNote() }.cascadeItem(1)
+                }
                 sessionCard
                 loadButton.cascadeItem(1)
                 if manager.apps.count >= Self.searchableCount { searchField }
@@ -26,6 +30,7 @@ struct JITView: View {
             .animation(.smooth(duration: 0.35), value: manager.apps)
             .animation(.smooth(duration: 0.3), value: manager.isLoading)
             .animation(.smooth(duration: 0.35), value: manager.status)
+            .animation(.smooth(duration: 0.3), value: engine.reach)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(AppBackground())

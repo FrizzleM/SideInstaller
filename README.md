@@ -58,9 +58,10 @@ anyone to read, audit, or contribute to, so you can see exactly what's running o
 
 - An iPhone or iPad on iOS 27+ (iOS 17.4+ with a pairing file
   made on a computer; from iOS 26.4, a [remote pairing one](#ios-264-to-26x-a-remote-pairing-file))
-- Wi-Fi
-- [WireGuard](https://apps.apple.com/app/id1441195209), free on the App Store, for
-  [Loopback](#loopback): siboot needs it, and so does SideInstaller before iOS 26.4
+- Wi-Fi, or Personal Hotspot turned on (nobody has to join it)
+- To install SideInstaller with siboot: [WireGuard](https://apps.apple.com/app/id1441195209), free on
+  the App Store. SideInstaller itself needs no VPN: it only has [a backup](#backup-connection) that
+  uses one
 - Your Apple account credentials (not collected)
 
 
@@ -101,28 +102,41 @@ An iPad on iPadOS 27 works the same way: read "iPad" wherever these steps say iP
    while siboot is waiting to pair, so tap **Start pairing** first and keep its Picture in Picture
    open. It needs iOS or iPadOS 27, and a-Shell allowed on the local network. The same goes for
    "Pair with SideInstaller" inside the app.
-4. **Open SideInstaller.** Before iOS 26.4, turn on Loopback first. Log in with your Apple
-   account and tap
-   **Install SideStore** or **Install SideStore + LiveContainer**.
+4. **Open SideInstaller.** Log in with your Apple account and tap
+   **Install SideStore** or **Install SideStore + LiveContainer**. SideInstaller doesn't need
+   Loopback, so you can turn it off now.
 
-### Loopback
+### Couldn't connect to this iPhone?
 
-**From iOS 26.4 on, SideInstaller (2.7.0 or later) needs no VPN** on Wi-Fi, or on mobile data with
-Personal Hotspot on: it connects to the iPhone directly, and uses Loopback only if that doesn't
-work. siboot, and SideInstaller on older versions of iOS, still need it.
+SideInstaller (2.7.0 or later) connects to the iPhone by itself, over Wi-Fi or Personal Hotspot. If
+it says it couldn't:
 
-With Loopback, SideInstaller and siboot reach the iPhone through a VPN that hands its connections
-to 10.7.0.1 back to it, so the iPhone takes them as a computer's. LocalDevVPN did that until it was taken
-down from the App Store (December 2026); where it's still installed, it works as before.
-Everyone else uses **Loopback in WireGuard**: WireGuard can't hand packets back by itself, so
-SideInstaller (or siboot) answers it, as its WireGuard server at 127.0.0.1:51820, the way
+1. Try the other network: turn on **Personal Hotspot** if you're on Wi-Fi, or join Wi-Fi if you're
+   on Personal Hotspot.
+2. Still not connecting? Set up the [backup connection](#backup-connection).
+
+### Backup connection
+
+SideInstaller asks for this only when it couldn't connect by itself. It's under **Settings › Backup
+connection**, which has the steps and shares the file they need:
+
+1. Get [WireGuard](https://apps.apple.com/app/id1441195209) from the App Store.
+2. Tap **Share Loopback.conf**, pick WireGuard, and allow the VPN configuration.
+3. Turn on **Loopback** in WireGuard, then come back to SideInstaller.
+
+Loopback is a VPN that never leaves the iPhone: it hands connections to 10.7.0.1 back to it, so the
+iPhone takes them as a computer's, and carries nothing else. WireGuard can't hand packets back by
+itself, so SideInstaller (or siboot) answers it, as its WireGuard server at 127.0.0.1:51820, the way
 SideStore's em_proxy does. That means:
 
-- It works only while SideInstaller (or siboot) is open. SideStore can answer the same tunnel:
-  in its settings, turn on **EMProxy (WireGuard) Server**.
-- WireGuard stops in Airplane Mode, so [Mobile Data Mode](CHANGELOG.md#230) needs LocalDevVPN.
-- Loopback.conf is SideStore.conf's tunnel: SideInstaller's Settings › Loopback shares it, and
+- It works only on Wi-Fi, and only while SideInstaller (or siboot) is open. SideStore can answer the
+  same tunnel: in its settings, turn on **EMProxy (WireGuard) Server**.
+- iOS runs one VPN at a time, so turning on Loopback turns off any other.
+- Loopback.conf is SideStore.conf's tunnel, and
   [sideinstaller.net/loopback](https://sideinstaller.net/loopback) has it too.
+- LocalDevVPN did the same until it was taken down from the App Store (December 2026). Where it's
+  still installed it works as the backup too, and it's the one
+  [Mobile Data Mode](CHANGELOG.md#230) needs, since WireGuard stops in Airplane Mode.
 
 ### Legacy: enterprise certificates
 
@@ -174,13 +188,12 @@ button or Siri can run them:
   nightly), Install IPA and Install IPA from URL. These open SideInstaller, since an install can
   stop to ask something there.
 - **Pairing and the rest:** Get Pairing File, Import Pairing File, Install Pairing File into Apps,
-  Show Developer Mode in Settings, Is Loopback On, Connect LocalDevVPN and Get Activity Log.
+  Show Developer Mode in Settings, Is Backup Connection On, Connect LocalDevVPN and Get Activity Log.
 
-The others run in the background. Like the app's own pages, they need no VPN from iOS 26.4 on
-(see [Loopback](#loopback)). Where Loopback is needed, turn it on before them (Shortcuts' Set VPN
-action can, for WireGuard's Loopback). With
-LocalDevVPN, **Start LocalDevVPN when needed** has the action ask to continue in SideInstaller to
-connect it. A location set from a
+The others run in the background. Those that reach the iPhone need Wi-Fi or Personal Hotspot, like
+the app's own pages. Where only the [backup connection](#backup-connection) works, turn it on before
+them: Shortcuts' Set VPN action can, for Loopback in WireGuard, and with LocalDevVPN, **Start
+LocalDevVPN when needed** has the action ask to continue in SideInstaller to connect it. A location set from a
 shortcut stays set until Reset Location: SideInstaller keeps running in the background to hold it,
 as it does when you set one in the app. Siri knows “Spoof my location to *saved place* with
 SideInstaller”, “Reset my location with SideInstaller” and “Refresh my apps with SideInstaller”.
@@ -210,8 +223,8 @@ LiveContainer. SideInstaller follows LiveContainer when it relaunches itself to 
 ### iOS 26.4 to 26.x: a remote pairing file
 
 Since iOS 26.4, the iPhone hangs up on lockdown pairing files (from jitterbugpair,
-`pymobiledevice3 lockdown pair`, or idevice_pair's **Lockdown**) as soon as they connect through
-Loopback, so they can't be used on the iPhone any more, however new. A remote pairing (RPPairing)
+`pymobiledevice3 lockdown pair`, or idevice_pair's **Lockdown**) as soon as an app on the iPhone
+connects with one, so they can't be used there any more, however new. A remote pairing (RPPairing)
 file still works:
 
 1. On a Mac, Windows PC or Linux computer, open [idevice_pair](https://github.com/jkcoxson/idevice_pair/releases/latest)

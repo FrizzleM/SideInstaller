@@ -52,8 +52,10 @@ struct ProblemReport {
                                   shown: failed.title(for: source)))
         }
         details += [
-            connection("Loopback", engine.vpnConnected),
-            Detail(label: "Loopback app", value: engine.loopbackApp?.name ?? "–"),
+            Detail(label: "Connection", value: englishStatus(engine.reach),
+                   shown: ConnectionHelp.status(engine.reach)),
+            connection("Backup connection", engine.vpnConnected),
+            Detail(label: "Backup app", value: engine.loopbackApp?.name ?? "–"),
             connection("Wi-Fi", engine.wifiConnected),
             connection("Mobile data", NetworkStatus.links().mobileData),
             Detail(label: "Mobile Data Mode", value: MobileDataMode.shared.isOn ? "on" : "off",
@@ -165,10 +167,20 @@ struct ProblemReport {
                       shown: engine.anisetteAuto ? L("Auto, starts with %@", shownName) : shownName)
     }
 
+    /// `ConnectionHelp.status` in English, with what it means for the log.
+    private static func englishStatus(_ reach: Engine.Reach) -> String {
+        switch reach {
+        case .direct:       return "Ready (direct)"
+        case .backup:       return "Backup connection on"
+        case .needsNetwork: return "No Wi-Fi or hotspot"
+        case .needsBackup:  return "Couldn't connect directly"
+        }
+    }
+
     /// `Step.title(for:)` in English, whatever language the app shows.
     private static func englishTitle(_ step: Step, _ source: InstallSource) -> String {
         switch step {
-        case .network:      return "Connect the VPN"
+        case .network:      return "Check the connection"
         case .pair:         return "Get pairing file"
         case .connect:      return "Open the device link"
         case .signIn:       return "Sign in to Apple ID"

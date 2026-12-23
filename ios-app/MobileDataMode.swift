@@ -4,6 +4,10 @@ import UIKit
 
 // MARK: - Mobile Data Mode (beta)
 //
+// Only for the backup connection: with Wi-Fi or Personal Hotspot on, SideInstaller
+// connects by itself (`DirectLockdownTransport`), and that's what the pages ask
+// for first.
+//
 // While this iPhone is on mobile data and not on Wi-Fi, iOS keeps its remote
 // pairing listener closed, so every new tunnel the loopback would carry to it
 // is refused, on every port (`NetworkStatus.Links.mobileDataOnly`). In Airplane
@@ -230,8 +234,11 @@ final class MobileDataMode {
         guard let action = MobileDataAction.current, !action.ended else { return false }
         if links.mobileData, Loopback.current(deviceIP: engine.deviceHost) == .wireGuard {
             log("not offered for \(action.feature.rawValue): WireGuard stops in Airplane Mode.")
-            throw EngineError.message(L("This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it."))
+            throw EngineError.message(directFailed ? ConnectionHelp.couldNotConnect : ConnectionHelp.noNetwork)
         }
+        // With the backup off, Airplane Mode has nothing to connect over. What
+        // failed directly asks for the backup first (`Engine.openDeviceLink`).
+        if links.mobileData, !isOn, !engine.vpnConnected { return false }
         if !links.mobileData {
             // Airplane Mode is on already: the tunnel opens as it is.
             guard isOn else { return false }
@@ -493,11 +500,14 @@ struct MobileDataPopup: View {
                       tint: Theme.accent, onClose: { mode.close() }) {
                 VStack(alignment: .leading, spacing: 16) {
                     BetaBadge()
-                    paragraph(L("This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then."))
+                    paragraph(L("This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then."))
                     paragraph(L("Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when."),
                               secondary: true)
                     Label {
-                        Text(L("Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again."))
+                        // Not the hotspot where it's on and didn't do.
+                        Text(DirectLockdownTransport.isAvailable
+                             ? L("Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.")
+                             : L("Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again."))
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
@@ -510,7 +520,9 @@ struct MobileDataPopup: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
                         Button { mode.answerOffer(false) } label: {
-                            Label(L("Use Wi-Fi Instead"), systemImage: "wifi")
+                            Label(DirectLockdownTransport.isAvailable ? L("Use Wi-Fi Instead")
+                                                                      : L("Use Wi-Fi or Hotspot Instead"),
+                                  systemImage: "wifi")
                                 .font(.subheadline.weight(.medium))
                                 .frame(maxWidth: .infinity)
                         }
@@ -527,7 +539,7 @@ struct MobileDataPopup: View {
                     }
                     NumberedSteps(steps: [
                         L("Open Control Center: swipe down from the top-right corner of the screen."),
-                        L("Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected."),
+                        L("Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected."),
                         L("Come back to SideInstaller. It carries on by itself."),
                     ])
                     if pairing {
@@ -596,7 +608,7 @@ struct MobileDataPopup: View {
     private func text(for waiting: MobileDataMode.Waiting) -> String {
         switch waiting {
         case .airplaneMode: L("Waiting for Airplane Mode…")
-        case .loopback:     L("Airplane Mode is on, but Loopback isn't connected. Turn it on again.")
+        case .loopback:     L("Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.")
         case .mobileData:   L("Waiting for mobile data…")
         }
     }

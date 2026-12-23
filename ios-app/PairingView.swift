@@ -29,8 +29,7 @@ struct PairingView: View {
             .animation(.smooth(duration: 0.35), value: manager.pairingFileExists)
             .animation(.smooth(duration: 0.35), value: manager.targets)
             .animation(.smooth(duration: 0.3), value: engine.deviceSummary)
-            .animation(.smooth(duration: 0.3), value: engine.asksForLoopback)
-            .animation(.smooth(duration: 0.3), value: engine.wifiConnected)
+            .animation(.smooth(duration: 0.3), value: engine.reach)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(AppBackground())
@@ -47,9 +46,8 @@ struct PairingView: View {
             manager.refresh()
             manager.autoScan()
         }
-        // Auto-scan when this iPhone comes in reach: Wi-Fi comes on, or the
-        // tunnel connects (the user usually returns to this page from the VPN
-        // app).
+        // Auto-scan when this iPhone comes in reach: Wi-Fi or the hotspot
+        // comes on, or the backup connection does.
         .onChange(of: engine.deviceReachable) { _, reachable in
             if reachable { manager.autoScan() }
         }
@@ -144,10 +142,9 @@ struct PairingView: View {
             VStack(alignment: .leading, spacing: 16) {
                 sectionTitle(L("Install into an app"), systemImage: "tray.and.arrow.down")
 
-                // Scanning and writing need the tunnel, or no VPN at all on the
-                // direct route. No note when scanning starts LocalDevVPN itself.
-                if engine.asksForLoopback {
-                    vpnNote
+                // Scanning and writing need this iPhone in reach.
+                if engine.showsConnectionNote {
+                    connectionNote
                 }
 
                 Button { manager.scan() } label: {
@@ -163,25 +160,18 @@ struct PairingView: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(manager.isBusy || !manager.pairingFileExists || !engine.tunnelAvailable || engine.isRunning)
+                .disabled(manager.isBusy || !manager.pairingFileExists || !engine.canConnect || engine.isRunning)
             }
         }
     }
 
-    private var vpnNote: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "shield.lefthalf.filled")
-                .foregroundStyle(Theme.negative)
-            Text(L("Turn on Loopback to scan and install. The write runs over it."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(Theme.control))
-        .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-            .strokeBorder(Theme.hairline, lineWidth: 1))
+    private var connectionNote: some View {
+        ConnectionNote()
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(Theme.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                .strokeBorder(Theme.hairline, lineWidth: 1))
     }
 
     // MARK: Scanned targets

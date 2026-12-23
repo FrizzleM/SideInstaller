@@ -7,29 +7,28 @@ All notable changes to SideInstaller are documented here.
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
 
 ### Added
-- **A direct device connection with no loopback VPN, on iOS 26.4 and later** (from
-  [zhosix/ldprobe](https://github.com/zhosix/ldprobe)'s research note). Where a loopback VPN was
-  needed to reach this iPhone's own lockdownd — and stopped working at all from 26.4, when
-  lockdownd began resetting connections that come through the VPN — SideInstaller now opens that
-  connection directly over a loopback-bound socket sourced from the iPhone's own Wi-Fi or Personal
-  Hotspot address, which is what lockdownd's new check accepts. Everything that talks to this
-  iPhone uses it: Install, Sideloaded apps and refreshes, Pairing, Location, JIT, Developer Mode,
-  crash logs and the Shortcuts actions. On Wi-Fi, or on cellular with Personal Hotspot on, none of
-  them asks for a VPN, opens LocalDevVPN or offers Mobile Data Mode first. It's tried first on
-  26.4+ and the loopback VPN stays as the fallback: when the direct connection doesn't open and no
-  VPN is on, Install waits while you turn on Loopback, and the other pages start LocalDevVPN or say
-  what to turn on. On older iOS, on pure cellular without Hotspot, or in Airplane Mode there's no
-  such address and the VPN is used as before. The socket technique is a clean-room
-  reimplementation — no ldprobe code is used. Tested on an iPhone 16 on iOS 27.3.1; not yet on
-  26.4 to 26.x. See NOTES.md ("A VPN-free route to lockdownd").
+- **SideInstaller connects to the iPhone by itself, with no VPN** (from
+  [zhosix/ldprobe](https://github.com/zhosix/ldprobe)'s research note). All it needs is Wi-Fi, or
+  Personal Hotspot turned on, and everything that talks to this iPhone works that way: Install,
+  Sideloaded apps and refreshes, Pairing, Location, JIT, Developer Mode, crash logs and the
+  Shortcuts actions. It opens a socket from the iPhone's own Wi-Fi or Hotspot address, which is what
+  lockdownd accepts since iOS 26.4. The technique is reimplemented from scratch: no ldprobe code is
+  used. Tested on an iPhone 16 on iOS 27.3.1; not yet below iOS 27. See NOTES.md ("A VPN-free route
+  to lockdownd").
+- **A backup connection, for when that doesn't work.** Loopback in WireGuard (or LocalDevVPN, where
+  it's still installed) is now only the backup. SideInstaller says nothing about it until it couldn't
+  connect by itself; then it suggests the other network first (Personal Hotspot or Wi-Fi), and shows
+  how to set the backup up. It's all under Settings › Backup connection, with Device IP and "Pause
+  to switch VPNs".
 - **Import a certificate on the Certificates page.** A .p12 exported from SideInstaller on another
   iPhone or iPad (Certificates › Export) can be imported with "Import Certificate", with its
   password if it has one, so both devices sign with the same certificate and a free Apple ID
   doesn't have to revoke one. The certificate has to belong to the Apple ID that's signed in;
   otherwise nothing is changed (#222).
 - **Pause to switch VPNs, for where Apple is only reached through another VPN** (#211). iOS runs
-  one VPN at a time, so that VPN and Loopback can't both be on. With the new toggle under
-  Settings › Loopback, Install opens the device link, then waits while you turn on your own VPN
+  one VPN at a time, so that VPN and Loopback can't both be on. This matters only when SideInstaller
+  uses the backup connection: without it there is nothing to switch. With the new toggle under
+  Settings › Backup connection, Install opens the device link, then waits while you turn on your own VPN
   and tap Continue, signs in, downloads and signs, then waits for Loopback again and installs.
   Off by default. Install only: Refresh isn't covered. The download and the staging don't run
   alongside other steps in this mode, so it is slower.
@@ -72,9 +71,14 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **A sign-in that can't reach Apple says why.** With the iPhone online, the message now ends with
   the reason the connection failed (DNS, connection or TLS), so it shows in problem reports
   too (#186).
-- **Install's first step is "Check the connection"**, not "Turn on Loopback", which isn't always
-  needed now. When Loopback goes off later in an install, the install waits for it again instead of
-  stopping.
+- **Install's first step is "Check the connection"**, not "Turn on Loopback". Without Wi-Fi or
+  Personal Hotspot it says how to turn one on and goes on by itself once it's there. When the
+  connection goes away later in an install, the install waits for it instead of stopping.
+- **Every page says what's wrong with the connection, and only then**: "Join Wi-Fi", or "Couldn't
+  connect to this iPhone" with what to try. The dot under SideInstaller's name says Ready, No Wi-Fi
+  or hotspot, Couldn't connect, or Backup connection on.
+- **The "Is Loopback On" action in Shortcuts is now "Is Backup Connection On".** Shortcuts that use
+  it keep working.
 - **What a page reads by itself as it opens fails quietly.** Pairing's scan and the crash logs in
   Report a problem could show an error, or offer Mobile Data Mode, before anything was tapped. A
   failure only goes to the log now.

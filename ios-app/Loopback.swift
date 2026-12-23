@@ -4,17 +4,18 @@ import UIKit
 
 // MARK: - Loopback
 //
+// SideInstaller connects to this iPhone directly, on Wi-Fi or Personal Hotspot
+// (`DirectLockdownTransport`). This is its backup connection, for where that
+// doesn't open, and the pages only bring it up then (`Engine.Reach`).
+//
 // The loopback VPN hands this iPhone's connections to Device IP (10.7.0.1)
 // back to it with their addresses swapped, so the iPhone takes them as a
-// computer's: everything SideInstaller does with the iPhone runs over it,
-// except where the direct lockdown route does without a VPN, with this as its
-// fallback (`DirectLockdownTransport`: iOS 26.4 on, on Wi-Fi or Personal
-// Hotspot). LocalDevVPN did that, and it's gone from the App Store. WireGuard does it
-// now, with Loopback.conf: SideStore.conf's tunnel, which SideInstaller answers
-// at 127.0.0.1:51820 (`WireGuardServer`, rust-core/src/wireguard.rs). Only
-// while SideInstaller runs, and WireGuard pauses while the iPhone is offline,
-// Airplane Mode included: no Mobile Data Mode with it. LocalDevVPN still works
-// where it's installed.
+// computer's. LocalDevVPN did that, and it's gone from the App Store. WireGuard
+// does it now, with Loopback.conf: SideStore.conf's tunnel, which SideInstaller
+// answers at 127.0.0.1:51820 (`WireGuardServer`, rust-core/src/wireguard.rs).
+// Only while SideInstaller runs, and WireGuard pauses while the iPhone is
+// offline, Airplane Mode included: no Mobile Data Mode with it. LocalDevVPN
+// still works where it's installed.
 //
 // Which one is on shows in the tunnel's own address: 10.7.0.10 in
 // Loopback.conf and SideStore.conf.
@@ -90,13 +91,13 @@ enum Loopback {
         }
     }
 
-    /// Why something that needs the loopback can't go on: another app holds
-    /// WireGuard's port, or it isn't on.
+    /// Why something that didn't get through directly can't go on over the
+    /// backup either: another app holds WireGuard's port, nothing comes back
+    /// through WireGuard, or the backup isn't on.
     static func notOnMessage(deviceIP: String) -> String {
-        if WireGuardServer.status().state == .taken, current(deviceIP: deviceIP) == .wireGuard {
-            return wireGuardTakenMessage
-        }
-        return L("Loopback isn't on. Turn it on in WireGuard, then try again.")
+        guard current(deviceIP: deviceIP) == .wireGuard else { return ConnectionHelp.couldNotConnect }
+        if WireGuardServer.status().state == .taken { return wireGuardTakenMessage }
+        return ErrorHelp.explained(L("WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again."))
     }
 
     static var wireGuardTakenMessage: String {
@@ -208,12 +209,115 @@ final class WireGuardServer {
     }
 }
 
+// MARK: - What the pages say
+
+/// How SideInstaller gets to this iPhone, in the words every page uses: over
+/// Wi-Fi or Personal Hotspot, and over the backup connection only when that
+/// didn't work.
+enum ConnectionHelp {
+    /// The state in a few words, for the status dot and Settings.
+    static func status(_ reach: Engine.Reach) -> String {
+        switch reach {
+        case .direct:       L("Ready")
+        case .backup:       L("Backup connection on")
+        case .needsNetwork: L("No Wi-Fi or hotspot")
+        case .needsBackup:  L("Couldn't connect")
+        }
+    }
+
+    /// Why something can't start: there's nothing to connect over.
+    static var noNetwork: String {
+        ErrorHelp.explained(L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again."))
+    }
+
+    /// What to try before the backup connection.
+    static var tryOtherNetwork: String {
+        L("Try the other network first: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot.")
+    }
+
+    /// Why something that was tried didn't get through, and what's left.
+    static var couldNotConnect: String {
+        ErrorHelp.explained(L("SideInstaller couldn't connect to this iPhone. Try the other network: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot. If that doesn't work either, set up the backup connection: it's in SideInstaller's Settings, under Backup connection."))
+    }
+}
+
+/// What a page shows while it can't connect to this iPhone: the network to
+/// join, or once the direct connection didn't open here, the other one to try
+/// and the backup connection. Nothing while `Engine.showsConnectionNote` is off.
+struct ConnectionNote: View {
+    @Environment(Engine.self) private var engine
+    @State private var showBackup = false
+
+    var body: some View {
+        if engine.reach == .needsNetwork {
+            note(L("Join Wi-Fi"), systemImage: "wifi", tint: Theme.warning,
+                 text: L("SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.")) {
+                StartLocalDevVPNButton()
+            }
+        } else if engine.asksForBackup {
+            note(L("Couldn't connect to this iPhone"), systemImage: "exclamationmark.triangle",
+                 tint: Theme.negative, text: ConnectionHelp.tryOtherNetwork) {
+                Button { showBackup = true } label: {
+                    Label(L("Use the backup connection"), systemImage: "arrow.triangle.branch")
+                        .font(.footnote.weight(.medium))
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                .controlSize(.small)
+            }
+            .sheet(isPresented: $showBackup) { LoopbackSetupSheet() }
+        }
+    }
+
+    private func note(_ title: String, systemImage: String, tint: Color, text: String,
+                      @ViewBuilder action: () -> some View) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(tint)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                Text(text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                action()
+                    .padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Connects LocalDevVPN, where it's still installed: the way on without Wi-Fi
+/// or Personal Hotspot, through Mobile Data Mode. Not inside LiveContainer,
+/// where nothing says whether it's there.
+struct StartLocalDevVPNButton: View {
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        if engine.localDevVPNInstalled, !Engine.runsInLiveContainer {
+            Button { Task { await engine.startLocalDevVPN() } } label: {
+                Label(L("Start LocalDevVPN now"), systemImage: "bolt.horizontal.circle")
+                    .font(.footnote.weight(.medium))
+            }
+            .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+            .controlSize(.small)
+        }
+    }
+}
+
 // MARK: - Setting it up
 
 /// How to turn on Loopback in WireGuard, from the App Store to switched on.
-/// Drawn in the Turn on Loopback popup, the install page's sheet and
-/// Settings › Loopback.
+/// Drawn in the popup of a run that couldn't connect, the pages' sheet and
+/// Settings › Backup connection.
 struct LoopbackSetup: View {
+    /// True right after the direct connection didn't open, which has the other
+    /// network to try first.
+    var afterFailure = false
+
     @Environment(Engine.self) private var engine
     @Environment(\.openURL) private var openURL
     /// Loopback.conf, once written for the share sheet.
@@ -221,10 +325,16 @@ struct LoopbackSetup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard."))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if afterFailure {
+                paragraph(ConnectionHelp.tryOtherNetwork)
+                Text(L("Still not connecting? Use the backup connection:"))
+                    .font(.subheadline.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                paragraph(L("You only need this when SideInstaller can't connect to this iPhone by itself."))
+            }
+            paragraph(L("It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic."),
+                      secondary: true)
 
             NumberedSteps(steps: [
                 L("Get WireGuard from the App Store."),
@@ -243,17 +353,34 @@ struct LoopbackSetup: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                // Not where Wi-Fi is on and the direct route didn't open.
-                if DirectLockdownTransport.isSupportedOS, !engine.wifiConnected {
-                    note(L("Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there."))
+                note(L("Loopback works only on Wi-Fi, and only while SideInstaller is open."))
+                note(L("iOS runs one VPN at a time, so turning on Loopback turns off any other."))
+                if engine.localDevVPNInstalled, !Engine.runsInLiveContainer {
+                    note(L("Still have LocalDevVPN? Connecting it works too."))
                 }
-                note(L("WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it."))
-                note(L("Still have LocalDevVPN? Connecting it works too."))
             }
         }
+        // A form widens the space after a label's icon to line its rows up.
+        .labelStyle(SnugLabelStyle())
         .task {
             if configURL == nil { configURL = try? Loopback.configFile() }
         }
+    }
+
+    private struct SnugLabelStyle: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                configuration.icon
+                configuration.title
+            }
+        }
+    }
+
+    private func paragraph(_ text: String, secondary: Bool = false) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func link(_ title: String, to url: URL) -> some View {
@@ -286,7 +413,7 @@ struct LoopbackSetupSheet: View {
                 LoopbackSetup()
                     .padding(20)
             }
-            .navigationTitle(L("Turn on Loopback"))
+            .navigationTitle(L("Backup connection"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

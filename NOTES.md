@@ -1306,7 +1306,7 @@ So the cutoff is 26.4 and it holds through 26.6.2 at least; nothing says why.
 None of this has run on a 26.x device, and the new copy hasn't been seen on
 screen.
 
-#### A VPN-free route to lockdownd (from ldprobe), on iOS 26.4+
+#### A VPN-free route to lockdownd (from ldprobe)
 
 The section above is why a loopback VPN was needed at all, and why it died on
 26.4: lockdownd resets a connection whose source address is the VPN peer
@@ -1325,7 +1325,7 @@ with no VPN, and SideKite ships it as its "Direct (no VPN)" transport:
 Personal Hotspot matters: with it on, iOS brings up `bridge100` (`172.20.10.1/28`)
 even with no tethered client, so there's an on-link address on cellular with no
 Wi-Fi. Pure cellular (`pdp_ip0`, point-to-point) and Airplane Mode have none and
-can't be reached — the loopback VPN is the fallback there.
+can't be reached this way: the app asks for Wi-Fi or Personal Hotspot there.
 
 **What we built on it.** `DirectLockdownTransport` (a clean-room reimplementation
 of the socket dance — **no ldprobe code is copied**; ldprobe is AGPL, this repo
@@ -1336,11 +1336,27 @@ chain over it: `core_device_proxy_new` → `…get_server_rsd_port` →
 heartbeat over the RSD tunnel (`heartbeat_connect_rsd`, as the debugger session
 uses), so nothing in the path touches a loopback provider. Every symbol was
 already exported in the pinned FFI — no Rust change, no `build-rust.sh` run.
-`DeviceConnection.connect` tries this route first on 26.4+ for this iPhone's own
-link (never Side by Side, which reaches another iPhone), and falls through to the
-loopback-VPN routes on any failure. `Engine.directConnectionAvailable` (cached
-with the rest of the network state, since it reads the interface list) says
-whether it can be dialled: the iOS, and an address to source from.
+`DeviceConnection.connect` tries this route first, on every iOS, for this iPhone's
+own link (never Side by Side, which reaches another iPhone), and falls through to
+the loopback-VPN routes on any failure. The one exception is `triesBackupFirst`:
+once it failed from the current addresses and the backup is on, the backup goes
+first and this route last, so a run doesn't pay for the same failure at every
+connect. `DeviceConnection.route` says which one a connection came up over.
+`Engine.directConnectionAvailable` (cached with the rest of the network state, since
+it reads the interface list) says whether it can be dialled: an address to source
+from.
+
+**The loopback VPN is only the backup.** The app's texts call it the *backup
+connection*, and nothing mentions it until this route failed. `Engine.reach` is
+what every page shows, through `ConnectionHelp.status` (the dot) and
+`ConnectionNote` (the card):
+
+| `reach` | When | What it says |
+| --- | --- | --- |
+| `.direct` | there's an address, and it didn't fail from there | Ready |
+| `.backup` | it failed or there's no address, and the loopback is on | Backup connection on |
+| `.needsNetwork` | no Wi-Fi or Personal Hotspot | Join Wi-Fi, or turn on Personal Hotspot |
+| `.needsBackup` | it failed, or that Wi-Fi gives no IPv4 address | the other network first, then the backup |
 
 **Who uses it: everything that opens the device link.** All of it goes through
 `connect`, so what kept the other pages on the VPN was the checks in front of it.
@@ -1349,27 +1365,29 @@ While `directConnectionAvailable` is true:
 - `ensureReachable` (pages, JIT) and `ensureNetwork` (a run) go straight on. No
   VPN is waited for, LocalDevVPN isn't opened, and Device IP, which this route
   doesn't use, isn't checked. `Shortcuts.ensureTunnel` returns at once too.
+  With no network at all, a run waits at its first step (`Guides.network`) and goes
+  on once there is one.
 - What a page reads by itself as it opens (`readsDeviceQuietly`: the app lists,
   Pairing's scan, Location's setup, crash logs) runs. Those attempts aren't
   actions, so they only log a failure.
 - `MobileDataMode.prepareNewTunnel` asks nothing: the route doesn't go through
   the pairing listener that's closed on mobile data, and Airplane Mode would turn
   the hotspot off, and the route with it.
-- The status dot and Settings › Loopback say "No VPN needed" (`needsNoVPN`), and
-  the pages' Turn on Loopback cards stay away (`asksForLoopback`).
+- The status dot and Settings say "Ready", and the pages' connection cards stay
+  away (`showsConnectionNote`).
 
 **When it doesn't open.** That shows only once it's dialled, after the checks
 above were passed over. `connect` tries the loopback routes next, and if those
 don't reach the iPhone either (`TunnelError.neverReachedDevice`) with the loopback
-off, `openDeviceLink` has it turned on and dials once more: a run waits at its
-Turn on Loopback card, on the row it had got to, until Loopback is on or this
-iPhone has joined another network; a page the user tapped starts LocalDevVPN when
-that's set, or says what to turn on. On mobile data the refused
-dial offers Mobile Data Mode then (`directFailed`). That this iPhone wasn't
-reached without a VPN is remembered only for what the pages say, and only for the
-addresses it was dialled from (`DirectLockdownTransport.failedHere`): the dot stops
-saying no VPN is needed and the cards come back, while every connect still tries
-the direct route first.
+off, `openDeviceLink` has it turned on and dials once more: a run waits at
+`Guides.backup`, on the row it had got to, until the backup is on or this iPhone
+has joined another network; a page the user tapped starts LocalDevVPN when that's
+set, or says what to try. With no VPN carrying Device IP, `requireInReach` gives the
+loopback routes 1.5 s, so the card comes up at once rather than after their time
+limits. On mobile data with LocalDevVPN on, the refused dial offers Mobile Data Mode
+then (`directFailed`). That this iPhone wasn't reached directly is remembered only
+for the addresses it was dialled from (`DirectLockdownTransport.failedHere`), so
+joining another network starts over with the direct route.
 
 **When lockdownd doesn't answer.** The handshakes have no time limit, so a
 lockdownd that takes the connection and stays silent would hold the device queue,
@@ -1867,15 +1885,15 @@ advice (`ConnectionDiagnostics.swift`, "Enable Airplane Mode").
 - *Asking.* Whatever the user starts runs as an action
   (`MobileDataMode.run(feature)`, a task-local context that child tasks
   inherit). On mobile data only, the first new tunnel an action needs puts up
-  the offer: Try Mobile Data Mode, or Use Wi-Fi Instead, which ends the action
-  like Cancel. It also says Wi-Fi is the stable, safer way. Nothing else on
-  this branch says Wi-Fi is needed: no "Wi-Fi required" card, no Wi-Fi wait or
-  gate before Install, and a refused port on mobile data says to turn on
-  Airplane Mode (Side by Side keeps its own, since it needs a shared network).
+  the offer: Try Mobile Data Mode, or Use Wi-Fi or Hotspot Instead (Use Wi-Fi
+  Instead where the hotspot is on and didn't do), which ends the action like
+  Cancel. It also says those are the simpler way. The offer needs LocalDevVPN
+  on: with no VPN on, the app asks for Wi-Fi or Personal Hotspot instead (see
+  [A VPN-free route](#a-vpn-free-route-to-lockdownd-from-ldprobe)).
   A page's own quiet attempts (auto-scan, auto-load, the Location page's
   setup on open, Report a problem's crash logs) aren't actions and never ask; on
   mobile data only they skip unless a kept tunnel may be open. With Personal
-  Hotspot on from iOS 26.4, the direct lockdown route comes first, and nothing is
+  Hotspot on, the direct lockdown route comes first, and nothing is
   asked until a dial shows it doesn't open.
 - *Airplane Mode on.* Before each new tunnel (`prepareNewTunnel`), the popup
   walks through Control Center. It carries on by itself once mobile data is
@@ -1937,7 +1955,7 @@ em_proxy is: `rust-core/src/wireguard.rs` answers WireGuard at
 127.0.0.1:51820 (its own Noise IK handshake, ChaCha20-Poly1305 transport, no
 boringtun) and sends each IPv4 packet for 10.7.0.1 back with source and
 destination swapped, ports untouched. Same keys as em_proxy, so
-**Loopback.conf** (`si_wireguard_config`, shared from Settings › Loopback and
+**Loopback.conf** (`si_wireguard_config`, shared from Settings › Backup connection and
 sideinstaller.net/loopback) is SideStore.conf, with the tunnel at
 10.7.0.10/24. siboot 2.3.0 runs the same server in Python.
 
@@ -1951,7 +1969,7 @@ sideinstaller.net/loopback) is SideStore.conf, with the tunnel at
   works in the background (a run, pairing, a kept location), and lets the port
   go otherwise, so SideStore's em_proxy (its **EMProxy (WireGuard) Server**
   toggle) or siboot can have it. When another app holds the port, the server
-  tries again every 3 s and the Turn on Loopback card becomes Close the other
+  tries again every 3 s and the backup's card becomes Close the other
   app (`Guides.wireGuardTaken`).
 - *The check.* `si_loopback_check` connects to Device IP at a port
   SideInstaller listens on: the connection arrives only through the loopback.
@@ -1967,11 +1985,11 @@ address rules and the config. **Not yet run on an iPhone with WireGuard.**
 
 ## Running on a device (what you do)
 
-1. Install WireGuard (App Store id 1441195209), add Loopback.conf (Settings › Loopback), turn it on, keep Wi-Fi on. LocalDevVPN, where it's still installed, works too.
+1. Keep Wi-Fi or Personal Hotspot on. No VPN is needed; if SideInstaller can't connect by itself, it shows how to set up the backup (WireGuard with Loopback.conf, under Settings › Backup connection).
 2. Build SideInstaller in Xcode (`./build-rust.sh && xcodegen generate`, then
    run on the device with your signing team).
 3. In the app: type your Apple ID email + password and tap **Install
-   SideStore**. The one-click flow runs every step in order — connect VPN →
+   SideStore**. The one-click flow runs every step in order — check the connection →
    pair (it shows a PIN to enter + tells you where) → connect → Apple ID sign-in
    (enter the 2FA code when prompted) → download → sign → install → write
    pairing file — with a progress bar and a contextual instruction card at each

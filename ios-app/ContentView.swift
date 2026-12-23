@@ -29,8 +29,6 @@ struct ContentView: View {
     @State private var confirmingCancel = false
     /// Text in the IPA download-link field.
     @State private var ipaLink = ""
-    /// True while the Turn on Loopback sheet is up, from the card asking for it.
-    @State private var showLoopbackSetup = false
     @FocusState private var linkFieldFocused: Bool
 
     var body: some View {
@@ -60,9 +58,9 @@ struct ContentView: View {
                     if !engine.isRunning {
                         if !engine.osSupported {
                             osRequirement.cascadeItem(cascade(2))
-                        // Not when Install starts LocalDevVPN itself.
-                        } else if engine.asksForLoopback {
-                            vpnRequirement.cascadeItem(cascade(2))
+                        // What to join or turn on, once there's a need to.
+                        } else if engine.showsConnectionNote {
+                            PanelCard { ConnectionNote() }.cascadeItem(cascade(2))
                         }
                     }
                     // The Install button, which grows into the run's progress.
@@ -95,9 +93,7 @@ struct ContentView: View {
                 .pageColumn()
                 // One modifier per piece of state, so only its own card animates.
                 .animation(.smooth(duration: 0.35), value: updateChecker.showBanner)
-                .animation(.smooth(duration: 0.35), value: engine.vpnConnected)
-                .animation(.smooth(duration: 0.35), value: engine.needsNoVPN)
-                .animation(.smooth(duration: 0.35), value: engine.wifiConnected)
+                .animation(.smooth(duration: 0.35), value: engine.reach)
                 // The surface's change of shape, and what it pushes along.
                 .animation(.smooth(duration: 0.45), value: showProgress)
                 .animation(.smooth(duration: 0.4), value: engine.finished)
@@ -111,7 +107,6 @@ struct ContentView: View {
             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showReleaseNotes) { ReleaseNotesView() }
-            .sheet(isPresented: $showLoopbackSetup) { LoopbackSetupSheet() }
             .sheet(isPresented: $showImporter) {
                 FileImporterRepresentableView(allowedContentTypes: [.ipa]) { urls in
                     guard let url = urls.first else { return }   // empty means cancelled
@@ -185,22 +180,25 @@ struct ContentView: View {
 
     /// A stable identity so the dot cross-fades when its meaning changes.
     private var statusDotID: String {
-        engine.deviceSummary ?? (engine.vpnConnected ? "up" : engine.needsNoVPN ? "direct" : "down")
+        engine.deviceSummary ?? "\(engine.reach)"
     }
 
     @ViewBuilder
     private var statusDot: some View {
         if let summary = engine.deviceSummary {
             StatusDot(text: summary, color: Theme.positive)
-        } else if engine.vpnConnected {
-            StatusDot(text: L("Tunnel connected"), color: Theme.positive)
-        } else if engine.needsNoVPN {
-            StatusDot(text: L("No VPN needed"), color: Theme.positive)
-        } else if engine.startsVPNWhenNeeded {
-            // Install starts it, so this isn't a problem to flag.
-            StatusDot(text: L("Tunnel off"), color: Theme.warning, idle: true)
         } else {
-            StatusDot(text: L("Tunnel off"), color: Theme.negative)
+            let text = ConnectionHelp.status(engine.reach)
+            switch engine.reach {
+            case .direct, .backup:
+                StatusDot(text: text, color: Theme.positive)
+            case .needsNetwork:
+                StatusDot(text: text, color: Theme.warning)
+            case .needsBackup:
+                // Install starts LocalDevVPN when that's set, so then this
+                // isn't a problem to flag.
+                StatusDot(text: text, color: Theme.negative, idle: engine.startsVPNWhenNeeded)
+            }
         }
     }
 
@@ -915,10 +913,8 @@ struct ContentView: View {
         }
     }
 
-    // MARK: Loopback-VPN requirement
+    // MARK: Re-signing SideInstaller
 
-    /// Shown while the tunnel is off: Loopback in WireGuard,
-    /// though any loopback VPN works.
     /// Re-signing SideInstaller itself with the imported certificate, or,
     /// once that's done, where the new copy is.
     private func selfResignCard(_ certificate: ImportedCertificate, expiry: Date) -> some View {
@@ -952,28 +948,6 @@ struct ContentView: View {
                     .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                     .controlSize(.small)
                     .padding(.top, 8)
-                }
-            }
-        }
-    }
-
-    private var vpnRequirement: some View {
-        PanelCard {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.title3)
-                    .foregroundStyle(Theme.negative)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Turn on Loopback"))
-                        .font(.subheadline.weight(.medium))
-                    Button { showLoopbackSetup = true } label: {
-                        Label(L("Set up Loopback"), systemImage: "link")
-                            .font(.footnote.weight(.medium))
-                    }
-                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                    .controlSize(.small)
-                    .padding(.top, 6)
                 }
             }
         }
@@ -1120,7 +1094,7 @@ struct ContentView: View {
 // MARK: - Popup
 
 /// One of the Install tab's popups, which `RootView` stacks over the whole app:
-/// what a waiting step needs (Wi-Fi, the tunnel, the pairing code), a guide for
+/// what a waiting step needs (Wi-Fi, the backup connection, the pairing code), a guide for
 /// a run that couldn't start, why one stopped, or the steps left after one
 /// that finished. See `Engine.Popup`.
 struct InstallPopup: View {
@@ -1216,9 +1190,12 @@ struct InstallPopup: View {
                   onClose: close) {
             VStack(alignment: .leading, spacing: 16) {
                 if guide.showsLoopbackSetup {
-                    LoopbackSetup()
+                    LoopbackSetup(afterFailure: true)
                 } else {
                     NumberedSteps(steps: guide.steps)
+                    if guide.offersLocalDevVPN {
+                        StartLocalDevVPNButton()
+                    }
                     if let label = guide.actionLabel, let url = guide.actionURL {
                         Button { openURL(url) } label: {
                             Label(label, systemImage: "arrow.up.right")
@@ -1294,7 +1271,7 @@ struct InstallPopup: View {
                 NumberedSteps(steps: [
                     L("SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it."),
                     L("Turn on the VPN you reach Apple with. iOS turns Loopback off by itself."),
-                    engine.needsNoVPN
+                    engine.connectsDirectly
                         ? L("Come back here and tap Continue.")
                         : L("Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install."),
                 ])

@@ -12,11 +12,11 @@ import UniformTypeIdentifiers
 // MARK: Loopback
 
 struct IsTunnelConnectedIntent: AppIntent {
-    static let title: LocalizedStringResource = "Is Loopback On"
+    static let title: LocalizedStringResource = "Is Backup Connection On"
     static let description = IntentDescription(
-        "True while Loopback's tunnel is up (WireGuard's, or LocalDevVPN's). The actions that talk to this iPhone (location spoofing, refreshing, installing) need it, unless this iPhone is on Wi-Fi with iOS 26.4 or later.",
-        categoryName: "Loopback",
-        searchKeywords: ["vpn", "tunnel", "status", "connected"])
+        "True while SideInstaller's backup connection is up: Loopback in WireGuard, or LocalDevVPN. The actions that talk to this iPhone (location spoofing, refreshing, installing) only need it where SideInstaller can't connect over Wi-Fi or Personal Hotspot by itself.",
+        categoryName: "Backup connection",
+        searchKeywords: ["loopback", "vpn", "tunnel", "status", "connected"])
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
@@ -29,8 +29,8 @@ struct IsTunnelConnectedIntent: AppIntent {
 struct ConnectLocalDevVPNIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Connect LocalDevVPN"
     static let description = IntentDescription(
-        "Connects LocalDevVPN's tunnel if it isn't up: SideInstaller opens LocalDevVPN, which connects and comes back. Nothing opens when it's already connected. LocalDevVPN is gone from the App Store: for WireGuard's Loopback, use Shortcuts' Set VPN action.",
-        categoryName: "Loopback",
+        "Connects LocalDevVPN, one of SideInstaller's backup connections, if it isn't up: SideInstaller opens it, and it connects and comes back. Only needed where SideInstaller can't connect by itself. LocalDevVPN is gone from the App Store: for Loopback in WireGuard, use Shortcuts' Set VPN action.",
+        categoryName: "Backup connection",
         searchKeywords: ["vpn", "tunnel", "connect", "start"])
 
     @MainActor
@@ -44,7 +44,7 @@ struct ConnectLocalDevVPNIntent: AppIntent, ForegroundContinuableIntent {
                     Shortcuts.dialog(L("LocalDevVPN isn't connected. Continue in SideInstaller to connect it.")))
             }
             guard await engine.startLocalDevVPN() else {
-                throw ShortcutError(L("LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how."))
+                throw ShortcutError(L("LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection."))
             }
             // Only time back in SideInstaller counts, as for an install, so
             // LocalDevVPN's own prompts don't use up the wait.
@@ -122,7 +122,7 @@ struct ImportPairingFileIntent: AppIntent {
 struct InstallPairingIntoAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Install Pairing File into Apps"
     static let description = IntentDescription(
-        "Writes the pairing file into every app on this iPhone that reads one (SideStore, LiveContainer, StikDebug, Feather and more), as Install pairing into all apps does. Gives the apps' names. Needs Loopback on, unless this iPhone is on Wi-Fi with iOS 26.4 or later.",
+        "Writes the pairing file into every app on this iPhone that reads one (SideStore, LiveContainer, StikDebug, Feather and more), as Install pairing into all apps does. Gives the apps' names. Needs Wi-Fi or Personal Hotspot.",
         categoryName: "Pairing",
         searchKeywords: ["pairing", "sidestore", "stikdebug", "feather", "jit"])
 
@@ -154,7 +154,7 @@ struct InstallPairingIntoAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct ShowDeveloperModeIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Show Developer Mode in Settings"
     static let description = IntentDescription(
-        "Makes the Developer Mode switch appear under Settings › Privacy & Security, as the same button in SideInstaller's Settings does. Nothing changes when it's already on. Needs a working pairing file, and Loopback on unless this iPhone is on Wi-Fi with iOS 26.4 or later.",
+        "Makes the Developer Mode switch appear under Settings › Privacy & Security, as the same button in SideInstaller's Settings does. Nothing changes when it's already on. Needs a working pairing file, and Wi-Fi or Personal Hotspot.",
         categoryName: "Device",
         searchKeywords: ["developer mode", "amfi", "settings", "jit"])
 

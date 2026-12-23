@@ -131,9 +131,6 @@ let spanishStrings: [String: String] = [
 
     // MARK: - Install tab
 
-    "Tunnel connected": "Túnel conectado",
-    "Tunnel off": "Túnel desactivado",
-    "No VPN needed": "No hace falta VPN",
     "Update available": "Actualización disponible",
     "SideInstaller %@ is available — you're on %@.":
         "SideInstaller %@ ya está disponible — tienes instalada la %@.",
@@ -192,8 +189,6 @@ let spanishStrings: [String: String] = [
 
     "LocalDevVPN isn't connected. Connect it, then try again.":
         "LocalDevVPN no está conectada. Conéctala e inténtalo de nuevo.",
-    "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
-        "Si GitHub está bloqueado donde estás, usa una VPN que también pueda enrutar tu tráfico: iOS ejecuta una VPN a la vez, así que un túnel solo local no deja por dónde descargar SideStore.",
 
     // MARK: - Install steps
 
@@ -1047,8 +1042,6 @@ let spanishStrings: [String: String] = [
     "Tap “Import Certificate From SideStore”.":
         "Toca “Import Certificate From SideStore”.",
     "Wrong device IP": "IP de dispositivo incorrecta",
-    "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
-        "La dirección en Ajustes › Avanzado › IP del dispositivo es una que este iPhone ya tiene, así que no hay nada al otro extremo a lo que conectarse.",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "Si cambiaste las direcciones de LocalDevVPN, copia aquí su Device IP, incluido el /32 si lo muestra.",
 
@@ -1532,32 +1525,96 @@ let spanishStrings: [String: String] = [
     "Its IPA is gone. Install it again to refresh it.":
         "Su IPA ya no está. Vuelve a instalarla para renovarla.",
 
+    // MARK: - Connecting: this iPhone by itself, and the backup connection for when that fails
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Backup connection, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS rechazó la conexión a %@ en este iPhone, antes de que se enviara nada. Lo hace con las direcciones del propio iPhone, como el extremo del túnel de su lado. La IP del dispositivo, en Ajustes › Conexión de respaldo, tiene que ser el otro extremo del túnel: 10.7.0.1, el valor por omisión. Si ya lo es, apaga y vuelve a encender Loopback, y vuelve a intentarlo.",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "Este iPhone ha cortado la conexión nada más abrirse. Desde iOS 26.4 lo hace con los archivos de emparejamiento lockdown, como este. En su lugar, empareja este iPhone consigo mismo: toca “Regenerar” en Herramientas › Emparejamiento, o toca Instalar, que primero lo empareja.",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "Este iPhone ha cortado la conexión nada más abrirse. Desde iOS 26.4 lo hace con los archivos de emparejamiento lockdown, como este, así que crear otro del mismo tipo no servirá. Un archivo de emparejamiento “Remote pairing” sigue funcionando: en un ordenador, abre idevice_pair, elige “Remote pairing”, haz clic en “Create” y luego en “Save to file…”, e importa el archivo en “Archivo de emparejamiento”.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
+        "Este iPhone está usando datos móviles, y en ese caso iOS mantiene cerrado su puerto de emparejamiento, así que %@:%d rechazó la conexión. Conéctate a una red Wi-Fi, o activa el Modo Avión con LocalDevVPN conectada, y vuelve a intentarlo.",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
+        "LocalDevVPN no está instalada, y ya no está en la App Store. Usa en su lugar Loopback en WireGuard: los Ajustes de SideInstaller muestran cómo, en Conexión de respaldo.",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
+        "Este iPhone ha cortado la conexión: desde iOS 26.4 lo hace con los archivos de emparejamiento lockdown como este. Consulta los pasos de arriba.",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Backup connection, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "La IP del dispositivo es %@, una de las direcciones de este iPhone, e iOS no deja que una app se conecte a ellas. En Ajustes › Conexión de respaldo, vuelve a poner la IP del dispositivo en 10.7.0.1, el valor por omisión: el otro extremo del túnel, no el de este iPhone.",
+    "Join Wi-Fi": "Conéctate al Wi-Fi",
+    "SideInstaller connects to this iPhone over Wi-Fi. In the Settings app, open Wi-Fi and join a network.":
+        "SideInstaller se conecta a este iPhone por Wi-Fi. En la app Ajustes, abre Wi-Fi y conéctate a una red.",
+    "No Wi-Fi around? In the Settings app, open Personal Hotspot and turn on “Allow Others to Join”. Nobody has to join it.":
+        "¿No hay Wi-Fi? En la app Ajustes, abre Punto de acceso personal y activa “Permitir a otros conectarse”. No hace falta que nadie se conecte.",
+    "Couldn't connect to this iPhone": "No se pudo conectar a este iPhone",
+    "Add Loopback to it from SideInstaller: Settings › Backup connection.":
+        "Añádele Loopback desde SideInstaller: Ajustes › Conexión de respaldo.",
+    "The address in Settings › Backup connection › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
+        "La dirección en Ajustes › Conexión de respaldo › IP del dispositivo es una que este iPhone ya tiene, así que no hay nada al otro extremo a lo que conectarse.",
+    "If you reach GitHub through a VPN or proxy app, turn it on, then tap Install again.":
+        "Si llegas a GitHub con una app de VPN o proxy, actívala y vuelve a tocar Instalar.",
+    "Then tap Install.": "Después toca Instalar.",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on apps that use a lockdown one, like jitterbugpair's.":
+        "Desde iOS 26.4 tiene que ser un archivo “Remote pairing”: este iPhone corta la conexión con las apps que usan uno lockdown, como el de jitterbugpair.",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on apps that use those, so it can't connect, and a new one of the same kind won't either.":
+        "El archivo de emparejamiento que has importado es de tipo lockdown. Desde iOS 26.4, este iPhone corta la conexión con las apps que usan esos archivos, así que no puede conectarse, y con uno nuevo del mismo tipo tampoco.",
+    "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
+        "WireGuard está activado, pero no vuelve nada a través de él. Activa en él el túnel llamado Loopback y vuelve a intentarlo.",
+    "Ready": "Listo",
+    "Backup connection on": "Conexión de respaldo activada",
+    "No Wi-Fi or hotspot": "Sin Wi-Fi ni punto de acceso",
+    "Couldn't connect": "No se pudo conectar",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again.":
+        "SideInstaller se conecta a este iPhone por Wi-Fi. Conéctate a una red, o activa el Punto de acceso personal, y vuelve a intentarlo.",
+    "Try the other network first: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot.":
+        "Prueba primero con la otra red: el Punto de acceso personal si estás en Wi-Fi, o el Wi-Fi si usas el Punto de acceso personal.",
+    "SideInstaller couldn't connect to this iPhone. Try the other network: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot. If that doesn't work either, set up the backup connection: it's in SideInstaller's Settings, under Backup connection.":
+        "SideInstaller no pudo conectarse a este iPhone. Prueba con la otra red: el Punto de acceso personal si estás en Wi-Fi, o el Wi-Fi si usas el Punto de acceso personal. Si tampoco funciona, configura la conexión de respaldo: está en los Ajustes de SideInstaller, en Conexión de respaldo.",
+    "SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.":
+        "SideInstaller se conecta a este iPhone por Wi-Fi. ¿No hay Wi-Fi? Activa el Punto de acceso personal: no hace falta que nadie se conecte.",
+    "Use the backup connection": "Usar la conexión de respaldo",
+    "Still not connecting? Use the backup connection:":
+        "¿Sigue sin conectarse? Usa la conexión de respaldo:",
+    "You only need this when SideInstaller can't connect to this iPhone by itself.":
+        "Solo la necesitas cuando SideInstaller no puede conectarse por sí solo a este iPhone.",
+    "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Pasa por Loopback, una VPN que activas en la app gratuita WireGuard. Se queda en este iPhone y solo lleva la conexión de SideInstaller, no tu tráfico de internet.",
+    "Loopback works only on Wi-Fi, and only while SideInstaller is open.":
+        "Loopback solo funciona con Wi-Fi, y solo mientras SideInstaller está abierto.",
+    "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
+        "iOS ejecuta solo una VPN a la vez, así que activar Loopback desactiva cualquier otra.",
+    "Backup connection": "Conexión de respaldo",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
+        "Este iPhone está usando datos móviles, y en ese caso iOS no acepta conexiones nuevas a través de LocalDevVPN.",
+    "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
+        "El Wi-Fi o el Punto de acceso personal es más sencillo: con cualquiera de los dos, SideInstaller se conecta por sí solo. Activa uno y vuelve a intentarlo.",
+    "Use Wi-Fi or Hotspot Instead": "Usar Wi-Fi o punto de acceso",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
+        "Toca Modo Avión para activarlo. Deja el Wi-Fi apagado y LocalDevVPN conectada.",
+    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
+        "El Modo Avión está activado, pero LocalDevVPN no está conectada. Vuelve a conectarla.",
+    "Connection": "Conexión",
+    "Backup app": "App de respaldo",
+    "This iPhone": "Este iPhone",
+    "SideInstaller connects to this iPhone by itself, over Wi-Fi or Personal Hotspot. The backup connection is only for when that doesn't work.":
+        "SideInstaller se conecta por sí solo a este iPhone, por Wi-Fi o con el Punto de acceso personal. La conexión de respaldo es solo para cuando eso no funciona.",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. An install over the backup connection then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Para donde solo se llega a Apple a través de otra VPN: iOS ejecuta una VPN a la vez. Una instalación por la conexión de respaldo espera entonces mientras cambias a tu VPN para el inicio de sesión en Apple, la descarga y la firma, y otra vez mientras vuelves a Loopback para instalar.",
+    "Where the backup connection finds this iPhone. Leave it at 10.7.0.1 unless you changed LocalDevVPN's addresses.":
+        "Donde la conexión de respaldo encuentra este iPhone. Déjala en 10.7.0.1, salvo que hayas cambiado las direcciones de LocalDevVPN.",
+    "Started only when SideInstaller can't connect to this iPhone by itself.":
+        "Se inicia solo cuando SideInstaller no puede conectarse por sí solo a este iPhone.",
+    "Needs Wi-Fi on their iPhone": "Necesita Wi-Fi en su iPhone",
+    "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
+        "Deja su iPhone conectado al Wi-Fi: SideInstaller funciona así.",
+
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
-    "Turn on Loopback": "Activa Loopback",
-    "Set up Loopback": "Configurar Loopback",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
-        "iOS rechazó la conexión a %@ en este iPhone, antes de que se enviara nada. Lo hace con las direcciones del propio iPhone, como el extremo del túnel de su lado. La IP del dispositivo, en Ajustes › Avanzado, tiene que ser el otro extremo del túnel: 10.7.0.1, el valor por omisión. Si ya lo es, apaga y vuelve a encender Loopback, y vuelve a intentarlo.",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "Este iPhone ha cortado la conexión nada más abrirse. Desde iOS 26.4 lo hace con los archivos de emparejamiento lockdown, como este, cuando llegan a través de Loopback. En su lugar, empareja este iPhone consigo mismo: toca “Regenerar” en Herramientas › Emparejamiento, o toca Instalar, que primero lo empareja.",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "Este iPhone ha cortado la conexión nada más abrirse. Desde iOS 26.4 lo hace con los archivos de emparejamiento lockdown, como este, cuando llegan a través de Loopback, así que crear otro del mismo tipo no servirá. Un archivo de emparejamiento “Remote pairing” sigue funcionando: en un ordenador, abre idevice_pair, elige “Remote pairing”, haz clic en “Create” y luego en “Save to file…”, e importa el archivo en “Archivo de emparejamiento”.",
     "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
         "Este iPhone está usando datos móviles, y en ese caso iOS mantiene cerrado su puerto de emparejamiento, así que %@:%d rechazó la conexión. Conéctate a una red Wi-Fi y vuelve a intentarlo: WireGuard se detiene en Modo Avión, así que con datos móviles no puede devolver la conexión.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
-        "Este iPhone está usando datos móviles, y en ese caso iOS mantiene cerrado su puerto de emparejamiento, así que %@:%d rechazó la conexión. Activa el Modo Avión, deja Loopback conectado y vuelve a intentarlo.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "Algo en %@:%d aceptó la conexión pero no respondió como el puerto de emparejamiento de este iPhone, y ningún otro puerto respondió como tal. Comprueba que la VPN activa sea Loopback y que el Modo de desarrollador esté activado (Ajustes › Privacidad y seguridad › Modo de desarrollador) y vuelve a intentarlo. Si sigue fallando, reinicia el iPhone.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
         "Algo en %@:%d aceptó la conexión pero no respondió como el puerto de emparejamiento de este iPhone, y ningún otro puerto respondió como tal. El servicio de emparejamiento del iPhone no responde. Cierra cualquier otra app de emparejamiento o de sideloading, toca “Regenerar” en Herramientas › Emparejamiento para volver a emparejar este iPhone y vuelve a intentarlo. Si sigue fallando, reinicia el iPhone y comprueba que la VPN activa sea Loopback.",
-    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
-        "LocalDevVPN no está instalada, y ya no está en la App Store. Activa en su lugar Loopback en WireGuard: Ajustes › Loopback, en SideInstaller, muestra cómo.",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
-        "Este iPhone ha cortado la conexión: desde iOS 26.4 lo hace con los archivos de emparejamiento lockdown como este cuando llegan a través de Loopback. Consulta los pasos de arriba.",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
-        "La IP del dispositivo es %@, una de las direcciones de este iPhone, e iOS no deja que una app se conecte a ellas. En Ajustes › Avanzado, vuelve a poner la IP del dispositivo en 10.7.0.1, el valor por omisión: el otro extremo del túnel, no el de este iPhone.",
     "Get WireGuard from the App Store.": "Descarga WireGuard desde la App Store.",
-    "Add Loopback to it from SideInstaller: Settings › Loopback.":
-        "Añádele Loopback desde SideInstaller: Ajustes › Loopback.",
     "Turn on Loopback in it. Then come back here — this continues automatically.":
         "Activa Loopback en la app. Después vuelve aquí: el proceso continúa solo.",
     "Close the other app": "Cierra la otra app",
@@ -1570,42 +1627,17 @@ let spanishStrings: [String: String] = [
     "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
         "Si llegas a GitHub con una app de VPN o proxy, desactiva Loopback y activa esa: iOS ejecuta solo una VPN a la vez.",
     "Turn Loopback back on, then tap Install.": "Vuelve a activar Loopback y toca Instalar.",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
-        "Desde iOS 26.4 tiene que ser un archivo “Remote pairing”: este iPhone corta la conexión con los archivos lockdown, como el de jitterbugpair, cuando llegan a través de Loopback.",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
-        "El archivo de emparejamiento que has importado es de tipo lockdown. Desde iOS 26.4, este iPhone corta la conexión con esos archivos cuando llegan a través de Loopback, así que no puede conectarse, y uno nuevo del mismo tipo tampoco.",
     "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
         "A partir de ahora Madeira renueva su propia firma, cuando está abierto y Loopback está conectado. SideInstaller le ha dado un inicio de sesión para eso: un token para el servicio de desarrolladores de Apple, no tu contraseña. Madeira puede olvidarlo en Settings › Signing.",
-    "Turn on Loopback. Spoofing runs over it, like everything else here.":
-        "Activa Loopback. La simulación pasa por él, como todo lo demás aquí.",
-    "Loopback isn't on. Turn it on in WireGuard, then try again.":
-        "Loopback no está activado. Actívalo en WireGuard y vuelve a intentarlo.",
     "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
         "WireGuard está activado, pero otra app le responde (SideStore o siboot), así que SideInstaller no puede hacerlo. Cierra esa app: deslízala hacia arriba en el selector de apps. Después vuelve a intentarlo.",
-    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
-        "SideInstaller llega a este iPhone a través de una VPN que le devuelve sus propias conexiones. LocalDevVPN lo hacía, y ya no está en la App Store: usa WireGuard.",
     "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
         "Toca Compartir Loopback.conf, elige WireGuard y permite la configuración de VPN.",
     "Turn on Loopback in WireGuard, then come back here.":
         "Activa Loopback en WireGuard y después vuelve aquí.",
     "Share Loopback.conf": "Compartir Loopback.conf",
-    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
-        "WireGuard solo funciona mientras SideInstaller está abierto, y se detiene en Modo Avión, así que el Modo datos móviles no puede usarlo.",
-    "Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there.":
-        "O conéctate a una red Wi-Fi: en esta versión de iOS, SideInstaller no necesita una VPN con Wi-Fi.",
     "Still have LocalDevVPN? Connecting it works too.":
         "¿Todavía tienes LocalDevVPN? Conectarla también funciona.",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
-        "Este iPhone está usando datos móviles, no Wi-Fi, y en ese caso iOS no acepta conexiones nuevas desde Loopback. Conéctate a una red Wi-Fi: WireGuard se detiene en Modo Avión, así que el Modo datos móviles no puede usarlo.",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
-        "Este iPhone está usando datos móviles, no Wi-Fi, y en ese caso iOS no acepta conexiones nuevas desde Loopback.",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
-        "Toca Modo Avión para activarlo. Deja el Wi-Fi apagado y Loopback conectado.",
-    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
-        "El Modo Avión está activado, pero Loopback no está conectado. Vuelve a activarlo.",
-    "Turn on Loopback to scan and install. The write runs over it.":
-        "Activa Loopback para buscar e instalar. La escritura se hace a través de él.",
-    "Loopback app": "App de Loopback",
     "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone.":
         "iOS entrega a SideInstaller sus propios fallos la próxima vez que se abre. Los registros de fallos de SideStore, LiveContainer y Madeira se leen de este iPhone.",
     "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
@@ -1613,11 +1645,7 @@ let spanishStrings: [String: String] = [
     "Off": "Desactivado",
     "On": "Activado",
     "On · %@": "Activado · %@",
-    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
-        "Loopback no está activado. Actívalo antes de que se ejecute esta acción: en Atajos, la acción de VPN puede activar el Loopback de WireGuard.",
     "Needs Loopback on their iPhone": "Necesita Loopback en su iPhone",
-    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
-        "Descarga WireGuard desde la App Store: SideInstaller funciona a través de Loopback y muestra cómo activarlo.",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "Descarga WireGuard desde la App Store y añade Loopback desde sideinstaller.net/loopback. En los ajustes de SideStore, activa EMProxy (WireGuard) Server: SideStore funciona a través de él.",
 
@@ -1849,8 +1877,6 @@ let spanishStrings: [String: String] = [
     "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
         "El SideInstaller firmado con “%@” está instalado junto a este. Ábrelo: está en la última página de la pantalla de inicio, o en la biblioteca de apps, y te ofrece eliminar esta copia.",
     "This is your new SideInstaller": "Este es tu nuevo SideInstaller",
-    "Turn on Loopback first: SideInstaller removes the old copy over it.":
-        "Activa Loopback primero: SideInstaller elimina la copia antigua a través de él.",
     "Sign it with your certificate": "Firmarla con tu certificado",
     "Unpack the new version": "Descomprimir la nueva versión",
     "It already has your certificate and pairing file, and offers to remove this copy.":
@@ -1869,8 +1895,6 @@ let spanishStrings: [String: String] = [
     "Choose File": "Elegir archivo",
     "Pause to switch VPNs":
         "Pausar para cambiar de VPN",
-    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
-        "Para donde solo se llega a Apple a través de otra VPN: iOS ejecuta una VPN a la vez. La instalación espera entonces mientras cambias a tu VPN para el inicio de sesión en Apple, la descarga y la firma, y otra vez mientras vuelves a Loopback para instalar.",
     "Switch to your VPN":
         "Cambia a tu VPN",
     "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":

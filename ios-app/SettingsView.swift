@@ -37,10 +37,6 @@ struct SettingsView: View {
     @State private var developerModeBusy = false
     /// How the last Developer Mode request went.
     @State private var developerModeNote: DeveloperModeNote?
-    /// Set when “Start LocalDevVPN now” opened nothing: how a missing
-    /// LocalDevVPN shows inside LiveContainer, where `canOpenURL` can't tell.
-    /// Its controls go then.
-    @State private var localDevVPNDidntOpen = false
     /// Set while the restart warning is up, before Developer Mode is turned on.
     @State private var confirmEnableDeveloperMode = false
     /// Set while the Report a problem sheet is up.
@@ -61,7 +57,7 @@ struct SettingsView: View {
                 languageSection
                 ColorSections()
                 soundsSection
-                tunnelSection
+                connectionSection
                 developerModeSection
                 downloadsSection
                 anisetteSection
@@ -262,59 +258,23 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Loopback
+    // MARK: Connection
 
-    /// The loopback: whether it's on and what carries it, how to set it up in
-    /// WireGuard, and LocalDevVPN's controls where it's still
-    /// installed: start it whenever something needs the tunnel, or now. Those
-    /// use its `localdevvpn://enable` URL, which connects and returns here.
-    @ViewBuilder
-    private var tunnelSection: some View {
+    /// Whether SideInstaller can connect to this iPhone, and the way to the
+    /// backup connection's page, for when it can't.
+    private var connectionSection: some View {
         Section {
-            LabeledContent(L("Loopback"), value: loopbackStatus)
+            LabeledContent(L("This iPhone"), value: ConnectionHelp.status(engine.reach))
             NavigationLink {
-                ScrollView {
-                    LoopbackSetup()
-                        .padding(20)
-                }
-                .navigationTitle(L("Turn on Loopback"))
-                .navigationBarTitleDisplayMode(.inline)
+                BackupConnectionView()
             } label: {
-                Label(L("Set up Loopback"), systemImage: "link")
+                Label(L("Backup connection"), systemImage: "arrow.triangle.branch")
             }
-            if engine.localDevVPNInstalled, !localDevVPNDidntOpen {
-                Toggle(L("Start LocalDevVPN when needed"), isOn: Bindable(engine).autoStartVPN)
-                Button {
-                    Task {
-                        let opened = await engine.startLocalDevVPN()
-                        localDevVPNDidntOpen = !opened
-                    }
-                } label: {
-                    Label(L("Start LocalDevVPN now"), systemImage: "bolt.horizontal.circle")
-                }
-            }
-            Toggle(L("Pause to switch VPNs"), isOn: Bindable(engine).pausesForVPNSwitch)
         } header: {
-            Text(L("Loopback"))
+            Text(L("Connection"))
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if engine.wireGuardTaken {
-                    Text(Loopback.wireGuardTakenMessage)
-                } else if localDevVPNDidntOpen {
-                    Text(L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead."))
-                }
-                Text(L("For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install."))
-            }
+            Text(L("SideInstaller connects to this iPhone by itself, over Wi-Fi or Personal Hotspot. The backup connection is only for when that doesn't work."))
         }
-    }
-
-    /// Off, not needed, on, or on through the app that carries it.
-    private var loopbackStatus: String {
-        guard engine.vpnConnected else {
-            return engine.needsNoVPN ? L("No VPN needed") : L("Off")
-        }
-        guard let app = engine.loopbackApp else { return L("On") }
-        return L("On · %@", app.name)
     }
 
     // MARK: Developer Mode
@@ -528,16 +488,6 @@ struct SettingsView: View {
 
     private var advancedSection: some View {
         Section {
-            HStack {
-                Text(L("Device IP"))
-                Spacer()
-                TextField("10.7.0.1", text: Bindable(engine).deviceIP)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.numbersAndPunctuation)
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(.secondary)
-            }
             Toggle(isOn: Bindable(engine).profileOnlyRefresh) {
                 HStack(spacing: 8) {
                     Text(L("Refresh with profiles only"))
@@ -619,5 +569,87 @@ private struct LogHeader: View {
 
     var body: some View {
         Text(L("Activity Log (%d)", LogStore.shared.lines.count))
+    }
+}
+
+// MARK: - Backup connection
+
+/// Settings › Backup connection: the loopback VPN, for when SideInstaller can't
+/// connect to this iPhone by itself. How to set it up in WireGuard, LocalDevVPN's
+/// controls where it's still installed (they use its `localdevvpn://enable` URL,
+/// which connects and returns here), and the settings only it uses.
+private struct BackupConnectionView: View {
+    @Environment(Engine.self) private var engine
+    /// Observed so labels redraw when the language changes.
+    @EnvironmentObject private var loc: Localizer
+    /// Set when “Start LocalDevVPN now” opened nothing: how a missing
+    /// LocalDevVPN shows inside LiveContainer, where `canOpenURL` can't tell.
+    /// Its controls go then.
+    @State private var localDevVPNDidntOpen = false
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(L("Backup connection"), value: status)
+            } footer: {
+                if engine.wireGuardTaken {
+                    Text(Loopback.wireGuardTakenMessage)
+                }
+            }
+            Section {
+                LoopbackSetup()
+                    .padding(.vertical, 8)
+            }
+            if engine.localDevVPNInstalled || localDevVPNDidntOpen {
+                localDevVPNSection
+            }
+            Section {
+                Toggle(L("Pause to switch VPNs"), isOn: Bindable(engine).pausesForVPNSwitch)
+            } footer: {
+                Text(L("For where Apple is only reached through another VPN: iOS runs one VPN at a time. An install over the backup connection then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install."))
+            }
+            Section {
+                HStack {
+                    Text(L("Device IP"))
+                    Spacer()
+                    TextField("10.7.0.1", text: Bindable(engine).deviceIP)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.numbersAndPunctuation)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text(L("Where the backup connection finds this iPhone. Leave it at 10.7.0.1 unless you changed LocalDevVPN's addresses."))
+            }
+        }
+        .navigationTitle(L("Backup connection"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var localDevVPNSection: some View {
+        Section {
+            if !localDevVPNDidntOpen {
+                Toggle(L("Start LocalDevVPN when needed"), isOn: Bindable(engine).autoStartVPN)
+                Button {
+                    Task { localDevVPNDidntOpen = await !engine.startLocalDevVPN() }
+                } label: {
+                    Label(L("Start LocalDevVPN now"), systemImage: "bolt.horizontal.circle")
+                }
+            }
+        } header: {
+            Text(verbatim: Loopback.App.localDevVPN.name)
+        } footer: {
+            Text(localDevVPNDidntOpen
+                 ? L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.")
+                 : L("Started only when SideInstaller can't connect to this iPhone by itself."))
+        }
+    }
+
+    /// Off, on, or on through the app that carries it.
+    private var status: String {
+        guard engine.vpnConnected else { return L("Off") }
+        guard let app = engine.loopbackApp else { return L("On") }
+        return L("On · %@", app.name)
     }
 }

@@ -70,27 +70,26 @@ enum Shortcuts {
 
     // MARK: Tunnel
 
-    /// Makes sure this iPhone can be reached. The direct lockdown route needs
-    /// nothing turned on. Otherwise it's the loopback: in the background
-    /// nothing else can be opened, so when the tunnel is down and “Start
-    /// LocalDevVPN when needed” is on, it asks to bring SideInstaller forward;
-    /// what runs next opens LocalDevVPN and comes back. If not, the action
-    /// stops and says how to turn Loopback on. WireGuard is up by its route
-    /// alone, so it's asked whether anything comes back through it.
+    /// Makes sure this iPhone can be reached. On Wi-Fi or Personal Hotspot
+    /// SideInstaller connects by itself; without either, the action stops and
+    /// asks for one. What's left is the backup connection, on a Wi-Fi with
+    /// nothing to connect over: in the background nothing else can be opened,
+    /// so with “Start LocalDevVPN when needed” on, it asks to bring
+    /// SideInstaller forward; what runs next opens LocalDevVPN and comes back.
+    /// If not, the action says how to set the backup up. WireGuard is up by its
+    /// route alone, so it's asked whether anything comes back through it.
     static func ensureTunnel<Intent: ForegroundContinuableIntent>(for intent: Intent) async throws {
         let engine = Engine.shared
         await engine.settleNetworkStatus()
         if engine.directConnectionAvailable { return }
-        guard !engine.vpnConnected else {
+        guard !engine.backupWorksHere else {
             if await engine.wireGuardProblem() != nil {
                 throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost))
             }
             try await offerMobileDataMode(for: intent)
             return
         }
-        guard engine.startsVPNWhenNeeded else {
-            throw ShortcutError(ErrorHelp.explained(L("Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.")))
-        }
+        guard engine.canConnect else { throw ShortcutError(engine.connectionAdvice) }
         guard !isInForeground else { return }
         try await intent.requestToContinueInForeground(
             Shortcuts.dialog(L("LocalDevVPN isn't connected. Continue in SideInstaller to connect it.")))

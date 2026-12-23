@@ -106,9 +106,6 @@ let turkishStrings: [String: String] = [
 
     // MARK: - Install tab
 
-    "Tunnel connected": "Tünel bağlı",
-    "Tunnel off": "Tünel kapalı",
-    "No VPN needed": "VPN gerekmiyor",
     "Update available": "Güncelleme mevcut",
     "SideInstaller %@ is available — you're on %@.": "SideInstaller %@ mevcut — sen %@ sürümündesin.",
     "Get the latest version": "En son sürümü al",
@@ -163,8 +160,6 @@ let turkishStrings: [String: String] = [
     // MARK: - LocalDevVPN
 
     "LocalDevVPN isn't connected. Connect it, then try again.": "LocalDevVPN bağlı değil. Bağlan, sonra yeniden dene.",
-    "If GitHub is blocked where you are, use a VPN that can proxy your traffic too: iOS runs one VPN at a time, so a local-only tunnel leaves nothing to download SideStore through.":
-        "Bulunduğun yerde GitHub engelleniyorsa, trafiği de vekilleyebilen bir VPN kullan: iOS aynı anda tek VPN çalıştırır; yalnızca yerel bir tünel SideStore indirmeye yetmez.",
 
     // MARK: - Install steps
 
@@ -977,8 +972,6 @@ let turkishStrings: [String: String] = [
     "Tap the Settings tab.": "Ayarlar sekmesine dokun.",
     "Tap “Import Certificate From SideStore”.": "“Sertifikayı SideStore'dan içe aktar”a dokun.",
     "Wrong device IP": "Yanlış cihaz IP'si",
-    "The address in Settings › Advanced › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
-        "Ayarlar › Gelişmiş › Cihaz IP'deki adres bu iPhone'un zaten sahip olduğu bir adres; diğer uçta bağlanacak bir şey yok.",
     "If you changed LocalDevVPN's addresses, copy its Device IP here — including the /32, if it shows one.":
         "LocalDevVPN adreslerini değiştirdiysen, Cihaz IP'sini buraya kopyala — /32 gösteriyorsa onu da ekle.",
 
@@ -1445,32 +1438,96 @@ let turkishStrings: [String: String] = [
     "Its IPA is gone. Install it again to refresh it.":
         "IPA'sı artık yok. Yenilemek için yeniden yükleyin.",
 
+    // MARK: - Connecting: this iPhone by itself, and the backup connection for when that fails
+    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Backup connection, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
+        "iOS, bu iPhone'da %@ adresine bağlantıyı bir şey gönderilmeden reddetti. Bunu bu iPhone'un kendi adresleri için yapar; örneğin tünelin kendi ucu. Ayarlar › Yedek bağlantı'daki Cihaz IP, tünelin öbür ucu olmalı: varsayılan 10.7.0.1. Zaten öyleyse Loopback'i kapatıp aç, sonra yeniden dene.",
+    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
+        "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyalarında bunu yapar. Bunun yerine bu iPhone'u kendisiyle eşle: Araçlar › Eşleme altında “Yeniden oluştur”a dokun ya da önce eşlemeyi yapan Yükle'ye dokun.",
+    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
+        "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten beri lockdown eşleme dosyalarında (bunun gibi) bunu yapar; aynı türden yenisi yardımcı olmaz. Uzaktan eşleme dosyası hâlâ çalışır: bilgisayarda idevice_pair'i aç, “Remote pairing” seç, “Create” sonra “Save to file…”e tıkla ve dosyayı “Eşleme dosyası” altında içe aktar.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
+        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Wi-Fi'a bağlan ya da LocalDevVPN bağlıyken Uçak Modu'nu aç, sonra yeniden dene.",
+    "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
+        "LocalDevVPN yüklü değil ve App Store'dan kaldırıldı. Bunun yerine WireGuard'da Loopback'i kullan: SideInstaller'ın Ayarlar'ı, Yedek bağlantı altında nasıl yapılacağını gösterir.",
+    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
+        "Bu iPhone bağlantıyı kesti: iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyalarında bunu yapar. Yukarıdaki adımlara bak.",
+    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Backup connection, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
+        "Cihaz IP %@ — bu iPhone'un kendi adreslerinden biri ve iOS bir uygulamanın bunlara bağlanmasına izin vermez. Ayarlar › Yedek bağlantı'da Cihaz IP'yi varsayılan 10.7.0.1 değerine geri al: tünelin kendi ucu değil, öbür ucu.",
+    "Join Wi-Fi": "Wi-Fi'a bağlan",
+    "SideInstaller connects to this iPhone over Wi-Fi. In the Settings app, open Wi-Fi and join a network.":
+        "SideInstaller bu iPhone'a Wi-Fi üzerinden bağlanır. Ayarlar uygulamasında Wi-Fi'ı aç ve bir ağa katıl.",
+    "No Wi-Fi around? In the Settings app, open Personal Hotspot and turn on “Allow Others to Join”. Nobody has to join it.":
+        "Yakında Wi-Fi yok mu? Ayarlar uygulamasında Kişisel Erişim Noktası'nı aç ve “Diğerleri Katılabilsin”i etkinleştir. Kimsenin katılması gerekmez.",
+    "Couldn't connect to this iPhone": "Bu iPhone'a bağlanılamadı",
+    "Add Loopback to it from SideInstaller: Settings › Backup connection.":
+        "SideInstaller'dan ona Loopback'i ekle: Ayarlar › Yedek bağlantı.",
+    "The address in Settings › Backup connection › Device IP is one this iPhone already holds, so there's nothing at the other end to connect to.":
+        "Ayarlar › Yedek bağlantı › Cihaz IP'deki adres bu iPhone'un zaten sahip olduğu bir adres; diğer uçta bağlanacak bir şey yok.",
+    "If you reach GitHub through a VPN or proxy app, turn it on, then tap Install again.":
+        "GitHub'a bir VPN veya proxy uygulamasıyla ulaşıyorsan onu aç, sonra yeniden Yükle'ye dokun.",
+    "Then tap Install.": "Sonra Yükle'ye dokun.",
+    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on apps that use a lockdown one, like jitterbugpair's.":
+        "iOS 26.4'ten itibaren uzaktan eşleme dosyası olmalı: bu iPhone, jitterbugpair'inki gibi bir lockdown dosyası kullanan uygulamaların bağlantısını keser.",
+    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on apps that use those, so it can't connect, and a new one of the same kind won't either.":
+        "İçe aktardığın eşleme dosyası bir lockdown dosyası. iOS 26.4'ten beri bu iPhone, bu tür dosyaları kullanan uygulamaların bağlantısını keser; bağlanamaz ve aynı türden yenisi de işe yaramaz.",
+    "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
+        "WireGuard açık ama oradan hiçbir şey geri gelmiyor. İçindeki Loopback adlı tüneli aç, sonra yeniden dene.",
+    "Ready": "Hazır",
+    "Backup connection on": "Yedek bağlantı açık",
+    "No Wi-Fi or hotspot": "Wi-Fi veya erişim noktası yok",
+    "Couldn't connect": "Bağlanılamadı",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again.":
+        "SideInstaller bu iPhone'a Wi-Fi üzerinden bağlanır. Bir ağa katıl ya da Kişisel Erişim Noktası'nı aç, sonra yeniden dene.",
+    "Try the other network first: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot.":
+        "Önce diğer ağı dene: Wi-Fi'daysan Kişisel Erişim Noktası'nı, Kişisel Erişim Noktası'ndaysan Wi-Fi'ı.",
+    "SideInstaller couldn't connect to this iPhone. Try the other network: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot. If that doesn't work either, set up the backup connection: it's in SideInstaller's Settings, under Backup connection.":
+        "SideInstaller bu iPhone'a bağlanamadı. Diğer ağı dene: Wi-Fi'daysan Kişisel Erişim Noktası'nı, Kişisel Erişim Noktası'ndaysan Wi-Fi'ı. O da olmazsa yedek bağlantıyı kur: SideInstaller'ın Ayarlar'ında, Yedek bağlantı altında.",
+    "SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.":
+        "SideInstaller bu iPhone'a Wi-Fi üzerinden bağlanır. Yakında Wi-Fi yok mu? Bunun yerine Kişisel Erişim Noktası'nı aç: kimsenin katılması gerekmez.",
+    "Use the backup connection": "Yedek bağlantıyı kullan",
+    "Still not connecting? Use the backup connection:":
+        "Hâlâ bağlanmıyor mu? Yedek bağlantıyı kullan:",
+    "You only need this when SideInstaller can't connect to this iPhone by itself.":
+        "Buna yalnızca SideInstaller bu iPhone'a kendi başına bağlanamadığında ihtiyacın olur.",
+    "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Ücretsiz WireGuard uygulamasında açtığın bir VPN olan Loopback üzerinden geçer. Bu iPhone'da kalır ve internet trafiğini değil, yalnızca SideInstaller'ın bağlantısını taşır.",
+    "Loopback works only on Wi-Fi, and only while SideInstaller is open.":
+        "Loopback yalnızca Wi-Fi'da ve yalnızca SideInstaller açıkken çalışır.",
+    "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
+        "iOS aynı anda tek VPN çalıştırır, bu yüzden Loopback'i açmak diğer VPN'leri kapatır.",
+    "Backup connection": "Yedek bağlantı",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
+        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda LocalDevVPN üzerinden yeni bağlantı kabul etmiyor.",
+    "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
+        "Wi-Fi veya Kişisel Erişim Noktası daha kolay: biri açıkken SideInstaller kendi başına bağlanır. Birini aç ve yeniden dene.",
+    "Use Wi-Fi or Hotspot Instead": "Wi-Fi veya erişim noktası kullan",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
+        "Açmak için Uçak Modu'na dokun. Wi-Fi'ı kapalı, LocalDevVPN'i bağlı bırak.",
+    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
+        "Uçak Modu açık ama LocalDevVPN bağlı değil. Yeniden bağla.",
+    "Connection": "Bağlantı",
+    "Backup app": "Yedek uygulama",
+    "This iPhone": "Bu iPhone",
+    "SideInstaller connects to this iPhone by itself, over Wi-Fi or Personal Hotspot. The backup connection is only for when that doesn't work.":
+        "SideInstaller bu iPhone'a Wi-Fi veya Kişisel Erişim Noktası üzerinden kendi başına bağlanır. Yedek bağlantı yalnızca bu işe yaramadığında gerekir.",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. An install over the backup connection then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Apple'a yalnızca başka bir VPN üzerinden ulaşılabilen yerler için: iOS aynı anda tek VPN çalıştırır. Yedek bağlantı üzerinden yapılan bir yükleme; Apple oturumu, indirme ve imzalama için kendi VPN'ine geçmeni, ardından yüklemek için Loopback'e dönmeni bekler.",
+    "Where the backup connection finds this iPhone. Leave it at 10.7.0.1 unless you changed LocalDevVPN's addresses.":
+        "Yedek bağlantının bu iPhone'u bulduğu adres. LocalDevVPN'in adreslerini değiştirmediysen 10.7.0.1 olarak bırak.",
+    "Started only when SideInstaller can't connect to this iPhone by itself.":
+        "Yalnızca SideInstaller bu iPhone'a kendi başına bağlanamadığında başlatılır.",
+    "Needs Wi-Fi on their iPhone": "Onların iPhone'unda Wi-Fi gerekir",
+    "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
+        "Onların iPhone'unu Wi-Fi'da tut: SideInstaller onun üzerinden çalışır.",
+
     // MARK: - Loopback: WireGuard, in place of LocalDevVPN
-    "Turn on Loopback": "Loopback'i aç",
-    "Set up Loopback": "Loopback'i kur",
-    "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
-        "iOS, bu iPhone'da %@ adresine bağlantıyı bir şey gönderilmeden reddetti. Bunu bu iPhone'un kendi adresleri için yapar; örneğin tünelin kendi ucu. Ayarlar › Gelişmiş'teki Cihaz IP, tünelin öbür ucu olmalı: varsayılan 10.7.0.1. Zaten öyleyse Loopback'i kapatıp aç, sonra yeniden dene.",
-    "This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.":
-        "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyaları Loopback üzerinden geldiğinde bunu yapar. Bunun yerine bu iPhone'u kendisiyle eşle: Araçlar › Eşleme altında “Yeniden oluştur”a dokun ya da önce eşlemeyi yapan Yükle'ye dokun.",
-    "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
-        "Bu iPhone bağlantı açılır açılmaz kesti. iOS 26.4'ten beri Loopback üzerinden gelen lockdown eşleme dosyalarında (bunun gibi) bunu yapar; aynı türden yenisi yardımcı olmaz. Uzaktan eşleme dosyası hâlâ çalışır: bilgisayarda idevice_pair'i aç, “Remote pairing” seç, “Create” sonra “Save to file…”e tıkla ve dosyayı “Eşleme dosyası” altında içe aktar.",
     "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.":
         "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Wi-Fi'a bağlan, sonra yeniden dene: WireGuard Uçak Modu'nda durur, bu yüzden mobil veride bağlantıyı geri döndüremez.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.":
-        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Uçak Modu'nu aç, Loopback'i bağlı tut, sonra yeniden dene.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d adresindeki bir şey bağlantıyı kabul etti ama bu iPhone'un eşleme bağlantı noktası gibi yanıt vermedi, başka hiçbir bağlantı noktası da öyle yanıt vermedi. Açık olan VPN'in Loopback olduğunu ve Geliştirici Modu'nun açık olduğunu (Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu) denetle, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
         "%@:%d adresindeki bir şey bağlantıyı kabul etti ama bu iPhone'un eşleme bağlantı noktası gibi yanıt vermedi, başka hiçbir bağlantı noktası da öyle yanıt vermedi. iPhone'un eşleme servisi yanıt vermiyor. Başka eşleme ya da yan yükleme uygulamalarını kapat, bu iPhone'u yeniden eşlemek için Araçlar › Eşleme altında “Yeniden oluştur”a dokun, sonra yeniden dene. Yine olmazsa iPhone'u yeniden başlat ve açık olan VPN'in Loopback olduğunu denetle.",
-    "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
-        "LocalDevVPN yüklü değil ve App Store'dan kaldırıldı. Bunun yerine WireGuard'da Loopback'i aç: SideInstaller'ın Ayarlar › Loopback bölümü nasıl yapılacağını gösterir.",
-    "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
-        "Bu iPhone bağlantıyı kesti: iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyaları Loopback üzerinden geldiğinde bunu yapar. Yukarıdaki adımlara bak.",
-    "Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.":
-        "Cihaz IP %@ — bu iPhone'un kendi adreslerinden biri ve iOS bir uygulamanın bunlara bağlanmasına izin vermez. Ayarlar › Gelişmiş'te Cihaz IP'yi varsayılan 10.7.0.1 değerine geri al: tünelin kendi ucu değil, öbür ucu.",
     "Get WireGuard from the App Store.": "App Store'dan WireGuard'ı indir.",
-    "Add Loopback to it from SideInstaller: Settings › Loopback.":
-        "SideInstaller'dan ona Loopback'i ekle: Ayarlar › Loopback.",
     "Turn on Loopback in it. Then come back here — this continues automatically.":
         "Orada Loopback'i aç. Sonra buraya dön — bu otomatik devam eder.",
     "Close the other app": "Diğer uygulamayı kapat",
@@ -1483,42 +1540,17 @@ let turkishStrings: [String: String] = [
     "If you reach GitHub through a VPN or proxy app, turn off Loopback and turn that one on: iOS runs only one VPN at a time.":
         "GitHub'a bir VPN veya proxy uygulamasıyla ulaşıyorsan Loopback'i kapat ve onu aç: iOS aynı anda yalnızca bir VPN çalıştırır.",
     "Turn Loopback back on, then tap Install.": "Loopback'i yeniden aç, sonra Yükle'ye dokun.",
-    "From iOS 26.4 on it has to be a remote pairing file: this iPhone hangs up on lockdown ones, like jitterbugpair's, when they come through Loopback.":
-        "iOS 26.4'ten itibaren uzaktan eşleme dosyası olmalı: bu iPhone, jitterbugpair'inki gibi lockdown dosyaları Loopback üzerinden geldiğinde bağlantıyı keser.",
-    "The pairing file you imported is a lockdown one. Since iOS 26.4, this iPhone hangs up on those when they come through Loopback, so it can't connect, and a new one of the same kind won't either.":
-        "İçe aktardığın eşleme dosyası bir lockdown dosyası. iOS 26.4'ten beri bu iPhone, Loopback üzerinden gelen bu tür dosyalarda bağlantıyı keser; bağlanamaz ve aynı türden yenisi de işe yaramaz.",
     "Madeira renews its own signing from now on, when it's open and Loopback is connected. SideInstaller gave it a sign-in for that: a token for Apple's developer service, not your password. Madeira can forget it under Settings › Signing.":
         "Madeira bundan sonra kendi imzasını yeniler; açıkken ve Loopback bağlıyken. SideInstaller bunun için bir oturum verdi: Apple'ın geliştirici hizmeti için jeton, parolan değil. Madeira Ayarlar › İmzalama altında bunu unutabilir.",
-    "Turn on Loopback. Spoofing runs over it, like everything else here.":
-        "Loopback'i aç. Konum taklidi de buradaki her şey gibi onun üzerinden çalışır.",
-    "Loopback isn't on. Turn it on in WireGuard, then try again.":
-        "Loopback açık değil. WireGuard'da aç, sonra yeniden dene.",
     "WireGuard is on, but another app answers it (SideStore or siboot), so SideInstaller can't. Close that app: swipe it away in the App Switcher. Then try again.":
         "WireGuard açık ama ona başka bir uygulama (SideStore ya da siboot) yanıt veriyor, bu yüzden SideInstaller veremiyor. O uygulamayı kapat: uygulama değiştiricide yukarı kaydır. Sonra yeniden dene.",
-    "SideInstaller reaches this iPhone through a VPN that hands its connections back to it. LocalDevVPN did that, and it's gone from the App Store: use WireGuard.":
-        "SideInstaller bu iPhone'a, bağlantılarını ona geri veren bir VPN üzerinden ulaşır. Bunu LocalDevVPN yapıyordu ve App Store'dan kaldırıldı: WireGuard'ı kullan.",
     "Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration.":
         "Loopback.conf'u paylaş'a dokun, WireGuard'ı seç ve VPN yapılandırmasına izin ver.",
     "Turn on Loopback in WireGuard, then come back here.":
         "WireGuard'da Loopback'i aç, sonra buraya dön.",
     "Share Loopback.conf": "Loopback.conf'u paylaş",
-    "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
-        "WireGuard yalnızca SideInstaller açıkken çalışır ve Uçak Modu'nda durur, bu yüzden Mobil Veri Modu onu kullanamaz.",
-    "Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there.":
-        "Ya da Wi-Fi'a bağlan: bu iOS sürümünde SideInstaller'ın Wi-Fi'dayken VPN'e ihtiyacı yok.",
     "Still have LocalDevVPN? Connecting it works too.":
         "LocalDevVPN hâlâ sende mi? Onu bağlamak da işe yarar.",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
-        "Bu iPhone Wi-Fi yerine mobil veri kullanıyor ve iOS bu durumda Loopback'ten gelen yeni bağlantıları kabul etmiyor. Wi-Fi'a bağlan: WireGuard Uçak Modu'nda durur, bu yüzden Mobil Veri Modu onu kullanamaz.",
-    "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then.":
-        "Bu iPhone Wi-Fi yerine mobil veri kullanıyor ve iOS bu durumda Loopback'ten gelen yeni bağlantıları kabul etmiyor.",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and Loopback connected.":
-        "Açmak için Uçak Modu'na dokun. Wi-Fi'ı kapalı, Loopback'i bağlı bırak.",
-    "Airplane Mode is on, but Loopback isn't connected. Turn it on again.":
-        "Uçak Modu açık ama Loopback bağlı değil. Yeniden aç.",
-    "Turn on Loopback to scan and install. The write runs over it.":
-        "Taramak ve yüklemek için Loopback'i aç. Yazma işlemi onun üzerinden yapılır.",
-    "Loopback app": "Loopback uygulaması",
     "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone.":
         "iOS, SideInstaller'ın kendi çökmelerini bir sonraki açılışta iletir. SideStore, LiveContainer ve Madeira çökme günlükleri bu iPhone'dan okunur.",
     "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
@@ -1526,11 +1558,7 @@ let turkishStrings: [String: String] = [
     "Off": "Kapalı",
     "On": "Açık",
     "On · %@": "Açık · %@",
-    "Loopback isn't on. Turn it on before this action runs: in Shortcuts, Set VPN can turn on WireGuard's Loopback.":
-        "Loopback açık değil. Bu eylem çalışmadan önce aç: Kestirmeler'deki VPN eylemi WireGuard'ın Loopback'ini açabilir.",
     "Needs Loopback on their iPhone": "Onların iPhone'unda Loopback gerekir",
-    "Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on.":
-        "App Store'dan WireGuard'ı indir: SideInstaller Loopback üzerinden çalışır ve onu nasıl açacağını gösterir.",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "App Store'dan WireGuard'ı indir ve sideinstaller.net/loopback'ten Loopback'i ekle. SideStore'un ayarlarında EMProxy (WireGuard) Server'ı aç: SideStore onun üzerinden çalışır.",
 
@@ -1762,8 +1790,6 @@ let turkishStrings: [String: String] = [
     "The SideInstaller signed with “%@” is installed beside this one. Open it: it's on your Home Screen's last page, or in the App Library, and offers to remove this copy.":
         "“%@” ile imzalı SideInstaller bunun yanına yüklendi. Onu aç: Ana Ekran'ın son sayfasında ya da Uygulama Arşivi'nde; bu kopyayı kaldırmayı önerir.",
     "This is your new SideInstaller": "Bu senin yeni SideInstaller'ın",
-    "Turn on Loopback first: SideInstaller removes the old copy over it.":
-        "Önce Loopback'i aç: SideInstaller eski kopyayı onun üzerinden kaldırır.",
     "Sign it with your certificate": "Sertifikanla imzala",
     "Unpack the new version": "Yeni sürümü aç",
     "It already has your certificate and pairing file, and offers to remove this copy.":
@@ -1782,8 +1808,6 @@ let turkishStrings: [String: String] = [
     "Choose File": "Dosya Seç",
     "Pause to switch VPNs":
         "VPN değiştirmek için duraklat",
-    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
-        "Apple'a yalnızca başka bir VPN üzerinden ulaşılabilen yerler için: iOS aynı anda tek VPN çalıştırır. Yükleme; Apple oturumu, indirme ve imzalama için kendi VPN'ine geçmeni, ardından yüklemek için Loopback'e dönmeni bekler.",
     "Switch to your VPN":
         "Kendi VPN'ine geç",
     "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":

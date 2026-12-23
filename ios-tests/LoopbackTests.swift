@@ -3,7 +3,7 @@ import Testing
 @testable import SideInstaller
 
 /// Loopback's rules that don't need an iPhone: which app a tunnel address
-/// belongs to, Loopback.conf's text, and the card that shows how to turn it on.
+/// belongs to, Loopback.conf's text, and when the pages bring it up at all.
 @Suite("Loopback")
 @MainActor
 struct LoopbackTests {
@@ -38,11 +38,60 @@ struct LoopbackTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == WireGuardServer.config)
     }
 
-    @Test("The Turn on Loopback card shows the setup and names only WireGuard")
-    func guide() {
-        let guide = Guides.vpn
+    @Test("The backup's card has the other network first, then the setup, and names only WireGuard")
+    func backupGuide() {
+        let guide = Guides.backup
         #expect(guide.showsLoopbackSetup)
+        #expect(guide.steps.first == ConnectionHelp.tryOtherNetwork)
         #expect(guide.steps.contains { $0.contains("WireGuard") })
         #expect(!guide.steps.contains { $0.lowercased().contains("sing-box") })
+    }
+
+    @Test("With no network, the card asks for Wi-Fi or Personal Hotspot and says nothing of a VPN")
+    func networkGuide() {
+        let guide = Guides.network
+        #expect(!guide.showsLoopbackSetup)
+        for text in [guide.title, ConnectionHelp.noNetwork] + guide.steps {
+            for word in ["Loopback", "VPN", "WireGuard"] { #expect(!text.contains(word)) }
+        }
+    }
+
+    @Test("Connecting by itself comes first, whether the backup is on or not")
+    func reachDirect() {
+        for backup in [false, true] {
+            for wifi in [false, true] {
+                #expect(Engine.reach(direct: true, directFailed: false, backup: backup, wifi: wifi) == .direct)
+            }
+        }
+    }
+
+    @Test("The backup is only asked for once connecting directly failed, or on a Wi-Fi with no way to")
+    func reachBackup() {
+        #expect(Engine.reach(direct: true, directFailed: true, backup: false, wifi: true) == .needsBackup)
+        // Personal Hotspot, where it didn't open.
+        #expect(Engine.reach(direct: true, directFailed: true, backup: false, wifi: false) == .needsBackup)
+        // A Wi-Fi with only IPv6.
+        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: true) == .needsBackup)
+        #expect(Engine.reach(direct: true, directFailed: true, backup: true, wifi: true) == .backup)
+        #expect(Engine.reach(direct: false, directFailed: false, backup: true, wifi: false) == .backup)
+    }
+
+    @Test("With neither Wi-Fi nor Personal Hotspot, a network is asked for, not the backup")
+    func reachNeedsNetwork() {
+        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: false) == .needsNetwork)
+    }
+
+    @Test("A connect goes over the backup first only where the direct route failed and the backup can work")
+    func backupFirst() {
+        func first(failed: Bool = true, on: Bool = true, remote: Bool = true, lockdown: Bool = false) -> Bool {
+            DeviceConnection.triesBackupFirst(directFailed: failed, backupOn: on,
+                                              hasRemotePairing: remote, lockdownWorks: lockdown)
+        }
+        #expect(first())
+        #expect(first(remote: false, lockdown: true))
+        #expect(!first(failed: false))
+        #expect(!first(on: false))
+        // Only a lockdown record, from iOS 26.4 on: the backup can't use it.
+        #expect(!first(remote: false, lockdown: false))
     }
 }

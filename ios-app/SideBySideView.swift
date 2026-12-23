@@ -56,14 +56,16 @@ enum SideBySideApp: String, CaseIterable, Identifiable {
         }
     }
 
-    /// What their iPhone needs for it. Each of SideInstaller's own works
-    /// through the loopback (WireGuard) with the pairing file
-    /// this iPhone hands it, on any iOS that pairing works on.
+    /// What their iPhone needs for it. SideInstaller connects over Wi-Fi by
+    /// itself; the other builds work through a loopback VPN of their own.
     var requirement: String {
-        L("Needs Loopback on their iPhone")
+        switch self {
+        case .sideInstaller: L("Needs Wi-Fi on their iPhone")
+        default:             L("Needs Loopback on their iPhone")
+        }
     }
 
-    var requirementSymbol: String { "network" }
+    var requirementSymbol: String { self == .sideInstaller ? "wifi" : "network" }
 
     /// The app's own icon: SideInstaller's, and the official SideStore,
     /// LiveContainer and AltStore icons from their repositories (AGPL-3.0),
@@ -2996,7 +2998,7 @@ struct SideBySideView: View {
         case nil, .custom?:
             steps.append(L("Open %@.", manager.installedAppName ?? manager.runName))
         case .sideInstaller?:
-            steps.append(L("Get WireGuard from the App Store: SideInstaller works through Loopback, and shows how to turn it on."))
+            steps.append(L("Keep their iPhone on Wi-Fi: SideInstaller works over it."))
             steps.append(manager.pairingLeftOutOn == nil
                          ? L("Open SideInstaller. Its pairing file is already in place.")
                          : L("Open SideInstaller and import a pairing file made on a computer."))

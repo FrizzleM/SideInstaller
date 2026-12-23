@@ -1603,7 +1603,7 @@ struct LocationView: View {
 
     /// Set location and the saved places need the same things.
     private var canSetLocation: Bool {
-        !manager.isBusy && engine.tunnelAvailable && !engine.isRunning
+        !manager.isBusy && engine.canConnect && !engine.isRunning
     }
 
     var body: some View {
@@ -1611,9 +1611,8 @@ struct LocationView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header.cascadeItem(0)
-                    // No note when Set location starts LocalDevVPN itself.
-                    if engine.asksForLoopback {
-                        vpnNote.cascadeItem(1)
+                    if engine.showsConnectionNote {
+                        PanelCard { ConnectionNote() }.cascadeItem(1)
                     }
                     mapCard.cascadeItem(2)
                         .id(Self.mapCardID)
@@ -1627,7 +1626,7 @@ struct LocationView: View {
                 .pageColumn()
                 .animation(.smooth(duration: 0.35), value: manager.stage)
                 .animation(.smooth(duration: 0.3), value: manager.isBusy)
-                .animation(.smooth(duration: 0.3), value: engine.asksForLoopback)
+                .animation(.smooth(duration: 0.3), value: engine.reach)
                 .animation(.smooth(duration: 0.3), value: manager.savedPlaces)
                 .animation(.smooth(duration: 0.3), value: manager.isPlayingRoute)
                 .animation(.smooth(duration: 0.3), value: manager.isRoutePaused)
@@ -1718,19 +1717,6 @@ struct LocationView: View {
                        color: Theme.positive)
         } else {
             StatusDot(text: L("Not simulating"), color: Theme.warning, idle: true)
-        }
-    }
-
-    private var vpnNote: some View {
-        PanelCard {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(Theme.negative)
-                Text(L("Turn on Loopback. Spoofing runs over it, like everything else here."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 
