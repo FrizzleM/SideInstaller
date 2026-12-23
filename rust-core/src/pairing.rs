@@ -295,11 +295,14 @@ struct Negotiated {
 async fn pair(opts: &HostOptions, cbs: Callbacks, limits: Limits) -> Result<Negotiated, String> {
     let HostOptions { bind_addr, port, name, model, out_path, saved_alt_irk, identifier } = opts;
 
-    tracing::info!("RPPairing: binding listener on {bind_addr}:{port}");
+    // `::` takes IPv4 as well: an IPv6 socket isn't IPv6-only on iOS or macOS
+    // (`net.inet6.ip6.v6only` is 0) unless asked to be.
     let ip: IpAddr = bind_addr.parse().unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
-    let listener = TcpListener::bind(SocketAddr::new(ip, *port))
+    let bind_to = SocketAddr::new(ip, *port);
+    tracing::info!("RPPairing: binding listener on {bind_to}");
+    let listener = TcpListener::bind(bind_to)
         .await
-        .map_err(|e| format!("failed to bind {bind_addr}:{port}: {e}"))?;
+        .map_err(|e| format!("failed to bind {bind_to}: {e}"))?;
     let port = listener
         .local_addr()
         .map_err(|e| format!("no local addr: {e}"))?
@@ -352,7 +355,10 @@ async fn pair(opts: &HostOptions, cbs: Callbacks, limits: Limits) -> Result<Nego
         .accept()
         .await
         .map_err(|e| format!("accept failed: {e}"))?;
-    tracing::info!("RPPairing: MILESTONE device connected on advertised port (from {peer_addr})");
+    tracing::info!(
+        "RPPairing: MILESTONE device connected on advertised port (from {})",
+        for_log(peer_addr)
+    );
 
     let socket = RpPairingSocket::new_device(stream);
     let mut host = PairableHost::new(socket, host_info);
@@ -446,6 +452,18 @@ async fn save(n: Negotiated, out_path: &str) -> Result<Paired, String> {
         // The device dialled us over the network, so this is where to reach it.
         address: n.peer_addr.ip().to_canonical().to_string(),
     })
+}
+
+/// Where a device connected from, for the log, which users share. An IPv4
+/// address (one the `::` listener took shows as IPv6, `::ffff:a.b.c.d`) and an
+/// IPv6 link-local one are local to the network, and shown. Any other IPv6
+/// address can be public, so only its kind is.
+fn for_log(peer: SocketAddr) -> String {
+    match peer.ip().to_canonical() {
+        IpAddr::V4(ip) => SocketAddr::new(IpAddr::V4(ip), peer.port()).to_string(),
+        IpAddr::V6(ip) if ip.segments()[0] & 0xffc0 == 0xfe80 => peer.to_string(),
+        IpAddr::V6(_) => format!("an IPv6 address, port {}", peer.port()),
+    }
 }
 
 /// Parse the 32-character hex altIRK returned by a previous `run_host`. Invalid
@@ -561,13 +579,18 @@ mod tests {
     /// Start a host on its own thread, as Swift does; `cancel` is fired first
     /// when `cancelled_early`.
     fn start(limits: Limits, cancelled_early: bool) -> Run {
+        start_on("127.0.0.1", limits, cancelled_early)
+    }
+
+    /// `start`, listening on `bind_addr`.
+    fn start_on(bind_addr: &str, limits: Limits, cancelled_early: bool) -> Run {
         let probe = Arc::new(Probe::default());
         let cancel = Arc::new(PairCancel::default());
         if cancelled_early {
             cancel.cancel();
         }
         let opts = HostOptions {
-            bind_addr: "127.0.0.1".into(),
+            bind_addr: bind_addr.into(),
             port: 0,
             name: "SideInstaller test".into(),
             model: "Mac17,7".into(),
@@ -601,8 +624,13 @@ mod tests {
     }
 
     fn connect(run: &Run) -> TcpStream {
+        connect_from(run, "127.0.0.1")
+    }
+
+    /// `connect`, to the host at `ip`.
+    fn connect_from(run: &Run, ip: &str) -> TcpStream {
         wait_until("the host to listen", || run.probe.port.load(Ordering::SeqCst) != 0);
-        TcpStream::connect(("127.0.0.1", run.probe.port.load(Ordering::SeqCst))).unwrap()
+        TcpStream::connect((ip, run.probe.port.load(Ordering::SeqCst))).unwrap()
     }
 
     /// The device's side of the rppairing framing ("host" in its terms).
@@ -622,7 +650,12 @@ mod tests {
 
     /// Connect, ask for a code, and wait until the host shows it.
     fn reach_code(run: &Run) -> TcpStream {
-        let mut device = connect(run);
+        reach_code_from(run, "127.0.0.1")
+    }
+
+    /// `reach_code`, with the host at `ip`.
+    fn reach_code_from(run: &Run, ip: &str) -> TcpStream {
+        let mut device = connect_from(run, ip);
         send(&mut device, 0, HANDSHAKE);
         send(&mut device, 1, M1);
         wait_until("the code", || run.probe.code_shown.load(Ordering::SeqCst));
@@ -684,6 +717,31 @@ mod tests {
         run.cancel.cancel();
         assert!(matches!(finish(run, Duration::from_secs(2)), Failure::Cancelled));
         assert_hung_up(device);
+    }
+
+    /// This iPhone's own host listens on `::` (PairingController): Settings
+    /// dials it at an address this iPhone holds on the Wi-Fi, which a network
+    /// running IPv6 alone gives in IPv6 only. The same socket still takes IPv4.
+    #[test]
+    fn a_host_on_the_ipv6_wildcard_takes_ipv6_and_ipv4() {
+        for device_ip in ["::1", "127.0.0.1"] {
+            let run = start_on("::", LONG, false);
+            let device = reach_code_from(&run, device_ip);
+            run.cancel.cancel();
+            let ended = finish(run, Duration::from_secs(2));
+            assert!(matches!(ended, Failure::Cancelled), "{device_ip}: {ended:?}");
+            assert_hung_up(device);
+        }
+    }
+
+    #[test]
+    fn a_public_ipv6_address_stays_out_of_the_log() {
+        let shown = |peer: &str| for_log(peer.parse().unwrap());
+        assert_eq!(shown("192.168.1.42:50123"), "192.168.1.42:50123");
+        // An IPv4 device, as the `::` listener sees it.
+        assert_eq!(shown("[::ffff:192.168.1.42]:50123"), "192.168.1.42:50123");
+        assert_eq!(shown("[fe80::1c2:3ff:fe4a:5b6c]:50123"), "[fe80::1c2:3ff:fe4a:5b6c]:50123");
+        assert_eq!(shown("[2607:fb90:1234:5678::9]:50123"), "an IPv6 address, port 50123");
     }
 
     #[test]

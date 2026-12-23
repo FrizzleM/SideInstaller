@@ -110,6 +110,7 @@ enum NetworkStatus {
         /// The fallback test passed: a tunnel interface's subnet holds Device
         /// IP, or, when Device IP isn't an IPv4 address, any tunnel is up.
         let fallbackMatch: Bool
+        /// This iPhone is on a Wi-Fi network (`wifiIsJoined`).
         let wifi: Bool
         let detail: String
         /// Set only in case (c) when the fallback test failed: the one case a
@@ -119,6 +120,7 @@ enum NetworkStatus {
 
     static func scan(deviceIP: String) -> Scan {
         let ifs = interfaces()
+        let wifiIPv6 = wifiIPv6Addresses()
         let (route, fallbackMatch) = tunnelRoute(in: ifs, deviceIP: deviceIP)
         var probeTarget: ProbeTarget?
         if case .fullTunnel(let interface, let source) = route, !fallbackMatch {
@@ -126,9 +128,67 @@ enum NetworkStatus {
         }
         return Scan(route: route,
                     fallbackMatch: fallbackMatch,
-                    wifi: ifs.contains { isLAN(name: $0.name, ipv4: $0.ipv4) },
-                    detail: ifs.map { "\($0.name)=\($0.ipv4)" }.joined(separator: ", "),
+                    wifi: wifiIsJoined(ipv4: ifs, wifiIPv6: wifiIPv6),
+                    detail: detail(ipv4: ifs, wifiIPv6: wifiIPv6),
                     probeTarget: probeTarget)
+    }
+
+    // MARK: Wi-Fi
+
+    /// The Wi-Fi interface on nearly every iPhone (`isLAN` has the exception),
+    /// and the only one whose IPv6 addresses are read as Wi-Fi.
+    static let wifiInterface = "en0"
+
+    /// Whether this iPhone is on a Wi-Fi network: a Wi-Fi interface (`isLAN`)
+    /// holds an IPv4 address, or `en0` an IPv6 one the network handed out. A
+    /// network that runs IPv6 alone, reaching IPv4 sites through NAT64 as some
+    /// carriers' home internet and some offices do, gives no IPv4 address at
+    /// all, and pairing works there too: Bonjour and this iPhone's pairing
+    /// host both take IPv6.
+    /// A link-local IPv6 address doesn't count, since it needs no network.
+    /// Pure, so the rules are easy to test.
+    static func wifiIsJoined(ipv4: [Interface], wifiIPv6: [String]) -> Bool {
+        ipv4.contains { isLAN(name: $0.name, ipv4: $0.ipv4) } || wifiIPv6.contains(where: isRoutableIPv6)
+    }
+
+    /// The interfaces' IPv4 addresses, for the log. A Wi-Fi that gave only
+    /// IPv6 is named without its address, which is a public one.
+    static func detail(ipv4: [Interface], wifiIPv6: [String]) -> String {
+        var parts = ipv4.map { "\($0.name)=\($0.ipv4)" }
+        if !ipv4.contains(where: { isLAN(name: $0.name, ipv4: $0.ipv4) }),
+           wifiIPv6.contains(where: isRoutableIPv6) {
+            parts.append("\(wifiInterface)=IPv6 only")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// `en0`'s IPv6 addresses, without a scope suffix.
+    static func wifiIPv6Addresses() -> [String] {
+        var result: [String] = []
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return result }
+        defer { freeifaddrs(ifaddr) }
+        var ptr: UnsafeMutablePointer<ifaddrs>? = first
+        while let cur = ptr {
+            defer { ptr = cur.pointee.ifa_next }
+            guard let addr = cur.pointee.ifa_addr,
+                  addr.pointee.sa_family == sa_family_t(AF_INET6),
+                  String(cString: cur.pointee.ifa_name) == wifiInterface,
+                  let host = numericHost(addr, length: socklen_t(addr.pointee.sa_len))
+            else { continue }
+            result.append(host)
+        }
+        return result
+    }
+
+    /// True for an IPv6 address a network hands out: global unicast
+    /// (2000::/3) or unique local (fc00::/7). False for link-local, loopback,
+    /// and anything that isn't an IPv6 address.
+    static func isRoutableIPv6(_ host: String) -> Bool {
+        var address = in6_addr()
+        guard host.withCString({ inet_pton(AF_INET6, $0, &address) }) == 1 else { return false }
+        let first = address.__u6_addr.__u6_addr8.0
+        return first & 0xE0 == 0x20 || first & 0xFE == 0xFC
     }
 
     /// Whether the loopback tunnel counts as up, from the route to Device IP,
@@ -309,8 +369,8 @@ enum NetworkStatus {
 
     /// Whether this iPhone is on Wi-Fi and on mobile data right now.
     struct Links: Equatable {
-        /// A Wi-Fi interface (`isLAN`) has an IPv4 address, as `Scan.wifi`
-        /// reads it.
+        /// A Wi-Fi interface (`isLAN`) has an IPv4 address, or `en0` an IPv6
+        /// one the network handed out, as `Scan.wifi` reads it.
         let wifi: Bool
         /// A `pdp_ip` interface is up with an IPv4 address, or an IPv6 one
         /// that isn't link-local: an IPv6-only carrier gives it no IPv4.
@@ -348,6 +408,10 @@ enum NetworkStatus {
             if family == AF_INET, !wifi, name.hasPrefix("en"),
                let host = numericHost(addr, length: socklen_t(addr.pointee.sa_len)),
                isLAN(name: name, ipv4: host) {
+                wifi = true
+            } else if family == AF_INET6, !wifi, name == wifiInterface,
+                      let host = numericHost(addr, length: socklen_t(addr.pointee.sa_len)),
+                      isRoutableIPv6(host) {
                 wifi = true
             }
             guard name.hasPrefix("pdp_ip") else { continue }

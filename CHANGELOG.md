@@ -80,6 +80,12 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   failure only goes to the log now.
 
 ### Fixed
+- **Pairing works on a Wi-Fi that gives no IPv4 address.** A network that runs IPv6 alone, and
+  reaches IPv4 sites through NAT64, gives the iPhone no IPv4 address, and SideInstaller took that
+  for Wi-Fi being off: a run that had to pair stopped at “Connect to Wi-Fi”. It now counts the
+  Wi-Fi when it gave the iPhone an IPv6 address of its own (a link-local one doesn't count), and
+  the pairing host that Settings dials on this iPhone listens on IPv6 as well as IPv4, since such
+  a network gives Settings only IPv6 addresses to dial. Side by Side still pairs over IPv4.
 - **SideStore isn't installed with a certificate that can't run it.** A certificate whose profile
   has no SideStore app group gave a SideStore that stopped at "App Group Container Inaccessible".
   Install now says so before it starts and points to the Apple ID under Settings › Signing (#224).

@@ -26,7 +26,15 @@ final class PairingController {
 
     private let hostName = "SideInstaller"
     private let hostModel = "Mac17,7"   // device sees a Mac-like pairing host
-    private let bindAddress = "0.0.0.0"
+    /// Where this iPhone's own host listens: IPv6 and IPv4, since an IPv6
+    /// socket takes both on iOS. Settings dials the host at an address this
+    /// iPhone holds on the Wi-Fi, and a network that runs IPv6 alone gives it
+    /// none in IPv4 (`NetworkStatus.wifiIsJoined`).
+    private let thisDeviceBindAddress = "::"
+    /// Where Side by Side's host listens: IPv4 alone, so their iPhone connects
+    /// from its IPv4 address, which is kept and dialled again, and the rest
+    /// of Side by Side takes IPv4 addresses only.
+    private let peerBindAddress = "0.0.0.0"
 
     /// The host name Side by Side pairs another iPhone with, shown on it as
     /// “Pair with …”.
@@ -276,7 +284,7 @@ final class PairingController {
     }
 
     private func runHost(_ run: HostRun) {
-        let bind = bindAddress
+        let bind = run.isThisDevice ? thisDeviceBindAddress : peerBindAddress
         let name = run.name
         let model = hostModel
         let outPath = run.outPath
