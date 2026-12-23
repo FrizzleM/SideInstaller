@@ -7,6 +7,19 @@ All notable changes to SideInstaller are documented here.
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
 
 ### Added
+- **A direct device connection with no loopback VPN, on iOS 26.4 and later** (from
+  [zhosix/ldprobe](https://github.com/zhosix/ldprobe)'s research note). Where a loopback VPN was
+  needed to reach this iPhone's own lockdownd — and stopped working at all from 26.4, when
+  lockdownd began resetting connections that come through the VPN — SideInstaller now opens that
+  connection directly over a loopback-bound socket sourced from the iPhone's own Wi-Fi or Personal
+  Hotspot address, which is what lockdownd's new check accepts. The device link (scanning,
+  installing, writing a pairing file into an app) then runs with no VPN on Wi-Fi, or on cellular
+  with Personal Hotspot on. It's tried first on 26.4+ and the loopback VPN stays as the fallback,
+  so nothing that worked before stops; on older iOS, on pure cellular without Hotspot, or in
+  Airplane Mode there's no such address and the VPN is used as before. The socket technique is a
+  clean-room reimplementation — no ldprobe code is used. **Device-unverified:** the technique is
+  confirmed to reach lockdownd, but the full tunnel over it hasn't yet been run here on a 26.4+
+  device; see NOTES.md ("A VPN-free route to lockdownd").
 - **Import a certificate on the Certificates page.** A .p12 exported from SideInstaller on another
   iPhone or iPad (Certificates › Export) can be imported with "Import Certificate", with its
   password if it has one, so both devices sign with the same certificate and a free Apple ID

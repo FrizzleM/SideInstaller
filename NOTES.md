@@ -1297,6 +1297,53 @@ So the cutoff is 26.4 and it holds through 26.6.2 at least; nothing says why.
 None of this has run on a 26.x device, and the new copy hasn't been seen on
 screen.
 
+#### A VPN-free route to lockdownd (from ldprobe), on iOS 26.4+
+
+The section above is why a loopback VPN was needed at all, and why it died on
+26.4: lockdownd resets a connection whose source address is the VPN peer
+(`10.7.0.1`), and the sandbox refuses a plain `connect` to `127.0.0.1:62078` or
+the iPhone's own Wi-Fi address with EPERM. [zhosix/ldprobe](https://github.com/zhosix/ldprobe)
+(a research note + diagnostic PoC, AGPL-3.0) shows one socket that gets past both,
+with no VPN, and SideKite ships it as its "Direct (no VPN)" transport:
+
+- an `AF_INET6` socket with `IPV6_V6ONLY` **off** (dual-stack, so it carries an
+  IPv4-mapped destination `::ffff:a.b.c.d`),
+- `IPV6_BOUND_IF = lo0`, so iOS delivers it locally — the sandbox's 62078 rule is
+  scoped to off-interface delivery, so a loopback-bound socket slips past it,
+- destination `::ffff:<this iPhone's own en0 / bridge100 IPv4>`, so the **source**
+  lockdownd sees is a real on-link address, which its 26.4+ check accepts.
+
+Personal Hotspot matters: with it on, iOS brings up `bridge100` (`172.20.10.1/28`)
+even with no tethered client, so there's an on-link address on cellular with no
+Wi-Fi. Pure cellular (`pdp_ip0`, point-to-point) and Airplane Mode have none and
+can't be reached — the loopback VPN is the fallback there.
+
+**What we built on it.** `DirectLockdownTransport` (a clean-room reimplementation
+of the socket dance — **no ldprobe code is copied**; ldprobe is AGPL, this repo
+isn't) opens the socket and hands the fd to `idevice_from_fd`.
+`DeviceConnection.connectDirectLockdown` then runs the ordinary CoreDeviceProxy
+chain over it: `core_device_proxy_new` → `…get_server_rsd_port` →
+`…create_tcp_adapter` → `adapter_connect(rsdPort)` → `rsd_handshake_new`, with the
+heartbeat over the RSD tunnel (`heartbeat_connect_rsd`, as the debugger session
+uses), so nothing in the path touches a loopback provider. Every symbol was
+already exported in the pinned FFI — no Rust change, no `build-rust.sh` run.
+`DeviceConnection.connect` tries this route first on 26.4+ for this iPhone's own
+link (never Side by Side, which reaches another iPhone), and falls through to the
+loopback-VPN routes on any failure. `Engine.directConnectionAvailable` (cached
+with the rest of the network state, since it reads the interface list) folds into
+`tunnelAvailable`, and `ensureNetwork`/`ensurePairingConnection` proceed with no
+tunnel when it's the only route, so the Install and Pairing flows run VPN-free.
+
+**Verified here:** the simulator build, and `DirectLockdownTransportTests` for the
+interface selection and ordering (Wi-Fi first, then the hotspot bridge; loopback,
+cellular, tunnels and link-local dropped). **NOT verified here (needs a physical
+iOS 26.4+/27 device):** that the socket reaches lockdownd on-device (ldprobe
+reports it does, for `QueryType` only), that CoreDeviceProxy completes and the RSD
+tunnel carries installation_proxy/AFC/house_arrest over it, and that the RSD
+heartbeat holds the direct tunnel open the way it holds the VPN one. Until that's
+run on hardware the loopback VPN remains the proven path and is kept as the
+fallback.
+
 #### Port 49152 refused on iOS 27 (issues #56, #100)
 
 Both reports: an iOS 27 iPhone with a pairing file it made itself, LocalDevVPN

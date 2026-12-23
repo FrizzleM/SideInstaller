@@ -302,6 +302,13 @@ final class Engine {
 
     /// Loopback-tunnel state, polled by `startStatusMonitor`.
     var vpnConnected: Bool = false
+    /// A device connection can be opened with no loopback VPN: the direct
+    /// lockdownd transport applies (iOS 26.4+) and this iPhone has an on-link
+    /// address to source from (Wi-Fi or Personal Hotspot). Cached here, updated
+    /// with the rest of the network state, because it reads the interface list
+    /// and `tunnelAvailable` is read on every view redraw. See
+    /// `DirectLockdownTransport` and `DeviceConnection.connectDirectLockdown`.
+    var directConnectionAvailable: Bool = false
     /// What carries the loopback while it's up, when that can be told.
     var loopbackApp: Loopback.App?
     /// WireGuard carries it, and another app holds the port SideInstaller
@@ -1493,6 +1500,17 @@ final class Engine {
     @MainActor
     private func ensureNetwork(holding step: Step = .network) async throws {
         setStep(step, .active)
+        // No loopback VPN here, and none to start, but the direct lockdown route
+        // works (iOS 26.4+, Wi-Fi or Personal Hotspot): proceed with no tunnel.
+        // `DeviceConnection.connect` tries the direct route; with a VPN present
+        // it still tries direct first and keeps the VPN as fallback, so this
+        // only matters when there is no VPN to wait for.
+        if !vpnConnected, !startsVPNWhenNeeded, directConnectionAvailable {
+            log("Network: no loopback VPN; using the direct lockdown route (iOS 26.4+, no VPN).")
+            setStep(step, step == .network ? .done : .active)
+            setGuide(nil)
+            return
+        }
         // With “Start LocalDevVPN when needed” on, a missing tunnel is started
         // now; if it still doesn't come up, the wait below asks for it.
         _ = await tunnelUp()
@@ -3739,6 +3757,8 @@ final class Engine {
         let taken = app == .wireGuard && WireGuardServer.status().state == .taken
         if wireGuardTaken != taken { wireGuardTaken = taken }
         if vpnConnected != vpn { vpnConnected = vpn }
+        let direct = DirectLockdownTransport.isSupportedOS && !DirectLockdownTransport.candidates().isEmpty
+        if directConnectionAvailable != direct { directConnectionAvailable = direct }
         if wifiConnected != wifi { wifiConnected = wifi }
         if vpnStatus != vpnText { vpnStatus = vpnText }
         if wifiStatus != wifiText { wifiStatus = wifiText }
@@ -3793,8 +3813,10 @@ final class Engine {
     /// the UI needn't ask for the tunnel first.
     var startsVPNWhenNeeded: Bool { autoStartVPN && localDevVPNInstalled }
 
-    /// True when the tunnel is up, or will be started by what needs it.
-    var tunnelAvailable: Bool { vpnConnected || startsVPNWhenNeeded }
+    /// True when a device connection can be opened: the loopback tunnel is up
+    /// or will be started by what needs it, or the direct lockdown route works
+    /// here with no VPN at all (`directConnectionAvailable`).
+    var tunnelAvailable: Bool { vpnConnected || startsVPNWhenNeeded || directConnectionAvailable }
 
     /// Makes sure the tunnel is up for something about to use it. With “Start
     /// LocalDevVPN when needed” on and no tunnel, hands over to LocalDevVPN and
@@ -4492,9 +4514,13 @@ final class Engine {
     /// a fresh tunnel: `isConnected` still reads true after iOS tears one down.
     @MainActor
     private func ensurePairingConnection() async throws {
-        // No Wi-Fi check: this all runs over the loopback tunnel.
-        guard await tunnelUp() else {
-            throw EngineError.message(Loopback.notOnMessage(deviceIP: deviceHost))
+        // No Wi-Fi check: this all runs over the loopback tunnel, or over the
+        // direct lockdown route when there's no VPN (iOS 26.4+, Wi-Fi/Hotspot).
+        if !(await tunnelUp()) {
+            guard directConnectionAvailable else {
+                throw EngineError.message(Loopback.notOnMessage(deviceIP: deviceHost))
+            }
+            log("No loopback VPN; connecting over the direct lockdown route (iOS 26.4+).")
         }
         // Install checks this before it starts; every other page comes here.
         guard deviceIPIsUsable() else {
