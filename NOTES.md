@@ -220,7 +220,14 @@ Two further consequences of the shape itself:
 
 - The tunnel routes nothing off-device, so it needs **no Wi-Fi**. Only pairing does
   (Bonjour on the local network). `Engine.needsFreshPairing` is what gates the Wi-Fi
-  requirement now.
+  requirement now. Wi-Fi counts when `en0` holds an IPv4 address or a global or
+  unique-local IPv6 one (`NetworkStatus.wifiIsJoined`, 2026-11-23): a network that runs
+  IPv6 alone (NAT64, as T-Mobile USA's DNS64 prefix `2607:7700:0:5b::/96` showed in a
+  siboot log) gives no IPv4 address, and `en0` was only ever looked for among the IPv4
+  interfaces. On such a network Settings can only dial this iPhone's pairing host over
+  IPv6, so this iPhone's own host binds `::`, which takes IPv4 too. Side by Side's stays on
+  `0.0.0.0`: their iPhone's address is kept from the connection, and Side by Side dials
+  IPv4 only. Neither has run on an IPv6-only network.
 - Its config sets `isOnDemandEnabled = true` with `NEEvaluateConnectionRule(matchDomains:
   [tunnelIfaceIP, tunnelPeerIP])`, and never disables it. Those are **DNS domain** matches and
   we connect by raw IP, so they can never fire for our traffic — iOS is left free to tear
