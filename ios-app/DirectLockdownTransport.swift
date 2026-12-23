@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import os
 
 /// Opens a TCP socket to *this* iPhone's own `lockdownd` (port 62078) without a
 /// loopback VPN, for iOS 26.4 and later on Wi-Fi or Personal Hotspot.
@@ -44,9 +45,9 @@ import Darwin
 /// behaviour) is a fact, not an expression: this is an independent
 /// reimplementation written against the Darwin headers, and **no code from
 /// ldprobe is copied or vendored** (ldprobe is AGPL-3.0; SideInstaller is not).
-/// ldprobe proves only the unauthenticated `QueryType`; everything built on top
-/// of this socket (minting a pair record, CoreDeviceProxy) still needs a device
-/// to confirm — see `DeviceConnection.connectDirectLockdown`.
+/// ldprobe itself proves only the unauthenticated `QueryType`; the tunnel built
+/// on this socket (`DeviceConnection.connectDirectLockdown`) works on an iPhone
+/// 16 on iOS 27.3.1.
 enum DirectLockdownTransport {
 
     /// lockdownd's fixed TCP port.
@@ -58,6 +59,26 @@ enum DirectLockdownTransport {
     static var isSupportedOS: Bool {
         ProcessInfo.processInfo.isOperatingSystemAtLeast(
             OperatingSystemVersion(majorVersion: 26, minorVersion: 4, patchVersion: 0))
+    }
+
+    /// Whether this route can be dialled here: the iOS it's for, and an address
+    /// to source from. Whether lockdownd takes the connection shows only then.
+    static var isAvailable: Bool { isSupportedOS && !candidates().isEmpty }
+
+    /// The addresses this iPhone was last dialled from in vain without a VPN;
+    /// nil once it was reached that way.
+    private static let failedFrom = OSAllocatedUnfairLock<[Candidate]?>(initialState: nil)
+
+    /// `DeviceConnection.connect` says here whether a tunnel opened with no VPN.
+    static func dialEnded(opened: Bool, from tried: [Candidate] = candidates()) {
+        failedFrom.withLock { $0 = opened ? nil : tried }
+    }
+
+    /// True when none did the last time, from the addresses this iPhone still
+    /// has. Another Wi-Fi, or the hotspot coming on, starts afresh. Only for
+    /// what the pages say: `connect` tries the direct route first every time.
+    static func failedHere(_ now: [Candidate] = candidates()) -> Bool {
+        failedFrom.withLock { $0 == now }
     }
 
     /// One of this iPhone's own on-link IPv4 interfaces that lockdownd's peer
@@ -98,8 +119,9 @@ enum DirectLockdownTransport {
     }
 
     /// Opens a connected socket to lockdownd sourced from `candidate`, or nil
-    /// with the reason logged. The returned descriptor is owned by the caller;
-    /// hand it to `idevice_from_fd` (which takes ownership) or `close` it.
+    /// when it doesn't connect. The caller closes the returned descriptor
+    /// (`SetupLimit`), also after `idevice_from_fd`, which works on a duplicate
+    /// of its own.
     static func openSocket(from candidate: Candidate,
                            port: UInt16 = lockdownPort,
                            timeoutMs: Int32 = 2500) -> Int32? {
@@ -154,6 +176,37 @@ enum DirectLockdownTransport {
         _ = fcntl(fd, F_SETFL, fl)
         ok = true
         return fd
+    }
+
+    /// Hangs up on a connection whose tunnel isn't up in time.
+    ///
+    /// Nothing in the handshakes gives up by itself: on a lockdownd that takes
+    /// the connection and never answers, they'd hold the device queue, and with
+    /// it everything that talks to this iPhone, for good, a VPN that's on
+    /// included. The caller's descriptor shares the connection with idevice's
+    /// duplicate, so shutting it down makes them fail instead.
+    final class SetupLimit: @unchecked Sendable {
+        private let lock = NSLock()
+        /// Nil once it's closed, so its number, reused by then, is left alone.
+        private var fd: Int32?
+
+        /// Takes over `fd`, which `end` closes.
+        init(closing fd: Int32, after seconds: TimeInterval) {
+            self.fd = fd
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + seconds) {
+                self.lock.withLock {
+                    if let fd = self.fd { _ = shutdown(fd, SHUT_RDWR) }
+                }
+            }
+        }
+
+        /// The tunnel is up, or won't be.
+        func end() {
+            lock.withLock {
+                if let fd { close(fd) }
+                fd = nil
+            }
+        }
     }
 
     /// Opens a socket to lockdownd over the first candidate that connects.

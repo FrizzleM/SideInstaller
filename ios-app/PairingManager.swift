@@ -193,35 +193,38 @@ final class PairingManager: ObservableObject {
         }
     }
 
-    /// Scans automatically when the tunnel is up and a pairing file exists.
-    /// Does nothing otherwise.
+    /// Scans automatically when this iPhone is in reach and a pairing file
+    /// exists, without showing errors. Does nothing otherwise.
     func autoScan() {
         // Refresh first, since the status poll only runs every 2 seconds.
         engine.refreshNetworkStatus()
         guard !didAutoScan, !hasScanned, !isBusy, !engine.isRunning,
-              engine.vpnConnected, pairingFileExists else { return }
-        // On mobile data alone a scan needs Mobile Data Mode, which only asks
-        // when the user taps Scan, unless its tunnel is still open.
-        guard !NetworkStatus.links().mobileDataOnly || MobileDataMode.shared.mayHaveOpenTunnel else { return }
+              pairingFileExists, engine.readsDeviceQuietly else { return }
         didAutoScan = true
-        scan()
+        scan(quiet: true)
     }
 
-    /// Connect over the loopback tunnel and list the supported apps on device.
-    func scan() {
+    /// Connect to this iPhone and list the supported apps on it. `quiet` logs
+    /// failures instead of showing them.
+    func scan(quiet: Bool = false) {
         guard !isBusy else { return }
         lastError = nil
         isScanning = true
         Task {
             do {
-                targets = try await MobileDataMode.shared.run(.pairing) {
-                    try await engine.installedPairingTargets()
-                }
+                // Only what the user asked for offers Mobile Data Mode.
+                targets = quiet
+                    ? try await engine.installedPairingTargets()
+                    : try await MobileDataMode.shared.run(.pairing) { try await engine.installedPairingTargets() }
                 hasScanned = true
             } catch is CancellationError {
                 // Mobile Data Mode's popup was closed: nothing to report.
             } catch {
-                lastError = message(error)
+                if quiet {
+                    engine.log("Pairing: apps not scanned yet (\(message(error)))")
+                } else {
+                    lastError = message(error)
+                }
             }
             isScanning = false
         }

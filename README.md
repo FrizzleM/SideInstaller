@@ -7,7 +7,7 @@
 **Install SideStore and LiveContainer directly on your iPhone. No PC required.**
 
 [![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.6.0-2669ed?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.0-2669ed?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
 [![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
 
@@ -60,7 +60,7 @@ anyone to read, audit, or contribute to, so you can see exactly what's running o
   made on a computer; from iOS 26.4, a [remote pairing one](#ios-264-to-26x-a-remote-pairing-file))
 - Wi-Fi
 - [WireGuard](https://apps.apple.com/app/id1441195209), free on the App Store, for
-  [Loopback](#loopback)
+  [Loopback](#loopback): siboot needs it, and so does SideInstaller before iOS 26.4
 - Your Apple account credentials (not collected)
 
 
@@ -101,13 +101,18 @@ An iPad on iPadOS 27 works the same way: read "iPad" wherever these steps say iP
    while siboot is waiting to pair, so tap **Start pairing** first and keep its Picture in Picture
    open. It needs iOS or iPadOS 27, and a-Shell allowed on the local network. The same goes for
    "Pair with SideInstaller" inside the app.
-4. **Open SideInstaller.** With Loopback on, log in with your Apple account and tap
+4. **Open SideInstaller.** Before iOS 26.4, turn on Loopback first. Log in with your Apple
+   account and tap
    **Install SideStore** or **Install SideStore + LiveContainer**.
 
 ### Loopback
 
-SideInstaller and siboot reach the iPhone through a VPN that hands its connections to 10.7.0.1
-back to it, so the iPhone takes them as a computer's. LocalDevVPN did that until it was taken
+**From iOS 26.4 on, SideInstaller (2.7.0 or later) needs no VPN** on Wi-Fi, or on mobile data with
+Personal Hotspot on: it connects to the iPhone directly, and uses Loopback only if that doesn't
+work. siboot, and SideInstaller on older versions of iOS, still need it.
+
+With Loopback, SideInstaller and siboot reach the iPhone through a VPN that hands its connections
+to 10.7.0.1 back to it, so the iPhone takes them as a computer's. LocalDevVPN did that until it was taken
 down from the App Store (December 2026); where it's still installed, it works as before.
 Everyone else uses **Loopback in WireGuard**: WireGuard can't hand packets back by itself, so
 SideInstaller (or siboot) answers it, as its WireGuard server at 127.0.0.1:51820, the way
@@ -171,8 +176,9 @@ button or Siri can run them:
 - **Pairing and the rest:** Get Pairing File, Import Pairing File, Install Pairing File into Apps,
   Show Developer Mode in Settings, Is Loopback On, Connect LocalDevVPN and Get Activity Log.
 
-The others run in the background, over Loopback like the app's own pages, so it has to be on:
-turn it on before them (Shortcuts' Set VPN action can, for WireGuard's Loopback). With
+The others run in the background. Like the app's own pages, they need no VPN from iOS 26.4 on
+(see [Loopback](#loopback)). Where Loopback is needed, turn it on before them (Shortcuts' Set VPN
+action can, for WireGuard's Loopback). With
 LocalDevVPN, **Start LocalDevVPN when needed** has the action ask to continue in SideInstaller to
 connect it. A location set from a
 shortcut stays set until Reset Location: SideInstaller keeps running in the background to hold it,
@@ -184,7 +190,7 @@ The actions' names are in English; what they say when they run is in SideInstall
 ### JIT
 
 **Tools › JIT** turns JIT on for apps signed for development, which is how SideStore and
-SideInstaller sign them, the way StikDebug does. With Loopback on, tap **Load apps**, then
+SideInstaller sign them, the way StikDebug does. Tap **Load apps**, then
 **Enable JIT** under the app: SideInstaller opens it under the debugger. It needs Developer Mode.
 
 For an app inside LiveContainer, enable JIT for **LiveContainer** itself, then open the app in

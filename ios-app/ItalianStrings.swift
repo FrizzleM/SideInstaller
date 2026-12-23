@@ -131,6 +131,7 @@ let italianStrings: [String: String] = [
 
     "Tunnel connected": "Tunnel connesso",
     "Tunnel off": "Tunnel disattivato",
+    "No VPN needed": "Nessuna VPN necessaria",
     "Update available": "Aggiornamento disponibile",
     "SideInstaller %@ is available — you're on %@.":
         "SideInstaller %@ è disponibile — tu hai la %@.",
@@ -194,6 +195,7 @@ let italianStrings: [String: String] = [
 
     // MARK: - Install steps
 
+    "Check the connection": "Controllare la connessione",
     "Get pairing file": "Ottieni il file di abbinamento",
     "Open the device link": "Aprire il collegamento al dispositivo",
     "Sign in to Apple ID": "Accedere con l'Apple ID",
@@ -1586,6 +1588,8 @@ let italianStrings: [String: String] = [
     "Share Loopback.conf": "Condividi Loopback.conf",
     "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
         "WireGuard funziona solo mentre SideInstaller è aperto, e si ferma in modalità aereo, quindi la Modalità dati cellulare non può usarlo.",
+    "Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there.":
+        "Oppure connettiti al Wi-Fi: con questa versione di iOS, lì SideInstaller non ha bisogno di una VPN.",
     "Still have LocalDevVPN? Connecting it works too.":
         "Hai ancora LocalDevVPN? Funziona anche connetterla.",
     "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
@@ -1599,8 +1603,8 @@ let italianStrings: [String: String] = [
     "Turn on Loopback to scan and install. The write runs over it.":
         "Attiva Loopback per cercare e installare. La scrittura passa da lì.",
     "Loopback app": "App di Loopback",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
-        "iOS passa a SideInstaller i suoi arresti anomali alla successiva apertura. I log degli arresti anomali di SideStore, LiveContainer e Madeira vengono letti da questo iPhone tramite Loopback.",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone.":
+        "iOS passa a SideInstaller i suoi arresti anomali alla successiva apertura. I log degli arresti anomali di SideStore, LiveContainer e Madeira vengono letti da questo iPhone.",
     "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
         "LocalDevVPN non si è aperta, quindi non è installata. Non è più sull'App Store: usa invece Loopback in WireGuard.",
     "Off": "Non attivo",
@@ -1871,6 +1875,7 @@ let italianStrings: [String: String] = [
         "Per ora SideInstaller ha ciò che gli serve da questo iPhone. Adesso accede ad Apple, scarica l'app e la fa firmare da Apple.",
     "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
         "Attiva la VPN con cui raggiungi Apple. iOS disattiva Loopback da solo.",
+    "Come back here and tap Continue.": "Torna qui e tocca Continua.",
     "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
         "Torna qui e tocca Continua. SideInstaller chiede di nuovo Loopback quando è il momento di installare.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":

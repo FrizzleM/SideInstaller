@@ -429,15 +429,13 @@ final class SideloadedAppsManager: ObservableObject {
         }.count
     }
 
-    /// Loads once when the page opens with the tunnel up, without showing
-    /// errors. Opening the page doesn't start LocalDevVPN; Load does.
+    /// Loads once when the page opens with this iPhone in reach and a pairing
+    /// file, without showing errors. Opening the page doesn't start LocalDevVPN;
+    /// Load does.
     func autoLoad() {
-        guard !didAutoLoad, !hasLoaded, !isWorking else { return }
+        guard !didAutoLoad, !hasLoaded, !isWorking, engine.hasPairingFile else { return }
         engine.refreshNetworkStatus()
-        guard engine.vpnConnected else { return }
-        // On mobile data alone reading the device needs Mobile Data Mode,
-        // which only asks when the user taps Load, unless its tunnel is open.
-        guard !NetworkStatus.links().mobileDataOnly || MobileDataMode.shared.mayHaveOpenTunnel else { return }
+        guard engine.readsDeviceQuietly else { return }
         didAutoLoad = true
         load(quiet: true)
     }
@@ -550,8 +548,7 @@ final class SideloadedAppsManager: ObservableObject {
         guard !isWorking, !isRefreshing,
               !InstalledAppsLedger.installed().isSubset(of: recorded) else { return }
         engine.refreshNetworkStatus()
-        guard engine.vpnConnected,
-              !NetworkStatus.links().mobileDataOnly || MobileDataMode.shared.mayHaveOpenTunnel else { return }
+        guard engine.readsDeviceQuietly else { return }
         load(quiet: true)
     }
 

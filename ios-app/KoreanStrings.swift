@@ -131,6 +131,7 @@ let koreanStrings: [String: String] = [
 
     "Tunnel connected": "터널 연결됨",
     "Tunnel off": "터널 꺼짐",
+    "No VPN needed": "VPN 필요 없음",
     "Update available": "업데이트 가능",
     "SideInstaller %@ is available — you're on %@.":
         "SideInstaller %@ 버전을 사용할 수 있습니다. 현재 버전은 %@입니다.",
@@ -193,6 +194,7 @@ let koreanStrings: [String: String] = [
 
     // MARK: - Install steps
 
+    "Check the connection": "연결 확인",
     "Get pairing file": "페어링 파일 준비",
     "Open the device link": "기기와 연결",
     "Sign in to Apple ID": "Apple ID로 로그인",
@@ -1551,6 +1553,8 @@ let koreanStrings: [String: String] = [
     "Share Loopback.conf": "Loopback.conf 공유",
     "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
         "WireGuard는 SideInstaller가 열려 있는 동안에만 작동하고 에어플레인 모드에서는 멈추므로, 모바일 데이터 모드에서는 사용할 수 없습니다.",
+    "Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there.":
+        "또는 Wi-Fi에 연결하세요. 이 iOS 버전에서는 Wi-Fi에 연결되어 있으면 SideInstaller에 VPN이 필요하지 않습니다.",
     "Still have LocalDevVPN? Connecting it works too.": "아직 LocalDevVPN이 있나요? 그것을 연결해도 됩니다.",
     "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
         "이 iPhone은 Wi-Fi가 아닌 모바일 데이터를 사용 중이며, 이때 iOS는 Loopback에서 오는 새 연결을 받지 않습니다. Wi-Fi에 연결하세요. WireGuard는 에어플레인 모드에서 멈추므로 모바일 데이터 모드에서는 사용할 수 없습니다.",
@@ -1563,8 +1567,8 @@ let koreanStrings: [String: String] = [
     "Turn on Loopback to scan and install. The write runs over it.":
         "앱을 검색하고 페어링 파일을 넣으려면 Loopback을 켜세요. 파일을 넣는 작업도 Loopback을 통해 진행됩니다.",
     "Loopback app": "Loopback 앱",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
-        "SideInstaller 자체의 충돌 정보는 iOS가 다음에 앱을 열 때 전달해 줍니다. SideStore, LiveContainer, Madeira의 충돌 로그는 Loopback을 통해 이 iPhone에서 읽어 옵니다.",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone.":
+        "SideInstaller 자체의 충돌 정보는 iOS가 다음에 앱을 열 때 전달해 줍니다. SideStore, LiveContainer, Madeira의 충돌 로그는 이 iPhone에서 읽어 옵니다.",
     "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
         "LocalDevVPN이 열리지 않았으므로 설치되어 있지 않습니다. LocalDevVPN은 App Store에서 내려갔습니다. 대신 WireGuard에서 Loopback을 사용하세요.",
     "Off": "끔",
@@ -1827,6 +1831,7 @@ let koreanStrings: [String: String] = [
         "SideInstaller가 이 iPhone에서 필요한 것을 일단 모두 받았습니다. 이제 Apple에 로그인하고, 앱을 다운로드한 뒤 Apple의 서명을 받습니다.",
     "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
         "Apple에 연결할 때 쓰는 VPN을 켜세요. Loopback은 iOS가 알아서 끕니다.",
+    "Come back here and tap Continue.": "여기로 돌아와 계속을 탭하세요.",
     "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
         "여기로 돌아와 계속을 탭하세요. 설치할 차례가 되면 SideInstaller가 Loopback을 다시 요청합니다.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":

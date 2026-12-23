@@ -1330,19 +1330,70 @@ already exported in the pinned FFI — no Rust change, no `build-rust.sh` run.
 `DeviceConnection.connect` tries this route first on 26.4+ for this iPhone's own
 link (never Side by Side, which reaches another iPhone), and falls through to the
 loopback-VPN routes on any failure. `Engine.directConnectionAvailable` (cached
-with the rest of the network state, since it reads the interface list) folds into
-`tunnelAvailable`, and `ensureNetwork`/`ensurePairingConnection` proceed with no
-tunnel when it's the only route, so the Install and Pairing flows run VPN-free.
+with the rest of the network state, since it reads the interface list) says
+whether it can be dialled: the iOS, and an address to source from.
 
-**Verified here:** the simulator build, and `DirectLockdownTransportTests` for the
+**Who uses it: everything that opens the device link.** All of it goes through
+`connect`, so what kept the other pages on the VPN was the checks in front of it.
+While `directConnectionAvailable` is true:
+
+- `ensureReachable` (pages, JIT) and `ensureNetwork` (a run) go straight on. No
+  VPN is waited for, LocalDevVPN isn't opened, and Device IP, which this route
+  doesn't use, isn't checked. `Shortcuts.ensureTunnel` returns at once too.
+- What a page reads by itself as it opens (`readsDeviceQuietly`: the app lists,
+  Pairing's scan, Location's setup, crash logs) runs. Those attempts aren't
+  actions, so they only log a failure.
+- `MobileDataMode.prepareNewTunnel` asks nothing: the route doesn't go through
+  the pairing listener that's closed on mobile data, and Airplane Mode would turn
+  the hotspot off, and the route with it.
+- The status dot and Settings › Loopback say "No VPN needed" (`needsNoVPN`), and
+  the pages' Turn on Loopback cards stay away (`asksForLoopback`).
+
+**When it doesn't open.** That shows only once it's dialled, after the checks
+above were passed over. `connect` tries the loopback routes next, and if those
+don't reach the iPhone either (`TunnelError.neverReachedDevice`) with the loopback
+off, `openDeviceLink` has it turned on and dials once more: a run waits at its
+Turn on Loopback card, on the row it had got to, until Loopback is on or this
+iPhone has joined another network; a page the user tapped starts LocalDevVPN when
+that's set, or says what to turn on. On mobile data the refused
+dial offers Mobile Data Mode then (`directFailed`). That this iPhone wasn't
+reached without a VPN is remembered only for what the pages say, and only for the
+addresses it was dialled from (`DirectLockdownTransport.failedHere`): the dot stops
+saying no VPN is needed and the cards come back, while every connect still tries
+the direct route first.
+
+**When lockdownd doesn't answer.** The handshakes have no time limit, so a
+lockdownd that takes the connection and stays silent would hold the device queue,
+and every feature with it, for good. `DirectLockdownTransport.SetupLimit` hangs up
+after 10 s, and the loopback routes get their turn.
+
+**The descriptor.** `idevice_from_fd` works on a `dup` of the one it's given, so
+`connectDirectLockdown` keeps its own for that limit and closes it whichever way
+it goes. It used to count it as handed over, which left a connection to lockdownd
+open for every connect.
+
+**On a device:** works with no loopback VPN on an iPhone 16 on iOS 27.3.1
+(2026-12-23, as reported by its user, no logs kept): Pairing on Wi-Fi and on mobile
+data with Personal Hotspot, and Install. **In the simulator:** `DirectLockdownTransportTests` for the
 interface selection and ordering (Wi-Fi first, then the hotspot bridge; loopback,
-cellular, tunnels and link-local dropped). **NOT verified here (needs a physical
-iOS 26.4+/27 device):** that the socket reaches lockdownd on-device (ldprobe
-reports it does, for `QueryType` only), that CoreDeviceProxy completes and the RSD
-tunnel carries installation_proxy/AFC/house_arrest over it, and that the RSD
-heartbeat holds the direct tunnel open the way it holds the VPN one. Until that's
-run on hardware the loopback VPN remains the proven path and is kept as the
-fallback.
+cellular, tunnels and link-local dropped), the socket and who owns its descriptor
+(a listener on 127.0.0.1 standing in for lockdownd), and the rules above that are
+plain functions. Also run there on 2026-12-23, from a scratch copy with a made-up
+pairing file and no VPN: with nothing on port 62078 of the Mac, Install waits for
+Loopback after about 10 s and Pairing's Scan says it isn't on; it goes on by
+itself when Wi-Fi is joined; a lockdownd that resets the connection is given up on
+at once, and one that never answers after 10 s. **Not run on a device yet:**
+
+- Location, JIT, refreshes, Developer Mode, crash logs and Shortcuts, one by one.
+- iOS 26.4 to 26.x.
+- Personal Hotspot on other versions. [ldprobe#1](https://github.com/zhosix/ldprobe/issues/1)
+  reports lockdownd on iOS 27.2 resetting every direct connection there, which
+  would leave the loopback as the way in on mobile data.
+- A location set over this route when the iPhone leaves that Wi-Fi: the
+  connection is tied to the Wi-Fi address, so it probably ends, where one through
+  LocalDevVPN went on.
+- JIT while a location is set: each opens a direct tunnel with an RSD heartbeat
+  of its own.
 
 #### Port 49152 refused on iOS 27 (issues #56, #100)
 
@@ -1813,8 +1864,10 @@ advice (`ConnectionDiagnostics.swift`, "Enable Airplane Mode").
   gate before Install, and a refused port on mobile data says to turn on
   Airplane Mode (Side by Side keeps its own, since it needs a shared network).
   A page's own quiet attempts (auto-scan, auto-load, the Location page's
-  setup on open) aren't actions and never ask; on mobile data only they skip
-  unless a kept tunnel may be open.
+  setup on open, Report a problem's crash logs) aren't actions and never ask; on
+  mobile data only they skip unless a kept tunnel may be open. With Personal
+  Hotspot on from iOS 26.4, the direct lockdown route comes first, and nothing is
+  asked until a dial shows it doesn't open.
 - *Airplane Mode on.* Before each new tunnel (`prepareNewTunnel`), the popup
   walks through Control Center. It carries on by itself once mobile data is
   gone and LocalDevVPN's route is still up, polling `NetworkStatus.links()`

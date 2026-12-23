@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The Pairing page: generate or import the pairing file, export it, and write
-/// it into a supported app installed on this iPhone over the loopback tunnel.
+/// it into a supported app installed on this iPhone over the device link.
 /// Pushed from Tools, whose `NavigationStack` this relies on.
 struct PairingView: View {
     @Environment(Engine.self) private var engine
@@ -29,7 +29,7 @@ struct PairingView: View {
             .animation(.smooth(duration: 0.35), value: manager.pairingFileExists)
             .animation(.smooth(duration: 0.35), value: manager.targets)
             .animation(.smooth(duration: 0.3), value: engine.deviceSummary)
-            .animation(.smooth(duration: 0.3), value: engine.vpnConnected)
+            .animation(.smooth(duration: 0.3), value: engine.asksForLoopback)
             .animation(.smooth(duration: 0.3), value: engine.wifiConnected)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -47,10 +47,11 @@ struct PairingView: View {
             manager.refresh()
             manager.autoScan()
         }
-        // Auto-scan when the tunnel connects (the user usually returns to this
-        // page from the VPN app).
-        .onChange(of: engine.vpnConnected) { _, connected in
-            if connected { manager.autoScan() }
+        // Auto-scan when this iPhone comes in reach: Wi-Fi comes on, or the
+        // tunnel connects (the user usually returns to this page from the VPN
+        // app).
+        .onChange(of: engine.deviceReachable) { _, reachable in
+            if reachable { manager.autoScan() }
         }
     }
 
@@ -143,9 +144,9 @@ struct PairingView: View {
             VStack(alignment: .leading, spacing: 16) {
                 sectionTitle(L("Install into an app"), systemImage: "tray.and.arrow.down")
 
-                // Scanning and writing only need the tunnel, not Wi-Fi. No note
-                // when scanning starts LocalDevVPN itself.
-                if !engine.tunnelAvailable {
+                // Scanning and writing need the tunnel, or no VPN at all on the
+                // direct route. No note when scanning starts LocalDevVPN itself.
+                if engine.asksForLoopback {
                     vpnNote
                 }
 

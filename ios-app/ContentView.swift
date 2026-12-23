@@ -54,13 +54,14 @@ struct ContentView: View {
                         pairingFileCard.cascadeItem(2)
                     }
                     // Most-blocking requirement first: an unsupported iOS, then
-                    // the missing tunnel. No Wi-Fi card: without Wi-Fi, Mobile
-                    // Data Mode (beta) offers Airplane Mode instead.
+                    // the missing tunnel, where the direct route doesn't do
+                    // without one. No Wi-Fi card: without Wi-Fi, Mobile Data
+                    // Mode (beta) offers Airplane Mode instead.
                     if !engine.isRunning {
                         if !engine.osSupported {
                             osRequirement.cascadeItem(cascade(2))
                         // Not when Install starts LocalDevVPN itself.
-                        } else if !engine.tunnelAvailable {
+                        } else if engine.asksForLoopback {
                             vpnRequirement.cascadeItem(cascade(2))
                         }
                     }
@@ -95,6 +96,7 @@ struct ContentView: View {
                 // One modifier per piece of state, so only its own card animates.
                 .animation(.smooth(duration: 0.35), value: updateChecker.showBanner)
                 .animation(.smooth(duration: 0.35), value: engine.vpnConnected)
+                .animation(.smooth(duration: 0.35), value: engine.needsNoVPN)
                 .animation(.smooth(duration: 0.35), value: engine.wifiConnected)
                 // The surface's change of shape, and what it pushes along.
                 .animation(.smooth(duration: 0.45), value: showProgress)
@@ -183,7 +185,7 @@ struct ContentView: View {
 
     /// A stable identity so the dot cross-fades when its meaning changes.
     private var statusDotID: String {
-        engine.deviceSummary ?? (engine.vpnConnected ? "up" : "down")
+        engine.deviceSummary ?? (engine.vpnConnected ? "up" : engine.needsNoVPN ? "direct" : "down")
     }
 
     @ViewBuilder
@@ -192,6 +194,8 @@ struct ContentView: View {
             StatusDot(text: summary, color: Theme.positive)
         } else if engine.vpnConnected {
             StatusDot(text: L("Tunnel connected"), color: Theme.positive)
+        } else if engine.needsNoVPN {
+            StatusDot(text: L("No VPN needed"), color: Theme.positive)
         } else if engine.startsVPNWhenNeeded {
             // Install starts it, so this isn't a problem to flag.
             StatusDot(text: L("Tunnel off"), color: Theme.warning, idle: true)
@@ -1290,7 +1294,9 @@ struct InstallPopup: View {
                 NumberedSteps(steps: [
                     L("SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it."),
                     L("Turn on the VPN you reach Apple with. iOS turns Loopback off by itself."),
-                    L("Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install."),
+                    engine.needsNoVPN
+                        ? L("Come back here and tap Continue.")
+                        : L("Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install."),
                 ])
                 VStack(spacing: 12) {
                     Button { engine.answerVPNSwitch(true) } label: {

@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 struct IsTunnelConnectedIntent: AppIntent {
     static let title: LocalizedStringResource = "Is Loopback On"
     static let description = IntentDescription(
-        "True while Loopback's tunnel is up (WireGuard's, or LocalDevVPN's), which every action that talks to this iPhone needs: location spoofing, refreshing, installing.",
+        "True while Loopback's tunnel is up (WireGuard's, or LocalDevVPN's). The actions that talk to this iPhone (location spoofing, refreshing, installing) need it, unless this iPhone is on Wi-Fi with iOS 26.4 or later.",
         categoryName: "Loopback",
         searchKeywords: ["vpn", "tunnel", "status", "connected"])
 
@@ -122,7 +122,7 @@ struct ImportPairingFileIntent: AppIntent {
 struct InstallPairingIntoAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Install Pairing File into Apps"
     static let description = IntentDescription(
-        "Writes the pairing file into every app on this iPhone that reads one (SideStore, LiveContainer, StikDebug, Feather and more), as Install pairing into all apps does. Gives the apps' names. Runs over Loopback.",
+        "Writes the pairing file into every app on this iPhone that reads one (SideStore, LiveContainer, StikDebug, Feather and more), as Install pairing into all apps does. Gives the apps' names. Needs Loopback on, unless this iPhone is on Wi-Fi with iOS 26.4 or later.",
         categoryName: "Pairing",
         searchKeywords: ["pairing", "sidestore", "stikdebug", "feather", "jit"])
 
@@ -154,7 +154,7 @@ struct InstallPairingIntoAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct ShowDeveloperModeIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Show Developer Mode in Settings"
     static let description = IntentDescription(
-        "Makes the Developer Mode switch appear under Settings › Privacy & Security, as the same button in SideInstaller's Settings does. Nothing changes when it's already on. Needs a working pairing file and Loopback.",
+        "Makes the Developer Mode switch appear under Settings › Privacy & Security, as the same button in SideInstaller's Settings does. Nothing changes when it's already on. Needs a working pairing file, and Loopback on unless this iPhone is on Wi-Fi with iOS 26.4 or later.",
         categoryName: "Device",
         searchKeywords: ["developer mode", "amfi", "settings", "jit"])
 

@@ -23,6 +23,10 @@ import UIKit
 //
 // Not with WireGuard as the loopback: it pauses while the iPhone is offline,
 // so in Airplane Mode nothing comes back through it. LocalDevVPN keeps going.
+//
+// Nor while the direct lockdown route is there (`DirectLockdownTransport`),
+// which on mobile data takes Personal Hotspot: it doesn't go through the
+// pairing listener, and Airplane Mode would turn the hotspot off.
 
 /// What the user started, for the log.
 enum MobileDataFeature: String {
@@ -211,13 +215,18 @@ final class MobileDataMode {
     /// is to be opened in Airplane Mode; false when nothing was asked, on
     /// Wi-Fi or outside anything the user started, and the dial goes ahead as
     /// it would anyway. Throws when the user would rather use Wi-Fi, or cancels.
+    ///
+    /// Nothing is asked either while the direct lockdown route is there, until
+    /// a dial has shown it doesn't open (`directFailed`).
     @discardableResult
-    func prepareNewTunnel(again: Bool = false, forPairing: Bool = false) async throws -> Bool {
+    func prepareNewTunnel(again: Bool = false, forPairing: Bool = false,
+                          directFailed: Bool = false) async throws -> Bool {
         let links = NetworkStatus.links()
         if links.wifi {
             leaveForWiFi()
             return false
         }
+        if !directFailed, DirectLockdownTransport.isAvailable { return false }
         guard let action = MobileDataAction.current, !action.ended else { return false }
         if links.mobileData, Loopback.current(deviceIP: engine.deviceHost) == .wireGuard {
             log("not offered for \(action.feature.rawValue): WireGuard stops in Airplane Mode.")

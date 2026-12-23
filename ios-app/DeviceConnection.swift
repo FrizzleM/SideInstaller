@@ -116,9 +116,15 @@ final class DeviceConnection {
             // this iPhone with itself makes an RPPairing record instead, which
             // only iOS 27 can do.
             if lockdownRouteClosed { return Engine.deviceCanSelfPair }
-            return kind != TunnelFailureHostsRefused
-                && kind != TunnelFailureTimeout
-                && kind != TunnelFailureRsdUnreachable
+            return !neverReachedDevice
+        }
+
+        /// True when nothing got through to the iPhone, so what's missing or
+        /// wrong is the way there: the loopback VPN, or its Device IP.
+        var neverReachedDevice: Bool {
+            kind == TunnelFailureHostsRefused
+                || kind == TunnelFailureTimeout
+                || kind == TunnelFailureRsdUnreachable
         }
     }
 
@@ -370,8 +376,10 @@ final class DeviceConnection {
            !DirectLockdownTransport.candidates().isEmpty {
             do {
                 try connectDirectLockdown(deviceIP: deviceIP, hostname: hostname)
+                DirectLockdownTransport.dialEnded(opened: true)
                 return
             } catch {
+                DirectLockdownTransport.dialEnded(opened: false)
                 Engine.shared.log("Direct lockdown route didn't come up (\(error)). Falling back to the loopback VPN routes…")
             }
         }
@@ -407,6 +415,10 @@ final class DeviceConnection {
                     try connectCoreDeviceProxy(deviceIP: deviceIP,
                                                pairingFilePath: pairingFilePath,
                                                hostname: hostname)
+                }
+                // Reached with no VPN on all the same, so none is needed here.
+                if allowLockdownMinting, !NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP) {
+                    DirectLockdownTransport.dialEnded(opened: true)
                 }
                 return
             } catch {
@@ -816,18 +828,19 @@ final class DeviceConnection {
     /// over the RSD tunnel (`heartbeat_connect_rsd`), not a loopback provider,
     /// so nothing in this path needs the VPN.
     ///
-    /// **Hardware-unverified.** ldprobe confirms the socket reaches lockdownd
-    /// and answers `QueryType`; that CoreDeviceProxy completes and the tunnel
-    /// carries services over it has not been run on a 26.4+/27 device here. On
-    /// any failure the caller falls back to the loopback-VPN routes, so this
-    /// can only add a way through, never remove one.
+    /// Works on an iPhone 16 on iOS 27.3.1 with no loopback VPN; not run on
+    /// 26.4 to 26.x. On any failure the caller falls back to the loopback-VPN
+    /// routes, so this can only add a way through, never remove one.
     private func connectDirectLockdown(deviceIP: String, hostname: String) throws {
         guard let opened = DirectLockdownTransport.dial() else {
             throw fail("no direct path to lockdownd: this iPhone has no Wi-Fi or Personal Hotspot address to source from")
         }
-        var fd: Int32? = opened.fd
-        // idevice_from_fd takes ownership on success; until then we own it.
-        defer { if let fd { close(fd) } }
+        // idevice_from_fd works on a duplicate, so this one stays ours. It cuts
+        // the connection off when the tunnel isn't up in time, and is closed
+        // whichever way that goes: left open, it'd keep the connection to
+        // lockdownd up after the tunnel, one more for every connect.
+        let limit = DirectLockdownTransport.SetupLimit(closing: opened.fd, after: 10)
+        defer { limit.end() }
         Engine.shared.log("Direct lockdown: socket to lockdownd:\(DirectLockdownTransport.lockdownPort) over \(opened.candidate.name) (\(opened.candidate.role)), no VPN.")
 
         var device: OpaquePointer?
@@ -835,7 +848,6 @@ final class DeviceConnection {
             try check(idevice_from_fd(opened.fd, label, &device), "idevice_from_fd failed")
         }
         guard let device else { throw fail("idevice handle from fd was null") }
-        fd = nil   // idevice owns the descriptor now.
 
         var proxy: OpaquePointer?
         // core_device_proxy_new consumes the idevice handle.

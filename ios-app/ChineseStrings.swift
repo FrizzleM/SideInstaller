@@ -130,6 +130,7 @@ let chineseStrings: [String: String] = [
 
     "Tunnel connected": "隧道已连接",
     "Tunnel off": "隧道已关闭",
+    "No VPN needed": "无需 VPN",
     "Update available": "有可用更新",
     "SideInstaller %@ is available — you're on %@.":
         "SideInstaller %@ 已发布 —— 你当前使用的是 %@。",
@@ -191,6 +192,7 @@ let chineseStrings: [String: String] = [
 
     // MARK: - Install steps
 
+    "Check the connection": "检查连接",
     "Get pairing file": "获取配对文件",
     "Open the device link": "打开设备连接",
     "Sign in to Apple ID": "登录 Apple ID",
@@ -1537,6 +1539,8 @@ let chineseStrings: [String: String] = [
     "Share Loopback.conf": "分享 Loopback.conf",
     "WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it.":
         "WireGuard 只在 SideInstaller 打开时可用，而且在飞行模式下会停止，所以蜂窝数据模式无法使用它。",
+    "Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there.":
+        "或者连接 Wi-Fi：在这个版本的 iOS 上，SideInstaller 在 Wi-Fi 下不需要 VPN。",
     "Still have LocalDevVPN? Connecting it works too.": "还装着 LocalDevVPN？连接它也可以。",
     "This iPhone is on mobile data, not Wi-Fi, and iOS doesn't accept new connections from Loopback then. Join Wi-Fi: WireGuard stops in Airplane Mode, so Mobile Data Mode can't use it.":
         "这台 iPhone 正在使用蜂窝数据而不是 Wi-Fi，此时 iOS 不接受来自 Loopback 的新连接。请连接 Wi-Fi：WireGuard 在飞行模式下会停止，所以蜂窝数据模式无法使用它。",
@@ -1548,8 +1552,8 @@ let chineseStrings: [String: String] = [
         "飞行模式已打开，但 Loopback 没有连接。请重新打开它。",
     "Turn on Loopback to scan and install. The write runs over it.": "打开 Loopback 以扫描和安装。写入也走它。",
     "Loopback app": "Loopback 所用的 App",
-    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback.":
-        "SideInstaller 自身的崩溃会在下次打开时由 iOS 交给它。SideStore、LiveContainer 和 Madeira 的崩溃日志通过 Loopback 从此 iPhone 读取。",
+    "iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone.":
+        "SideInstaller 自身的崩溃会在下次打开时由 iOS 交给它。SideStore、LiveContainer 和 Madeira 的崩溃日志从此 iPhone 读取。",
     "LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.":
         "LocalDevVPN 没有打开，说明它没有安装。它已从 App Store 下架：请改用 WireGuard 中的 Loopback。",
     "Off": "关闭",
@@ -1805,6 +1809,7 @@ let chineseStrings: [String: String] = [
         "SideInstaller 暂时已从此 iPhone 取得所需的信息。接下来它会登录 Apple、下载应用并让 Apple 为其签名。",
     "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
         "打开你用来访问 Apple 的 VPN。iOS 会自动关闭 Loopback。",
+    "Come back here and tap Continue.": "回到这里并轻点“继续”。",
     "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
         "回到这里并轻点“继续”。到安装时，SideInstaller 会再次要求打开 Loopback。",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":

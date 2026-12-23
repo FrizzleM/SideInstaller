@@ -359,9 +359,10 @@ final class SourcesManager: ObservableObject {
         return (appIcon, nil)
     }
 
-    /// Checks for updates without the page open: fetches the sources and,
-    /// with LocalDevVPN on, reads which apps are installed. Called once when
-    /// SideInstaller opens, as `UpdateChecker` checks SideInstaller itself.
+    /// Checks for updates without the page open: fetches the sources and, while
+    /// this iPhone is in reach (`Engine.readsDeviceQuietly`), reads which apps
+    /// are installed. Called once when SideInstaller opens, as `UpdateChecker`
+    /// checks SideInstaller itself.
     func checkAtLaunch(apps: SideloadedAppsManager) async {
         guard !urls.isEmpty else { return }
         apps.autoLoad()

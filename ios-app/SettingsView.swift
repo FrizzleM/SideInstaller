@@ -308,9 +308,11 @@ struct SettingsView: View {
         }
     }
 
-    /// Off, on, or on through the app that carries it.
+    /// Off, not needed, on, or on through the app that carries it.
     private var loopbackStatus: String {
-        guard engine.vpnConnected else { return L("Off") }
+        guard engine.vpnConnected else {
+            return engine.needsNoVPN ? L("No VPN needed") : L("Off")
+        }
         guard let app = engine.loopbackApp else { return L("On") }
         return L("On · %@", app.name)
     }

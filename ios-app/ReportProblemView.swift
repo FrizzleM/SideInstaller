@@ -63,10 +63,10 @@ struct ReportProblemView: View {
             }
         }
         .task {
-            // Only while the tunnel is already up: opening LocalDevVPN unasked
-            // would be a surprise.
-            if engine.vpnConnected && engine.hasPairingFile && !engine.isRunning {
-                await lookForCrashes()
+            // Only while this iPhone is in reach as things are: opening
+            // LocalDevVPN unasked would be a surprise.
+            if engine.readsDeviceQuietly && engine.hasPairingFile && !engine.isRunning {
+                await lookForCrashes(quiet: true)
             }
         }
     }
@@ -148,7 +148,7 @@ struct ReportProblemView: View {
         } header: {
             Text(L("Crash logs"))
         } footer: {
-            Text(L("iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone through Loopback."))
+            Text(L("iOS hands SideInstaller its own crashes the next time it opens. Crash logs from SideStore, LiveContainer and Madeira are read from this iPhone."))
         }
     }
 
@@ -169,20 +169,28 @@ struct ReportProblemView: View {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Localizer.locale))
     }
 
+    /// Reads the crash logs off this iPhone. `quiet` is the page's own look as
+    /// it opens, which logs a failure instead of showing it.
     @MainActor
-    private func lookForCrashes() async {
+    private func lookForCrashes(quiet: Bool = false) async {
         guard !lookingForCrashes else { return }
         lookingForCrashes = true
         crashLookError = nil
         defer { lookingForCrashes = false }
         do {
-            deviceCrashes = try await MobileDataMode.shared.run(.crashLogs) {
-                try await engine.deviceCrashLogs()
-            }
+            // Only what the user asked for offers Mobile Data Mode.
+            deviceCrashes = quiet
+                ? try await engine.deviceCrashLogs()
+                : try await MobileDataMode.shared.run(.crashLogs) { try await engine.deviceCrashLogs() }
         } catch is CancellationError {
             // Mobile Data Mode's popup was closed: nothing to report.
         } catch {
-            crashLookError = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            if quiet {
+                engine.log("Crash logs: not read yet (\(message))")
+            } else {
+                crashLookError = message
+            }
         }
     }
 

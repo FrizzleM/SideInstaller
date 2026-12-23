@@ -13,7 +13,7 @@ enum Step: Int, CaseIterable, Identifiable {
     /// Checklist label for this step, naming the chosen build.
     func title(for source: InstallSource) -> String {
         switch self {
-        case .network:      return L("Turn on Loopback")
+        case .network:      return L("Check the connection")
         case .pair:         return L("Get pairing file")
         case .connect:      return L("Open the device link")
         case .signIn:       return L("Sign in to Apple ID")
@@ -306,9 +306,13 @@ final class Engine {
     /// lockdownd transport applies (iOS 26.4+) and this iPhone has an on-link
     /// address to source from (Wi-Fi or Personal Hotspot). Cached here, updated
     /// with the rest of the network state, because it reads the interface list
-    /// and `tunnelAvailable` is read on every view redraw. See
+    /// and `deviceReachable` is read on every view redraw. See
     /// `DirectLockdownTransport` and `DeviceConnection.connectDirectLockdown`.
     var directConnectionAvailable: Bool = false
+    /// Whether this iPhone wasn't reached without a VPN when last dialled, from
+    /// the addresses it has now (`DirectLockdownTransport.failedHere`). Only for
+    /// what the pages say: the direct route is still tried first every time.
+    var directConnectionFailed: Bool = false
     /// What carries the loopback while it's up, when that can be told.
     var loopbackApp: Loopback.App?
     /// WireGuard carries it, and another app holds the port SideInstaller
@@ -892,9 +896,10 @@ final class Engine {
             log("⛔️ No IPA imported yet. Tap “Import .ipa” and pick one, then tap Install again.")
             return
         }
-        // The install runs over the loopback tunnel, so require it up front,
-        // unless the run can start LocalDevVPN itself (see `ensureNetwork`).
-        // Wi-Fi isn't required: without it, pairing offers Mobile Data Mode.
+        // The install needs a way to this iPhone, so require one up front: the
+        // direct route or the loopback tunnel, unless the run can start
+        // LocalDevVPN itself (see `ensureNetwork`). Wi-Fi isn't required:
+        // without it, pairing offers Mobile Data Mode.
         refreshNetworkStatus()
         guard tunnelAvailable else {
             // A full-tunnel VPN counts as down until its probe answers, which
@@ -910,8 +915,9 @@ final class Engine {
             log("⛔️ No loopback VPN is connected. Turn one on, then tap Install again.")
             return
         }
-        // A tunnel pointed at this iPhone's own address can never connect.
-        guard deviceIPIsUsable() else {
+        // A tunnel pointed at this iPhone's own address can never connect. The
+        // direct route doesn't use Device IP.
+        guard directConnectionAvailable || deviceIPIsUsable() else {
             setGuide(Guides.deviceIPMismatch)
             return
         }
@@ -1006,7 +1012,7 @@ final class Engine {
                     setStep(.install, .active)
                     _ = await accountConfig.value
                     try Task.checkCancellation()
-                    log("Pause to switch VPNs: Apple's part is done. Waiting for Loopback to install.")
+                    log("Pause to switch VPNs: Apple's part is done. On to the install.")
                     try await ensureNetwork(holding: .install)
                 }
                 // Both share the device queue with the install.
@@ -1087,7 +1093,7 @@ final class Engine {
             log("⛔️ No loopback VPN is connected. Turn one on, then try again.")
             return
         }
-        guard deviceIPIsUsable() else {
+        guard directConnectionAvailable || deviceIPIsUsable() else {
             setGuide(Guides.deviceIPMismatch)
             return
         }
@@ -1268,11 +1274,10 @@ final class Engine {
         }
         isRemovingOldCopy = true
         oldCopyError = nil
-        let ip = deviceHost
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         Task { @MainActor in
             do {
-                try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+                try await openDeviceLink { ip in try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
                 try await onDeviceQueue { try self.connection.uninstallApp(bundleID: arrival.oldBundleID) }
                 log("Removed the old SideInstaller (\(arrival.oldBundleID)).")
                 selfResignArrival = nil
@@ -1487,33 +1492,30 @@ final class Engine {
         finishedRuns += 1
     }
 
-    // MARK: Step 1 — network (waits for the loopback tunnel)
+    // MARK: Step 1 — network (waits for a way to this iPhone)
 
     /// True when this run must pair from scratch.
     var needsFreshPairing: Bool {
         !fileExistsNonEmpty(pairingFilePath ?? PairingController.pairingFilePath())
     }
 
-    /// `step` is the checklist row that shows the wait: the first one, or
-    /// Install when a run comes back to Loopback after the user's own VPN
-    /// (`pausesForVPNSwitch`), which then goes on from that row.
+    /// Waits until this iPhone can be reached: over the direct lockdown route,
+    /// which needs no VPN, or over the loopback tunnel, which it asks for.
+    ///
+    /// `step` is the checklist row that shows the wait: the first one, or the
+    /// one a run comes back to Loopback at, which then goes on from that row:
+    /// Install after the user's own VPN (`pausesForVPNSwitch`), or the one
+    /// whose device link didn't open (`openDeviceLink`). `direct` is false once
+    /// the direct route was tried and didn't open it: from then on it counts
+    /// only on another network, Wi-Fi joined meanwhile say.
     @MainActor
-    private func ensureNetwork(holding step: Step = .network) async throws {
+    private func ensureNetwork(holding step: Step = .network, direct: Bool = true) async throws {
         setStep(step, .active)
-        // No loopback VPN here, and none to start, but the direct lockdown route
-        // works (iOS 26.4+, Wi-Fi or Personal Hotspot): proceed with no tunnel.
-        // `DeviceConnection.connect` tries the direct route; with a VPN present
-        // it still tries direct first and keeps the VPN as fallback, so this
-        // only matters when there is no VPN to wait for.
-        if !vpnConnected, !startsVPNWhenNeeded, directConnectionAvailable {
-            log("Network: no loopback VPN; using the direct lockdown route (iOS 26.4+, no VPN).")
-            setStep(step, step == .network ? .done : .active)
-            setGuide(nil)
-            return
-        }
+        refreshNetworkStatus()
         // With “Start LocalDevVPN when needed” on, a missing tunnel is started
-        // now; if it still doesn't come up, the wait below asks for it.
-        _ = await tunnelUp()
+        // now, unless the direct route does without one; if it still doesn't
+        // come up, the wait below asks for it.
+        if !(direct && directConnectionAvailable) { _ = await tunnelUp() }
         // Said once each: WireGuard's port taken, nothing back through it.
         var wireGuardSaid: WireGuardProblem?
         // The blocker last logged, so each one is announced once.
@@ -1523,6 +1525,15 @@ final class Engine {
             // Waits for a full-tunnel VPN's probe when there's no fresh answer.
             let (vpn, wifi, detail) = await readNetworkSettled()
             publishNetwork(vpn: vpn, wifi: wifi, vpnText: vpn ? "tunnel up" : "no tunnel")
+            // iOS 26.4 or later on Wi-Fi or Personal Hotspot. `connect` tries
+            // this route first whether a VPN is on or not, and keeps one that's
+            // on as its fallback, so nothing about it is checked here.
+            if direct ? directConnectionAvailable : needsNoVPN {
+                log("Network OK, over the direct lockdown route, which needs no VPN: \(detail)")
+                setStep(step, step == .network ? .done : .active)
+                setGuide(nil)
+                return
+            }
             // Only the tunnel is required. Without Wi-Fi, the steps that need
             // a new connection offer Mobile Data Mode instead.
             if vpn {
@@ -1666,9 +1677,10 @@ final class Engine {
     private func connect() async throws {
         setStep(.connect, .active)
         setGuide(nil)
-        let ip = deviceHost
         let path = pairingFilePath ?? PairingController.pairingFilePath()
-        let device = try await openDeviceLink { try self.performConnect(ip: ip, pairingPath: path) }
+        let device = try await openDeviceLink(holding: .connect) { ip in
+            try self.performConnect(ip: ip, pairingPath: path)
+        }
         deviceSummary = device.summary
         deviceUDID = device.udid
         deviceName = device.name
@@ -3078,7 +3090,6 @@ final class Engine {
         guard let bundle = signedAppPath else { throw EngineError.message(L("No signed bundle to install.")) }
         setStep(.install, .active)
         installProgress = 0
-        let ip = deviceHost
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         // So My apps can tell it from apps other tools installed. SideInstaller
         // installing itself is noted first: iOS ends this process as it
@@ -3093,7 +3104,9 @@ final class Engine {
             // `isConnected` doesn't detect it, so reconnect first. Mobile Data
             // Mode reuses the tunnel it kept while that still answers.
             log("Refreshing device link before install (tunnel was idle during sign-in/download/sign) …")
-            try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+            try await openDeviceLink(holding: .install) { ip in
+                try self.connection.connect(deviceIP: ip, pairingFilePath: path)
+            }
             try await onDeviceQueue {
                 guard self.connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }
                 self.log("Installing signed bundle via AFC + installation_proxy …")
@@ -3614,7 +3627,11 @@ final class Engine {
                        vpnText: vpn ? "tunnel up" : "no tunnel (start a loopback VPN)")
         log("Network: \(detail)")
         log("VPN(loopback)=\(vpnStatus), Wi-Fi=\(wifiStatus). RSD target \(deviceHost):\(DeviceConnection.rsdPort).")
-        if !vpn { log("⚠️ No tunnel on \(deviceHost)'s subnet — turn on Loopback (WireGuard, LocalDevVPN, …).") }
+        if directConnectionAvailable {
+            log("The direct lockdown route is there (iOS 26.4+, Wi-Fi or Personal Hotspot), so no VPN is needed\(vpn ? "; the loopback that's on is its fallback" : "").")
+        } else if !vpn {
+            log("⚠️ No tunnel on \(deviceHost)'s subnet — turn on Loopback (WireGuard, LocalDevVPN, …).")
+        }
         if vpn, let app = Loopback.current(deviceIP: deviceHost) { log("Loopback: \(app.name).") }
     }
 
@@ -3757,8 +3774,10 @@ final class Engine {
         let taken = app == .wireGuard && WireGuardServer.status().state == .taken
         if wireGuardTaken != taken { wireGuardTaken = taken }
         if vpnConnected != vpn { vpnConnected = vpn }
-        let direct = DirectLockdownTransport.isSupportedOS && !DirectLockdownTransport.candidates().isEmpty
+        let direct = DirectLockdownTransport.isAvailable
         if directConnectionAvailable != direct { directConnectionAvailable = direct }
+        let failed = direct && DirectLockdownTransport.failedHere()
+        if directConnectionFailed != failed { directConnectionFailed = failed }
         if wifiConnected != wifi { wifiConnected = wifi }
         if vpnStatus != vpnText { vpnStatus = vpnText }
         if wifiStatus != wifiText { wifiStatus = wifiText }
@@ -3813,10 +3832,75 @@ final class Engine {
     /// the UI needn't ask for the tunnel first.
     var startsVPNWhenNeeded: Bool { autoStartVPN && localDevVPNInstalled }
 
-    /// True when a device connection can be opened: the loopback tunnel is up
-    /// or will be started by what needs it, or the direct lockdown route works
-    /// here with no VPN at all (`directConnectionAvailable`).
-    var tunnelAvailable: Bool { vpnConnected || startsVPNWhenNeeded || directConnectionAvailable }
+    /// True when a device connection can be opened as things are: the direct
+    /// lockdown route is there, which needs no VPN
+    /// (`directConnectionAvailable`), or the loopback tunnel is up.
+    var deviceReachable: Bool { directConnectionAvailable || vpnConnected }
+
+    /// True when what the user taps can open one: the iPhone can be reached as
+    /// things are, or LocalDevVPN is started for it.
+    var tunnelAvailable: Bool { deviceReachable || startsVPNWhenNeeded }
+
+    /// True when the pages can say no VPN is needed: the direct lockdown route
+    /// is there, and this iPhone was reached without one when last dialled here,
+    /// or hasn't been dialled yet.
+    var needsNoVPN: Bool { directConnectionAvailable && !directConnectionFailed }
+
+    /// True when the pages say to turn on Loopback: it's off, and neither the
+    /// direct route nor a LocalDevVPN started for what needs it does without
+    /// that. What they offer stays usable while `tunnelAvailable`, since the
+    /// direct route may open this time.
+    var asksForLoopback: Bool { !vpnConnected && !startsVPNWhenNeeded && !needsNoVPN }
+
+    /// Whether a page may read this iPhone by itself as it opens, with nothing
+    /// turned on, started or asked for.
+    @MainActor
+    var readsDeviceQuietly: Bool {
+        Self.readsDeviceQuietly(direct: directConnectionAvailable, tunnel: vpnConnected,
+                                mobileDataOnly: NetworkStatus.links().mobileDataOnly,
+                                keptTunnel: MobileDataMode.shared.mayHaveOpenTunnel)
+    }
+
+    /// The rule: over the direct route always, over the loopback while it's up.
+    /// On mobile data alone a new connection through the loopback needs Mobile
+    /// Data Mode, which only asks for what the user starts, so then only a
+    /// tunnel that mode kept open will do.
+    static func readsDeviceQuietly(direct: Bool, tunnel: Bool, mobileDataOnly: Bool, keptTunnel: Bool) -> Bool {
+        direct || (tunnel && (!mobileDataOnly || keptTunnel))
+    }
+
+    /// Makes sure there's a way to this iPhone for something about to use it:
+    /// the direct lockdown route, which needs no VPN, so none is started or
+    /// asked for while it's there, or else the loopback. Throws what to turn on
+    /// when there's neither.
+    @MainActor
+    func ensureReachable() async throws {
+        await settleNetworkStatus()
+        if !directConnectionAvailable { try await ensureLoopback() }
+    }
+
+    /// Makes sure the loopback is on, starting LocalDevVPN when that's set, and
+    /// that Device IP is its other end. Throws what to put right.
+    @MainActor
+    private func ensureLoopback() async throws {
+        guard await tunnelUp() else {
+            throw EngineError.message(Loopback.notOnMessage(deviceIP: deviceHost))
+        }
+        // Install checks this before it starts; every other page comes here.
+        guard deviceIPIsUsable() else {
+            throw EngineError.message(ErrorHelp.explained(L("Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.",
+                                                            deviceHost)))
+        }
+    }
+
+    /// Whether the loopback is on and brings Device IP back, as things are:
+    /// nothing is started or asked for.
+    @MainActor
+    private func loopbackWorks() async -> Bool {
+        await settleNetworkStatus()
+        guard vpnConnected, !NetworkStatus.isOwnAddress(deviceHost) else { return false }
+        return await wireGuardProblem() == nil
+    }
 
     /// Makes sure the tunnel is up for something about to use it. With “Start
     /// LocalDevVPN when needed” on and no tunnel, hands over to LocalDevVPN and
@@ -4514,19 +4598,7 @@ final class Engine {
     /// a fresh tunnel: `isConnected` still reads true after iOS tears one down.
     @MainActor
     private func ensurePairingConnection() async throws {
-        // No Wi-Fi check: this all runs over the loopback tunnel, or over the
-        // direct lockdown route when there's no VPN (iOS 26.4+, Wi-Fi/Hotspot).
-        if !(await tunnelUp()) {
-            guard directConnectionAvailable else {
-                throw EngineError.message(Loopback.notOnMessage(deviceIP: deviceHost))
-            }
-            log("No loopback VPN; connecting over the direct lockdown route (iOS 26.4+).")
-        }
-        // Install checks this before it starts; every other page comes here.
-        guard deviceIPIsUsable() else {
-            throw EngineError.message(ErrorHelp.explained(L("Device IP is %@, one of this iPhone's own addresses, and iOS won't let an app connect to those. In Settings › Advanced, set Device IP back to 10.7.0.1, the default: the tunnel's other end, not its own.",
-                                                            deviceHost)))
-        }
+        try await ensureReachable()
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         guard fileExistsNonEmpty(path) else {
             throw EngineError.message(canSelfPair
@@ -4534,38 +4606,67 @@ final class Engine {
                 : L("No pairing file yet — tap “Import pairing file” first."))
         }
         pairingFilePath = path
-        let ip = deviceHost
-        let device = try await openDeviceLink { try self.performConnect(ip: ip, pairingPath: path) }
+        let device = try await openDeviceLink { ip in try self.performConnect(ip: ip, pairingPath: path) }
         deviceSummary = device.summary
         deviceUDID = device.udid
         deviceName = device.name
         pairingStatus = L("connected")
     }
 
-    /// Opens the device link with `connect`, which dials a tunnel, or reuses
-    /// the one Mobile Data Mode kept (`DeviceConnection.keepsOpenTunnel`), on
-    /// the device queue. On mobile data alone a new tunnel needs Airplane Mode,
-    /// which `MobileDataMode.prepareNewTunnel` asks for first, unless one is
-    /// kept already; when the dial is refused all the same, because the kept
-    /// tunnel had closed or Airplane Mode went off too soon, it asks again and
-    /// dials once more.
+    /// Opens the device link with `connect`, which is handed Device IP.
+    ///
+    /// While the direct route is there, nothing has checked the loopback
+    /// (`ensureReachable`, `ensureNetwork`). So when neither gets through and
+    /// the loopback isn't on, it's turned on now and the link is dialled once
+    /// more: a run waits for it at `step`, its checklist row; a page starts
+    /// LocalDevVPN when that's set, or says what to turn on. A page's own quiet
+    /// attempt just fails.
     @MainActor
-    private func openDeviceLink<T>(_ connect: @escaping () throws -> T) async throws -> T {
+    private func openDeviceLink<T>(holding step: Step? = nil,
+                                   _ connect: @escaping (_ deviceIP: String) throws -> T) async throws -> T {
+        let direct = directConnectionAvailable
+        do {
+            return try await dialDeviceLink(connect)
+        } catch let error as DeviceConnection.TunnelError where error.neverReachedDevice {
+            guard step != nil || MobileDataAction.current != nil,
+                  await !loopbackWorks() else { throw error }
+            log("This iPhone wasn't reached\(direct ? " over the direct lockdown route" : ""), and no loopback VPN is on to reach it over instead.")
+            if let step {
+                try await ensureNetwork(holding: step, direct: !direct)
+            } else {
+                try await ensureLoopback()
+            }
+            return try await dialDeviceLink(connect)
+        }
+    }
+
+    /// Dials the device link with `connect`, which opens a tunnel, or reuses
+    /// the one Mobile Data Mode kept (`DeviceConnection.keepsOpenTunnel`), on
+    /// the device queue. On mobile data alone a new tunnel through the loopback
+    /// needs Airplane Mode, which `MobileDataMode.prepareNewTunnel` asks for
+    /// first, unless one is kept already or the direct route is there; when the
+    /// dial is refused all the same, because the kept tunnel had closed,
+    /// Airplane Mode went off too soon or the direct route didn't open, it asks
+    /// then and dials once more.
+    @MainActor
+    private func dialDeviceLink<T>(_ connect: @escaping (_ deviceIP: String) throws -> T) async throws -> T {
         let mode = MobileDataMode.shared
+        let ip = deviceHost
         // A kept tunnel is tried first, inside `connect`. On Wi-Fi this turns
         // Mobile Data Mode off, and the tunnel opens the usual way.
         if !(mode.isOn && connection.isConnected && !NetworkStatus.links().wifi) {
             try await mode.prepareNewTunnel()
         }
         do {
-            let result = try await onDeviceQueue(connect)
+            let result = try await onDeviceQueue { try connect(ip) }
             mode.dialEnded(opened: true)
             return result
         } catch let error as DeviceConnection.TunnelError where error.refusedOnMobileData {
             mode.dialEnded(opened: false)
-            guard try await mode.prepareNewTunnel(again: true) else { throw error }
+            // Only with the mode on was a tunnel kept that can have closed.
+            guard try await mode.prepareNewTunnel(again: mode.isOn, directFailed: true) else { throw error }
             do {
-                let result = try await onDeviceQueue(connect)
+                let result = try await onDeviceQueue { try connect(ip) }
                 mode.dialEnded(opened: true)
                 return result
             } catch {
@@ -4763,10 +4864,9 @@ final class Engine {
         }
         defer { Self.discardUnpackedApp(at: signed) }
         installProgress = 0
-        let ip = deviceHost
         // iOS may drop the tunnel during signing and `isConnected` doesn't
         // detect it, so reconnect first (same as install).
-        try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+        try await openDeviceLink { ip in try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
         try await onDeviceQueue {
             guard self.connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }
             try self.connection.installSignedApp(bundlePath: signed)
@@ -4838,11 +4938,10 @@ final class Engine {
             return .fullRefresh(reason: problem, usedDeviceLink: false)
         }
 
-        let ip = deviceHost
         let onDevice: [Data]
         do {
             // iOS may drop the tunnel meanwhile, as during signing.
-            try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+            try await openDeviceLink { ip in try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
             onDevice = try await onDeviceQueue { () -> [Data] in
                 guard self.connection.isConnected else { throw EngineError.message("the device link dropped") }
                 try self.connection.installProvisioningProfile(fetched)

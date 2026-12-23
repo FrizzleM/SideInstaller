@@ -304,8 +304,9 @@ final class InstallActivity {
             return (L("Switch to your VPN"), L("Turn on your own VPN, then open SideInstaller and tap Continue."),
                     "arrow.left.arrow.right")
         }
-        // Loopback, at the start or when a run comes back to it to install.
-        if engine.stepStates[.network] == .waiting || engine.stepStates[.install] == .waiting,
+        // Loopback, at the start or when a run comes back to it, to open the
+        // device link or to install.
+        if [.network, .connect, .install].contains(where: { engine.stepStates[$0] == .waiting }),
            let guide = engine.guide {
             return (guide.title, guide.steps.first ?? "", guide.systemImage)
         }

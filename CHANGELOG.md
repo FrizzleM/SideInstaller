@@ -2,7 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.0
 
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
 
@@ -12,14 +12,16 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   needed to reach this iPhone's own lockdownd — and stopped working at all from 26.4, when
   lockdownd began resetting connections that come through the VPN — SideInstaller now opens that
   connection directly over a loopback-bound socket sourced from the iPhone's own Wi-Fi or Personal
-  Hotspot address, which is what lockdownd's new check accepts. The device link (scanning,
-  installing, writing a pairing file into an app) then runs with no VPN on Wi-Fi, or on cellular
-  with Personal Hotspot on. It's tried first on 26.4+ and the loopback VPN stays as the fallback,
-  so nothing that worked before stops; on older iOS, on pure cellular without Hotspot, or in
-  Airplane Mode there's no such address and the VPN is used as before. The socket technique is a
-  clean-room reimplementation — no ldprobe code is used. **Device-unverified:** the technique is
-  confirmed to reach lockdownd, but the full tunnel over it hasn't yet been run here on a 26.4+
-  device; see NOTES.md ("A VPN-free route to lockdownd").
+  Hotspot address, which is what lockdownd's new check accepts. Everything that talks to this
+  iPhone uses it: Install, Sideloaded apps and refreshes, Pairing, Location, JIT, Developer Mode,
+  crash logs and the Shortcuts actions. On Wi-Fi, or on cellular with Personal Hotspot on, none of
+  them asks for a VPN, opens LocalDevVPN or offers Mobile Data Mode first. It's tried first on
+  26.4+ and the loopback VPN stays as the fallback: when the direct connection doesn't open and no
+  VPN is on, Install waits while you turn on Loopback, and the other pages start LocalDevVPN or say
+  what to turn on. On older iOS, on pure cellular without Hotspot, or in Airplane Mode there's no
+  such address and the VPN is used as before. The socket technique is a clean-room
+  reimplementation — no ldprobe code is used. Tested on an iPhone 16 on iOS 27.3.1; not yet on
+  26.4 to 26.x. See NOTES.md ("A VPN-free route to lockdownd").
 - **Import a certificate on the Certificates page.** A .p12 exported from SideInstaller on another
   iPhone or iPad (Certificates › Export) can be imported with "Import Certificate", with its
   password if it has one, so both devices sign with the same certificate and a free Apple ID
@@ -70,6 +72,12 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **A sign-in that can't reach Apple says why.** With the iPhone online, the message now ends with
   the reason the connection failed (DNS, connection or TLS), so it shows in problem reports
   too (#186).
+- **Install's first step is "Check the connection"**, not "Turn on Loopback", which isn't always
+  needed now. When Loopback goes off later in an install, the install waits for it again instead of
+  stopping.
+- **What a page reads by itself as it opens fails quietly.** Pairing's scan and the crash logs in
+  Report a problem could show an error, or offer Mobile Data Mode, before anything was tapped. A
+  failure only goes to the log now.
 
 ### Fixed
 - **SideStore isn't installed with a certificate that can't run it.** A certificate whose profile

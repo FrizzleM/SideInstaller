@@ -6,8 +6,10 @@ import UIKit
 //
 // The loopback VPN hands this iPhone's connections to Device IP (10.7.0.1)
 // back to it with their addresses swapped, so the iPhone takes them as a
-// computer's: everything SideInstaller does with the iPhone runs over it.
-// LocalDevVPN did that, and it's gone from the App Store. WireGuard does it
+// computer's: everything SideInstaller does with the iPhone runs over it,
+// except where the direct lockdown route does without a VPN, with this as its
+// fallback (`DirectLockdownTransport`: iOS 26.4 on, on Wi-Fi or Personal
+// Hotspot). LocalDevVPN did that, and it's gone from the App Store. WireGuard does it
 // now, with Loopback.conf: SideStore.conf's tunnel, which SideInstaller answers
 // at 127.0.0.1:51820 (`WireGuardServer`, rust-core/src/wireguard.rs). Only
 // while SideInstaller runs, and WireGuard pauses while the iPhone is offline,
@@ -212,6 +214,7 @@ final class WireGuardServer {
 /// Drawn in the Turn on Loopback popup, the install page's sheet and
 /// Settings › Loopback.
 struct LoopbackSetup: View {
+    @Environment(Engine.self) private var engine
     @Environment(\.openURL) private var openURL
     /// Loopback.conf, once written for the share sheet.
     @State private var configURL: URL?
@@ -240,6 +243,10 @@ struct LoopbackSetup: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
+                // Not where Wi-Fi is on and the direct route didn't open.
+                if DirectLockdownTransport.isSupportedOS, !engine.wifiConnected {
+                    note(L("Or join Wi-Fi: on this version of iOS, SideInstaller needs no VPN there."))
+                }
                 note(L("WireGuard works only while SideInstaller is open, and stops in Airplane Mode, so Mobile Data Mode can't use it."))
                 note(L("Still have LocalDevVPN? Connecting it works too."))
             }

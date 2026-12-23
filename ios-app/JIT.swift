@@ -1089,13 +1089,13 @@ final class JITManager: ObservableObject {
 
     // MARK: Apps
 
-    /// Loads once when the page opens with the tunnel up and a pairing file,
-    /// without showing errors. Opening the page doesn't start LocalDevVPN or
-    /// pair this iPhone; Load apps does.
+    /// Loads once when the page opens with this iPhone in reach and a pairing
+    /// file, without showing errors. Opening the page doesn't start LocalDevVPN
+    /// or pair this iPhone; Load apps does.
     func autoLoad() {
         guard !didAutoLoad, !hasLoaded, !isLoading, engine.hasPairingFile else { return }
         engine.refreshNetworkStatus()
-        guard engine.vpnConnected else { return }
+        guard engine.readsDeviceQuietly else { return }
         didAutoLoad = true
         load(quiet: true)
     }
@@ -1243,9 +1243,7 @@ final class JITManager: ObservableObject {
         // Asked for before the pairing rather than after it: JIT can't go on
         // without them.
         try requireDeveloperMode()
-        guard await engine.tunnelUp() else {
-            throw EngineError.message(Loopback.notOnMessage(deviceIP: engine.deviceHost))
-        }
+        try await engine.ensureReachable()
         engine.log("JIT: no pairing file yet, so pairing this iPhone with itself …")
         isPairing = true
         defer { isPairing = false }
