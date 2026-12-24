@@ -100,6 +100,19 @@ impl GrandSlam {
         })
     }
 
+    /// A client whose GsService2 is at `gs_service`, for tests against a local
+    /// server.
+    #[cfg(test)]
+    pub(crate) fn for_tests(client_info: AnisetteClientInfo, gs_service: &str) -> Self {
+        let mut url_bag = Dictionary::new();
+        url_bag.insert("gsService".into(), gs_service.into());
+        Self {
+            client: Self::build_reqwest_client(false).unwrap(),
+            client_info,
+            url_bag,
+        }
+    }
+
     /// Fetch the URL bag from GrandSlam and cache it
     pub async fn fetch_url_bag(
         client: &reqwest::Client,

@@ -39,6 +39,11 @@ pub const PHONE_CODE_REFUSED: &str =
 /// code to the trusted devices, and the code is asked for anyway.
 pub const DEVICE_CODE_UNCONFIRMED: &str = "Apple didn't confirm sending a code to your Apple devices. If one arrived, enter it; if not, try another way.";
 
+/// How many anisette identities a sign-in offers Apple through one server
+/// before it gives up on -29004. With about every second one refused
+/// (2026-12-24), six fail together about once in 60 sign-ins.
+const MAX_IDENTITIES: usize = 6;
+
 pub struct AppleAccount {
     pub email: String,
     pub spd: Option<plist::Dictionary>,
@@ -895,16 +900,8 @@ impl AppleAccount {
     }
 
     async fn login_inner(&mut self, password: &str) -> Result<LoginState, Report> {
-        let anisette_data = self
-            .anisette_generator
-            .get_anisette_data(self.grandslam_client.clone())
-            .await
-            .context("Failed to get anisette data for login")?;
-
         let gs_service_url = self.grandslam_client.get_url("gsService")?;
         debug!("GrandSlam service URL: {}", gs_service_url);
-
-        let mut cpd = anisette_data.get_client_provided_data();
 
         let srp_client = srp::Client::<G2048, Sha256>::new_with_options(false);
         let a: Vec<u8> = (0..32).map(|_| rand::random::<u8>()).collect();
@@ -929,34 +926,62 @@ impl AppleAccount {
             })
         };
 
-        debug!("Sending initial login request");
-
-        let mut response = self
-            .grandslam_client
-            .plist_request(&gs_service_url, &init_request(&cpd), None, true)
-            .await
-            .context("Failed to send initial login request")?;
-
-        // Anisette servers on Apple's Windows ADI library (ani.jkcoxson.com,
-        // win.ani.sidestore.io) get this at the first sign-in of a machine
-        // (the macOS-ADI ones haven't, 2026-10-16):
-        // hsc 434, -22421 "This action could not be completed. Try again.", with
-        // resync data for the ADI library. Once the server has applied it, the
-        // same request goes through, and later sign-ins need no resync.
-        if let Some(sim) = Self::resync_sim(&response) {
-            info!("GrandSlam asked for an anisette resync (hsc 434); retrying");
-            cpd = self
+        // Apple refuses about half of all new anisette identities here, before
+        // it looks at the account (-29004), and never changes its mind about
+        // one: another identity is the only way on (see
+        // `RemoteV3AnisetteProvider::refuse_identity`).
+        let mut identities = 1;
+        let (response, cpd) = loop {
+            let anisette_data = self
                 .anisette_generator
-                .resync(&sim)
+                .get_anisette_data(self.grandslam_client.clone())
                 .await
-                .context("Anisette resync failed")?
-                .get_client_provided_data();
-            response = self
+                .context("Failed to get anisette data for login")?;
+            let mut cpd = anisette_data.get_client_provided_data();
+
+            debug!("Sending initial login request");
+
+            let mut response = self
                 .grandslam_client
                 .plist_request(&gs_service_url, &init_request(&cpd), None, true)
                 .await
-                .context("Failed to send initial login request after the anisette resync")?;
-        }
+                .context("Failed to send initial login request")?;
+
+            // Anisette servers on Apple's Windows ADI library (ani.jkcoxson.com,
+            // win.ani.sidestore.io) get this at the first sign-in of a machine
+            // (the macOS-ADI ones haven't, 2026-10-16):
+            // hsc 434, -22421 "This action could not be completed. Try again.", with
+            // resync data for the ADI library. Once the server has applied it, the
+            // same request goes through, and later sign-ins need no resync.
+            if let Some(sim) = Self::resync_sim(&response) {
+                info!("GrandSlam asked for an anisette resync (hsc 434); retrying");
+                cpd = self
+                    .anisette_generator
+                    .resync(&sim)
+                    .await
+                    .context("Anisette resync failed")?
+                    .get_client_provided_data();
+                response = self
+                    .grandslam_client
+                    .plist_request(&gs_service_url, &init_request(&cpd), None, true)
+                    .await
+                    .context("Failed to send initial login request after the anisette resync")?;
+            }
+
+            // The last one is given up as well, so the next sign-in doesn't
+            // start with it.
+            if Self::identity_refused(&response)
+                && self.anisette_generator.refuse_identity().await
+                && identities < MAX_IDENTITIES
+            {
+                identities += 1;
+                info!(
+                    "Apple refused this anisette identity (-29004); trying another ({identities} of {MAX_IDENTITIES})"
+                );
+                continue;
+            }
+            break (response, cpd);
+        };
 
         let response = response
             .check_grandslam_error()
@@ -1060,6 +1085,18 @@ impl AppleAccount {
         debug!("Login step 2 completed");
 
         Ok(Self::state_after_proof(status))
+    }
+
+    /// Whether a GrandSlam `Response` refuses the anisette identity: ec -29004
+    /// (hsc 433), "This action could not be completed due to possible
+    /// environment mismatch."
+    fn identity_refused(response: &Dictionary) -> bool {
+        response
+            .get("Status")
+            .and_then(|status| status.as_dictionary())
+            .and_then(|status| status.get("ec"))
+            .and_then(|ec| ec.as_signed_integer())
+            == Some(-29004)
     }
 
     /// The resync data (base64) in a GrandSlam `Response` whose `Status` asks
@@ -1572,6 +1609,159 @@ mod state_after_proof_tests {
             AppleAccount::state_after_proof(&Dictionary::new()),
             LoginState::LoggedIn
         ));
+    }
+}
+
+/// The first sign-in request against a stand-in for GrandSlam that refuses
+/// some anisette identities, as Apple does since December 2026.
+#[cfg(test)]
+mod refused_identity_tests {
+    use super::{AppleAccount, MAX_IDENTITIES};
+    use crate::anisette::{
+        AnisetteClientInfo, AnisetteData, AnisetteDataGenerator, AnisetteProvider,
+    };
+    use crate::auth::grandslam::GrandSlam;
+    use rootcause::prelude::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+    use tokio::sync::RwLock;
+
+    fn client() -> AnisetteClientInfo {
+        AnisetteClientInfo {
+            client_info: "<Mac> <Mac OS X;26.6;x> <y>".into(),
+            user_agent: "test".into(),
+        }
+    }
+
+    /// Hands out identities `id-1`, `id-2`, … as they're refused.
+    struct Identities {
+        made: usize,
+        in_use: bool,
+        replaces: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl AnisetteProvider for Identities {
+        async fn get_anisette_data(&self) -> Result<AnisetteData, Report> {
+            Ok(AnisetteData::for_device(&format!("id-{}", self.made)))
+        }
+        async fn get_client_info(&self) -> Result<AnisetteClientInfo, Report> {
+            Ok(client())
+        }
+        async fn provision(&mut self, _: Arc<GrandSlam>, _: bool) -> Result<(), Report> {
+            self.made += 1;
+            self.in_use = true;
+            Ok(())
+        }
+        fn needs_provisioning(&self) -> Result<bool, Report> {
+            Ok(!self.in_use)
+        }
+        fn refuse_identity(&mut self) -> bool {
+            self.in_use = !self.replaces;
+            self.replaces
+        }
+    }
+
+    /// Answers `init` with -29004 for the first `refused` identities, and with
+    /// -20970 (no such account) for the rest. Notes which identities asked.
+    fn serve(refused: usize) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/grandslam/GsService2", listener.local_addr().unwrap());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut text = String::new();
+                let mut chunk = [0u8; 8192];
+                while !text.contains("</plist>") {
+                    let n = stream.read(&mut chunk).unwrap();
+                    if n == 0 {
+                        break;
+                    }
+                    text.push_str(&String::from_utf8_lossy(&chunk[..n]));
+                }
+                let id = text
+                    .split("id-")
+                    .nth(1)
+                    .map(|rest| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+                    .unwrap_or_default();
+                let (ec, hsc) =
+                    if id.parse::<usize>().unwrap() <= refused { (-29004, 433) } else { (-20970, 200) };
+                seen.lock().unwrap().push(id);
+                let body = format!(
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\
+                     <key>Response</key><dict><key>Status</key><dict>\
+                     <key>ec</key><integer>{ec}</integer><key>hsc</key><integer>{hsc}</integer>\
+                     <key>em</key><string>refused</string></dict></dict></dict></plist>"
+                );
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        (url, asked)
+    }
+
+    /// Signs in once, and returns the error's text and the identities offered.
+    fn sign_in(refused: usize, replaces: bool) -> (String, Vec<String>) {
+        let (url, asked) = serve(refused);
+        let provider = Identities { made: 0, in_use: false, replaces };
+        let generator = AnisetteDataGenerator::new(Arc::new(RwLock::new(provider)));
+        let error = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let mut account = AppleAccount {
+                    email: "someone@example.com".into(),
+                    spd: None,
+                    anisette_generator: generator,
+                    grandslam_client: Arc::new(GrandSlam::for_tests(client(), &url)),
+                    trusted_phone_numbers: None,
+                    login_state: super::LoginState::NeedsLogin,
+                    debug: false,
+                    last_error: None,
+                    phone_mode: super::PhoneCodeMode::Sms,
+                    auth_as_mac: false,
+                };
+                account.login_inner("password").await.unwrap_err()
+            });
+        let asked = asked.lock().unwrap().clone();
+        (format!("{error:?}"), asked)
+    }
+
+    #[test]
+    fn a_refused_identity_is_replaced_until_apple_takes_one() {
+        let (error, asked) = sign_in(3, true);
+        assert_eq!(asked, ["1", "2", "3", "4"]);
+        // The answer is about the account now.
+        assert!(error.contains("-20970"), "{error}");
+        assert!(!error.contains("-29004"), "{error}");
+    }
+
+    #[test]
+    fn an_identity_apple_takes_is_kept() {
+        assert_eq!(sign_in(0, true).1, ["1"]);
+    }
+
+    #[test]
+    fn it_gives_up_after_enough_identities() {
+        let (error, asked) = sign_in(usize::MAX, true);
+        assert_eq!(asked.len(), MAX_IDENTITIES);
+        assert!(error.contains("-29004"), "{error}");
+        // The app moves to another server on this, and doesn't blame this one.
+        assert!(!error.to_lowercase().contains("anisette"), "{error}");
+    }
+
+    #[test]
+    fn a_provider_with_no_other_identity_is_asked_once() {
+        let (error, asked) = sign_in(usize::MAX, false);
+        assert_eq!(asked, ["1"]);
+        assert!(error.contains("-29004"), "{error}");
     }
 }
 

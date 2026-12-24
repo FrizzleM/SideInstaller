@@ -1938,6 +1938,10 @@ final class Engine {
                 if Self.isAppleOutdatedMacRefusal(failure) {
                     appleRefusals.recordOutdated(ani)
                 }
+                // Every anisette identity offered through this server was refused.
+                if Self.isAppleEnvironmentMismatch(failure) {
+                    appleRefusals.recordMismatch(ani)
+                }
                 // So does Apple refusing the sign-in token for the anisette the
                 // servers of that library share.
                 if Self.isAppleTokenRefusal(failure) {
@@ -2030,9 +2034,9 @@ final class Engine {
 
     /// Anisette addresses a sign-in tries. With Auto on, every server, most
     /// likely to work first (`AnisetteServer.candidates`): the last one that
-    /// signed in, then the Windows-ADI servers, then the rest, macOS-ADI last,
-    /// each group's recent failures after the others. Off, only the server
-    /// picked in Settings.
+    /// signed in, then the macOS-ADI servers, then the rest, each group's
+    /// recent failures after the others. Off, only the server picked in
+    /// Settings.
     func anisetteCandidates() -> [String] {
         guard anisetteAuto else {
             let pick = anisetteURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2172,7 +2176,9 @@ final class Engine {
     /// Detects GrandSlam -29004, "This action could not be completed due to
     /// possible environment mismatch": Apple turning down the first sign-in
     /// request, before the password is checked (#223). It says nothing about
-    /// the account, and a server of another kind may get past it.
+    /// the account: Apple refuses about half of all new anisette identities
+    /// since December 2026. isideload replaces a refused one by itself, so
+    /// this is what's left after several (`AnisetteServer.AppleRefusals`).
     static func isAppleEnvironmentMismatch(_ raw: String) -> Bool {
         raw.contains("-29004") || raw.lowercased().contains("environment mismatch")
     }
@@ -2197,7 +2203,7 @@ final class Engine {
     /// The error when Apple refused the sign-in token through `server` and no
     /// server of another kind is left.
     func appleTokenRefusalMessage(through server: String) -> String {
-        if AnisetteServer.library(of: server, in: anisetteServers) == .mac {
+        if AnisetteServer.library(of: server, in: anisetteServers).isMacOS {
             return L("Apple refused to finish signing in (error -80046), even through a Mac anisette server, the kind it still accepted. Try again later, or check for a SideInstaller update.")
         }
         return L("Apple refused to finish signing in through “%@” (error -80046). It now only accepts sign-ins through anisette servers on its macOS library: in Settings › Anisette Server, choose Auto or a Mac server such as “SideStore (New)”.",

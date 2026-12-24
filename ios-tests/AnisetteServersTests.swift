@@ -3,8 +3,10 @@ import Testing
 @testable import SideInstaller
 
 private let lillq = "https://anisette.lillq.me"
+private let iLoader = "https://ani.iloader.app"
 private let sideStoreNew = "https://new.ani.sidestore.io"
 private let jkcoxsonMac = "https://mac-ani.jkcoxson.com"
+private let jkcoxson = "https://ani.jkcoxson.com"
 private let windows = "https://win.ani.sidestore.io"
 private let android = "https://ani.sidestore.io"
 
@@ -12,10 +14,16 @@ private let android = "https://ani.sidestore.io"
 struct AnisetteServerTests {
     private let servers = AnisetteServer.bundledDefaults
 
-    @Test("lillq is the default, on the list, and its own library")
-    func lillqIsTheDefault() {
-        #expect(AnisetteServer.fallback.address == lillq)
-        #expect(servers.contains { $0.address == lillq })
+    @Test("The default is on the list, and on the macOS library")
+    func theDefault() {
+        #expect(AnisetteServer.fallback.address == iLoader)
+        #expect(servers.filter { $0.address == iLoader }.count == 1)
+        #expect(AnisetteServer.library(of: iLoader) == .mac)
+    }
+
+    @Test("lillq is still on the list, and its own library")
+    func lillqIsItsOwnLibrary() {
+        #expect(servers.filter { $0.address == lillq }.count == 1)
         #expect(AnisetteServer.library(of: lillq) == .pool)
         #expect(AnisetteServer.library(of: lillq + "/") == .pool)
         #expect(AnisetteServer.library(of: sideStoreNew) == .mac)
@@ -23,63 +31,100 @@ struct AnisetteServerTests {
         #expect(AnisetteServer.ADILibrary.pool.client == .mac)
     }
 
-    @Test("A first sign-in starts on lillq, then the macOS servers, then Windows")
+    @Test("A first sign-in goes through the macOS servers, then lillq, then Windows")
     func firstSignIn() {
         let order = AnisetteServer.candidates(pick: AnisetteServer.fallback.address, servers: servers)
-        #expect(order.first == lillq)
+        #expect(order.first == iLoader)
         #expect(order.dropFirst().first == sideStoreNew)
-        #expect(order.filter { $0 == lillq }.count == 1)
+        #expect(order.filter { $0 == iLoader }.count == 1)
         #expect(!order.contains(android))
         let kinds = order.map { AnisetteServer.library(of: $0, in: servers) }
-        #expect(kinds.firstIndex(of: .windows)! > kinds.lastIndex(of: .mac)!)
+        #expect(kinds.firstIndex(of: .newerMac)! > kinds.lastIndex(of: .mac)!)
+        #expect(kinds.firstIndex(of: .pool)! > kinds.lastIndex(of: .newerMac)!)
+        #expect(kinds.firstIndex(of: .windows)! > kinds.lastIndex(of: .pool)!)
     }
 
     /// Its saved token only works with the identity it was issued to, which
-    /// the other macOS servers take and lillq doesn't.
-    @Test("A macOS pick keeps its library ahead, then lillq")
+    /// the servers on its library take and the others don't.
+    @Test("A macOS pick keeps its library ahead of the rest")
     func macPick() {
-        let order = AnisetteServer.candidates(pick: jkcoxsonMac, servers: servers)
-        #expect(order.first == jkcoxsonMac)
-        let lillqAt = order.firstIndex(of: lillq)!
-        #expect(order[..<lillqAt].allSatisfy { AnisetteServer.library(of: $0, in: servers) == .mac })
-        #expect(order[(lillqAt + 1)...].allSatisfy { AnisetteServer.library(of: $0, in: servers) == .windows })
+        let order = AnisetteServer.candidates(pick: sideStoreNew, servers: servers)
+        #expect(order.first == sideStoreNew)
+        #expect(order.dropFirst().first == iLoader)
+        let kinds = order.map { AnisetteServer.library(of: $0, in: servers) }
+        #expect(kinds.firstIndex { $0 != .mac }! == kinds.lastIndex(of: .mac)! + 1)
         #expect(order.contains(windows))
     }
 
-    /// It took the identities of mac-ani.jkcoxson.com and ani.iloader.app, and
-    /// they took its (2026-12-14).
-    @Test("iLoader's second server is on the macOS library, before the two iLoader dropped")
+    /// Theirs aren't taken by the other macOS servers, nor the other way
+    /// round, since December 2026.
+    @Test("jkcoxson's two servers are a library of their own")
+    func jkcoxsonServers() {
+        #expect(AnisetteServer.library(of: jkcoxsonMac) == .newerMac)
+        #expect(AnisetteServer.library(of: jkcoxson) == .newerMac)
+        #expect(AnisetteServer.ADILibrary.newerMac.client == .mac)
+        for pick in [jkcoxsonMac, jkcoxson] {
+            let order = AnisetteServer.candidates(pick: pick, servers: servers)
+            #expect(order.first == pick)
+            #expect(Set(order.prefix(2)) == [jkcoxsonMac, jkcoxson])
+            #expect(order.dropFirst(2).first == iLoader)
+        }
+        // The community list still calls one of them Windows.
+        let listed = AnisetteServer(name: "jkcoxson (Windows ADI)", address: jkcoxson)
+        #expect(AnisetteServer.relabeled(listed).name == "jkcoxson (Mac ADI)")
+    }
+
+    /// It took the identities of ani.iloader.app, and that one took its
+    /// (2026-12-14).
+    @Test("iLoader's second server is on the macOS library, last while it's down")
     func iLoaderSecondServer() {
         let ani2 = "https://ani2.iloader.app"
         #expect(servers.contains { $0.address == ani2 })
         #expect(AnisetteServer.library(of: ani2) == .mac)
-        let order = AnisetteServer.candidates(pick: jkcoxsonMac, servers: servers)
+        let order = AnisetteServer.candidates(pick: iLoader, servers: servers)
         let at = order.firstIndex(of: ani2)!
         #expect(at > order.firstIndex(of: "https://ani3.stikstore.app")!)
-        #expect(at < order.firstIndex(of: "https://ani.jkcoxson.com")!)
-        #expect(at < order.firstIndex(of: lillq)!)
+        #expect(at < order.firstIndex(of: jkcoxson)!)
     }
 
-    @Test("Any other pick goes first, then lillq")
+    @Test("Any other pick goes first, then the macOS servers")
     func otherPicks() {
-        for pick in [android, windows] {
+        for pick in [android, windows, lillq] {
             let order = AnisetteServer.candidates(pick: pick, servers: servers)
             #expect(order.first == pick)
             let rest = order.dropFirst().filter { AnisetteServer.library(of: $0, in: servers) != .windows }
-            #expect(rest.first == lillq, "\(pick)")
+            #expect(rest.first == iLoader, "\(pick)")
         }
     }
 
-    @Test("lillq failing lately still leads its own group")
+    /// It was the default from 2.1.1 to 2.6.0, and it's offline.
+    @Test("A lillq pick that failed lately waits behind the macOS servers")
     func failingLillq() {
         let order = AnisetteServer.candidates(pick: lillq, servers: servers, failing: [lillq])
-        #expect(order.first == lillq)
+        #expect(order.first == iLoader)
+        #expect(order.filter { $0 == lillq }.count == 1)
+        let kinds = order.map { AnisetteServer.library(of: $0, in: servers) }
+        #expect(kinds.firstIndex(of: .pool)! > kinds.lastIndex(of: .mac)!)
         // A macOS server failing waits behind the others of its library.
-        let order2 = AnisetteServer.candidates(pick: lillq, servers: servers, failing: [sideStoreNew])
-        #expect(order2.dropFirst().first != sideStoreNew)
+        let order2 = AnisetteServer.candidates(pick: lillq, servers: servers, failing: [iLoader])
+        #expect(order2.dropFirst().first == sideStoreNew)
+        #expect(order2.contains(iLoader))
     }
 
-    @Test("Only lillq can use the identity lillq signed in with")
+    @Test("Apple refusing every identity on two servers ends it for that device")
+    func mismatches() {
+        var refusals = AnisetteServer.AppleRefusals(servers: servers)
+        refusals.recordMismatch(iLoader)
+        #expect(!refusals.rulesOut(sideStoreNew))
+        refusals.recordMismatch(sideStoreNew)
+        #expect(refusals.rulesOut(jkcoxsonMac))
+        #expect(refusals.rulesOut(lillq))
+        #expect(!refusals.rulesOut(windows))
+        // It isn't one of Apple's 503s, whose message says something else.
+        #expect(refusals.count == 0)
+    }
+
+    @Test("An identity is handed on with the servers that can use it")
     func handOffServers() {
         let fromLillq = AnisetteServer.sameLibrary(
             asFirstOf: AnisetteServer.candidates(pick: lillq, servers: servers), in: servers)
@@ -87,7 +132,12 @@ struct AnisetteServerTests {
         let fromMac = AnisetteServer.sameLibrary(
             asFirstOf: AnisetteServer.candidates(pick: sideStoreNew, servers: servers), in: servers)
         #expect(fromMac.first == sideStoreNew)
+        #expect(fromMac.contains(iLoader))
         #expect(!fromMac.contains(lillq))
+        #expect(!fromMac.contains(jkcoxsonMac))
+        let fromJkcoxson = AnisetteServer.sameLibrary(
+            asFirstOf: AnisetteServer.candidates(pick: jkcoxson, servers: servers), in: servers)
+        #expect(fromJkcoxson == [jkcoxson, jkcoxsonMac])
     }
 
     @Test("A token Apple refuses through lillq rules out lillq, not the macOS servers")
@@ -103,16 +153,18 @@ struct AnisetteServerTests {
         #expect(!outdated.rulesOut(windows))
     }
 
-    @Test("SideStore keeps lillq when it was picked there")
-    func sideStoreKeepsLillq() {
+    @Test("SideStore keeps a macOS server picked there, and no other")
+    func sideStoreServer() {
         var prefs: [String: Any] = ["useOnDeviceAnisette": false, "disableAnisetteRotation": true,
-                                    "menuAnisetteURL": lillq,
+                                    "menuAnisetteURL": jkcoxsonMac,
                                     "customAnisetteClientInfo": SideStoreAnisetteHandoff.clientInfo]
         #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).isEmpty)
-        #expect(prefs["menuAnisetteURL"] as? String == lillq)
-        prefs["menuAnisetteURL"] = android
-        _ = SideStoreAnisetteHandoff.applySettings(to: &prefs)
-        #expect(prefs["menuAnisetteURL"] as? String == sideStoreNew)
+        #expect(prefs["menuAnisetteURL"] as? String == jkcoxsonMac)
+        for replaced in [android, lillq] {
+            prefs["menuAnisetteURL"] = replaced
+            #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).count == 1)
+            #expect(prefs["menuAnisetteURL"] as? String == sideStoreNew)
+        }
     }
 
     @Test("SideStore is given a Mac that says “Mac OS X” unless it has a working one")

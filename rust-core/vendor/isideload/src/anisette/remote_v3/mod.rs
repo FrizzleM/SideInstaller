@@ -2,7 +2,7 @@
 // another AltStore-family app (SideInstaller's Account.sideconf seeding).
 pub mod state;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -47,8 +47,9 @@ pub const WINDOWS_CLIENT_INFO: &str =
 const AKD_USER_AGENT: &str = "akd/1.0 CFNetwork/808.1.4";
 
 /// What GrandSlam is told the client is on a server on Apple's macOS ADI
-/// library that names a Mac older than macOS 10.13: a current Mac, a
-/// MacBookPro18,3 on macOS 26.6, with the user agent SideStore sends for it.
+/// library that names a Mac Apple turns away, one older than macOS 10.13 or
+/// one whose OS is spelled `macOS`: a current Mac, a MacBookPro18,3 on macOS
+/// 26.6, with the user agent SideStore sends for it.
 ///
 /// The macOS-ADI servers (new.ani.sidestore.io, mac-ani.jkcoxson.com,
 /// ani.iloader.app, ani3.stikstore.app, and since about 2026-10-22
@@ -96,7 +97,13 @@ const STOCK_CLIENTS: [&str; 2] = [
 ///
 /// The server's own, unless it is a stock one or an Android phone's (which
 /// Apple answers with 503): then `WINDOWS_CLIENT_INFO`; or a Mac older than
-/// macOS 10.13, as the macOS-ADI servers name: then `CURRENT_MAC_CLIENT_INFO`.
+/// macOS 10.13, as most macOS-ADI servers name, or one spelled `macOS`, which
+/// Apple's edge answers with 503: then `CURRENT_MAC_CLIENT_INFO`.
+/// jkcoxson's servers name such a Mac since December 2026
+/// (`<Mac15,7> <macOS;27.0;26A5378j>`), and every sign-in through them got
+/// the 503. It isn't only respelled: the macOS-ADI servers take each other's
+/// identities, and an identity only signs in as the client it was provisioned
+/// as (`Slots::fits`), so they all report the same Mac.
 /// A server that hands out something else made it for the library it runs,
 /// as the Windows-ADI servers do, and so will anisette v4's server-chosen
 /// client.
@@ -108,7 +115,7 @@ pub fn client_info_to_use(advertised: &AnisetteClientInfo) -> AnisetteClientInfo
             user_agent: AKD_USER_AGENT.to_string(),
         };
     }
-    if mac_version(client).is_some_and(|version| version < (10, 13)) {
+    if client.contains("<macOS;") || mac_version(client).is_some_and(|version| version < (10, 13)) {
         return AnisetteClientInfo {
             client_info: CURRENT_MAC_CLIENT_INFO.to_string(),
             user_agent: CURRENT_MAC_USER_AGENT.to_string(),
@@ -175,6 +182,11 @@ struct Slots {
     /// before SideInstaller 1.6.1 have none.
     #[serde(default)]
     provisioned_as: BTreeMap<String, String>,
+    /// Keys of identities Apple has refused at a full sign-in (-29004, see
+    /// `RemoteV3AnisetteProvider::refuse_identity`), kept only for a developer
+    /// token issued to them earlier.
+    #[serde(default)]
+    refused: BTreeSet<String>,
 }
 
 impl Slots {
@@ -226,10 +238,11 @@ impl Slots {
         self.used.insert(key.to_string(), now);
     }
 
-    /// Whether the identity `key` can sign in reporting `client`. With
-    /// `fresh_mac` (a full sign-in, see
-    /// `RemoteV3AnisetteProvider::require_current_mac_identity`) and `client`
-    /// a current Mac, only an identity provisioned as that same client can.
+    /// Whether the identity `key` can sign in reporting `client`. For a saved
+    /// token any can. With `full` (a full sign-in, see
+    /// `RemoteV3AnisetteProvider::require_current_mac_identity`), one Apple has
+    /// refused can't, and with `client` a current Mac, only an identity
+    /// provisioned as that same client can.
     /// Apple answers a sign-in that reports another client than the identity
     /// was provisioned as with -22410, "This action could not be completed",
     /// until it's provisioned again: iLoader's users after their client info
@@ -239,9 +252,21 @@ impl Slots {
     /// 2.1.1's Catalina) is left for its saved token, and the sign-in
     /// provisions a new one, as SideStore's "Reset adi.pb" does once the
     /// client info has changed.
-    fn fits(&self, key: &str, client: &str, fresh_mac: bool) -> bool {
-        !(fresh_mac && is_current_mac(client))
-            || self.provisioned_as.get(key).is_some_and(|c| c.trim() == client.trim())
+    fn fits(&self, key: &str, client: &str, full: bool) -> bool {
+        if !full {
+            return true;
+        }
+        !self.refused.contains(key)
+            && (!is_current_mac(client)
+                || self.provisioned_as.get(key).is_some_and(|c| c.trim() == client.trim()))
+    }
+
+    /// Forgets `key` altogether.
+    fn remove(&mut self, key: &str) {
+        self.servers.retain(|_, k| k != key);
+        self.used.remove(key);
+        self.provisioned_as.remove(key);
+        self.refused.remove(key);
     }
 }
 
@@ -272,8 +297,12 @@ pub struct RemoteV3AnisetteProvider {
     client_info: Mutex<Option<AnisetteClientInfo>>,
     /// `android_adi` of what the server hands out, once asked.
     android_adi: Mutex<Option<bool>>,
-    /// Set by `require_current_mac_identity`; see `Slots::fits`.
-    fresh_mac: bool,
+    /// This is a full sign-in, not a saved token's use: set by
+    /// `require_current_mac_identity`; see `Slots::fits`.
+    full_sign_in: bool,
+    /// The key of the identity this provider provisioned last. Nothing has
+    /// signed in with it until this sign-in goes through.
+    made: Option<String>,
 }
 
 impl RemoteV3AnisetteProvider {
@@ -299,7 +328,8 @@ impl RemoteV3AnisetteProvider {
                 .context("Failed to build HTTP client")?,
             client_info: Mutex::new(None),
             android_adi: Mutex::new(None),
-            fresh_mac: false,
+            full_sign_in: false,
+            made: None,
         })
     }
 
@@ -389,12 +419,44 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
     }
 
     fn require_current_mac_identity(&mut self) {
-        if !self.fresh_mac {
-            self.fresh_mac = true;
+        if !self.full_sign_in {
+            self.full_sign_in = true;
             // Whatever was picked so far went by the old rule: pick again.
             self.state = None;
             self.state_key = None;
         }
+    }
+
+    /// Since about 2026-12-20 Apple refuses roughly half of all newly
+    /// provisioned identities at the first sign-in request, with -29004,
+    /// "possible environment mismatch". The answer belongs to the identity: it
+    /// stays the same however often it's asked, through whichever server and
+    /// whatever client is reported, while another identity has the same even
+    /// chance again. One made in this sign-in is deleted, as nothing was ever
+    /// issued to it; one from before is only marked, for the token it may have.
+    fn refuse_identity(&mut self) -> bool {
+        self.full_sign_in = true;
+        self.state = None;
+        let Some(key) = self.state_key.take() else {
+            return false;
+        };
+        let mut slots = Slots::load(self.storage.as_ref());
+        if self.made.as_ref() == Some(&key) {
+            self.made = None;
+            slots.remove(&key);
+            if let Err(e) = self.storage.delete(&key) {
+                warn!("Couldn't delete the anisette identity Apple refused: {e}");
+                slots.refused.insert(key);
+            }
+        } else {
+            slots.refused.insert(key);
+        }
+        if let Err(e) = slots.save(self.storage.as_ref()) {
+            // Without the note the same identity would be picked again.
+            warn!("Couldn't save that Apple refused this anisette identity: {e}");
+            return false;
+        }
+        true
     }
 
     fn needs_provisioning(&self) -> Result<bool, Report> {
@@ -424,10 +486,14 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
         if let Some(key) = slots.servers.get(&server).cloned()
             && !skip.contains(&key)
         {
-            if !slots.fits(&key, &client, self.fresh_mac) {
-                info!(
-                    "Anisette identity {key} wasn't provisioned as the Mac this sign-in reports; making a new one"
-                );
+            if !slots.fits(&key, &client, self.full_sign_in) {
+                if slots.refused.contains(&key) {
+                    info!("Apple has refused anisette identity {key} before; using another");
+                } else {
+                    info!(
+                        "Anisette identity {key} wasn't provisioned as the Mac this sign-in reports; using another"
+                    );
+                }
                 skip.push(key);
             } else if let Some(state) = self.load_state(&key) {
                 debug!("Anisette identity: {key}, which this server took before");
@@ -438,7 +504,7 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
         }
 
         for key in slots.candidates(&skip) {
-            if !slots.fits(&key, &client, self.fresh_mac) {
+            if !slots.fits(&key, &client, self.full_sign_in) {
                 continue;
             }
             let Some(state) = self.load_state(&key) else {
@@ -471,6 +537,8 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
             .context("The anisette server refused the identity it just provisioned")?;
         self.store_state(&key, &state)?;
         slots.provisioned_as.insert(key.clone(), client);
+        slots.refused.remove(&key);
+        self.made = Some(key.clone());
         self.use_state(&mut slots, &server, key, state)
     }
 }
@@ -870,8 +938,9 @@ mod tests {
     fn a_server_made_client_is_kept() {
         let used = client_info_to_use(&info(WINDOWS_CLIENT_INFO, "akd/1.0 CFNetwork/808.1.4"));
         assert_eq!(used.client_info, WINDOWS_CLIENT_INFO);
-        // A Mac-ADI server that names a current Mac of its own.
-        let mac = "<Mac14,2> <macOS;14.6;23G80> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+        // A Mac-ADI server that names a current Mac of its own, spelled the
+        // way Apple's edge lets through.
+        let mac = "<Mac14,2> <Mac OS X;14.6;23G80> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
         let used = client_info_to_use(&info(mac, ""));
         assert_eq!(used.client_info, mac);
         assert_eq!(used.user_agent, AKD_USER_AGENT);
@@ -894,6 +963,22 @@ mod tests {
         // 10.13 is the floor Apple named with -23782, so it stays.
         let high_sierra = "<MacBookPro14,1> <Mac OS X;10.13.6;17G66> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
         assert_eq!(client_info_to_use(&info(high_sierra, "")).client_info, high_sierra);
+    }
+
+    /// What jkcoxson's servers hand out (2026-12-24).
+    const JKCOXSON_MAC: &str =
+        "<Mac15,7> <macOS;27.0;26A5378j> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+
+    #[test]
+    fn a_mac_spelled_macos_is_never_reported() {
+        for advertised in [JKCOXSON_MAC, MACOS_26_MAC] {
+            let used = client_info_to_use(&info(advertised, "akd/1.0 CFNetwork/808.1.4"));
+            // The Mac every macOS-ADI server gets, so an identity made through
+            // one of them signs in through the others.
+            assert_eq!(used.client_info, CURRENT_MAC_CLIENT_INFO, "{advertised}");
+            assert_eq!(used.user_agent, CURRENT_MAC_USER_AGENT);
+            assert!(!android_adi(&info(advertised, "")), "{advertised}");
+        }
     }
 
     #[test]
@@ -955,11 +1040,25 @@ mod tests {
     }
 
     #[test]
+    fn an_identity_apple_refused_only_fits_a_saved_token() {
+        let mut slots = Slots::default();
+        slots.provisioned_as.insert("a".into(), CURRENT_MAC_CLIENT_INFO.into());
+        slots.refused.insert("a".into());
+        assert!(slots.fits("a", CURRENT_MAC_CLIENT_INFO, false));
+        assert!(!slots.fits("a", CURRENT_MAC_CLIENT_INFO, true));
+        // Whatever is reported: Apple's answer is about the identity.
+        assert!(!slots.fits("a", WINDOWS_CLIENT_INFO, true));
+        slots.remove("a");
+        assert!(slots.refused.is_empty() && slots.provisioned_as.is_empty());
+    }
+
+    #[test]
     fn slots_from_before_provisioned_as_was_kept_still_load() {
         let old = r#"{"servers":{"https://a":"anisette_state"},"used":{"anisette_state":5}}"#;
         let slots: Slots = serde_json::from_str(old).unwrap();
         assert_eq!(slots.servers["https://a"], LEGACY_STATE_KEY);
         assert!(slots.provisioned_as.is_empty());
+        assert!(slots.refused.is_empty());
     }
 
     #[test]
@@ -1299,6 +1398,61 @@ mod tests {
             generator.get_anisette_data(no_bag()).await.unwrap()
         });
         assert_eq!(state_key_for(&storage, &server.url), "anisette_state_2");
+    }
+
+    #[test]
+    fn a_refused_identity_gives_way_to_another() {
+        let storage = Shared(Arc::new(InMemoryStorage::new()));
+        let mut slots = Slots::default();
+        for (n, key) in [LEGACY_STATE_KEY, "anisette_state_2", "anisette_state_3"].iter().enumerate() {
+            store_identity(&storage, key, MAC);
+            slots.used.insert(key.to_string(), 10 - n as u64);
+            slots.provisioned_as.insert(key.to_string(), CURRENT_MAC_CLIENT_INFO.into());
+        }
+        slots.save(&storage).unwrap();
+        let server = serve(MAC, SIERRA_MAC);
+        let other = serve(MAC, JKCOXSON_MAC);
+
+        run(async {
+            let mut provider =
+                RemoteV3AnisetteProvider::new(&server.url, Box::new(storage.clone()), "0".into())
+                    .unwrap();
+            assert!(!provider.refuse_identity(), "none in use yet");
+            provider.require_current_mac_identity();
+            provider.provision(no_bag(), false).await.unwrap();
+            assert_eq!(provider.state_key(), Some(LEGACY_STATE_KEY));
+
+            // One from before this sign-in stays stored, for its token.
+            assert!(provider.refuse_identity());
+            assert!(provider.needs_provisioning().unwrap());
+            assert!(provider.load_state(LEGACY_STATE_KEY).is_some());
+            provider.provision(no_bag(), false).await.unwrap();
+            assert_eq!(provider.state_key(), Some("anisette_state_2"));
+
+            // One this sign-in made is gone, from the slots too.
+            provider.made = Some("anisette_state_2".into());
+            assert!(provider.refuse_identity());
+            assert!(provider.load_state("anisette_state_2").is_none());
+            let slots = Slots::load(&storage);
+            assert!(!slots.used.contains_key("anisette_state_2"));
+            assert!(!slots.provisioned_as.contains_key("anisette_state_2"));
+            assert!(!slots.refused.contains("anisette_state_2"));
+            provider.provision(no_bag(), false).await.unwrap();
+            assert_eq!(provider.state_key(), Some("anisette_state_3"));
+        });
+        assert_eq!(state_key_for(&storage, &server.url), "anisette_state_3");
+
+        // A full sign-in through another server isn't offered the refused one,
+        // though it was used most recently.
+        let mut slots = Slots::load(&storage);
+        slots.used.insert(LEGACY_STATE_KEY.into(), u64::MAX);
+        slots.save(&storage).unwrap();
+        run(async {
+            let mut generator = generator(&other.url, &storage);
+            generator.require_current_mac_identity().await;
+            generator.get_anisette_data(no_bag()).await.unwrap()
+        });
+        assert_eq!(state_key_for(&storage, &other.url), "anisette_state_3");
     }
 
     #[test]

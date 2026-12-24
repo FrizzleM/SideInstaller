@@ -19,15 +19,19 @@ extension AnisetteServer {
     }
 
     /// The default server for a first sign-in, and the fallback when a saved
-    /// one can't be honoured: lillq's pool (`ADILibrary.pool`), since 2.1.1.
+    /// one can't be honoured: iLoader's, since 2.7.0.
     ///
     /// Since 2026-10-21 Apple refuses the sign-in token for anisette from its
     /// Android library (-80046), so the servers on its macOS library are the
-    /// ones left, and until 2.1.0 the default was "SideStore (New)"
-    /// (new.ani.sidestore.io), one of them. lillq runs a pool of its own on
-    /// the macOS library, checks hourly which clients Apple lets through, and
-    /// hands out one that passes.
-    static let fallback = AnisetteServer(name: "lillq", address: "https://anisette.lillq.me")
+    /// ones left. Until 2.1.0 the default was "SideStore (New)"
+    /// (new.ani.sidestore.io), one of them, and from 2.1.1 to 2.6.0 lillq's
+    /// pool (`ADILibrary.pool`), which has gone offline "indefinitely" (its own
+    /// page, 2026-12-24). iLoader's is what isideload itself defaults to, and
+    /// it provisioned and answered every time when measured that day.
+    static let fallback = AnisetteServer(name: "iLoader (Mac ADI)", address: "https://ani.iloader.app")
+
+    /// lillq's pool, on the list for when it comes back.
+    static let lillq = AnisetteServer(name: "lillq", address: "https://anisette.lillq.me")
 
     /// The default until 1.5.2, on Apple's Android ADI library. It wasn't
     /// saved while it stayed the default, so it's what anyone who signed in
@@ -35,15 +39,15 @@ extension AnisetteServer {
     static let legacyDefault = AnisetteServer(name: "SideStore", address: "https://ani.sidestore.io")
 
     /// Servers on Apple's macOS ADI library that aren't on the community list,
-    /// added to it. lillq comes first, as the default; iLoader lists
-    /// StikStore's next to jkcoxson's, isideload defaults to its own since
-    /// 2026-10-22, and iLoader added its second one in 2.4.4 (2026-12-03).
+    /// added to it. iLoader's comes first, as the default (isideload's too,
+    /// since 2026-10-22), and it added its second one in 2.4.4 (2026-12-03);
+    /// it lists StikStore's next to jkcoxson's.
     static let extras: [AnisetteServer] = [
         fallback,
+        AnisetteServer(name: "iLoader 2 (Mac ADI)", address: "https://ani2.iloader.app"),
         AnisetteServer(name: "StikStore (Mac ADI)", address: "https://ani3.stikstore.app"),
         AnisetteServer(name: "StikStore 2 (Mac ADI)", address: "https://ani2.stikstore.app"),
-        AnisetteServer(name: "iLoader (Mac ADI)", address: "https://ani.iloader.app"),
-        AnisetteServer(name: "iLoader 2 (Mac ADI)", address: "https://ani2.iloader.app"),
+        lillq,
     ]
 
     /// Snapshot of the community list, shown on launch and used when the live
@@ -85,7 +89,7 @@ extension AnisetteServer {
     /// `server` named for the library it runs now: the community list still
     /// calls jkcoxson's moved server "jkcoxson (Windows ADI)".
     static func relabeled(_ server: AnisetteServer) -> AnisetteServer {
-        guard library(of: server.address) == .mac, server.name.contains("Windows ADI") else { return server }
+        guard library(of: server.address).isMacOS, server.name.contains("Windows ADI") else { return server }
         return AnisetteServer(name: server.name.replacingOccurrences(of: "Windows ADI", with: "Mac ADI"),
                               address: server.address)
     }
@@ -97,14 +101,20 @@ extension AnisetteServer {
     /// server on the same library, and the others refuse it (-45061), so
     /// isideload keeps one per library (`anisette_slots.json`).
     enum ADILibrary {
-        /// macOS's, the one Xcode signs in with. These servers name a Mac on
-        /// macOS 10.12.6, which Apple calls too old for some accounts and
-        /// sends others' codes by a text it then won't send, so sign-in
-        /// reports a current Mac instead: macOS 26.6, with its OS spelled
-        /// "Mac OS X" as Apple's own frameworks spell it, since Apple's edge
-        /// has answered "macOS" with HTTP 503 since 2026-11-20 (isideload's
+        /// macOS's, the one Xcode signs in with. Most of these servers name a
+        /// Mac on macOS 10.12.6, which Apple calls too old for some accounts
+        /// and sends others' codes by a text it then won't send, and
+        /// jkcoxson's one spelled "macOS", which Apple's edge has answered
+        /// with HTTP 503 since 2026-11-20. Sign-in reports the same current
+        /// Mac through all of them instead: macOS 26.6, with its OS spelled
+        /// "Mac OS X" as Apple's own frameworks spell it (isideload's
         /// `client_info_to_use`).
         case mac
+        /// macOS's as well, on jkcoxson's servers (`newerMacADIHosts`), which
+        /// name a Mac on macOS 27 since December 2026. They take each other's
+        /// identities, but no longer the other macOS servers', which don't
+        /// take theirs either (-45061 both ways, measured 2026-12-24).
+        case newerMac
         /// Windows's, as iTunes and iCloud for Windows use it. These servers
         /// name a Windows PC, and sign-in reports it.
         case windows
@@ -114,7 +124,8 @@ extension AnisetteServer {
         /// saved token through one and never logs in (isideload's
         /// `android_adi`); Auto leaves them out.
         case android
-        /// lillq's pool (`poolHosts`): servers of its own that pick the library
+        /// lillq's pool (`poolHosts`), offline "indefinitely" since December
+        /// 2026: servers of its own that pick the library
         /// by what Apple lets through (macOS's since 2026-11-20, Android's for
         /// most of that day), with identities that work nowhere else. The
         /// macOS servers answer them "adi_pb too large" and lillq answers
@@ -129,26 +140,27 @@ extension AnisetteServer {
         /// server.
         var client: Client {
             switch self {
-            case .mac, .pool: return .mac
+            case .mac, .newerMac, .pool: return .mac
             case .windows, .android: return .windows
             }
         }
+
+        /// Whether it's Apple's macOS library, on servers anyone's app can use.
+        var isMacOS: Bool { self == .mac || self == .newerMac }
 
         enum Client { case mac, windows }
     }
 
     /// Hosts of the servers known to run Apple's macOS ADI library, in the
-    /// order Auto tries them (`candidates`). They name
-    /// `<MacBookPro13,3> <Mac OS X;10.12.6;16G29>` and take each other's
-    /// identities (checked 2026-10-16; ani3.stikstore.app 2026-10-19;
-    /// ani.iloader.app, and ani.jkcoxson.com and ani2.stikstore.app, which ran
-    /// the Windows library until about 2026-10-22, on 2026-10-23;
-    /// ani2.iloader.app, both ways, on 2026-12-14). iLoader has stopped
-    /// offering the last two, so they're tried last.
-    static let macADIOrder = ["new.ani.sidestore.io", "mac-ani.jkcoxson.com", "ani.iloader.app",
-                              "ani3.stikstore.app", "ani2.iloader.app", "ani.jkcoxson.com",
-                              "ani2.stikstore.app"]
+    /// order Auto tries them (`candidates`). They take each other's identities
+    /// (all but ani2.iloader.app, which was down, checked again 2026-12-24).
+    static let macADIOrder = ["ani.iloader.app", "new.ani.sidestore.io", "ani3.stikstore.app",
+                              "ani2.stikstore.app", "ani2.iloader.app"]
+    /// jkcoxson's, in the same order (`ADILibrary.newerMac`). Until December
+    /// 2026 they were on the list above.
+    static let newerMacADIOrder = ["mac-ani.jkcoxson.com", "ani.jkcoxson.com"]
     static let macADIHosts = Set(macADIOrder)
+    static let newerMacADIHosts = Set(newerMacADIOrder)
 
     /// Hosts of the servers known to run Apple's Windows ADI library.
     static let windowsADIHosts: Set<String> = ["win.ani.sidestore.io"]
@@ -163,6 +175,7 @@ extension AnisetteServer {
         if let host = URL(string: key)?.host?.lowercased() {
             if poolHosts.contains(host) { return .pool }
             if macADIHosts.contains(host) { return .mac }
+            if newerMacADIHosts.contains(host) { return .newerMac }
             if windowsADIHosts.contains(host) { return .windows }
         }
         let name = servers.first { normalized($0.address) == key }?.name.lowercased() ?? ""
@@ -175,17 +188,19 @@ extension AnisetteServer {
 
     /// Addresses to sign in through with Auto on, de-duplicated and most likely
     /// to work first: `pick` (the last one that signed in) first with the rest
-    /// of its library, then lillq's pool (`poolHosts`), then the macOS-ADI
-    /// servers (`macADIOrder`, then any other in list order), then the
-    /// Windows-ADI ones. Within each of those groups, the servers in `failing`
-    /// (`RecentFailures`) go last.
+    /// of its library, then the macOS-ADI servers (`macADIOrder`, then any
+    /// other in list order), jkcoxson's (`newerMacADIOrder`), lillq's pool
+    /// (`poolHosts`), and the Windows-ADI ones. Within each of those groups,
+    /// the servers in `failing` (`RecentFailures`) go last.
     ///
     /// The pick keeps its anisette identity, and with it the saved developer
     /// token and Apple's trust in that machine, and so do the servers on its
     /// library; lillq's identities work nowhere else, so a lillq pick is alone
-    /// in its group. From 2.1.1 lillq is the default (`fallback`), so a first
-    /// sign-in starts there, and it's the first server after the pick's
-    /// library. The Android-ADI servers are left out: since 2026-10-21 Apple
+    /// in its group. It was the default from 2.1.1 to 2.6.0, so it's the pick
+    /// on many iPhones, and it's offline (2026-12-24): once it has failed, it
+    /// waits for its place after the macOS servers like any other server,
+    /// rather than starting every sign-in with an attempt that can't work.
+    /// The Android-ADI servers are left out: since 2026-10-21 Apple
     /// takes the password and the code through them and then refuses the
     /// sign-in token (-80046). An Android pick is still tried first, on its
     /// own, for its saved token; isideload doesn't log in through it
@@ -213,19 +228,26 @@ extension AnisetteServer {
             out += failed
         }
         let addresses = servers.map(\.address)
-        let macServers = addresses.filter { library(of: $0, in: servers) == .mac }
-        let mac = macADIOrder.compactMap { host in
-            macServers.first { URL(string: normalized($0))?.host?.lowercased() == host }
-        } + macServers
+        func onLibrary(_ kind: ADILibrary, order: [String]) -> [String] {
+            let all = addresses.filter { library(of: $0, in: servers) == kind }
+            return order.compactMap { host in
+                all.first { URL(string: normalized($0))?.host?.lowercased() == host }
+            } + all
+        }
+        let mac = onLibrary(.mac, order: macADIOrder)
+        let newerMac = onLibrary(.newerMac, order: newerMacADIOrder)
         let windows = addresses.filter { library(of: $0, in: servers) == .windows }
         let pool = addresses.filter { library(of: $0, in: servers) == .pool }
         switch library(of: pick, in: servers) {
         case .mac:            add([pick] + mac)
+        case .newerMac:       add([pick] + newerMac)
         case .windows:        add([pick] + windows)
-        case .pool, .android: add([pick])
+        case .android:        add([pick])
+        case .pool:           if !failing.contains(normalized(pick)) { add([pick]) }
         }
-        add(pool)
         add(mac)
+        add(newerMac)
+        add(pool)
         add(windows)
         return out
     }
@@ -288,22 +310,29 @@ extension AnisetteServer {
 
     /// Apple refusing the device sign-in reported (`ADILibrary.client`) during
     /// one sign-in loop: its HTTP 503s, counted by device, the devices it
-    /// called too old (`Engine.isAppleOutdatedMacRefusal`), and the libraries
-    /// whose anisette it refused the sign-in token for
-    /// (`Engine.isAppleTokenRefusal`).
+    /// called too old (`Engine.isAppleOutdatedMacRefusal`), the servers it
+    /// refused every identity through (`Engine.isAppleEnvironmentMismatch`),
+    /// also by device, and the libraries whose anisette it refused the sign-in
+    /// token for (`Engine.isAppleTokenRefusal`).
     ///
     /// Apple refuses a reported device the same through every server, so once
     /// it has refused one twice with a 503 the servers left that report it are
     /// skipped. One 503 only moves on to the next server, since Apple has also
     /// sent a 503 that passed on retry. A device Apple called too old is
     /// skipped from the first time: the macOS-ADI servers all report the same
-    /// Mac (`macADIHosts`), and that answer is no blip. So is a library whose
-    /// token Apple refused, which it does after the password and the code: its
+    /// Mac, and that answer is no blip. So is a library whose token Apple refused, which it does after the password and the code: its
     /// servers share the identity Apple turned down. The loop stops when every
     /// server left is ruled out.
+    ///
+    /// -29004 is a refusal of one anisette identity, and Apple refuses about
+    /// half of all new ones (2026-12-24), so isideload has offered it six
+    /// before the error gets here. After a second server's six it isn't luck
+    /// any more: going on would only make dozens of identities on servers
+    /// people run for free.
     struct AppleRefusals {
         private let servers: [AnisetteServer]
         private var byClient: [ADILibrary.Client: Int] = [:]
+        private var mismatches: [ADILibrary.Client: Int] = [:]
         private var outdated: Set<ADILibrary.Client> = []
         private var tokenRefused: Set<ADILibrary> = []
         /// HTTP 503 refusals so far.
@@ -315,6 +344,12 @@ extension AnisetteServer {
         mutating func record(_ address: String) {
             count += 1
             byClient[client(of: address), default: 0] += 1
+        }
+
+        /// Counts an attempt through `address` in which Apple refused every
+        /// anisette identity (-29004).
+        mutating func recordMismatch(_ address: String) {
+            mismatches[client(of: address), default: 0] += 1
         }
 
         /// Notes that Apple called the device the attempt through `address`
@@ -331,11 +366,13 @@ extension AnisetteServer {
         }
 
         /// Whether a sign-in through `address` would report a device Apple
-        /// has refused twice already, or called too old, or use anisette whose
-        /// token Apple refused.
+        /// has refused twice already, with a 503 or by turning down all its
+        /// identities, or called too old, or use anisette whose token Apple
+        /// refused.
         func rulesOut(_ address: String) -> Bool {
             let client = client(of: address)
             return outdated.contains(client) || byClient[client, default: 0] >= 2
+                || mismatches[client, default: 0] >= 2
                 || tokenRefused.contains(AnisetteServer.library(of: address, in: servers))
         }
 

@@ -84,6 +84,9 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **What a page reads by itself as it opens fails quietly.** Pairing's scan and the crash logs in
   Report a problem could show an error, or offer Mobile Data Mode, before anything was tapped. A
   failure only goes to the log now.
+- **iLoader's anisette server is the first one.** lillq's, the default since 2.1.1, is offline with
+  no date for its return. It stays on the list, and once it has failed, Auto tries the Mac servers
+  before it. SideStore is no longer left on lillq's server either: it gets “SideStore (New)”.
 
 ### Fixed
 - **A wrong pairing code no longer stops the install.** It ended with "pairing failed: SRP auth
@@ -104,10 +107,15 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   Install now says so before it starts and points to the Apple ID under Settings › Signing (#224).
 - **A connection lost while signing says so**, and to try again, instead of "Signing failed" with
   the raw error. It could also be read as Apple refusing to register the iPhone (#217).
-- **Error -29004 at sign-in is explained.** Apple answers some sign-ins with "possible environment
-  mismatch" before it checks the password. SideInstaller showed it raw, as if the Apple ID were
-  wrong. It now says the Apple ID isn't the problem and what to try, and another server's answer
-  about the account is shown over it (#223).
+- **Sign-in gets past error -29004**, "possible environment mismatch" (#223, #229, #230, #234, #238,
+  #241–#244). Since about 20 December Apple turns down roughly half of all new anisette identities,
+  the made-up Mac a sign-in comes from, before it looks at the Apple ID, and never takes one it has
+  turned down. SideInstaller went on using the same one, so every try failed. It now makes another
+  and tries again, up to six on each of two servers. Apple asks for a verification code again after
+  that, as it does for any new Mac. If they're all refused, the message says the Apple ID isn't the
+  problem and what to try.
+- **jkcoxson's anisette servers no longer end in "HTTP 503".** They name a Mac in a spelling Apple
+  turns away, and SideInstaller passed it on. It now signs in as the same Mac through every server.
 - **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
   cancelled or stopped early, and another app had been installed since SideInstaller was opened, it
   deleted everything in SideInstaller's Documents: downloaded and imported IPAs and the developer

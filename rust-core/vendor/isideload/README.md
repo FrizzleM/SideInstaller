@@ -480,6 +480,46 @@ answered -20970 until the tenth (-20209, the made-up address locked), lillq
 and the macOS servers each provisioned an identity as this Mac. **Not
 verified:** a real account.
 
+Since about 2026-12-20 Apple answers `init` with ec -29004 (hsc 433), "This
+action could not be completed due to possible environment mismatch", for about
+half of all newly provisioned identities (iLoader #1591, #1600, #1608, #1611,
+xtool #556, AltStore #1919, SideStore #1838, SideInstaller #223, #229, #230,
+#234, #238, #241–#244). Measured 2026-12-24 with made-up accounts, `init` only:
+
+- 69 of 145 fresh identities were refused, through ani.iloader.app,
+  new.ani.sidestore.io, ani2/ani3.stikstore.app and jkcoxson's two alike.
+- The answer belongs to the provisioning: 9 refused and 5 accepted identities
+  gave the same answer about a minute later, and whichever Mac was reported.
+  Provisioning again, also with the same device ID, is a new even chance.
+- Another client or the full header set while provisioning changes nothing.
+
+SideStore's PR #1842 (closed, not merged) also starts over with a new identity,
+up to three times, and signed in with a real account on iOS 27.3.
+
+- `login_inner` offers another identity on -29004, up to `MAX_IDENTITIES` (6)
+  through one server, then returns the error as before.
+- `AnisetteProvider::refuse_identity` (default: no other to offer). For
+  `RemoteV3AnisetteProvider`, an identity made in this sign-in is deleted, and
+  an older one is noted in `anisette_slots.json` (`refused`), so `Slots::fits`
+  keeps it for a saved token only.
+- `client_info_to_use` replaces a client that names its OS `macOS` with
+  `CURRENT_MAC_CLIENT_INFO`. mac-ani.jkcoxson.com and ani.jkcoxson.com suggest
+  `<Mac15,7> <macOS;27.0;26A5378j>` since December 2026, which got HTTP 503 in
+  3 of 3; the same Mac spelled `Mac OS X` passes.
+- Those two and the other macOS servers no longer take each other's identities
+  (-45061 both ways, 2026-12-24); within each group they do. ani2.iloader.app
+  was down (HTTP 530). anisette.lillq.me says it's offline indefinitely.
+
+Tests: `cargo test --lib` (99; new: `refused_identity_tests` against a stand-in
+for GsService2, `a_refused_identity_gives_way_to_another`,
+`an_identity_apple_refused_only_fits_a_saved_token`,
+`a_mac_spelled_macos_is_never_reported`). A throwaway test ran the app's
+`apple_session::open` with made-up accounts, nine sign-ins through six servers,
+one on a storage directory holding an identity Apple refuses: all nine got to
+-20970, after one to six identities, and none got a 503. With a real account,
+SideInstaller signed in and installed all the way through on an iPhone 16 on
+iOS 27.3.1 the same day (its owner's report).
+
 **3. `src/auth/apple_account.rs`, `builder.rs`, `grandslam.rs` — let the user
 choose how the 2FA code arrives.**
 
@@ -974,8 +1014,8 @@ recognizes its own by. Tested by `unpacks_each_ipa_into_a_folder_of_its_own` and
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 16–18, 21 and change 3's other-number fix to it (they're
-in this folder only for now, so `scripts/vendor-forks.sh check` reports them),
+after committing changes 16–18, 21, change 2's part on -29004 and change 3's
+other-number fix to it (they're in this folder only for now, so `scripts/vendor-forks.sh check` reports them),
 and drop or shrink each commit whose change upstream now has. What to watch
 for, change by change:
 

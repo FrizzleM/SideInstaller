@@ -350,6 +350,10 @@ final class EntitlementsManager: ObservableObject {
                 if Engine.isAppleOutdatedMacRefusal(failure) {
                     appleRefusals.recordOutdated(ani)
                 }
+                // Every anisette identity offered through this server was refused.
+                if Engine.isAppleEnvironmentMismatch(failure) {
+                    appleRefusals.recordMismatch(ani)
+                }
                 if Engine.isAppleTokenRefusal(failure) {
                     appleRefusals.recordTokenRefusal(ani)
                     if appleRefusals.rulesOutAll(servers[(idx + 1)...]) {

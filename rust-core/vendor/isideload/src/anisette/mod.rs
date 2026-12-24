@@ -91,12 +91,18 @@ impl AnisetteData {
     /// Placeholder values, for tests that send requests to a local server.
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
+        Self::for_device("device-id")
+    }
+
+    /// `for_tests`, from the identity with this device ID.
+    #[cfg(test)]
+    pub(crate) fn for_device(device_id: &str) -> Self {
         AnisetteData {
             machine_id: "machine-id".into(),
             one_time_password: "otp".into(),
             routing_info: "17106176".into(),
             _device_description: "<test>".into(),
-            device_unique_identifier: "device-id".into(),
+            device_unique_identifier: device_id.into(),
             _local_user_id: "local-user".into(),
             generated_at: SystemTime::now(),
         }
@@ -139,6 +145,13 @@ pub trait AnisetteProvider {
     /// reports when that is a current Mac (`remote_v3`'s `Slots::fits`). For a
     /// full sign-in; a saved token stays with the identity it was issued to.
     fn require_current_mac_identity(&mut self) {}
+
+    /// Apple has refused the identity in use itself (GrandSlam -29004): stop
+    /// using it for full sign-ins, so that the next `provision` picks or makes
+    /// another. Returns whether there will be another to try.
+    fn refuse_identity(&mut self) -> bool {
+        false
+    }
 
     /// Picks the identity to use, provisioning one if needed. `rejected` says
     /// the server has just refused the identity in use as not provisioned.
@@ -235,5 +248,12 @@ impl AnisetteDataGenerator {
     pub async fn require_current_mac_identity(&mut self) {
         self.provider.write().await.require_current_mac_identity();
         self.data = None;
+    }
+
+    /// See `AnisetteProvider::refuse_identity`. Drops this generator's cached
+    /// data with the identity it came from.
+    pub async fn refuse_identity(&mut self) -> bool {
+        self.data = None;
+        self.provider.write().await.refuse_identity()
     }
 }

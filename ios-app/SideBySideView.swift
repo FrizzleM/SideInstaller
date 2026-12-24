@@ -1302,6 +1302,10 @@ final class SideBySideManager: ObservableObject {
                 if Engine.isAppleOutdatedMacRefusal(failure) {
                     appleRefusals.recordOutdated(anisette)
                 }
+                // Every anisette identity offered through this server was refused.
+                if Engine.isAppleEnvironmentMismatch(failure) {
+                    appleRefusals.recordMismatch(anisette)
+                }
                 if Engine.isAppleTokenRefusal(failure) {
                     appleRefusals.recordTokenRefusal(anisette)
                     if appleRefusals.rulesOutAll(servers[(index + 1)...]) {

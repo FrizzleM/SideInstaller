@@ -839,9 +839,9 @@ enum SideStoreAnisetteHandoff {
     static let userAgent = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)"
 
     /// Sets SideStore's settings (`prefs`, its preferences plist) to sign in
-    /// that way, and returns what changed, for the log. A macOS-ADI server or
-    /// lillq (which tells SideStore's users how to add it) already picked is
-    /// kept, and so is client info saved for a Mac that `keepsClientInfo`.
+    /// that way, and returns what changed, for the log. A macOS-ADI server
+    /// already picked is kept (lillq's isn't any more: it's offline), and so
+    /// is client info saved for a Mac that `keepsClientInfo`.
     /// Anything else (none saved, so SideStore's default; a Windows PC or an
     /// Android phone, as guides for -80045 had people save; a Mac spelled
     /// `macOS`, or older than macOS 10.13) becomes `clientInfo`.
@@ -858,7 +858,7 @@ enum SideStoreAnisetteHandoff {
         let picked = (prefs["menuAnisetteURL"] as? String) ?? ""
         let pickedHost = URL(string: picked)?.host?.lowercased() ?? ""
         if !AnisetteServer.macADIHosts.contains(pickedHost),
-           !AnisetteServer.poolHosts.contains(pickedHost) {
+           !AnisetteServer.newerMacADIHosts.contains(pickedHost) {
             prefs["menuAnisetteURL"] = server
             changes.append("server “SideStore (New)”")
         }
