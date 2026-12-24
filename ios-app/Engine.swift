@@ -261,8 +261,16 @@ final class Engine {
     /// WireGuard's Loopback.conf and LocalDevVPN.
     static let defaultDeviceIP = "10.7.0.1"
     static let deviceIPKey = "deviceIP"
-    /// `deviceIP` normalized to a dialable host, e.g. `10.7.0.1/32` → `10.7.0.1`.
-    var deviceHost: String { NetworkStatus.host(deviceIP) }
+    /// `deviceIP` as a host to dial (`dialHost`).
+    var deviceHost: String { Self.dialHost(deviceIP) }
+    /// Device IP as typed, normalized to a dialable host, e.g. `10.7.0.1/32` →
+    /// `10.7.0.1`. An empty field means the default, as its placeholder shows
+    /// and as the next launch reads it: the field itself is left alone, since
+    /// it's bound to every keystroke.
+    static func dialHost(_ deviceIP: String) -> String {
+        let host = NetworkStatus.host(deviceIP)
+        return host.isEmpty ? defaultDeviceIP : host
+    }
     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
     // an imported IPA).
     var installSource: InstallSource = .sideStore

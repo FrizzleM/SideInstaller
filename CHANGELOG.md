@@ -74,6 +74,10 @@ All notable changes to SideInstaller are documented here.
   was written without `https://` or has a space in its path. What you write in Report a problem and
   SideInstaller's own crash diagnostics are now redacted like the log, so an Apple ID or a pasted
   link in the description is masked too.
+- **Clearing Device IP uses the default straight away.** With the field under Settings › Backup
+  connection emptied, the app dialled an empty address until it was restarted, and every connection
+  over the backup route failed while the field showed 10.7.0.1. An empty field now means 10.7.0.1
+  at once.
 
 ## 2.7.0
 
