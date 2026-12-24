@@ -16,9 +16,15 @@
 //! change 1): every app extension gets the app's profile, so one profile covers
 //! the whole app. Under a wildcard App ID (`TEAMID.*`) its bundle ID stays as it
 //! is, as the signing apps that take these certificates leave it, and each
-//! bundle gets its own `application-identifier`. Under an explicit App ID the
-//! app takes the profile's bundle ID, its extensions moving along with it, and
-//! they all carry the profile's entitlements, as with an Apple ID.
+//! bundle gets its own `application-identifier`. Under a narrower wildcard
+//! (`TEAMID.com.example.*`) an app outside it goes under it whole, as
+//! `com.example.<its bundle ID>`: the one case where the bundle ID changes.
+//! Under an explicit App ID the app keeps its bundle ID too: it and its
+//! extensions are signed with the profile's `application-identifier` as it is,
+//! as Feather, ESign and KSign do through zsign, so a certificate for a single
+//! App ID installs several apps side by side instead of each replacing the
+//! last. Either way they all carry the profile's entitlements, as with an
+//! Apple ID.
 
 use std::ffi::c_char;
 use std::panic::{catch_unwind, AssertUnwindSafe};

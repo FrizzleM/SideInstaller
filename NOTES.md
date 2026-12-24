@@ -2348,3 +2348,16 @@ because they become the source's description and the in-app notes; no second ass
 SideInstaller-Signed and siboot pick the release's files and couldn't be checked from here. Left
 for the owner: immutable releases (a repository setting) and a check of the download in
 UpdateChecker.
+
+## Imported certificates: the bundle ID under an explicit App ID (2026-12-24)
+
+An app signed with an imported certificate keeps its own bundle ID in every case but one. Under the
+team's wildcard (`TEAMID.*`) each bundle gets its own `application-identifier`. Under a narrower
+wildcard (`com.example.*`) an app outside it goes under it whole, as `com.example.<its bundle ID>`:
+the one case where the bundle ID changes. Under an explicit App ID the app is not renamed to the
+profile's bundle ID: it and its extensions are signed with the profile's `application-identifier`
+as it is, which is how Feather, ESign and KSign sign through zsign. Renaming would make every app
+signed with a store's single-App-ID certificate the same app to iOS, each install replacing the
+last; keeping the bundle ID lets any number install side by side (`bundle_id_for` in
+`rust-core/src/identity.rs`). The module doc and `sideinstaller.h` said the opposite until now; the
+code and its test (`one.bundle_id_for("org.other.app") == "org.other.app"`) were already this way.

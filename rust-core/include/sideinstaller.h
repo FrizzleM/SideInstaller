@@ -335,8 +335,12 @@ int32_t si_identity_inspect(const uint8_t *p12,
 // certificate in the archive at p12_path and the provisioning profile at
 // profile_path, as si_identity_inspect reads them. BLOCKS, asks Apple nothing:
 // no sign-in, App ID or device registration. Every app extension is signed
-// with the same profile. Under a wildcard App ID the app keeps its bundle ID;
-// under an explicit one it takes the profile's. `udid` is the device the app
+// with the same profile. The app keeps its bundle ID, except under a wildcard
+// App ID narrower than the team's (com.example.*) when it is outside it: then
+// it goes under it whole (com.example.<its bundle ID>). Under an explicit App
+// ID it keeps it too and is signed with the profile's application-identifier
+// as it is, so apps signed with a single-App-ID certificate install side by
+// side. `udid` is the device the app
 // is for and must be in the profile (any is, for an enterprise one); NULL/empty
 // skips the check. `entitlements_path` is a plist of entitlements to sign with
 // on top of the profile's, as for si_sign_ipa, or NULL/empty. On success
