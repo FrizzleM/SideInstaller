@@ -100,6 +100,10 @@ All notable changes to SideInstaller are documented here.
   over. It now says they will be signed again with your certificate and keep their data. The
   Refresh App and Refresh All Apps shortcuts answer "Refreshed." for one app in that case, as the
   page already did.
+- **Installing from a source keeps a download address's own query.** A source whose download link
+  had a query of its own, such as a token or a signature (`App.ipa?token=a&sig=b`), was asked for
+  with that query mangled, so the download answered 403 or 404 or returned a web page instead of
+  the .ipa. The address is now requested exactly as the source gives it.
 
 ## 2.7.0
 

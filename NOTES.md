@@ -2314,3 +2314,12 @@ project.yml and the changelog back to iOS 18; that was rejected because every ot
 from iOS 18") says 17.4 is intended. With the floor equal to the deployment target the check passes
 on every iPhone the app launches on; it and the requirement card are kept for the day the two
 differ again. Not yet run on an iPhone with iOS 17.4 to 17.x.
+
+## Install links the app writes itself (2026-12-24)
+
+The Sources page goes through `DeepLink.installLink(for:)`, which escapes everything but letters
+and digits in the address. `URLComponents.queryItems` leaves `://` and `?` in a value, and
+`DeepLink.unencodedLink` takes a link with both for one whose sender didn't encode it and keeps its
+text as written, escapes included. The reader was left alone because hand-written links from other
+senders depend on it (DeepLinkTests). Handing Engine the parsed `.install(URL)` without a text
+round trip was not done because it would touch receiveLink's popup flow.
