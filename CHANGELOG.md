@@ -104,6 +104,11 @@ All notable changes to SideInstaller are documented here.
   had a query of its own, such as a token or a signature (`App.ipa?token=a&sig=b`), was asked for
   with that query mangled, so the download answered 403 or 404 or returned a web page instead of
   the .ipa. The address is now requested exactly as the source gives it.
+- **Location no longer fails once after an install or a refresh.** Anything that rebuilt the
+  connection to the iPhone (an install, a refresh, the JIT app list, a re-pair) closed the location
+  session, and the Location page didn't notice: the next Set location, saved place, route or
+  Shortcuts action failed with "Location session closed" and only the second try worked. The page
+  now checks that the session is still open and sets it up again first when it isn't.
 
 ## 2.7.0
 

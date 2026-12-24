@@ -892,8 +892,17 @@ final class LocationManager: ObservableObject {
     /// user.
     ///
     /// Uses its own task, so leaving the page doesn't cancel it.
+    ///
+    /// Once setup has finished it runs again only for a session closed since
+    /// (`ensureReady`), and then not during an install or a refresh, which is
+    /// using the connection, nor while a location is held: the timer
+    /// re-sending it reports the closed session.
     func prepareQuietly() {
-        guard stage != .ready, !isBusy else { return }
+        guard !isBusy else { return }
+        if stage == .ready {
+            guard !engine.connection.isSimulatingLocation, simulated == nil,
+                  !engine.isRunning, !SideloadedAppsManager.shared.isRefreshing else { return }
+        }
         isBusy = true
         Task {
             do {
@@ -912,8 +921,19 @@ final class LocationManager: ObservableObject {
     /// open the location session. Every step is a no-op once it has run, so this
     /// is cheap to call again. `quietly` leaves the device alone unless it can
     /// be reached as things are.
+    ///
+    /// Ready counts only while the session is still open: whatever rebuilds the
+    /// device connection (an install, a refresh, a re-pair) closes it without
+    /// telling this page, and the setup runs again then. The timer re-sending
+    /// a held location stops first, or it would report the closed session
+    /// halfway through and close the new one; whoever asked for the setup
+    /// sends a location and starts it again.
     private func ensureReady(quietly: Bool = false) async throws {
-        guard stage != .ready else { return }
+        if stage == .ready {
+            if engine.connection.isSimulatingLocation { return }
+            stage = .notReady
+            stopResending()
+        }
         // Only what the user asked for offers Mobile Data Mode.
         guard quietly else {
             return try await MobileDataMode.shared.run(.location) {
