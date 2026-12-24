@@ -181,8 +181,9 @@ extension Shortcuts {
         let jobs = outcome.jobs
         let refreshed = outcome.refreshed
         let headline = jobs.count == 1
-            ? (refreshed == 1 ? L("Refreshed. Its seven days start again now.")
-                              : L("Nothing was refreshed."))
+            ? (refreshed == 1
+                ? SideloadedAppsManager.refreshedNotice(withCertificate: Engine.shared.signsWithImportedCertificate)
+                : L("Nothing was refreshed."))
             : L("Refreshed %d of %d apps.", refreshed, jobs.count)
         let failures = jobs.compactMap { job -> String? in
             guard case .failed(let reason) = job.state else { return nil }

@@ -94,6 +94,12 @@ All notable changes to SideInstaller are documented here.
   anisette settings on the other iPhone, the log now carries the same advice as the Install tab for
   a SideStore sign-in that still fails with -22410 or -45061: Reset adi.pb with “Keep header
   customizations” ticked.
+- **Refresh all no longer talks about your Apple ID and seven days when a certificate signs.** With
+  a certificate picked under Settings › Signing, "Refresh all apps?" on Sideloaded apps and on My
+  apps still said the apps would be signed again with your Apple ID and that their seven days start
+  over. It now says they will be signed again with your certificate and keep their data. The
+  Refresh App and Refresh All Apps shortcuts answer "Refreshed." for one app in that case, as the
+  page already did.
 
 ## 2.7.0
 

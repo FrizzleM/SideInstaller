@@ -615,8 +615,7 @@ final class SideloadedAppsManager: ObservableObject {
                 }
 
                 refreshSummary = jobs.count == 1
-                    ? (refreshed == 1 ? (engine.signsWithImportedCertificate ? L("Refreshed.")
-                                                                             : L("Refreshed. Its seven days start again now."))
+                    ? (refreshed == 1 ? Self.refreshedNotice(withCertificate: engine.signsWithImportedCertificate)
                                       : L("Nothing was refreshed."))
                     : L("Refreshed %d of %d apps.", refreshed, jobs.count)
                 engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")
@@ -744,6 +743,34 @@ final class SideloadedAppsManager: ObservableObject {
     }
 }
 
+extension SideloadedAppsManager {
+    /// What "Refresh all apps?" says will happen to `count` apps, the only one
+    /// being `name`. An imported certificate signs in the Apple ID's place and
+    /// its apps last as long as its profile does, so with one the question
+    /// names the certificate and promises no seven days.
+    nonisolated static func refreshQuestion(count: Int, name: String, withCertificate: Bool) -> String {
+        if withCertificate {
+            return count == 1
+                ? L("%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.",
+                    name)
+                : L("%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.",
+                    count)
+        }
+        return count == 1
+            ? L("%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.",
+                name)
+            : L("%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.",
+                count)
+    }
+
+    /// What a refresh of one app says when it worked, on the page and from
+    /// Shortcuts. The seven days are the Apple ID's, so a certificate's
+    /// refresh doesn't mention them.
+    nonisolated static func refreshedNotice(withCertificate: Bool) -> String {
+        withCertificate ? L("Refreshed.") : L("Refreshed. Its seven days start again now.")
+    }
+}
+
 // MARK: - View
 
 /// Sideloaded apps page: apps installed with a provisioning profile, their App
@@ -790,11 +817,9 @@ struct AppsView: View {
             Button(L("Refresh all")) { manager.refreshAll() }
             Button(L("Cancel"), role: .cancel) { }
         } message: {
-            Text(manager.refreshable.count == 1
-                 ? L("%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.",
-                     manager.refreshable.first?.name ?? "")
-                 : L("%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.",
-                     manager.refreshable.count))
+            Text(SideloadedAppsManager.refreshQuestion(count: manager.refreshable.count,
+                                                       name: manager.refreshable.first?.name ?? "",
+                                                       withCertificate: engine.signsWithImportedCertificate))
         }
     }
 

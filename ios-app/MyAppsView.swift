@@ -102,11 +102,9 @@ struct MyAppsView: View {
                 Button(L("Cancel"), role: .cancel) { }
             } message: {
                 let jobs = manager.mineRefreshable
-                Text(jobs.count == 1
-                     ? L("%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.",
-                         jobs.first?.name ?? "")
-                     : L("%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.",
-                         jobs.count))
+                Text(SideloadedAppsManager.refreshQuestion(count: jobs.count,
+                                                           name: jobs.first?.name ?? "",
+                                                           withCertificate: engine.signsWithImportedCertificate))
             }
         }
     }
