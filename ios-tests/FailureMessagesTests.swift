@@ -77,6 +77,18 @@ struct FailureMessagesTests {
         #expect(onlyMismatch.shown?.server == "https://a.example")
     }
 
+    @Test("-29004 with a server picked in Settings points to Auto")
+    func environmentMismatchWithPinnedServer() {
+        let message = Engine.appleEnvironmentMismatchMessage
+        let autoHint = L("Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.")
+        #expect(Engine.appleEnvironmentMismatchFailure(auto: true) == message)
+
+        let pinned = Engine.appleEnvironmentMismatchFailure(auto: false)
+        #expect(pinned.hasPrefix(message))
+        #expect(pinned.hasSuffix(autoHint))
+        #expect(pinned != message)
+    }
+
     // MARK: A pairing port that answers nobody
 
     @Test("An iPhone that can pair with itself is told to, and both name the port")

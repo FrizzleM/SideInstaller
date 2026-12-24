@@ -37,6 +37,11 @@ All notable changes to SideInstaller are documented here.
 - **The encrypted tunnel is refused when its handshake doesn't check out.** The last check of the
   handshake with the iPhone (the server's Finished) was worked out and logged, but a mismatch
   was ignored. It now ends the connection.
+- **Error -29004 with a server picked in Settings points to Auto.** With a server picked under
+  Settings › Anisette Server, a sign-in tries that server alone, so it stopped once Apple had
+  turned down six identities there, and the message said to pick another server without naming
+  Auto. It now ends with the sentence the other failures of a picked server have: only that server
+  was tried, and Auto goes on to the others when one fails (#235, #236).
 
 ## 2.7.0
 
@@ -143,13 +148,13 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   Install now says so before it starts and points to the Apple ID under Settings › Signing (#224).
 - **A connection lost while signing says so**, and to try again, instead of "Signing failed" with
   the raw error. It could also be read as Apple refusing to register the iPhone (#217).
-- **Sign-in gets past error -29004**, "possible environment mismatch" (#223, #229, #230, #234, #238,
-  #241–#244). Since about 20 December Apple turns down roughly half of all new anisette identities,
-  the made-up Mac a sign-in comes from, before it looks at the Apple ID, and never takes one it has
-  turned down. SideInstaller went on using the same one, so every try failed. It now makes another
-  and tries again, up to six on each of two servers. Apple asks for a verification code again after
-  that, as it does for any new Mac. If they're all refused, the message says the Apple ID isn't the
-  problem and what to try.
+- **Sign-in gets past error -29004**, "possible environment mismatch" (#223, #229–#232,
+  #234–#236, #238, #240–#244, #246). Since about 20 December Apple turns down roughly half of all
+  new anisette identities, the made-up Mac a sign-in comes from, before it looks at the Apple ID,
+  and never takes one it has turned down. SideInstaller went on using the same one, so every try
+  failed. It now makes another and tries again, up to six on each of two servers. Apple asks for a
+  verification code again after that, as it does for any new Mac. If they're all refused, the
+  message says the Apple ID isn't the problem and what to try.
 - **jkcoxson's anisette servers no longer end in "HTTP 503".** They name a Mac in a spelling Apple
   turns away, and SideInstaller passed it on. It now signs in as the same Mac through every server.
 - **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
