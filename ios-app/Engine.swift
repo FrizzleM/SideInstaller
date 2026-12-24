@@ -2070,7 +2070,7 @@ final class Engine {
         // No server got a better answer than this one, which reads as the
         // Apple ID being wrong when shown raw.
         if let shown = failures.shown, Self.isAppleEnvironmentMismatch(shown.error) {
-            return Self.appleEnvironmentMismatchMessage
+            return Self.appleEnvironmentMismatchFailure(auto: anisetteAuto)
         }
         let error = failures.shown?.error ?? "no anisette servers configured"
         guard anisetteAuto else {
@@ -2185,6 +2185,16 @@ final class Engine {
 
     static var appleEnvironmentMismatchMessage: String {
         L("Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.")
+    }
+
+    /// The -29004 message for a sign-in that failed on every server it tried.
+    /// With a server picked in Settings only that one was tried, so the
+    /// message also points to Auto, which goes on to another server when
+    /// Apple refuses every identity of the first (#235, #236).
+    static func appleEnvironmentMismatchFailure(auto: Bool) -> String {
+        guard !auto else { return appleEnvironmentMismatchMessage }
+        return appleEnvironmentMismatchMessage
+            + " " + L("Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.")
     }
 
     /// Detects isideload's `ANDROID_ADI_SKIP`: a sign-in through a server on

@@ -37,6 +37,11 @@ All notable changes to SideInstaller are documented here.
 - **The encrypted tunnel is refused when its handshake doesn't check out.** The last check of the
   handshake with the iPhone (the server's Finished) was worked out and logged, but a mismatch
   was ignored. It now ends the connection.
+- **Error -29004 with a server picked in Settings points to Auto.** With a server picked under
+  Settings › Anisette Server, a sign-in tries that server alone, so it stopped once Apple had
+  turned down six identities there, and the message said to pick another server without naming
+  Auto. It now ends with the sentence the other failures of a picked server have: only that server
+  was tried, and Auto goes on to the others when one fails (#235, #236).
 
 ## 2.7.0
 
