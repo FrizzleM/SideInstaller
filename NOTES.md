@@ -2225,3 +2225,40 @@ Its script was run on its own against commits of this repo (2026-12-22): it stop
 whose Rust and simulator jobs were cancelled, at a commit with no check runs and at a sha that
 doesn't exist, and lets `527d4a6` through, where all three passed. Its first run inside the
 workflow is the next release.
+
+## The -29004 reports after 2.6.0 (2026-12-24)
+
+Sixteen reports of GrandSlam -29004 at sign-in came in after 2.6.0 (#229–#236, #238,
+#240–#244, #246, #247). Every one that names a version or whose log shows one is on 2.6.0 or
+older, which kept the identity Apple had refused and sent it through every server sharing it.
+#231 names the error in its own words and not in its short log. #233, on 2.0.1 and then on "the
+latest version", shows only the Windows server failing, the last one Auto tries, and is placed
+here by that and by its date. #247 is a second filing of #246. 2.7.0 makes a new identity when
+one is refused (`MAX_IDENTITIES` in isideload's `apple_account.rs`, the stop after two servers in
+`AnisetteServer.AppleRefusals`), so none of them needed new code for the cause.
+
+One thing changed. With a server picked in Settings (#235, #236) only that server's six
+identities are tried, and `anisetteSignInFailure` returned the -29004 message before the branch
+that adds the Auto sentence to a picked server's other failures. Decided: the -29004 message of
+a picked server ends with that same sentence, already in all nine tables, and not a new string.
+With Auto on it's unchanged.
+
+Rejected: taking win.ani.sidestore.io (502 in these logs) or lillq's server (404) off the list.
+Both were down, not wrong: a server that's down costs Auto one failed try and it goes on, the
+Windows one is tried last, and lillq's, since 2.7.0, after the Mac servers and is kept for when
+it comes back. Rejected: a message for HTTP 403 from Apple's developer services (#237). That
+text is siboot's, the report has no log, and nothing shows SideInstaller's own signing getting
+that answer, so the advice would be a guess. Rejected: an in-app way for 2.6.0 to get 2.7.0. No
+code in a newer build runs on the iPhone that needs it: the old version's banner reads
+`/releases/latest`, which leaves out a pre-release, and its "Sign it with your Apple ID" needs
+the sign-in that fails. What reaches those people is 2.7.0 becoming the regular release, which
+the banner then offers, and until then the README's "Sign-in stops at error -29004".
+
+That README section lists two ways that need no sign-in in the old version: an enterprise-signed
+build from the install page, once it carries 2.7.0, and the release IPA in LiveContainer. The
+install page's first way is siboot, which signs in to Apple by itself, so the section points at
+the certificates under Legacy and not at the page as a whole. It names no computer sideloader as
+a way through: iLoader signs in through isideload and the same servers, has the same reports
+since 22 December (its #1591, #1600, #1608) and no release after 2.4.5 of 13 December.
+
+Not run on an iPhone: the message of a picked server, and neither of the README's two ways.
