@@ -90,6 +90,10 @@ All notable changes to SideInstaller are documented here.
   picked on the Install tab, the step the last install on this iPhone stopped at and its error, so
   the issue described the wrong run. It now says “Side by Side”, the app being installed on the
   other iPhone, the Side by Side step that failed and its error.
+- **Side by Side's log says how to reset SideStore's anisette identity.** After it sets SideStore's
+  anisette settings on the other iPhone, the log now carries the same advice as the Install tab for
+  a SideStore sign-in that still fails with -22410 or -45061: Reset adi.pb with “Keep header
+  customizations” ticked.
 
 ## 2.7.0
 
