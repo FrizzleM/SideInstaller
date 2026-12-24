@@ -2302,3 +2302,15 @@ patterns are flat, with a bounded scheme and name length, for the same ICU reaso
 number-list rule. Rejected: extending `secretKeys`. A report's description and MetricKit JSON go
 through `LogRedactor.redact` as well, since they reach the same public issue as the log. Still
 logged whole: a secret that sits in a link's path, and a custom anisette server's address.
+
+## The version check matches the deployment target (2026-12-24)
+
+`Engine.minimumTunnelOSMajorVersion` was 18 from the commit that made 18 the floor (ea572f1) and
+was not lowered when the deployment target went to 17.4, so iOS 17.4 to 17.x installed the app and
+was then refused. The floor is now `Engine.minimumTunnelOS` (17.4), compared with its minor version
+in `Engine.runsTunnel(on:)`. The other way to make code and documents agree was to raise README,
+project.yml and the changelog back to iOS 18; that was rejected because every other record here
+(deployment target, compatibility table, the changelog line "installs on iOS 17.4 and later, down
+from iOS 18") says 17.4 is intended. With the floor equal to the deployment target the check passes
+on every iPhone the app launches on; it and the requirement card are kept for the day the two
+differ again. Not yet run on an iPhone with iOS 17.4 to 17.x.

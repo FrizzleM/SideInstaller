@@ -78,6 +78,9 @@ All notable changes to SideInstaller are documented here.
   connection emptied, the app dialled an empty address until it was restarted, and every connection
   over the backup route failed while the field showed 10.7.0.1. An empty field now means 10.7.0.1
   at once.
+- **iOS 17.4 to 17.x is no longer turned away.** SideInstaller installs on iOS 17.4 and the README
+  says it works there with a pairing file, but the app still checked for iOS 18 and showed "iOS 18
+  required". The check now asks for iOS 17.4. A run on iOS 17 has not been tried on a device yet.
 
 ## 2.7.0
 

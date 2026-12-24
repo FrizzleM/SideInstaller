@@ -346,10 +346,20 @@ final class Engine {
     /// The same number as text, for UI copy.
     static var minimumOSText: String { "\(minimumOSMajorVersion)" }
 
-    /// Minimum iOS for everything after pairing. The RSD tunnel needs iOS 17+
-    /// (CoreDeviceProxy); the UI needs 18.
-    static let minimumTunnelOSMajorVersion = 18
-    static var minimumTunnelOSText: String { "\(minimumTunnelOSMajorVersion)" }
+    /// Minimum iOS for everything after pairing: 17.4, the app's deployment
+    /// target and what the tunnel to the device's services needs
+    /// (CoreDeviceProxy, with the pairing file a computer made).
+    static var minimumTunnelOS: OperatingSystemVersion {
+        OperatingSystemVersion(majorVersion: 17, minorVersion: 4, patchVersion: 0)
+    }
+    /// The same version as text, for UI copy.
+    static var minimumTunnelOSText: String { "\(minimumTunnelOS.majorVersion).\(minimumTunnelOS.minorVersion)" }
+    /// True when `version` is new enough for the install tunnel.
+    static func runsTunnel(on version: OperatingSystemVersion) -> Bool {
+        let floor = minimumTunnelOS
+        return (version.majorVersion, version.minorVersion, version.patchVersion)
+            >= (floor.majorVersion, floor.minorVersion, floor.patchVersion)
+    }
 
     /// True when this iPhone can pair with itself, so no computer-made pairing
     /// file is needed. Static so non-isolated code can read it.
@@ -425,9 +435,7 @@ final class Engine {
     /// False when iOS is too old for the install tunnel, even with an imported
     /// pairing file.
     var osSupported: Bool {
-        ProcessInfo.processInfo.isOperatingSystemAtLeast(
-            OperatingSystemVersion(majorVersion: Engine.minimumTunnelOSMajorVersion,
-                                   minorVersion: 0, patchVersion: 0))
+        Engine.runsTunnel(on: ProcessInfo.processInfo.operatingSystemVersion)
     }
 
     /// True when there's a pairing file on disk to connect with.
