@@ -81,6 +81,11 @@ All notable changes to SideInstaller are documented here.
 - **iOS 17.4 to 17.x is no longer turned away.** SideInstaller installs on iOS 17.4 and the README
   says it works there with a pairing file, but the app still checked for iOS 18 and showed "iOS 18
   required". The check now asks for iOS 17.4. A run on iOS 17 has not been tried on a device yet.
+- **An Apple Account that's too young for developer services is told so everywhere.** When Apple
+  refuses the account for its owner's age (developer error 1102), the Certificates page, the
+  Entitlements page and Side by Side now stop with the message the Install tab already showed. They
+  used to blame the anisette server, try the next one and end with advice about servers. The
+  Entitlements page also no longer signs in twice when two loads waited for the same turn.
 
 ## 2.7.0
 

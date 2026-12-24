@@ -1271,6 +1271,12 @@ final class SideBySideManager: ObservableObject {
                     engine.log("Apple has locked this Apple Account: \(failure)")
                     throw EngineError.accountLocked
                 }
+                // Apple turns the account down for its owner's age through
+                // every anisette server alike.
+                if Engine.isUnderageError(failure) {
+                    engine.log("Apple won't let this Apple Account use developer services: \(failure)")
+                    throw EngineError.underage
+                }
                 if Engine.isEmailUnverifiedError(failure) {
                     engine.log("Apple wants this Apple Account's email address verified first: \(failure)")
                     throw EngineError.emailUnverified
