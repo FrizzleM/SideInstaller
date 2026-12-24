@@ -86,6 +86,10 @@ All notable changes to SideInstaller are documented here.
   Entitlements page and Side by Side now stop with the message the Install tab already showed. They
   used to blame the anisette server, try the next one and end with advice about servers. The
   Entitlements page also no longer signs in twice when two loads waited for the same turn.
+- **A problem report opened from Side by Side is about that run.** The report used to name the app
+  picked on the Install tab, the step the last install on this iPhone stopped at and its error, so
+  the issue described the wrong run. It now says “Side by Side”, the app being installed on the
+  other iPhone, the Side by Side step that failed and its error.
 
 ## 2.7.0
 

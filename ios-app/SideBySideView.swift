@@ -115,6 +115,18 @@ enum SideBySideStep: Int, CaseIterable, Identifiable {
         }
     }
 
+    /// `title(for:)` in English, for a problem report.
+    func englishTitle(for app: SideBySideApp) -> String {
+        switch self {
+        case .connect:  return "Pair with their iPhone"
+        case .signIn:   return "Sign in to Apple ID"
+        case .download: return app == .custom ? "Use your imported IPA" : "Download \(app.displayName)"
+        case .sign:     return "Sign the app"
+        case .install:  return "Install on their iPhone"
+        case .setUp:    return "Finish setup"
+        }
+    }
+
     /// The steps a run goes through: all of them, unless the app it installs
     /// gets no pairing file (`setsUp` false), which leaves out the last.
     static func steps(setsUp: Bool) -> [SideBySideStep] {
@@ -310,6 +322,18 @@ final class SideBySideManager: ObservableObject {
     @Published private(set) var lastError: String?
     /// True while a pair record with someone else's iPhone is saved here.
     @Published private(set) var remembersTheirIPhone = PrivateStore.hasPeerPairings
+
+    /// The current or last run, for a problem report opened from this page. A
+    /// picked IPA goes by what it is and not by its name, as on the Install tab.
+    var reportSnapshot: ProblemReport.SideBySideRun {
+        let failed = SideBySideStep.allCases.first { stepStates[$0] == .failed }
+        return ProblemReport.SideBySideRun(
+            app: runApp == .custom ? "imported IPA" : runApp.displayName,
+            appShown: runApp.displayName,
+            failedStep: failed?.englishTitle(for: runApp),
+            failedStepShown: failed?.title(for: runApp),
+            error: lastError)
+    }
 
     private var task: Task<Void, Never>?
 
@@ -2067,7 +2091,7 @@ struct SideBySideView: View {
             settingsToolbarItem(isPresented: $showSettings)
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showReport) { ReportProblemView() }
+        .sheet(isPresented: $showReport) { ReportProblemView(sideBySide: manager.reportSnapshot) }
         .sheet(item: $customizing, onDismiss: { customizedRevision += 1 }) { request in
             CustomizeView(request: request)
         }

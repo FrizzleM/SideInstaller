@@ -28,7 +28,8 @@ struct ProblemReport {
     let details: [Detail]
     /// The English name of the step the last run stopped at, if it failed.
     let failedStepName: String?
-    /// The error the Install tab shows, redacted like the log.
+    /// The error the Install tab shows, or Side by Side for a report opened
+    /// there, redacted like the log.
     let error: String?
     /// The activity log, already redacted line by line (`Engine.appendLine`).
     let logLines: [String]
@@ -36,20 +37,49 @@ struct ProblemReport {
 
     static let repository = "FrizzleM/SideInstaller"
 
-    /// Where SideInstaller stands now.
+    /// A Side by Side run, for a report opened from its page: the Install
+    /// tab's app, failed step and error belong to another run, on this iPhone.
+    struct SideBySideRun {
+        /// What it installs, in English.
+        let app: String
+        /// The same as the page shows it.
+        let appShown: String
+        /// The step it stopped at, in English, if it failed.
+        let failedStep: String?
+        /// That step as the page shows it.
+        let failedStepShown: String?
+        /// The error its page shows.
+        let error: String?
+    }
+
+    /// Where SideInstaller stands now. With `sideBySide`, the app, the failed
+    /// step and the error are that run's instead of the Install tab's.
     @MainActor
-    static func current(_ engine: Engine) -> ProblemReport {
-        let source = engine.installSource
-        let failed = Step.allCases.first { engine.stepStates[$0] == .failed }
+    static func current(_ engine: Engine, sideBySide: SideBySideRun? = nil) -> ProblemReport {
+        let app: Detail
+        let failedStepName: String?, failedStepShown: String?, error: String?
+        if let sideBySide {
+            app = Detail(label: "App", value: "Side by Side: \(sideBySide.app)",
+                         shown: "\(L("Side by Side")): \(sideBySide.appShown)")
+            failedStepName = sideBySide.failedStep
+            failedStepShown = sideBySide.failedStepShown
+            error = sideBySide.error
+        } else {
+            let source = engine.installSource
+            let failed = Step.allCases.first { engine.stepStates[$0] == .failed }
+            app = installing(engine)
+            failedStepName = failed.map { englishTitle($0, source) }
+            failedStepShown = failed.map { $0.title(for: source) }
+            error = engine.lastError
+        }
         var details = [
             Detail(label: "SideInstaller", value: appVersion),
             Detail(label: "iOS", value: osVersion),
             Detail(label: "Device", value: deviceModel),
-            installing(engine),
+            app,
         ]
-        if let failed {
-            details.append(Detail(label: "Stopped at", value: englishTitle(failed, source),
-                                  shown: failed.title(for: source)))
+        if let failedStepName {
+            details.append(Detail(label: "Stopped at", value: failedStepName, shown: failedStepShown))
         }
         details += [
             Detail(label: "Connection", value: englishStatus(engine.reach),
@@ -72,8 +102,8 @@ struct ProblemReport {
                    shown: Localizer.shared.language.resolved.displayName),
         ]
         return ProblemReport(details: details,
-                             failedStepName: failed.map { englishTitle($0, source) },
-                             error: engine.lastError.map(LogRedactor.redact),
+                             failedStepName: failedStepName,
+                             error: error.map(LogRedactor.redact),
                              logLines: LogStore.shared.lines.map { "\($0.stamp)  \($0.text)" })
     }
 
