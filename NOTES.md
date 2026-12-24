@@ -2273,3 +2273,15 @@ over; a segment whose file offset or size does not fit an `Int` makes `firstData
 so growing the load commands fails with `noRoom`. Skipping that segment and using the others was
 rejected: a huge size on a low offset could let the commands grow into data. Tried on macOS only,
 with headers built byte by byte (`ios-tests/MachOEditorTests.swift`); not yet run on an iPhone.
+
+## A re-sign handover that stopped halfway (2026-12-24)
+
+It is cleaned up from both sides. `Engine.handOver` removes the files it started to write when a
+write fails. `SelfResign.takeHandoff` removes handover files that have no info plist beside them
+only when they were written more than `SelfResign.handoffGrace` (five minutes) ago. Removing them
+at once was rejected: the info plist is written last, so a new copy opened while the old one is
+still writing would delete the certificate from under a handover that then completes, and the user
+would have to re-sign. Both copies are on the same iPhone, so the file dates and the clock agree; a
+date further in the future than the grace period (clock set back) or no date counts as left behind.
+Still open: the files of a completed handover stay in Documents until the new copy is first opened.
+Not yet run on an iPhone.

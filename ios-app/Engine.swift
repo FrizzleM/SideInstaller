@@ -1173,14 +1173,29 @@ final class Engine {
             SelfResign.HandoffInfo(password: identity.password, oldBundleID: oldID, pairingName: importedPairingName,
                                    oldCopyWasFree: SelfResign.freeSignatureExpiry != nil))
         try await onDeviceQueue {
-            let write = { (name: String, data: Data) in
+            // Every name a write was started for, so a failure takes back
+            // those and asks the link for nothing else.
+            var started: [String] = []
+            func write(_ name: String, _ data: Data) throws {
+                started.append(name)
                 _ = try self.connection.writeFile(intoBundleID: bundleID, remoteRelativePath: name, data: data)
             }
-            try write(SelfResign.HandoffFile.certificate, p12)
-            try write(SelfResign.HandoffFile.profile, profile)
-            if let pairing, !pairing.isEmpty { try write(SelfResign.HandoffFile.pairing, pairing) }
-            // Last: with it there, the rest is.
-            try write(SelfResign.HandoffFile.info, info)
+            do {
+                try write(SelfResign.HandoffFile.certificate, p12)
+                try write(SelfResign.HandoffFile.profile, profile)
+                if let pairing, !pairing.isEmpty { try write(SelfResign.HandoffFile.pairing, pairing) }
+                // Last: with it there, the rest is.
+                try write(SelfResign.HandoffFile.info, info)
+            } catch {
+                // A handover that stopped halfway leaves a certificate or a
+                // pairing file nothing will take in. Whatever got there goes,
+                // as far as the link still allows; the new copy removes the
+                // rest at a later launch (`SelfResign.takeHandoff`).
+                for name in started {
+                    try? self.connection.removeFile(inBundleID: bundleID, containerPath: "Documents/\(name)")
+                }
+                throw error
+            }
         }
         log("Handed the certificate\(pairing == nil ? "" : " and the pairing file") to \(bundleID).")
         setStep(.writePairing, .done)

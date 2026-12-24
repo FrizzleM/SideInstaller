@@ -55,6 +55,12 @@ All notable changes to SideInstaller are documented here.
   had a segment placed where no file reaches, when a tweak was added to it. Each of these is now
   read as what it is: no libraries listed, no arm64 slice, the file left as it was, or no room for
   another library.
+- **A re-sign that stops halfway no longer leaves the certificate behind.** Re-signing
+  SideInstaller with a certificate hands the .p12, its profile and the pairing file to the new
+  copy. If the link dropped partway, those files stayed in the new copy's Documents, which is in
+  backups and open to file sharing, and nothing removed them. The old copy now removes what it
+  wrote when a write fails, and the new copy removes at launch any handover files left without
+  their closing plist for more than five minutes.
 
 ## 2.7.0
 
