@@ -2361,3 +2361,13 @@ signed with a store's single-App-ID certificate the same app to iOS, each instal
 last; keeping the bundle ID lets any number install side by side (`bundle_id_for` in
 `rust-core/src/identity.rs`). The module doc and `sideinstaller.h` said the opposite until now; the
 code and its test (`one.bundle_id_for("org.other.app") == "org.other.app"`) were already this way.
+
+## The C header is checked against the Rust functions (2026-12-24)
+
+`rust-core/include/sideinstaller.h` stays hand-written. `scripts/check_ffi_header.py` compares it
+with every `extern "C" fn si_*` in `rust-core/src`: same functions, same parameter names in the
+same order. It runs in the Translations job of the checks workflow, so the release gate covers it.
+Generating the header with cbindgen, as idevice-ffi does, would also compare types, but it would
+replace the header's comments and layout and could only be verified in CI; the script runs anywhere
+with python3. Types are not compared, so the header has to use the Rust parameter names, and a
+function pointer has to go through a typedef (the script refuses one written in place).
