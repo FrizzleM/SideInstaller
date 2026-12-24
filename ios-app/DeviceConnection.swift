@@ -1473,16 +1473,25 @@ final class DeviceConnection {
     }
 
     /// Every directory and file under `root`, parents before their contents.
+    /// A link is sent as what it leads to, so one that leads out of `root` is
+    /// left out: the file sent in the app's name would be one of this iPhone's.
     private func bundleEntries(_ root: String) throws -> [BundleEntry] {
         let fm = FileManager.default
         guard let walker = fm.enumerator(atPath: root) else { throw fail("couldn't list \(root)") }
+        let realRoot = (root as NSString).resolvingSymlinksInPath
         var entries: [BundleEntry] = []
         for case let relative as String in walker {
             let path = (root as NSString).appendingPathComponent(relative)
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: path, isDirectory: &isDir) else { continue }
+            let real = (path as NSString).resolvingSymlinksInPath
+            if (try? fm.attributesOfItem(atPath: path)[.type]) as? FileAttributeType == .typeSymbolicLink,
+               real != realRoot, !real.hasPrefix(realRoot + "/") {
+                Engine.shared.log("⚠️ Left out \(relative): a link to outside the app.")
+                continue
+            }
             let size = isDir.boolValue ? 0
-                : ((try? fm.attributesOfItem(atPath: (path as NSString).resolvingSymlinksInPath)[.size]) as? Int) ?? 0
+                : ((try? fm.attributesOfItem(atPath: real)[.size]) as? Int) ?? 0
             entries.append(BundleEntry(relativePath: relative, isDirectory: isDir.boolValue, size: size))
         }
         return entries

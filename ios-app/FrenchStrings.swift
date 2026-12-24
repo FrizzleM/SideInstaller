@@ -1309,6 +1309,8 @@ let frenchStrings: [String: String] = [
         "Aucun itinéraire n'est en cours de lecture.",
     "Open SideInstaller and accept its terms first.":
         "Ouvrez d'abord SideInstaller et acceptez ses conditions.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "Remettre le fichier de jumelage de SideInstaller ? Quiconque le détient peut installer des apps sur cet iPhone, lire leurs données et les déboguer. Ne continuez que si vous faites confiance à sa destination.",
     "Pick where the route starts, or set a location first.":
         "Choisissez le point de départ de l'itinéraire, ou définissez d'abord une position.",
     "Route started: %@, about %@.":

@@ -359,7 +359,9 @@ enum InstallSource: String, CaseIterable, Identifiable {
     }
 
     /// Where the pairing file lands inside the host app's Documents; under
-    /// LiveContainer, SideStore is a guest with a nested Documents folder.
+    /// LiveContainer, SideStore is a guest with a nested Documents folder. A
+    /// custom IPA has SideStore's path, for one that turns out to be SideStore;
+    /// `receivesPairingFile` says whether it gets the file at all.
     var pairingRemoteRelativePath: String {
         switch self {
         case .sideStore, .custom: return "ALTPairingFile.mobiledevicepairing"
@@ -377,6 +379,22 @@ enum InstallSource: String, CaseIterable, Identifiable {
         switch self {
         case .sideStore, .liveContainer:   return false
         case .madeira, .altStore, .custom: return true
+        }
+    }
+
+    /// True when the app a run installed is handed the pairing file after the
+    /// install. Whoever holds that file can install apps on this iPhone, read
+    /// the data of sideloaded apps and attach a debugger, so it goes only to
+    /// an app known to read it: the builds offered here, and a custom IPA
+    /// whose signed bundle id is SideStore's or Madeira's. Any other custom
+    /// IPA gets none; Tools › Pairing is where the user places it on purpose.
+    func receivesPairingFile(signedBundleID: String?) -> Bool {
+        switch self {
+        case .sideStore, .liveContainer, .madeira, .altStore: return true
+        case .custom:
+            guard let signedBundleID else { return false }
+            return signedBundleID.hasPrefix("com.SideStore.SideStore")
+                || MadeiraPairingHandoff.isMadeira(bundleID: signedBundleID)
         }
     }
 

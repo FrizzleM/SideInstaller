@@ -90,7 +90,9 @@ const KEPT_MODE: u32 = 0o777;
 /// and write it: signing rewrites files, and a read-only one (as a Windows
 /// zip's read-only attribute comes out) would stop it. zip's own extract sets
 /// the whole mode. As there, a path that would leave `dir`, by `..` or through
-/// a symbolic link extracted before it, is refused.
+/// a symbolic link extracted before it, is refused. A link that could lead out
+/// of `dir` is left out, which zip's extract doesn't do: see
+/// [`link_stays_inside`].
 fn extract_archive<R: std::io::Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
     dir: &Path,
@@ -128,6 +130,25 @@ fn extract_archive<R: std::io::Read + std::io::Seek>(
             entry
                 .read_to_string(&mut target)
                 .context("Failed to read a link in the archive")?;
+            // Where the link really is: its entry's path may go through a link
+            // to a folder nearer the root.
+            let depth = parent
+                .canonicalize()
+                .ok()
+                .and_then(|real| real.strip_prefix(&root).ok().map(|below| below.components().count()))
+                .ok_or_else(|| {
+                    SideloadError::InvalidBundle(format!(
+                        "The archive's entry {} goes through a link out of the app",
+                        entry.name()
+                    ))
+                })?;
+            if !link_stays_inside(&target, depth) {
+                warn!(
+                    "Left out the link {}: its target {target:?} could be outside the app",
+                    entry.name()
+                );
+                continue;
+            }
             #[cfg(unix)]
             std::os::unix::fs::symlink(&target, &out).context("Failed to create a link in the app")?;
             // Where links can't be made, the file holds its target, as zip does.
@@ -148,6 +169,43 @@ fn extract_archive<R: std::io::Read + std::io::Seek>(
             .context("Failed to set a file's permissions")?;
     }
     Ok(())
+}
+
+/// True when a link to `target`, in a folder `depth` folders below the
+/// extraction root, can only lead to somewhere under that root. Signing writes
+/// `Info.plist`, `embedded.mobileprovision` and `ALTCertificate.p12` by name
+/// into the app, following links, and the upload reads every file the same way:
+/// a link out of the folder (four `..` from `Payload/X.app` reach SideInstaller's
+/// own container) would have those overwrite, or send to the device, a file
+/// that isn't the app's.
+///
+/// The target has to be relative, with every `..` before its first name and no
+/// more of them than `depth`, which is the form of the links a bundle carries
+/// (`Versions/Current/X`, `A`, `../Shared`). A `..` after a name isn't followed
+/// from where it's written but from where that name leads, once it is a link
+/// itself, so `a/../../x` can't be judged by reading it, and can't be judged by
+/// following it either while later entries and signing still add to the app.
+/// Without one, a target goes up from the folder the link is really in, by real
+/// folders, and then only down, through names that are files, folders or links
+/// held to the same rule, so it stays under the root whatever is added later.
+/// An empty target leads nowhere and can't be made into a link.
+fn link_stays_inside(target: &str, depth: usize) -> bool {
+    use std::path::Component;
+
+    if target.is_empty() {
+        return false;
+    }
+    let mut ups = 0;
+    let mut named = false;
+    for component in Path::new(target).components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir if !named => ups += 1,
+            Component::Normal(_) => named = true,
+            _ => return false,
+        }
+    }
+    ups <= depth
 }
 
 /// True when the deepest part of `path` that exists is inside `root` once its
@@ -734,7 +792,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A link in the archive can't take a later entry's write out of the app.
+    /// An entry can't be written through a link that leads out of the app. The
+    /// archive can't make such a link any more, so one is put in the folder
+    /// first to reach the refusal; the archive's own is left out, and what was
+    /// to go through it lands in the app.
+    #[cfg(unix)]
     #[test]
     fn refuses_to_write_through_a_link_out_of_the_app() {
         use std::io::Write;
@@ -751,10 +813,25 @@ mod tests {
         zip.write_all(b"evil").unwrap();
         zip.finish().unwrap();
 
-        assert!(Application::new(ipa.clone()).is_err());
+        let unpacked = root.join("unpacked");
+        std::fs::create_dir_all(&unpacked).unwrap();
+        let mut archive = zip::ZipArchive::new(File::open(&ipa).unwrap()).unwrap();
+        extract_archive(&mut archive, &unpacked).unwrap();
+        let app = unpacked.join("Payload/T.app");
+        assert!(std::fs::symlink_metadata(app.join("Current")).unwrap().file_type().is_symlink());
+        assert!(!std::fs::symlink_metadata(app.join("out")).unwrap().file_type().is_symlink());
+        assert!(app.join("out/Evil/evil.txt").is_file());
         assert!(!outside.join("Evil").exists());
-        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("Link.ipa_extracted"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_links_outside_the_extraction_root() {
+        assert!(!link_stays_inside("", 1));
+        assert!(!link_stays_inside("/outside", 3));
+        assert!(!link_stays_inside("../../outside", 1));
+        assert!(link_stays_inside("../Frameworks/A", 1));
+        assert!(link_stays_inside("Versions/A", 0));
     }
 
     /// SideInstaller issue #110: the ExtensionKit extension in Extensions kept

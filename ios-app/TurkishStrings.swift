@@ -1169,6 +1169,8 @@ let turkishStrings: [String: String] = [
         "Oynatılan bir rota yok.",
     "Open SideInstaller and accept its terms first.":
         "Önce SideInstaller'ı aç ve koşullarını kabul et.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "SideInstaller'ın eşleme dosyası verilsin mi? Onu elinde tutan kişi bu iPhone'a uygulama yükleyebilir, verilerini okuyabilir ve hata ayıklayabilir. Yalnızca gideceği yere güveniyorsan devam et.",
     "Pick where the route starts, or set a location first.":
         "Rotanın nereden başlayacağını seç ya da önce bir konum ayarla.",
     "Route started: %@, about %@.":

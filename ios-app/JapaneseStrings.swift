@@ -1269,6 +1269,8 @@ let japaneseStrings: [String: String] = [
         "再生中のルートはありません。",
     "Open SideInstaller and accept its terms first.":
         "先に SideInstaller を開いて、利用規約に同意してください。",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "SideInstaller のペアリングファイルを渡しますか？これを持つ人は、この iPhone に App をインストールし、そのデータを読み取り、デバッグできます。渡す先を信頼できる場合のみ続けてください。",
     "Pick where the route starts, or set a location first.":
         "ルートの出発地点を選ぶか、先に位置情報を設定してください。",
     "Route started: %@, about %@.":
