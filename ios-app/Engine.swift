@@ -776,8 +776,11 @@ final class Engine {
                 try await signInStep()
                 try await download()
                 // Signing registers App IDs, which a free Apple ID has few of,
-                // so an imported IPA waits for the go-ahead first, unless it's
-                // one of SideInstaller's own builds, installed like its download.
+                // so a run cancelled during the sign-in, which only ends once
+                // Apple has answered, goes no further.
+                try Task.checkCancellation()
+                // An imported IPA waits for the go-ahead first, unless it's one
+                // of SideInstaller's own builds, installed like its download.
                 if installedBuild == .custom {
                     try await confirmAppIDCost()
                 }
@@ -1959,11 +1962,14 @@ final class Engine {
         return name + ".ipa"
     }
 
-    /// Deletes a picked file only if it's in this app's temp directory (the
-    /// picker's copy). Files opened in place are left alone.
-    private static func discardInboxCopy(_ url: URL) {
-        let tmp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
-        guard url.resolvingSymlinksInPath().path.hasPrefix(tmp + "/") else { return }
+    /// Deletes a picked or opened file only if it's a copy iOS made for this
+    /// app: in its temp directory (the picker's), or in Documents/Inbox (one
+    /// another app handed over). Files opened in place are left alone.
+    static func discardInboxCopy(_ url: URL) {
+        let copies = [FileManager.default.temporaryDirectory,
+                      URL.documentsDirectory.appendingPathComponent("Inbox")]
+        let path = url.resolvingSymlinksInPath().path
+        guard copies.contains(where: { path.hasPrefix($0.resolvingSymlinksInPath().path + "/") }) else { return }
         try? FileManager.default.removeItem(at: url)
     }
 

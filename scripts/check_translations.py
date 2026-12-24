@@ -84,7 +84,8 @@ class Literal:
 
 def lex(text: str) -> tuple[str, list[Literal]]:
     """The code with each string literal replaced by \\x00<n>\\x00, and the
-    literals. Comments are blanked, so a commented-out L("…") isn't counted."""
+    literals. The code of a literal's \\(…)s follows it, so an L("…") in one is
+    counted. Comments are blanked, so a commented-out L("…") isn't."""
     out: list[str] = []
     literals: list[Literal] = []
     i, n = 0, len(text)
@@ -114,10 +115,19 @@ def lex(text: str) -> tuple[str, list[Literal]]:
             continue
         m = OPENING.match(text, i) if c in '"#' else None
         if m:
-            lit, end = read_literal(text, i, len(m.group(1)), m.group(2) == '"""')
+            lit, end, spans = read_literal(text, i, len(m.group(1)), m.group(2) == '"""')
             out.append(f"\x00{len(literals)}\x00")
-            out.append("\n" * text.count("\n", i, end))
             literals.append(lit)
+            for start, stop in spans:
+                code, inner = lex(text[start:stop])
+                base, above = len(literals), text.count("\n", 0, start)
+                for nested in inner:
+                    nested.line += above
+                literals.extend(inner)
+                code = re.sub(LITERAL_REF, lambda ref: f"\x00{base + int(ref.group(1))}\x00", code)
+                # On one line, as the literal's own line breaks follow.
+                out.append(code.replace("\n", " "))
+            out.append("\n" * text.count("\n", i, end))
             i = end
             continue
         out.append(c)
@@ -128,7 +138,10 @@ def lex(text: str) -> tuple[str, list[Literal]]:
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"', "'": "'"}
 
 
-def read_literal(text: str, start: int, hashes: int, multiline: bool) -> tuple[Literal, int]:
+def read_literal(text: str, start: int, hashes: int,
+                 multiline: bool) -> tuple[Literal, int, list[tuple[int, int]]]:
+    """The literal opening at `start`, where it ends, and the span of the code
+    in each of its \\(…)s."""
     line = text.count("\n", 0, start) + 1
     quote = '"""' if multiline else '"'
     close = quote + "#" * hashes
@@ -137,7 +150,7 @@ def read_literal(text: str, start: int, hashes: int, multiline: bool) -> tuple[L
     if multiline and text.startswith("\n", i):
         i += 1
     chars: list[str] = []
-    interpolated = False
+    spans: list[tuple[int, int]] = []
     n = len(text)
     while i < n:
         if text.startswith(close, i):
@@ -147,9 +160,9 @@ def read_literal(text: str, start: int, hashes: int, multiline: bool) -> tuple[L
             j = i + len(escape)
             nxt = text[j] if j < n else ""
             if nxt == "(":
-                interpolated = True
                 chars.append("\\(…)")
                 i = skip_interpolation(text, j)
+                spans.append((j, i))
                 continue
             if nxt == "u" and text.startswith("{", j + 1):
                 k = text.index("}", j)
@@ -167,7 +180,7 @@ def read_literal(text: str, start: int, hashes: int, multiline: bool) -> tuple[L
     value = "".join(chars)
     if multiline:
         value = dedent_multiline(value)
-    return Literal(value, line, interpolated), i
+    return Literal(value, line, bool(spans)), i, spans
 
 
 def skip_interpolation(text: str, i: int) -> int:
@@ -182,7 +195,7 @@ def skip_interpolation(text: str, i: int) -> int:
             if depth == 0:
                 return i + 1
         elif c == '"':
-            _, i = read_literal(text, i, 0, text.startswith('"""', i))
+            _, i, _ = read_literal(text, i, 0, text.startswith('"""', i))
             continue
         i += 1
     return i
