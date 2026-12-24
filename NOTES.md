@@ -2285,3 +2285,20 @@ would have to re-sign. Both copies are on the same iPhone, so the file dates and
 date further in the future than the grace period (clock set back) or no date counts as left behind.
 Still open: the files of a completed handover stay in Documents until the new copy is first opened.
 Not yet run on an iPhone.
+
+## Links in the log lose their query (2026-12-24)
+
+Log redaction takes a link's whole query and fragment out instead of adding more parameter names to
+the key list. Signed links name their secret differently on every host (access_token,
+X-Amz-Signature, rlkey, sig, key), so a list is always one name behind; nothing in a query is
+needed to debug a download, while scheme, host, port and path are and stay. Userinfo before the
+host is dropped by the same rule, which has to run before the email rule: that one read `pass@host`
+as an address and kept part of the password. A quote or an angle bracket ends the host and the
+path, so links listed in quotes are each read alone, but a query runs to the next whitespace or
+`"`: an apostrophe is legal there and what follows it is still the secret. A second rule takes out
+a `?name=value` that follows other text, for a link written without its scheme or with a space or
+an apostrophe in its path; the cost is that a sentence like `work?yes=no` loses its tail. Both
+patterns are flat, with a bounded scheme and name length, for the same ICU reasons as the
+number-list rule. Rejected: extending `secretKeys`. A report's description and MetricKit JSON go
+through `LogRedactor.redact` as well, since they reach the same public issue as the log. Still
+logged whole: a secret that sits in a link's path, and a custom anisette server's address.

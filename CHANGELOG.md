@@ -61,6 +61,13 @@ All notable changes to SideInstaller are documented here.
   backups and open to file sharing, and nothing removed them. The old copy now removes what it
   wrote when a write fails, and the new copy removes at launch any handover files left without
   their closing plist for more than five minutes.
+- **Links in the activity log no longer carry their secrets.** A download, source or install link
+  is now logged without its query and fragment and without a user name and password before the
+  host, so a private or signed link (`access_token`, `X-Amz-Signature`, `rlkey` and the like) can't
+  be reused from a shared log. The host and path stay. A query is taken out as well when the link
+  was written without `https://` or has a space in its path. What you write in Report a problem and
+  SideInstaller's own crash diagnostics are now redacted like the log, so an Apple ID or a pasted
+  link in the description is masked too.
 
 ## 2.7.0
 

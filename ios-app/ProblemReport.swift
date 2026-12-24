@@ -202,7 +202,9 @@ struct ProblemReport {
         return "SideInstaller-report-\(formatter.string(from: created)).txt"
     }
 
-    /// Everything, as the attached file has it.
+    /// Everything, as the attached file has it. What the user wrote and
+    /// SideInstaller's own crashes are redacted like the log: a description
+    /// often has the Apple ID or a pasted link in it.
     func fileText(description: String, deviceCrashes: [DeviceCrashLog],
                   ownCrashes: [CrashDiagnostics.Crash]) -> String {
         var text = """
@@ -211,7 +213,7 @@ struct ProblemReport {
 
         ## What happened
 
-        \(description.trimmingCharacters(in: .whitespacesAndNewlines))
+        \(Self.redacted(description))
 
         ## Details
 
@@ -222,7 +224,7 @@ struct ProblemReport {
         text += logLines.joined(separator: "\n") + "\n"
         for crash in ownCrashes {
             text += "\n## SideInstaller crash, reported by iOS \(crash.date.formatted(.iso8601)) (MetricKit)\n\n"
-            text += "Version: \(crash.appVersion)\nWhat ended it: \(crash.summary)\n\n\(crash.json)\n"
+            text += "Version: \(crash.appVersion)\nWhat ended it: \(crash.summary)\n\n\(LogRedactor.redact(crash.json))\n"
         }
         for crash in deviceCrashes {
             text += "\n## \(crash.app) crash log from this iPhone: \(crash.name)\n\n\(crash.text)\n"
@@ -312,7 +314,7 @@ struct ProblemReport {
     /// error and the log's last lines).
     func issueDraft(description: String, deviceCrashes: [DeviceCrashLog],
                     ownCrashes: [CrashDiagnostics.Crash]) -> IssueDraft {
-        let written = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let written = Self.redacted(description)
         let crashes = ownCrashes.map(Self.ownCrashSection) + deviceCrashes.map(Self.deviceCrashSection)
         if crashes.isEmpty {
             let url = issueLink(title: issueTitle(written),
@@ -351,6 +353,11 @@ struct ProblemReport {
                 titleKept = 30
             }
         }
+    }
+
+    /// What the user wrote, trimmed and redacted like the log.
+    private static func redacted(_ description: String) -> String {
+        LogRedactor.redact(description.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private func issueLink(title: String, body: String) -> URL {
@@ -472,7 +479,7 @@ struct ProblemReport {
     private static func ownCrashSection(_ crash: CrashDiagnostics.Crash) -> (title: String, text: String) {
         let title = "SideInstaller crash (\(shortDate(crash.date)))"
         let text = "### \(title)\n\nVersion: \(crash.appVersion) · What ended it: \(crash.summary)\n\n"
-            + collapsed("MetricKit diagnostic", fenced(crash.json, language: "json"))
+            + collapsed("MetricKit diagnostic", fenced(LogRedactor.redact(crash.json), language: "json"))
         return (title, text)
     }
 

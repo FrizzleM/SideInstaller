@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SideInstaller
 
@@ -207,6 +208,154 @@ struct IdentityTests {
     ])
     func maskUDID(udid: String, shown: String) {
         #expect(LogRedactor.maskUDID(udid) == shown)
+    }
+}
+
+// MARK: - Links
+
+@Suite("Links")
+struct LinkTests {
+
+    /// A signed or private download link carries its secret in the query,
+    /// under whatever name the host gives it.
+    @Test("A link's query is taken out, whatever its parameters are called", arguments: [
+        ("Downloading https://cdn.example.com/files/app.ipa?access_token=abc123def …",
+         "Downloading https://cdn.example.com/files/app.ipa?‹redacted› …"),
+        ("Downloading https://bucket.s3.amazonaws.com/app.ipa?X-Amz-Expires=300&X-Amz-Signature=0123abcd …",
+         "Downloading https://bucket.s3.amazonaws.com/app.ipa?‹redacted› …"),
+        ("Sources: added https://www.dropbox.com/scl/fi/abc/apps.json?rlkey=k1&key=k2&sig=k3&dl=1 (3 apps).",
+         "Sources: added https://www.dropbox.com/scl/fi/abc/apps.json?‹redacted› (3 apps)."),
+        ("via anisette https://ani.example.org/v3?password=hunter2",
+         "via anisette https://ani.example.org/v3?‹redacted›"),
+        ("install sideinstaller://install?url=https://cdn.example.com/a.ipa?sig=abc",
+         "install sideinstaller://install?‹redacted›"),
+        ("back at https://example.com/callback#access_token=abc123",
+         "back at https://example.com/callback#‹redacted›"),
+        ("open itms-services://?action=download-manifest&url=https://cdn.example.com/m.plist?sig=abc",
+         "open itms-services://?‹redacted›"),
+        ("Downloading https://cdn.example.com/files/app.ipa?sig=ab'cd<ef> …",
+         "Downloading https://cdn.example.com/files/app.ipa?‹redacted›> …"),
+    ])
+    func query(line: String, shown: String) {
+        #expect(LogRedactor.redact(line) == shown)
+    }
+
+    /// A link pasted without `https://`, and one whose path has a space or an
+    /// apostrophe in it, as a file's name can, still end in a query.
+    @Test("A query is taken out where the link before it isn't read whole", arguments: [
+        ("It was dropbox.com/scl/fi/abc/app.ipa?rlkey=k1&dl=1 that failed",
+         "It was dropbox.com/scl/fi/abc/app.ipa?‹redacted› that failed"),
+        ("Downloading https://cdn.example.com/Jane's%20App.ipa?X-Amz-Signature=0123abcd …",
+         "Downloading https://cdn.example.com/Jane's%20App.ipa?‹redacted› …"),
+        ("https://cdn.example.com/My App.ipa?sig=abc.",
+         "https://cdn.example.com/My App.ipa?‹redacted›."),
+    ])
+    func queryAlone(line: String, shown: String) {
+        #expect(LogRedactor.redact(line) == shown)
+    }
+
+    /// The email rule alone took `hunter2pass@repo.example.com` for an address
+    /// and kept the user name and the password's first and last letters.
+    @Test("A sign-in before the host is dropped")
+    func userinfo() {
+        #expect(LogRedactor.redact("Sources: added https://jane:hunter2pass@repo.example.com/apps.json (3 apps).")
+                == "Sources: added https://repo.example.com/apps.json (3 apps).")
+        #expect(LogRedactor.redact("https://jane:hunter2pass@repo.example.com:8443/apps.json?v=2")
+                == "https://repo.example.com:8443/apps.json?‹redacted›")
+        #expect(LogRedactor.redact("https://jane:hunter'2pass@repo.example.com/apps.json")
+                == "https://repo.example.com/apps.json")
+        // Each link of a quoted list is read alone.
+        #expect(LogRedactor.redact("['https://example.com/a','https://jane:hunter2pass@repo.example.com/b']")
+                == "['https://example.com/a','https://repo.example.com/b']")
+    }
+
+    @Test("Punctuation after a link stays outside the marker")
+    func closingPunctuation() {
+        #expect(LogRedactor.redact("error sending request for url (https://gsa.apple.com/grandslam/GsService2?x=1): timed out")
+                == "error sending request for url (https://gsa.apple.com/grandslam/GsService2?‹redacted›): timed out")
+        #expect(LogRedactor.redact("Got it from https://example.com/a.ipa?sig=abc.")
+                == "Got it from https://example.com/a.ipa?‹redacted›.")
+        #expect(LogRedactor.redact(#"{"url":"https://example.com/a.ipa?sig=abc","size":3}"#)
+                == #"{"url":"https://example.com/a.ipa?‹redacted›","size":3}"#)
+        #expect(LogRedactor.redact("Try `https://example.com/a.ipa?sig=abc`, '<https://example.com/b.ipa?sig=abc>'")
+                == "Try `https://example.com/a.ipa?‹redacted›`, '<https://example.com/b.ipa?‹redacted›>'")
+        // A question that ends in a link has no query.
+        #expect(LogRedactor.redact("Is it https://example.com/page?") == "Is it https://example.com/page?")
+    }
+
+    @Test("A link with nothing to hide is left alone", arguments: [
+        "Downloading https://github.com/SideStore/SideStore/releases/download/0.6.2/SideStore.ipa …",
+        "see (https://example.com/a/b).",
+        "http://[fd35:2a1b:7c00::1]:49152/services",
+        "anisette at http://192.168.1.20:6969/v3/",
+        "'https://example.com/a', <https://example.com/b>",
+        "Is the address 10.7.0.1:62078? It isn't.",
+    ])
+    func unchanged(line: String) {
+        #expect(LogRedactor.redact(line) == line)
+    }
+
+    @Test("An email address on the same line is still masked")
+    func emailBesideALink() {
+        #expect(LogRedactor.redact("https://example.com/cb?code=abc, then jane.appleseed@example.com")
+                == "https://example.com/cb?‹redacted›, then j***d@example.com")
+        #expect(LogRedactor.redact("https://example.com/users/jane.appleseed@example.com/apps")
+                == "https://example.com/users/j***d@example.com/apps")
+    }
+
+    @Test("Redacting a link twice changes nothing more")
+    func idempotent() {
+        let once = LogRedactor.redact("(https://jane:hunter2pass@repo.example.com/apps.json?v=2).")
+
+        #expect(once == "(https://repo.example.com/apps.json?‹redacted›).")
+        #expect(LogRedactor.redact(once) == once)
+    }
+}
+
+// MARK: - What the user writes, and SideInstaller's own crashes
+
+/// A report's description and its MetricKit diagnostics go where the log goes:
+/// the saved file, the issue link and the text copied to paste.
+@Suite("A problem report's own text")
+struct ProblemReportTextTests {
+
+    private let report = ProblemReport(details: [], failedStepName: nil, error: nil, logLines: [])
+    private let description = "Sign-in fails for jane.appleseed@example.com after "
+        + "https://cdn.example.com/app.ipa?access_token=abc123def downloads."
+
+    @Test("The description is redacted in the file")
+    func fileDescription() {
+        let text = report.fileText(description: description, deviceCrashes: [], ownCrashes: [])
+
+        #expect(text.contains("Sign-in fails for j***d@example.com after https://cdn.example.com/app.ipa?‹redacted› downloads."))
+        #expect(!text.contains("jane.appleseed"))
+        #expect(!text.contains("abc123def"))
+    }
+
+    @Test("The description is redacted in the issue")
+    func issueDescription() {
+        let draft = report.issueDraft(description: description, deviceCrashes: [], ownCrashes: [])
+        let link = draft.url.absoluteString.removingPercentEncoding ?? ""
+
+        #expect(link.contains("Sign-in fails for j***d@example.com"))
+        #expect(!link.contains("jane.appleseed"))
+        #expect(!link.contains("abc123def"))
+        #expect(draft.pasteText?.contains("jane.appleseed") != true)
+    }
+
+    @Test("A MetricKit diagnostic is redacted in the file and in the text to paste")
+    func ownCrash() {
+        let crash = CrashDiagnostics.Crash(
+            id: "0011223344556677", date: Date(timeIntervalSince1970: 1_797_000_000), appVersion: "2.7.0",
+            summary: "EXC_CRASH · SIGABRT",
+            json: #"{"exceptionReason":{"composedMessage":"no account for jane.appleseed@example.com"}}"#)
+        let text = report.fileText(description: description, deviceCrashes: [], ownCrashes: [crash])
+        let draft = report.issueDraft(description: description, deviceCrashes: [], ownCrashes: [crash])
+
+        #expect(text.contains("no account for j***d@example.com"))
+        #expect(!text.contains("jane.appleseed"))
+        #expect(draft.pasteText?.contains("no account for j***d@example.com") == true)
+        #expect(draft.pasteText?.contains("jane.appleseed") == false)
     }
 }
 
