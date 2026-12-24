@@ -2,47 +2,6 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
-
-### Changed
-- **An app from your own IPA no longer gets the pairing file.** After installing a custom .ipa, from
-  a file, a link or a source, SideInstaller wrote this iPhone's pairing file into the app's
-  Documents, whatever the app was. That file lets its holder install apps on the iPhone, read the
-  data of sideloaded apps and attach a debugger. Only the apps known to read it get it now:
-  SideStore, LiveContainer + SideStore, Madeira and AltStore, downloaded here or brought as an
-  IPA. For the other apps it knows to use one, Tools › Pairing puts it in.
-- **The pairing file Shortcuts actions ask first.** Get Pairing File now asks every time before it
-  hands the file to the shortcut, and says what the file allows. Import Pairing File asks before
-  it replaces a pairing file in use, as a pairing file link already does. Both need the iPhone
-  unlocked.
-- **A release is only built from a commit whose checks passed.** The release workflow stops unless
-  the three jobs of the checks workflow (Rust tests and clippy, simulator build and Swift tests,
-  translations) passed for the commit it's run on. A dry run skips this.
-
-### Fixed
-- **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and
-  one named like a file that signing writes (`embedded.mobileprovision`, `Info.plist`) and
-  pointing out of the folder the app is unpacked into had that file written over one of
-  SideInstaller's own, such as the pairing file. Under any other name, the file it pointed to on
-  this iPhone was sent along as part of the app. A link is now kept only when it can't lead out:
-  a relative target, with any `..` at its start and no more of them than the link is deep. Links
-  with an absolute target, or with a `..` after a name (`Versions/Current/../A`), are left out
-  with a line in the log, and the app installs without them. The links frameworks carry
-  (`Versions/Current`, `X -> Versions/Current/X`) are kept.
-- **A pairing file this iPhone refuses is reported, not replaced behind your back.** When the
-  iPhone didn't accept the pairing file, the connection went on to start a new pairing with
-  whatever had answered on that address, with the PIN `000000`. It now stops with the message
-  that the iPhone rejected the pairing file and has to be paired again, and sooner, since the
-  pairing attempt is no longer waited for.
-- **The encrypted tunnel is refused when its handshake doesn't check out.** The last check of the
-  handshake with the iPhone (the server's Finished) was worked out and logged, but a mismatch
-  was ignored. It now ends the connection.
-- **Error -29004 with a server picked in Settings points to Auto.** With a server picked under
-  Settings › Anisette Server, a sign-in tries that server alone, so it stopped once Apple had
-  turned down six identities there, and the message said to pick another server without naming
-  Auto. It now ends with the sentence the other failures of a picked server have: only that server
-  was tried, and Auto goes on to the others when one fails (#235, #236).
-
 ## 2.7.0
 
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
@@ -128,6 +87,19 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **iLoader's anisette server is the first one.** lillq's, the default since 2.1.1, is offline with
   no date for its return. It stays on the list, and once it has failed, Auto tries the Mac servers
   before it. SideStore is no longer left on lillq's server either: it gets “SideStore (New)”.
+- **An app from your own IPA no longer gets the pairing file.** After installing a custom .ipa, from
+  a file, a link or a source, SideInstaller wrote this iPhone's pairing file into the app's
+  Documents, whatever the app was. That file lets its holder install apps on the iPhone, read the
+  data of sideloaded apps and attach a debugger. Only the apps known to read it get it now:
+  SideStore, LiveContainer + SideStore, Madeira and AltStore, downloaded here or brought as an
+  IPA. For the other apps it knows to use one, Tools › Pairing puts it in.
+- **The pairing file Shortcuts actions ask first.** Get Pairing File now asks every time before it
+  hands the file to the shortcut, and says what the file allows. Import Pairing File asks before
+  it replaces a pairing file in use, as a pairing file link already does. Both need the iPhone
+  unlocked.
+- **A release is only built from a commit whose checks passed.** The release workflow stops unless
+  the three jobs of the checks workflow (Rust tests and clippy, simulator build and Swift tests,
+  translations) passed for the commit it's run on. A dry run skips this.
 
 ### Fixed
 - **A wrong pairing code no longer stops the install.** It ended with "pairing failed: SRP auth
@@ -155,6 +127,11 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   failed. It now makes another and tries again, up to six on each of two servers. Apple asks for a
   verification code again after that, as it does for any new Mac. If they're all refused, the
   message says the Apple ID isn't the problem and what to try.
+- **Error -29004 with a server picked in Settings points to Auto.** With a server picked under
+  Settings › Anisette Server, a sign-in tries that server alone, so it stopped once Apple had
+  turned down six identities there, and the message said to pick another server without naming
+  Auto. It now ends with the sentence the other failures of a picked server have: only that server
+  was tried, and Auto goes on to the others when one fails (#235, #236).
 - **jkcoxson's anisette servers no longer end in "HTTP 503".** They name a Mac in a spelling Apple
   turns away, and SideInstaller passed it on. It now signs in as the same Mac through every server.
 - **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
@@ -186,6 +163,23 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
   showing one that's no longer set.
 - **A file opened during an install or a refresh is left out**, with an alert. It could change the
   app or the pairing file being used.
+- **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and
+  one named like a file that signing writes (`embedded.mobileprovision`, `Info.plist`) and
+  pointing out of the folder the app is unpacked into had that file written over one of
+  SideInstaller's own, such as the pairing file. Under any other name, the file it pointed to on
+  this iPhone was sent along as part of the app. A link is now kept only when it can't lead out:
+  a relative target, with any `..` at its start and no more of them than the link is deep. Links
+  with an absolute target, or with a `..` after a name (`Versions/Current/../A`), are left out
+  with a line in the log, and the app installs without them. The links frameworks carry
+  (`Versions/Current`, `X -> Versions/Current/X`) are kept.
+- **A pairing file this iPhone refuses is reported, not replaced behind your back.** When the
+  iPhone didn't accept the pairing file, the connection went on to start a new pairing with
+  whatever had answered on that address, with the PIN `000000`. It now stops with the message
+  that the iPhone rejected the pairing file and has to be paired again, and sooner, since the
+  pairing attempt is no longer waited for.
+- **The encrypted tunnel is refused when its handshake doesn't check out.** The last check of the
+  handshake with the iPhone (the server's Finished) was worked out and logged, but a mismatch
+  was ignored. It now ends the connection.
 
 ## 2.6.0
 
