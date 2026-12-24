@@ -48,7 +48,7 @@ struct ProfileRefreshTests {
 
     private func canReplace(_ old: ProvisioningProfile, _ new: ProvisioningProfile,
                             udid: String = ProfileRefreshTests.udid) -> Bool {
-        ProfileRefresh.canReplace(old: old, new: new, udid: udid, now: Self.now)
+        ProfileRefresh.replacementProblem(old: old, new: new, udid: udid, now: Self.now) == nil
     }
 
     @Test("A profile reads its certificates and devices")

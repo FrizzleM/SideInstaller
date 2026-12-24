@@ -85,10 +85,4 @@ enum ProfileRefresh {
         }
         return nil
     }
-
-    /// Whether `new` can stand in for `old` (see `replacementProblem`).
-    static func canReplace(old: ProvisioningProfile, new: ProvisioningProfile,
-                           udid: String, now: Date) -> Bool {
-        replacementProblem(old: old, new: new, udid: udid, now: now) == nil
-    }
 }

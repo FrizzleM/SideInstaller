@@ -4124,68 +4124,6 @@ final class Engine {
         return false
     }
 
-    /// Start the RPPairing host; it reports back through the shared engine.
-    func generatePairingFile() {
-        Task { @MainActor in PairingController.shared.start() }
-    }
-
-    func connectAndReadDeviceInfo() {
-        Task { @MainActor in
-            do { try await connect() } catch { log("Connect FAILED: \(short(error))") }
-        }
-    }
-
-    func listInstalledApps() {
-        deviceQueue.async { [weak self] in
-            guard let self else { return }
-            guard self.connection.isConnected else {
-                self.log("Not connected — run “Connect + read device info” first.")
-                return
-            }
-            do {
-                let apps = try self.connection.listApps()
-                self.log("installation_proxy reachable — \(apps.count) apps:")
-                for a in apps.prefix(200) { self.log("  \(a)") }
-            } catch {
-                self.log("List apps FAILED: \(error)")
-            }
-        }
-    }
-
-    func appleSignIn() {
-        Task { @MainActor in
-            do { try await signIn() } catch { log("Sign-in FAILED: \(short(error))") }
-        }
-    }
-
-    func fetchCertAndProfile() {
-        log("Cert + App ID + provisioning profile are fetched/registered automatically during “Sign IPA” (isideload's sign_app handles them).")
-    }
-
-    func downloadLatestSideStore() {
-        Task { @MainActor in
-            do { try await download() } catch { log("Download FAILED: \(short(error))") }
-        }
-    }
-
-    func signIPA() {
-        Task { @MainActor in
-            do { try await signApp() } catch { log("Sign FAILED: \(short(error))") }
-        }
-    }
-
-    func installSideStore() {
-        Task { @MainActor in
-            do { try await install() } catch { log("Install FAILED: \(short(error))") }
-        }
-    }
-
-    func writePairingIntoSideStore() {
-        Task { @MainActor in
-            do { try await writePairing() } catch { log("Write pairing FAILED: \(short(error))") }
-        }
-    }
-
     /// Read CFBundleIdentifier from the signed .app's Info.plist.
     private func signedAppBundleID() -> String? {
         signedAppPlist()?["CFBundleIdentifier"] as? String
