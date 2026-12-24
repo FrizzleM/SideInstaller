@@ -4,18 +4,20 @@ name: release-sideinstaller
 #
 #   1. asks for the version and the changelog (Actions › release-sideinstaller
 #      › Run workflow),
-#   2. builds the IPA from the branch it's run on, unsigned
+#   2. stops unless the checks workflow (checks.yml) passed for the commit it's
+#      run on,
+#   3. builds the IPA from the branch it's run on, unsigned
 #      (scripts/build-ipa.sh: Rust library, Xcode project from project.yml,
 #      Release build), with that version,
-#   3. publishes release v<version> with the IPA attached as SideInstaller.ipa
+#   4. publishes release v<version> with the IPA attached as SideInstaller.ipa
 #      and the changelog as its notes,
-#   4. runs notify-signer, which asks FrizzleM/SideInstaller-Signed to sign
+#   5. runs notify-signer, which asks FrizzleM/SideInstaller-Signed to sign
 #      it: every certificate in the pool signs it there, the signed IPAs go on
 #      a release of that repository under the same tag, and the install page
 #      (sideinstaller.net) is rebuilt and deployed from there,
-#   5. on the stable channel, runs update-altsource, so frizzlem.json lists it.
+#   6. on the stable channel, runs update-altsource, so frizzlem.json lists it.
 #
-# Steps 4 and 5 are what publishing a release by hand sets off. A release this
+# Steps 5 and 6 are what publishing a release by hand sets off. A release this
 # workflow makes can't set them off itself (GitHub starts no workflows for
 # events made with a run's own token), so they're called from here instead.
 #
@@ -30,7 +32,8 @@ name: release-sideinstaller
 #   gh workflow run release-sideinstaller.yml -f version=1.6.0 -f changelog="$(cat notes.md)"
 #
 # Tick "dry_run" to build the IPA only: it's kept on the run page for 14 days,
-# the notes are previewed in the run summary, and nothing is published.
+# the notes are previewed in the run summary, and nothing is published. A dry
+# run doesn't need the checks to have passed.
 #
 # A version that already has a release or tag is refused, so a release can't
 # be overwritten. The in-app update banner reads the latest stable release's
@@ -87,6 +90,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write   # create the release and its tag
+      checks: read      # read the commit's check runs
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
@@ -159,6 +163,56 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Release $tag ($CHANNEL), app version $marketing. Notes:"
           cat "$notes"
+
+      # main has no branch protection, and merging doesn't wait for the checks,
+      # so a commit can be on main with a check that failed or never finished:
+      # the macOS jobs are often cancelled before a runner picks them up. Each
+      # of the three jobs of checks.yml has to have passed for this very commit.
+      # A pull request's run doesn't count once it's merged with a merge commit,
+      # since it ran on another commit. Re-running a job adds a check run with
+      # the same name, and any that passed counts: the commit is the same, so a
+      # later attempt that was cancelled takes nothing away from it.
+      - name: Check that the checks passed for this commit
+        if: ${{ !inputs.dry_run }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # The job names in checks.yml, separated by |.
+          REQUIRED_CHECKS: "Rust tests and clippy|Simulator build and Swift tests|Translations"
+        run: |
+          set -euo pipefail
+          # filter=all lists every attempt, not only the newest of each name.
+          if ! runs="$(gh api --paginate \
+                "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs?filter=all&per_page=100" \
+                --jq '.check_runs[] | select(.app.slug == "github-actions")
+                      | [.id, .name, .status, (.conclusion // ""), .html_url] | @tsv')"; then
+            echo "::error::Couldn't read the check runs of ${GITHUB_SHA:0:7}, so there's no telling whether the checks passed. Start the release again."
+            exit 1
+          fi
+          # One line for each job that never passed: its name, how its newest
+          # attempt ended (the highest id is the newest) and that attempt's page.
+          missing="$(printf '%s\n' "$runs" | awk -F'\t' -v names="$REQUIRED_CHECKS" '
+            $4 == "success" { passed[$2] = 1 }
+            $1 + 0 > newest[$2] { newest[$2] = $1 + 0; state[$2] = ($4 != "" ? $4 : $3); url[$2] = $5 }
+            END {
+              count = split(names, want, "|")
+              for (i = 1; i <= count; i++) {
+                name = want[i]
+                if (name in passed) continue
+                if (name in state) printf "%s (%s)\t%s\n", name, state[name], url[name]
+                else printf "%s (never ran)\t\n", name
+              }
+            }')"
+          if [[ -z "$missing" ]]; then
+            echo "Every check passed for ${GITHUB_SHA:0:7}."
+            exit 0
+          fi
+          echo "Checks that haven't passed for $GITHUB_SHA:"
+          printf '%s\n' "$missing" | awk -F'\t' '{ print "  " $1 ($2 != "" ? ": " $2 : "") }'
+          list="$(printf '%s\n' "$missing" | cut -f1 | paste -sd, - | sed 's/,/, /g')"
+          echo "::error::The checks haven't passed for ${GITHUB_SHA:0:7}: $list. A job that's queued or in progress only has to finish. Otherwise open the checks workflow's run for this commit (Actions › checks) and choose Re-run failed jobs, or run: gh run rerun <run-id> --failed (the id is in the links in this step's log). A job cancelled for lack of a runner has to be re-run too. If checks never ran for this commit, start it with Run workflow on $GITHUB_REF_NAME. When all three jobs are green, start the release again."
+          exit 1
 
       - name: Select Xcode
         shell: bash

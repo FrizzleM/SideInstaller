@@ -1297,6 +1297,8 @@ let chineseStrings: [String: String] = [
         "没有正在播放的路线。",
     "Open SideInstaller and accept its terms first.":
         "请先打开 SideInstaller 并接受其条款。",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "要交出 SideInstaller 的配对文件吗？持有它的人可以在这台 iPhone 上安装 App、读取 App 的数据并调试它们。只有在你信任它的去向时才继续。",
     "Pick where the route starts, or set a location first.":
         "请选择路线的起点，或先设置一个位置。",
     "Route started: %@, about %@.":

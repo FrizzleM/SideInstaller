@@ -2104,3 +2104,124 @@ reason is logged, and the existing path runs unchanged; `requireInternet(.signin
 if the device link was opened. Not yet run on an iPhone: `misagent_install` over the RSD tunnel,
 and an app launching after the old profile's expiry with only the new one installed, are the two
 things to confirm before the Beta badge comes off.
+
+## No pairing file for an unrecognised custom IPA (2026-12-22)
+
+`performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing
+the whole pairing file to `Documents/ALTPairingFile.mobiledevicepairing` of whatever was
+installed. `pairingIsOptional` only made a failed write harmless. An app that sets
+`UIFileSharingEnabled` could count on getting the file, and with it this iPhone's developer
+services, without the user being asked or told. `InstallSource.receivesPairingFile` now decides:
+the four builds offered here always, a custom IPA only when its signed bundle id is SideStore's
+or Madeira's (the two the step already recognised that way). Everything else returns before any
+hand-off, with a log line pointing to Tools › Pairing, which stays the deliberate route.
+
+Rejected for now: asking at install time whether the app should get the file, off by default. It
+needs a popup, new strings and a run on a device. Not changed: an IPA that carries one of the
+known bundle ids is still set up as that app, and the copy signing seals inside an AltStore
+bundle is a separate path. A SideStore fork under another bundle id loses the automatic write
+and is covered by Tools › Pairing when its name is "SideStore". Not yet run on an iPhone.
+
+## Links in an IPA that lead out of the app (2026-12-22)
+
+`extract_archive` checked where a link itself lands and then made it with whatever target the
+archive gave. Signing writes `Info.plist`, `embedded.mobileprovision` and `ALTCertificate.p12` by
+name into the app, following links, and the app is unpacked under SideInstaller's own container
+(`tmp/<uuid>_extracted/Payload/X.app`), so `embedded.mobileprovision -> ../../../../Library/…`
+had the profile written over a file of SideInstaller's. The upload read files through links too
+(`DeviceConnection.bundleEntries`), so a link under any name sent its target's content to the
+device as a file of the app.
+
+Decided: a link is made only when reading its target shows it can't lead out
+(`link_stays_inside`, isideload change 22): relative, every `..` before the first name, no more
+of them than the folder the link is really in is deep. Everything else is left out with a
+warning and the install goes on. `bundleEntries` leaves out a link that resolves outside the
+bundle as well, for anything that reaches the upload another way.
+
+Rejected: refusing the whole IPA. A link like that could never have worked once installed, so an
+IPA with a stray one should install as it did. Rejected: resolving the target at extraction time
+and keeping the link when it lands inside. A `..` after a name is followed from wherever that
+name leads, and later entries and signing still add to the app, so what is inside when the link
+is made can be outside afterwards. The cost is that an absolute target, or `a/../b`, is left out
+even when it would have stayed inside. Neither is usual in an iOS bundle.
+
+Not yet run on an iPhone. The Rust side has tests; the Swift branch has none, since
+`bundleEntries` is private and needs a bundle on disk.
+
+## Pair-verify without the fallback, and the Finished check (2026-12-22)
+
+Two things in the RPPairing dial that were looser than they read.
+
+`tunnel_create_rppairing_multihost` is documented as verify-only and the app calls it with no PIN
+callback (`DeviceConnection`, to reuse a pairing file), but a file the device refused fell
+through to `rpc.pair`, with PIN `000000`. Pair-verify doesn't prove who answered, so that pairing
+would have been with whatever was listening on the address dialled. Decided: the fallback runs
+only when a `pin_callback` is passed (idevice-ffi change 9). Without one the verification's own
+error comes back as `TunnelFailurePairVerify`, the kind the app already handles with its own
+re-pair or the pair-again advice. Rejected: removing the fallback for every caller, which would
+change `RemotePairingClient::connect`'s behaviour for callers that do ask to pair.
+
+What this leaves open: the device still isn't authenticated. `validate_pairing` doesn't check
+the device's signature and the pairing file holds no device key, so something that answers
+pair-verify without an error is accepted and knows the secret the TLS-PSK key comes from.
+Closing that means keeping the device's key at pairing and checking it at every verify, which
+changes the pairing file and needs a device.
+
+The TLS-PSK client compared the server's Finished `verify_data` and went on when it didn't match
+("continuing anyway"). The record MAC shows the peer holds the key; the `verify_data` is what
+shows both ends saw the same handshake, cipher suite included. Decided: a mismatch is an error
+(idevice change 13), reported by the dial as `TunnelFailureTlsHandshake`. A peer that follows
+TLS 1.2 can't mismatch, and the device log of 2026-08-24 ("Tunnel dial") has
+`Server Finished verified!`.
+
+Tested without a device: `rust-core/src/pair_verify_tests.rs` dials a stand-in pairing service
+that refuses the file, and `tls_psk.rs` plays back what OpenSSL 4.1.0's `s_server` sent for both
+suites, as recorded and with other `verify_data`. Not yet run on an iPhone. Two things only a
+device shows: whether anyone connects today only because the `000000` pairing succeeds after a
+refused file (they would now get the pair-again advice), and whether any iOS version sends a
+Finished that used to be ignored.
+
+## Shortcuts: the pairing file actions ask first (2026-12-22)
+
+Get Pairing File returned the file to whatever shortcut called it, with nothing on screen, and a
+shortcut can send what it gets anywhere. Import Pairing File replaced the file in use without a
+question, where a `sideinstaller://pairingFile` link asks. Decided: both get
+`authenticationPolicy = .requiresAuthentication`, Get Pairing File calls `requestConfirmation`
+every time, after the file is read and before it is returned, and Import Pairing File calls it
+when a pairing file is already in use. The question is asked outside `Shortcuts.run`, because a
+refusal throws and `run` would log and report it as a failure. Import Pairing File checks the
+terms itself first (`Shortcuts.requireAcceptedTerms`), so the question isn't asked and then
+turned down.
+
+Rejected: a setting to allow the export without asking. An automation that needs the file
+unattended is the case the question is for. Known gap: when the question is turned down, the log
+has the action's name and no outcome line.
+
+`requestConfirmation(result:)` and `authenticationPolicy` aren't used anywhere else in the app.
+Not yet run on an iPhone: what the question looks like in Shortcuts, Siri and an automation, and
+whether `.requiresAuthentication` behaves as the actions' descriptions say, are the things to
+confirm.
+
+## The release waits for the checks (2026-12-22)
+
+`main` has no branch protection and a merge doesn't wait for `checks.yml`, whose macOS jobs are
+often cancelled before a runner takes them. So `release-sideinstaller.yml` could build and
+publish a commit that no check had passed for. Decided: before building, the release job reads
+the commit's check runs and stops unless each of the three job names in `REQUIRED_CHECKS` has a
+run that passed for that very commit. Any attempt that passed counts, so a later re-run that was
+cancelled takes nothing away. A dry run skips the step, since it publishes nothing.
+
+Rejected: branch protection with required checks, which is the owner's setting to make and would
+also block merges while the macOS runners are short. Rejected: calling `checks.yml` from the
+release (`workflow_call`), which adds the macOS queue to every release even when the commit is
+already green.
+
+What to keep in mind: the jobs are found by name, so a job renamed, added or removed in
+`checks.yml` has to be changed in `REQUIRED_CHECKS` too (a comment in `checks.yml` says so), and
+a job of the same name in another workflow would count. A pull request's run doesn't count for a
+merge commit, which is another commit: the push run on `main` has to be green, or `checks` run
+by hand on it. The step can't be tried by a pull request, since the release only starts by hand.
+Its script was run on its own against commits of this repo (2026-12-22): it stops at `a723386`,
+whose Rust and simulator jobs were cancelled, at a commit with no check runs and at a sha that
+doesn't exist, and lets `527d4a6` through, where all three passed. Its first run inside the
+workflow is the next release.

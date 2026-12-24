@@ -1011,10 +1011,48 @@ recognizes its own by. Tested by `unpacks_each_ipa_into_a_folder_of_its_own` and
 `a_failed_unpacking_leaves_nothing_behind`. The problem was found by
 [@wozofa-ship-it](https://github.com/wozofa-ship-it) (SideInstaller#174).
 
+**22. `src/sideload/application.rs`: leave out an IPA's links that could lead
+out of the folder it's unpacked into.**
+
+`extract_archive` (change 17) checked where a link itself lands and then made it
+with whatever target the archive gave, as zip's `extract` does. Signing writes
+by name into the app, following links: `Info.plist` for the app, its extensions
+and its frameworks, `embedded.mobileprovision` (apple-codesign-quick's
+`bundle.rs`), `ALTCertificate.p12` for a store app. The app is unpacked at
+`<container>/tmp/<uuid>_extracted/Payload/X.app`, so an IPA carrying
+`embedded.mobileprovision` as a link to `../../../../Library/…` had the profile
+written over a file of SideInstaller's own (the pairing file, a preference
+file), without having to know the container's name. SideInstaller's upload reads
+files through links too, so a link under any name had its target's content sent
+to the device as a file of the app.
+
+A link is now made only when `link_stays_inside` says it can't lead out: its
+target is relative, every `..` in it comes before the first name, and there are
+no more of them than the folder the link is really in is deep below the
+extraction folder (really: the entry's own path may go through an earlier link).
+That is the form of the links bundles carry (`Versions/Current -> A`,
+`X -> Versions/Current/X`, `../Shared`). A target with a `..` after a name
+(`a/../../x`) is left out even when it reads as staying inside, because the
+`..` is followed from wherever `a` leads once `a` is a link, and following it
+at extraction time doesn't settle it either: later entries and signing (which
+makes `_CodeSignature` folders) still add to the app. A link with an empty
+target, which can't be made, is left out as well. Any other link is left out
+with a warning in the log and the rest of the app is extracted. Left out, not
+refused: such a link could never have worked once installed, and before this it
+reached the device only if its target happened to exist on this iPhone, so an
+IPA with a stray one installs as it did. Change 17's refusal of an entry that
+goes through a link out of the folder stays as it was, now with no link left
+for it to find: `refuses_to_write_through_a_link_out_of_the_app` puts one in
+the folder itself to reach it. Tested by
+`leaves_out_a_link_with_an_absolute_target`,
+`leaves_out_a_relative_link_that_escapes` and
+`keeps_relative_links_that_stay_inside`. Upstream `main` (`aa13fec`, 2026-12-14)
+calls zip's `extract`, which makes links with any target.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 16–18, 21, change 2's part on -29004 and change 3's
+after committing changes 16–18, 21, 22, change 2's part on -29004 and change 3's
 other-number fix to it (they're in this folder only for now, so `scripts/vendor-forks.sh check` reports them),
 and drop or shrink each commit whose change upstream now has. What to watch
 for, change by change:

@@ -22,10 +22,10 @@ keeps of its own.
 
 ## Local changes
 
-Changes 1–5 and 12 are this repo's own. Changes 6–11 are upstream fixes from after
+Changes 1–5, 12 and 13 are this repo's own. Changes 6–11 are upstream fixes from after
 the pinned revision, taken from `master` @ `c8fff6d` (2026-11-22) because
 StikDebug ships them: they're in the idevice its 2026-11 builds link. The fork
-branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–12 are in
+branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–13 are in
 this folder only until they're committed there too, so `scripts/vendor-forks.sh
 check` reports them. To list the files again:
 `git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- idevice`,
@@ -204,15 +204,37 @@ exchanges were refused, all with a 383-byte key; with this formula, 20 of 20
 such exchanges matched, and CoreUtils took the answer. Two exchanges are the
 tests' vectors.
 
+**13. `src/remote_pairing/tls_psk.rs`: a server Finished that doesn't match
+ends the handshake.**
+
+The TLS-PSK client worked out the server's Finished `verify_data`, compared
+it, and on a mismatch logged `Server Finished verify_data mismatch (continuing
+anyway)` and went on. The record's MAC had already shown that the peer holds
+the key; the `verify_data` is what shows both ends saw the same handshake, the
+cipher suite chosen included, and that was never enforced. A mismatch is now an
+error (`TLS server Finished doesn't match the handshake`), which
+idevice-ffi's dial reports as `TunnelFailureTlsHandshake`.
+
+A peer that follows TLS 1.2 can't mismatch: it sends its Finished only after
+accepting the client's, which covers the same messages, and the one message
+added after that is the client's own Finished. A device log has the match too
+(NOTES.md, "Tunnel dial": `Server Finished verified!`, 2026-08-24). The tests
+play back what OpenSSL 4.1.0's `s_server` sent this client for each of the two
+suites offered (`TLS_PSK_WITH_AES_256_CBC_SHA384`,
+`TLS_PSK_WITH_AES_128_CBC_SHA`), which must be accepted, and the same flight
+with the Finished re-encrypted around other `verify_data`, which must not. For
+the playback the handshake takes its client random as an argument
+(`handshake_with_random`); `tls_psk_handshake` still draws one.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 5–12 to it.
+after committing changes 5–13 to it.
 
 Upstream merged change 1 as `6fb49ae` (2026-09-12, "fix(rppairing): decode
 OPACK back-references"), copied from this file, so a rebase onto a revision
 at or after it can take upstream's `opack.rs` — diff it against this one and
-keep the tests. Changes 2–4 are not upstream as of `master` @ `8970209`
+keep the tests. Changes 2–4 and 12 are not upstream as of `master` @ `8970209`
 (2026-10-27) and have to be carried over, as does change 5 while upstream's
 `tun-rs` requirement lets cargo pick a release that doesn't build, and change
 12, unless `responder.rs` no longer uses `idevice-srp`'s proofs. Changes 6–11

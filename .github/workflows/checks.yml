@@ -24,6 +24,11 @@ name: checks
 #
 # Nothing here signs, publishes or needs a secret, so pull requests from forks
 # run it as they are.
+#
+# release-sideinstaller.yml refuses to release a commit unless all three jobs
+# passed for it, and finds them by their names: a job renamed, added or removed
+# here has to be changed in its REQUIRED_CHECKS too. Run workflow, on main,
+# checks a commit whose run was lost.
 
 on:
   pull_request:

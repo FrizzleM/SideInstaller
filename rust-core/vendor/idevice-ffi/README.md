@@ -26,7 +26,7 @@ and an old standalone `Cargo.lock`, which cargo ignores for a path dependency.
 
 `Cargo.toml`, `build.rs`, `src/lib.rs` and `src/tunnel_provider.rs` differ from
 upstream, `src/cryptexd.rs` is upstream's from a later revision, and `idevice.h`
-is generated here. The fork branch (`forks.txt`) has changes 1–4; changes 5–8
+is generated here. The fork branch (`forks.txt`) has changes 1–4; changes 5–9
 are in this folder only until they're committed there too. To list them again:
 `git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- ffi`,
 or `diff -rq ~/.cargo/git/checkouts/idevice-*/7bd551c/ffi rust-core/vendor/idevice-ffi`.
@@ -116,7 +116,8 @@ route that went dead under the dial (a loopback VPN that went down, Airplane
 Mode) left the caller waiting for good, and with it everything else queued
 behind the device link. The connection now has 10 s, verifying the pairing file
 30 s, and the new pairing it falls back to when the device doesn't know the file
-120 s, since a person may have to allow that one. For a limit each,
+and the caller passed a PIN callback (change 9) 120 s, since a person may have
+to allow that one. For a limit each,
 `RemotePairingClient::connect` is called here in its two parts,
 `attempt_pair_verify` with `validate_pairing`, then `pair`. A connection or a
 verification that runs out of time is reported as
@@ -125,10 +126,30 @@ nothing against the pairing file, and the app would ask for a new one. The
 problem was found by [@wozofa-ship-it](https://github.com/wozofa-ship-it)
 (SideInstaller#174).
 
+**9. `src/tunnel_provider.rs`: a refused pairing file is an error unless the
+caller asked to pair.**
+
+`RemotePairingClient::connect` answers a failed pair-verify with a new pairing,
+and `tunnel_create_rppairing_multihost` did the same (change 8 kept it, with a
+limit), although the function is documented as verify-only and SideInstaller
+calls it with no `pin_callback`, to reuse a pairing file. Pair-verify doesn't
+prove who answered, so that pairing, with PIN `000000` when there is no
+callback, would be with whatever answered on the address dialled. Now the
+fallback runs only when a `pin_callback` is passed. Without one, a file that
+fails pair-verify fails the call with the verification's own error, still as
+`TunnelFailurePairVerify`, so the app's handling (its own re-pair, or the
+advice to pair again) is the same and comes at once instead of after the
+pairing attempt. `tunnel_pair_usb` and `tunnel_create_remotexpc`, which call
+`connect` itself, are as they were. Tested in `rust-core/src/pair_verify_tests.rs`
+against a stand-in pairing service that refuses the file: with no callback the
+dial fails and never sends `setupManualPairing`, with one it does send it. The
+doc comments, and so the three `idevice.h`, say which is which.
+
 ## Moving to a newer upstream
 
 None of changes 1–4 is upstream as of `master` @ `8970209` (2026-10-27); 5 and 6
 are from `master` @ `c8fff6d` (2026-11-22). They move with `vendor/idevice`, in
 the same rebase of the fork branch (NOTES.md, "Vendored crates"). Keep changes 1, 2 and 7 or the build breaks, and carry changes
-4 and 8 over or the Swift side stops compiling and a dead route hangs it. Regenerate
+4 and 8 over or the Swift side stops compiling and a dead route hangs it. Carry
+change 9 over too, or a refused pairing file turns into a new pairing again. Regenerate
 `idevice.h` and copy it to `rust-core/include/` afterwards.
