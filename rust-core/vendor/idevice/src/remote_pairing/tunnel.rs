@@ -14,6 +14,34 @@ pub use crate::tunnel::{CdTunnel, TunnelInfo};
 const CDTUNNEL_MAGIC: &[u8] = b"CDTunnel";
 const DEFAULT_MTU: u16 = 16000;
 
+/// The JSON body of a CDTunnel handshake response: the magic, a 2-byte length,
+/// then that many bytes. The length is the peer's, so it's checked against
+/// what arrived before the body is taken.
+fn handshake_response_body(response_data: &[u8]) -> Result<&[u8], IdeviceError> {
+    if response_data.len() < CDTUNNEL_MAGIC.len() + 2 {
+        return Err(IdeviceError::UnexpectedResponse(
+            "CDTunnel handshake response too short".into(),
+        ));
+    }
+    if &response_data[..CDTUNNEL_MAGIC.len()] != CDTUNNEL_MAGIC {
+        return Err(IdeviceError::UnexpectedResponse(
+            "CDTunnel handshake response missing magic header".into(),
+        ));
+    }
+    let body_len = u16::from_be_bytes([
+        response_data[CDTUNNEL_MAGIC.len()],
+        response_data[CDTUNNEL_MAGIC.len() + 1],
+    ]) as usize;
+    let body_start = CDTUNNEL_MAGIC.len() + 2;
+    response_data
+        .get(body_start..body_start + body_len)
+        .ok_or_else(|| {
+            IdeviceError::UnexpectedResponse(
+                "CDTunnel handshake response shorter than its length field".into(),
+            )
+        })
+}
+
 /// Wraps a `tokio::net::TcpStream` with TLS-PSK using a pure-Rust implementation
 /// and performs the CDTunnel handshake, returning a ready-to-use tunnel.
 ///
@@ -44,22 +72,7 @@ pub async fn connect_tls_psk_tunnel_native<S: ReadWrite>(
     debug!("Sent CDTunnel handshake request via TLS");
 
     let response_data = tls_stream.read_app_data().await?;
-    if response_data.len() < CDTUNNEL_MAGIC.len() + 2 {
-        return Err(IdeviceError::UnexpectedResponse(
-            "CDTunnel handshake response too short".into(),
-        ));
-    }
-    if &response_data[..CDTUNNEL_MAGIC.len()] != CDTUNNEL_MAGIC {
-        return Err(IdeviceError::UnexpectedResponse(
-            "CDTunnel handshake response missing magic header".into(),
-        ));
-    }
-    let body_len = u16::from_be_bytes([
-        response_data[CDTUNNEL_MAGIC.len()],
-        response_data[CDTUNNEL_MAGIC.len() + 1],
-    ]) as usize;
-    let body_start = CDTUNNEL_MAGIC.len() + 2;
-    let response_body = &response_data[body_start..body_start + body_len];
+    let response_body = handshake_response_body(&response_data)?;
 
     let response: serde_json::Value = serde_json::from_slice(response_body)
         .map_err(|e| IdeviceError::InternalError(e.to_string()))?;
@@ -183,4 +196,46 @@ pub async fn connect_tls_psk_tunnel<S: ReadWrite>(
     debug!("TLS-PSK handshake complete");
 
     CdTunnel::handshake(tls_stream).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn response(claimed_len: u16, body: &[u8]) -> Vec<u8> {
+        [CDTUNNEL_MAGIC, &claimed_len.to_be_bytes(), body].concat()
+    }
+
+    #[test]
+    fn the_body_is_the_bytes_the_length_field_counts() {
+        let body = br#"{"serverRSDPort":1}"#;
+        let data = response(body.len() as u16, body);
+        assert_eq!(handshake_response_body(&data).unwrap(), body);
+        // Bytes after the counted ones aren't part of it.
+        let data = response(2, b"{}trailing");
+        assert_eq!(handshake_response_body(&data).unwrap(), b"{}");
+        assert_eq!(handshake_response_body(&response(0, b"")).unwrap(), b"");
+    }
+
+    /// A length field that counts more bytes than came is an error, down to a
+    /// response that ends with the field itself.
+    #[test]
+    fn a_length_field_longer_than_the_response_is_an_error() {
+        for (claimed, body) in [(1, &b""[..]), (3, &b"{}"[..]), (u16::MAX, &b"{}"[..])] {
+            assert!(
+                matches!(
+                    handshake_response_body(&response(claimed, body)),
+                    Err(IdeviceError::UnexpectedResponse(_))
+                ),
+                "claimed {claimed}, sent {}",
+                body.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a_response_without_the_header_is_an_error() {
+        assert!(handshake_response_body(b"CDTunnel\0").is_err());
+        assert!(handshake_response_body(b"NotTunnel\0\0").is_err());
+    }
 }

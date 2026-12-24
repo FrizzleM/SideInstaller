@@ -121,6 +121,27 @@ enum LogRedactor {
         replacing(#"\b([0-9A-Fa-f]{8})-([0-9A-Fa-f]{16})\b"#) { m, s in
             maskUDID("\(s.group(m, 1))-\(s.group(m, 2))")
         },
+        // Links: a private or signed download link carries its secret in the
+        // query (`?access_token=`, `X-Amz-Signature=`, `rlkey=`), whatever the
+        // parameter is called, and a server's sign-in can sit before the host
+        // (`user:pass@`). The scheme, host, port and path stay, since they say
+        // where a download or a server was. Before the email rule, which would
+        // take `pass@host` for an address and keep half the password. A quote
+        // or an angle bracket ends the host and the path, so links listed in
+        // quotes are each read alone; a query runs to the next space or `"`.
+        // One flat pattern, as ICU's limits ask of the last rule here, and a
+        // scheme of bounded length, so a long run of text with no link in it
+        // is read once.
+        replacing(#"\b([A-Za-z][A-Za-z0-9+.-]{0,31}://)([^\s/?#"<>]*@)?([^\s/?#@"'<>]*)([^\s?#"'<>]*)([?#][^\s"]*)?"#) { m, s in
+            let tail = withoutQuery(s.group(m, 5))
+            guard tail != s.group(m, 5) || !s.group(m, 2).isEmpty else { return s.group(m, 0) }
+            return s.group(m, 1) + s.group(m, 3) + s.group(m, 4) + tail
+        },
+        // A query the rule above didn't reach: a link written without its
+        // scheme, or with a space or an apostrophe in its path.
+        replacing(#"(?<=[^\s?#"])\?[^\s"=&?#]{1,64}=[^\s"]*"#) { m, s in
+            withoutQuery(s.group(m, 0))
+        },
         // Email addresses anywhere, the Apple ID above all. `*` is allowed in
         // the local part so an address isideload already masked stays as it is.
         replacing(#"[A-Za-z0-9._%+*-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#) { m, s in
@@ -184,6 +205,15 @@ enum LogRedactor {
             return numbersMarker(list.split(whereSeparator: { !$0.isNumber && $0 != "-" }))
         }
         return "‹redacted›"
+    }
+
+    /// A link's query or fragment with a marker in place of what it carried.
+    /// Punctuation after it is the sentence's, not the link's, and a lone `?`
+    /// or `#` carries nothing.
+    private static func withoutQuery(_ rest: String) -> String {
+        let closing = String(rest.reversed().prefix { ".,;:!?)]}…'>`".contains($0) }.reversed())
+        let carried = rest.dropLast(closing.count)
+        return carried.count > 1 ? "\(carried.prefix(1))‹redacted›\(closing)" : rest
     }
 
     private static func bytesMarker(count: Int) -> String { "‹\(count) bytes redacted›" }

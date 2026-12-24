@@ -496,6 +496,10 @@ let portugueseStrings: [String: String] = [
         "%@ será assinado de novo com o seu Apple ID e instalado por cima da cópia que está neste dispositivo. Ele mantém os dados, e os sete dias recomeçam.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d apps serão assinados de novo com o seu Apple ID e instalados por cima das cópias que estão neste dispositivo. Eles mantêm os dados, e os sete dias recomeçam.",
+    "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
+        "%@ será assinado de novo com seu certificado e instalado por cima da cópia que está neste dispositivo. Ele mantém os dados.",
+    "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
+        "%d apps serão assinados de novo com seu certificado e instalados por cima das cópias que estão neste dispositivo. Eles mantêm os dados.",
     "%d app can be signed again from an IPA already on this iPhone.":
         "%d app pode ser assinado de novo a partir de um IPA que já está neste iPhone.",
     "%d apps can be signed again from IPAs already on this iPhone.":

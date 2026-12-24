@@ -791,14 +791,45 @@ enum SelfResign {
         let until: Date
     }
 
+    /// How long handover files with no `info` beside them are left alone. The
+    /// old copy may still be writing: opening the new copy meanwhile mustn't
+    /// take the certificate from under a handover that then completes, and a
+    /// handover takes seconds.
+    static let handoffGrace: TimeInterval = 5 * 60
+
+    /// True when a handover file last written at `modified`, with no `info`
+    /// beside it, is what a handover that stopped left behind and not one
+    /// still being written. Both copies are on this iPhone, so they share its
+    /// clock; a date the grace period ahead of it is a clock that was set
+    /// back, and no date at all gives nothing to wait for.
+    static func isLeftBehind(modified: Date?, now: Date) -> Bool {
+        guard let modified else { return true }
+        return abs(now.timeIntervalSince(modified)) >= handoffGrace
+    }
+
     /// The handover the old copy left, read and removed: its certificate, its
-    /// password and pairing file. Nil when there's none.
+    /// password and pairing file. Nil when there's none, or only part of one:
+    /// `info` is written last, so a handover that stopped halfway has the
+    /// certificate or the pairing file without it. Those are removed at the
+    /// first launch after `handoffGrace`.
     static func takeHandoff() -> (info: HandoffInfo, p12: Data, profile: Data, pairing: Data?)? {
         let docs = IPALibrary.documentsDir
         func url(_ name: String) -> URL { docs.appendingPathComponent(name) }
-        guard let infoData = try? Data(contentsOf: url(HandoffFile.info)) else { return nil }
+        func remove(_ names: [String]) {
+            for name in names { try? FileManager.default.removeItem(at: url(name)) }
+        }
+        guard let infoData = try? Data(contentsOf: url(HandoffFile.info)) else {
+            let now = Date()
+            remove(HandoffFile.all.filter { name in
+                guard let attributes = try? FileManager.default.attributesOfItem(atPath: url(name).path) else {
+                    return false
+                }
+                return isLeftBehind(modified: attributes[.modificationDate] as? Date, now: now)
+            })
+            return nil
+        }
         // Whatever happens next, the password doesn't stay on disk.
-        defer { for name in HandoffFile.all { try? FileManager.default.removeItem(at: url(name)) } }
+        defer { remove(HandoffFile.all) }
         guard let info = try? PropertyListDecoder().decode(HandoffInfo.self, from: infoData),
               let p12 = try? Data(contentsOf: url(HandoffFile.certificate)),
               let profile = try? Data(contentsOf: url(HandoffFile.profile)) else { return nil }

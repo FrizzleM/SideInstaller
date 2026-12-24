@@ -12,7 +12,11 @@ name: checks
 #   translations  every string passed to L("…") against each language's table
 #                 (scripts/check_translations.py): a string left untranslated
 #                 by this change fails, as do a duplicate key (it stops the app)
-#                 and a translation whose %@ / %d differ from the English
+#                 and a translation whose %@ / %d differ from the English.
+#                 Also rust-core/include/sideinstaller.h, written by hand,
+#                 against the functions rust-core exports
+#                 (scripts/check_ffi_header.py): a si_* function declared with
+#                 other parameters than it has still builds and links
 #
 # Each script runs the same on a Mac, so a failure can be reproduced locally;
 # scripts/check-ios.sh wants a clean clone or worktree, since it generates the
@@ -206,3 +210,9 @@ jobs:
             echo "::notice::No earlier commit to compare with, so missing translations are listed, not failed."
             python3 scripts/check_translations.py
           fi
+
+      # In this job because it needs only python3, and because the release
+      # workflow looks for the three jobs by name.
+      - name: Check the C header against the Rust functions
+        shell: bash
+        run: python3 scripts/check_ffi_header.py

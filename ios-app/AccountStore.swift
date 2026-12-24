@@ -156,12 +156,19 @@ final class AccountStore: ObservableObject {
 
     /// Adds or updates an Apple ID and makes it active. Updates `existing` if
     /// given, otherwise any account with the same email (so a new password
-    /// doesn't create a duplicate).
+    /// doesn't create a duplicate). When `existing` is edited into the email
+    /// of another saved account, the two become one: that account takes the
+    /// password and `existing` is removed, since the team and the Apple
+    /// session are kept by email and two rows would share them.
     @discardableResult
     func save(appleID: String, password: String, replacing existing: SavedAccount? = nil) -> SavedAccount {
         let email = appleID.trimmingCharacters(in: .whitespacesAndNewlines)
-        let target = existing
+        var target = existing
             ?? accounts.first { $0.normalized.caseInsensitiveCompare(email) == .orderedSame }
+        if let existing, let twin = Self.twin(of: email, in: accounts, besides: existing.id) {
+            discard(existing)
+            target = twin
+        }
 
         let account: SavedAccount
         if let target, let idx = accounts.firstIndex(where: { $0.id == target.id }) {
@@ -190,18 +197,34 @@ final class AccountStore: ObservableObject {
     /// Removes an Apple ID and its password. If it was active, the first
     /// remaining account becomes active.
     func remove(_ account: SavedAccount) {
-        accounts.removeAll { $0.id == account.id }
-        volatilePasswords[account.id] = nil
-        Self.keychainDelete(account.id)
-        Self.forgetAppleSession(for: account.normalized)
-        if teams.removeValue(forKey: Self.teamKey(account.normalized)) != nil {
-            persistTeams()
-        }
+        discard(account)
         if activeID == account.id {
             activeID = accounts.first?.id
             revision += 1
         }
         persist()
+    }
+
+    /// The saved account other than `id` whose email is `email`, whatever its
+    /// case: the one an edit to that email would double.
+    static func twin(of email: String, in accounts: [SavedAccount], besides id: UUID) -> SavedAccount? {
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        return accounts.first { $0.id != id && $0.normalized.caseInsensitiveCompare(email) == .orderedSame }
+    }
+
+    /// Takes `account` and its password out. Its Apple session and team go
+    /// too, unless another saved account has the same email: those are kept by
+    /// email, and that account still signs in with them. The caller persists.
+    private func discard(_ account: SavedAccount) {
+        accounts.removeAll { $0.id == account.id }
+        volatilePasswords[account.id] = nil
+        Self.keychainDelete(account.id)
+        let key = Self.teamKey(account.normalized)
+        guard !accounts.contains(where: { Self.teamKey($0.normalized) == key }) else { return }
+        Self.forgetAppleSession(for: account.normalized)
+        if teams.removeValue(forKey: key) != nil {
+            persistTeams()
+        }
     }
 
     /// Make `account` the one every sign-in uses.

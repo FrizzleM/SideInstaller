@@ -195,10 +195,6 @@ final class PairingController {
         overSettings.finish(paired: false)
     }
 
-    func start() {
-        begin(thisDeviceRun(continuation: nil))
-    }
-
     private func thisDeviceRun(continuation: CheckedContinuation<PairedDevice, Error>?) -> HostRun {
         // Derived from the name, as when this iPhone first paired: its record
         // is keyed by that identifier.

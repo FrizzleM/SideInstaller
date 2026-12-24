@@ -22,10 +22,10 @@ keeps of its own.
 
 ## Local changes
 
-Changes 1–5, 12 and 13 are this repo's own. Changes 6–11 are upstream fixes from after
+Changes 1–5 and 12–14 are this repo's own. Changes 6–11 are upstream fixes from after
 the pinned revision, taken from `master` @ `c8fff6d` (2026-11-22) because
 StikDebug ships them: they're in the idevice its 2026-11 builds link. The fork
-branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–13 are in
+branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–14 are in
 this folder only until they're committed there too, so `scripts/vendor-forks.sh
 check` reports them. To list the files again:
 `git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- idevice`,
@@ -226,10 +226,37 @@ with the Finished re-encrypted around other `verify_data`, which must not. For
 the playback the handshake takes its client random as an argument
 (`handshake_with_random`); `tls_psk_handshake` still draws one.
 
+**14. `src/remote_pairing/tls_psk.rs`, `src/remote_pairing/tunnel.rs`: a
+length the peer sends is checked before it's used.**
+
+Three lengths were taken from the peer's bytes and used as they came, so a
+wrong one was a panic, and a panic under idevice-ffi's `extern "C"` functions
+ends the app:
+
+- `decrypt_record` took the padding length from a record's last byte and
+  subtracted it from the record's length before the MAC was compared. A byte
+  larger than the record underflowed.
+- The ServerHello was read up to its session_id length, byte 38, once it had
+  38 bytes.
+- The CDTunnel handshake answer was sliced by its own length field without a
+  look at how many bytes had come.
+
+Each is now an error of the kind its neighbours return (`Decrypted content too
+short for MAC`, a ServerHello passed over so the handshake fails on what
+follows, `CDTunnel handshake response shorter than its length field`). The
+first two run before the server's Finished is checked, so whatever answers the
+tunnel port could reach them; the third needs the key. A well-formed exchange
+takes the same path as before. The CDTunnel check is in
+`handshake_response_body`, taken out of `connect_tls_psk_tunnel_native` so it
+can be tested without a server. The tests give `decrypt_record` records whose
+last byte claims more padding than they hold, for both suites, play a 38-byte
+ServerHello to the handshake, and give `handshake_response_body` length fields
+that count more bytes than came.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 5–13 to it.
+after committing changes 5–14 to it.
 
 Upstream merged change 1 as `6fb49ae` (2026-09-12, "fix(rppairing): decode
 OPACK back-references"), copied from this file, so a rebase onto a revision

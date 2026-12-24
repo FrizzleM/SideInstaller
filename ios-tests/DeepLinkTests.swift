@@ -33,6 +33,18 @@ struct InstallLinkTests {
         #expect(try ipa("sideinstaller://install?url=example.com/App.ipa") == "https://example.com/App.ipa")
     }
 
+    @Test("A link the app writes for a source's download gives the same address back",
+          arguments: ["https://example.com/dl/App.ipa?token=a&sig=b%20c", "https://example.com/App.ipa"])
+    func written(address: String) throws {
+        let download = try #require(URL(string: address))
+        let link = try #require(DeepLink.installLink(for: download))
+        guard case .link(.install(let read)) = DeepLink.parse(link, answersSideStore: false) else {
+            Issue.record("\(link.absoluteString) wasn't read as an install link")
+            return
+        }
+        #expect(read.absoluteString == address)
+    }
+
     @Test("No address, or not a web one, is turned away")
     func refused() throws {
         #expect(try ipa("sideinstaller://install") == nil)

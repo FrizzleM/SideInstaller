@@ -496,6 +496,10 @@ let vietnameseStrings: [String: String] = [
         "%@ sẽ được ký lại bằng Apple ID của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu, và bảy ngày bắt đầu lại.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d ứng dụng sẽ được ký lại bằng Apple ID của bạn và cài đè lên các bản đang có trên thiết bị này. Chúng giữ nguyên dữ liệu, và bảy ngày bắt đầu lại.",
+    "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
+        "%@ sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu.",
+    "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
+        "%d ứng dụng sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên các bản đang có trên thiết bị này. Chúng giữ nguyên dữ liệu.",
     "%d app can be signed again from an IPA already on this iPhone.":
         "%d ứng dụng có thể được ký lại từ một tệp IPA đã có trên iPhone này.",
     "%d apps can be signed again from IPAs already on this iPhone.":

@@ -1437,46 +1437,6 @@ final class DeviceConnection {
 
     // MARK: Installed apps (installation_proxy over RSD)
 
-    /// Installed apps as log lines. `applicationType` nil = all.
-    func listApps(applicationType: String? = nil) throws -> [String] {
-        guard let adapter, let handshake else { throw fail("not connected") }
-        var client: OpaquePointer?
-        try check(installation_proxy_connect_rsd(adapter, handshake, &client),
-                  "installation_proxy_connect_rsd failed")
-        guard let client else { throw fail("installation_proxy client was null") }
-        defer { installation_proxy_client_free(client) }
-
-        var result: UnsafeMutableRawPointer?
-        var count = 0
-        let err: UnsafeMutablePointer<IdeviceFfiError>?
-        if let applicationType {
-            err = applicationType.withCString {
-                installation_proxy_get_apps(client, $0, nil, 0, &result, &count)
-            }
-        } else {
-            err = installation_proxy_get_apps(client, nil, nil, 0, &result, &count)
-        }
-        try check(err, "installation_proxy_get_apps failed")
-        guard let result, count > 0 else { return [] }
-
-        let apps = result.assumingMemoryBound(to: plist_t?.self)
-        var out: [String] = []
-        out.reserveCapacity(count)
-        for i in 0..<count {
-            let appPlist = apps[i]
-            let bid = plistString(appPlist, "CFBundleIdentifier") ?? "?"
-            let name = plistString(appPlist, "CFBundleDisplayName")
-            let version = plistString(appPlist, "CFBundleShortVersionString")
-            var line = bid
-            if let name { line += "  \"\(name)\"" }
-            if let version { line += "  v\(version)" }
-            out.append(line)
-            if let appPlist { plist_free(appPlist) }
-        }
-        // The outer plist_t array has no exposed free: a tiny per-call leak.
-        return out
-    }
-
     /// Uninstalls `bundleID`, its data with it.
     func uninstallApp(bundleID: String) throws {
         guard let adapter, let handshake else { throw fail("not connected") }
@@ -1495,7 +1455,7 @@ final class DeviceConnection {
         let displayName: String?
     }
 
-    /// Every installed app as data, where `listApps` returns log lines.
+    /// Every installed app, with the fields the pages show.
     func installedApps() throws -> [InstalledApp] {
         guard let adapter, let handshake else { throw fail("not connected") }
         var client: OpaquePointer?

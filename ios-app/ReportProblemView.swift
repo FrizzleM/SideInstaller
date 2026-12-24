@@ -13,6 +13,9 @@ struct ReportProblemView: View {
     @ObservedObject private var ownCrashes = CrashDiagnostics.shared
     @Environment(\.dismiss) private var dismiss
 
+    /// The Side by Side run the report is about, when it's opened from there.
+    var sideBySide: ProblemReport.SideBySideRun? = nil
+
     @State private var description = ""
     /// Crash logs read from this iPhone; nil until it's been asked.
     @State private var deviceCrashes: [DeviceCrashLog]?
@@ -36,7 +39,7 @@ struct ReportProblemView: View {
     }
 
     var body: some View {
-        let report = ProblemReport.current(engine)
+        let report = ProblemReport.current(engine, sideBySide: sideBySide)
         NavigationStack {
             Form {
                 descriptionSection

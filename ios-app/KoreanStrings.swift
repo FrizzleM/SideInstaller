@@ -483,6 +483,10 @@ let koreanStrings: [String: String] = [
         "%@ 앱을 Apple ID로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지되고, 7일이 다시 시작됩니다.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "앱 %d개를 Apple ID로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지되고, 7일이 다시 시작됩니다.",
+    "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
+        "%@ 앱을 내 인증서로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지됩니다.",
+    "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
+        "앱 %d개를 내 인증서로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지됩니다.",
     "%d app can be signed again from an IPA already on this iPhone.":
         "앱 %d개를 이 iPhone에 이미 있는 IPA로 다시 서명할 수 있습니다.",
     "%d apps can be signed again from IPAs already on this iPhone.":

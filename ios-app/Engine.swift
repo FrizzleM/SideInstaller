@@ -261,8 +261,16 @@ final class Engine {
     /// WireGuard's Loopback.conf and LocalDevVPN.
     static let defaultDeviceIP = "10.7.0.1"
     static let deviceIPKey = "deviceIP"
-    /// `deviceIP` normalized to a dialable host, e.g. `10.7.0.1/32` → `10.7.0.1`.
-    var deviceHost: String { NetworkStatus.host(deviceIP) }
+    /// `deviceIP` as a host to dial (`dialHost`).
+    var deviceHost: String { Self.dialHost(deviceIP) }
+    /// Device IP as typed, normalized to a dialable host, e.g. `10.7.0.1/32` →
+    /// `10.7.0.1`. An empty field means the default, as its placeholder shows
+    /// and as the next launch reads it: the field itself is left alone, since
+    /// it's bound to every keystroke.
+    static func dialHost(_ deviceIP: String) -> String {
+        let host = NetworkStatus.host(deviceIP)
+        return host.isEmpty ? defaultDeviceIP : host
+    }
     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
     // an imported IPA).
     var installSource: InstallSource = .sideStore
@@ -338,10 +346,20 @@ final class Engine {
     /// The same number as text, for UI copy.
     static var minimumOSText: String { "\(minimumOSMajorVersion)" }
 
-    /// Minimum iOS for everything after pairing. The RSD tunnel needs iOS 17+
-    /// (CoreDeviceProxy); the UI needs 18.
-    static let minimumTunnelOSMajorVersion = 18
-    static var minimumTunnelOSText: String { "\(minimumTunnelOSMajorVersion)" }
+    /// Minimum iOS for everything after pairing: 17.4, the app's deployment
+    /// target and what the tunnel to the device's services needs
+    /// (CoreDeviceProxy, with the pairing file a computer made).
+    static var minimumTunnelOS: OperatingSystemVersion {
+        OperatingSystemVersion(majorVersion: 17, minorVersion: 4, patchVersion: 0)
+    }
+    /// The same version as text, for UI copy.
+    static var minimumTunnelOSText: String { "\(minimumTunnelOS.majorVersion).\(minimumTunnelOS.minorVersion)" }
+    /// True when `version` is new enough for the install tunnel.
+    static func runsTunnel(on version: OperatingSystemVersion) -> Bool {
+        let floor = minimumTunnelOS
+        return (version.majorVersion, version.minorVersion, version.patchVersion)
+            >= (floor.majorVersion, floor.minorVersion, floor.patchVersion)
+    }
 
     /// True when this iPhone can pair with itself, so no computer-made pairing
     /// file is needed. Static so non-isolated code can read it.
@@ -417,9 +435,7 @@ final class Engine {
     /// False when iOS is too old for the install tunnel, even with an imported
     /// pairing file.
     var osSupported: Bool {
-        ProcessInfo.processInfo.isOperatingSystemAtLeast(
-            OperatingSystemVersion(majorVersion: Engine.minimumTunnelOSMajorVersion,
-                                   minorVersion: 0, patchVersion: 0))
+        Engine.runsTunnel(on: ProcessInfo.processInfo.operatingSystemVersion)
     }
 
     /// True when there's a pairing file on disk to connect with.
@@ -1173,14 +1189,29 @@ final class Engine {
             SelfResign.HandoffInfo(password: identity.password, oldBundleID: oldID, pairingName: importedPairingName,
                                    oldCopyWasFree: SelfResign.freeSignatureExpiry != nil))
         try await onDeviceQueue {
-            let write = { (name: String, data: Data) in
+            // Every name a write was started for, so a failure takes back
+            // those and asks the link for nothing else.
+            var started: [String] = []
+            func write(_ name: String, _ data: Data) throws {
+                started.append(name)
                 _ = try self.connection.writeFile(intoBundleID: bundleID, remoteRelativePath: name, data: data)
             }
-            try write(SelfResign.HandoffFile.certificate, p12)
-            try write(SelfResign.HandoffFile.profile, profile)
-            if let pairing, !pairing.isEmpty { try write(SelfResign.HandoffFile.pairing, pairing) }
-            // Last: with it there, the rest is.
-            try write(SelfResign.HandoffFile.info, info)
+            do {
+                try write(SelfResign.HandoffFile.certificate, p12)
+                try write(SelfResign.HandoffFile.profile, profile)
+                if let pairing, !pairing.isEmpty { try write(SelfResign.HandoffFile.pairing, pairing) }
+                // Last: with it there, the rest is.
+                try write(SelfResign.HandoffFile.info, info)
+            } catch {
+                // A handover that stopped halfway leaves a certificate or a
+                // pairing file nothing will take in. Whatever got there goes,
+                // as far as the link still allows; the new copy removes the
+                // rest at a later launch (`SelfResign.takeHandoff`).
+                for name in started {
+                    try? self.connection.removeFile(inBundleID: bundleID, containerPath: "Documents/\(name)")
+                }
+                throw error
+            }
         }
         log("Handed the certificate\(pairing == nil ? "" : " and the pairing file") to \(bundleID).")
         setStep(.writePairing, .done)
@@ -1571,7 +1602,7 @@ final class Engine {
         if reused {
             log(importedPairingName == nil
                 ? "Found an existing pairing file — trying it first."
-                : "Using the pairing file you imported (\(importedPairingName ?? "")).")
+                : "Using the pairing file you imported.")
             pairingFilePath = path
             setStep(.pair, .done)
         } else {
@@ -2533,12 +2564,15 @@ final class Engine {
     /// a new pairing file closes the link they use.
     @MainActor
     func open(_ file: URL) -> Bool {
+        let isPairingFile = ["mobiledevicepairing", "plist"].contains(file.pathExtension.lowercased())
         guard !isRunning, !SideloadedAppsManager.shared.isRefreshing else {
-            log("⛔️ Didn't take in \(file.lastPathComponent), opened with SideInstaller while an install was running.")
+            // A pairing file goes unnamed in the log, as in a report: people
+            // name these after themselves.
+            log("⛔️ Didn't take in \(isPairingFile ? "a pairing file" : file.lastPathComponent), opened with SideInstaller while an install was running.")
             Self.discardInboxCopy(file)
             return false
         }
-        if ["mobiledevicepairing", "plist"].contains(file.pathExtension.lowercased()) {
+        if isPairingFile {
             Task { await importPairingFile(from: file) }
         } else {
             installSource = .custom
@@ -4090,68 +4124,6 @@ final class Engine {
         return false
     }
 
-    /// Start the RPPairing host; it reports back through the shared engine.
-    func generatePairingFile() {
-        Task { @MainActor in PairingController.shared.start() }
-    }
-
-    func connectAndReadDeviceInfo() {
-        Task { @MainActor in
-            do { try await connect() } catch { log("Connect FAILED: \(short(error))") }
-        }
-    }
-
-    func listInstalledApps() {
-        deviceQueue.async { [weak self] in
-            guard let self else { return }
-            guard self.connection.isConnected else {
-                self.log("Not connected — run “Connect + read device info” first.")
-                return
-            }
-            do {
-                let apps = try self.connection.listApps()
-                self.log("installation_proxy reachable — \(apps.count) apps:")
-                for a in apps.prefix(200) { self.log("  \(a)") }
-            } catch {
-                self.log("List apps FAILED: \(error)")
-            }
-        }
-    }
-
-    func appleSignIn() {
-        Task { @MainActor in
-            do { try await signIn() } catch { log("Sign-in FAILED: \(short(error))") }
-        }
-    }
-
-    func fetchCertAndProfile() {
-        log("Cert + App ID + provisioning profile are fetched/registered automatically during “Sign IPA” (isideload's sign_app handles them).")
-    }
-
-    func downloadLatestSideStore() {
-        Task { @MainActor in
-            do { try await download() } catch { log("Download FAILED: \(short(error))") }
-        }
-    }
-
-    func signIPA() {
-        Task { @MainActor in
-            do { try await signApp() } catch { log("Sign FAILED: \(short(error))") }
-        }
-    }
-
-    func installSideStore() {
-        Task { @MainActor in
-            do { try await install() } catch { log("Install FAILED: \(short(error))") }
-        }
-    }
-
-    func writePairingIntoSideStore() {
-        Task { @MainActor in
-            do { try await writePairing() } catch { log("Write pairing FAILED: \(short(error))") }
-        }
-    }
-
     /// Read CFBundleIdentifier from the signed .app's Info.plist.
     private func signedAppBundleID() -> String? {
         signedAppPlist()?["CFBundleIdentifier"] as? String
@@ -4208,20 +4180,25 @@ final class Engine {
         // Delete the picker's temporary copy once the import is done.
         defer { isImportingPairing = false; Self.discardInboxCopy(url) }
         lastError = nil
-        log("Importing pairing file \(url.lastPathComponent) …")
+        log("Importing a pairing file …")
         do {
             let data = try Self.readImport(from: url)
             let kind = PairingFileKind.of(data: data)
             guard kind.isUsable else {
                 lastError = ErrorHelp.explained(L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.",
                                                   url.lastPathComponent))
-                log("⛔️ Pairing import: \(lastError ?? "")")
+                // The log leaves the file's name out, as a report does:
+                // people name these after themselves.
+                log("⛔️ Pairing import: the file picked isn't a pairing file.")
                 return
             }
             try adoptPairingFile(data, kind: kind, name: url.lastPathComponent)
         } catch {
             lastError = L("Couldn't import %@: %@", url.lastPathComponent, error.localizedDescription)
-            log("⛔️ Pairing import: \(lastError ?? "")")
+            // Foundation's description quotes the file's name, so the log
+            // carries the error's domain and code instead.
+            let reason = error as NSError
+            log("⛔️ Pairing import: couldn't read or keep the file (\(reason.domain) \(reason.code)).")
         }
     }
 
@@ -4237,7 +4214,7 @@ final class Engine {
             throw EngineError.message(ErrorHelp.explained(L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.",
                                                             name)))
         }
-        log("Importing pairing file \(name) from Shortcuts …")
+        log("Importing a pairing file from Shortcuts …")
         try adoptPairingFile(data, kind: kind, name: name)
     }
 
@@ -4258,7 +4235,7 @@ final class Engine {
         let records = [kind.hasLockdown ? "lockdown" : nil,
                        kind.hasRemotePairing ? "remote-pairing" : nil]
             .compactMap { $0 }.joined(separator: " + ")
-        log("Imported \(name) (\(data.count) bytes, \(records) record\(records.contains("+") ? "s" : "")\(kind.udid.map { ", UDID \($0)" } ?? "")).")
+        log("Imported the pairing file (\(data.count) bytes, \(records) record\(records.contains("+") ? "s" : "")\(kind.udid.map { ", UDID \($0)" } ?? "")).")
         if Self.lockdownWorksOverLoopback {
             if !kind.hasLockdown {
                 log("⚠️ No lockdown record in that file — SideStore and Feather can't read it, though the install itself will work.")

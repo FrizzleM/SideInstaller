@@ -519,11 +519,7 @@ final class SourcesManager: ObservableObject {
     /// Puts up the install popup for `version`, as a `sideinstaller://install`
     /// link would. On yes, the Install tab downloads, signs and installs it.
     func install(_ version: SourceVersion, of app: SourceApp) {
-        var components = URLComponents()
-        components.scheme = DeepLink.scheme
-        components.host = "install"
-        components.queryItems = [URLQueryItem(name: "url", value: version.downloadURL.absoluteString)]
-        guard let link = components.url else { return }
+        guard let link = DeepLink.installLink(for: version.downloadURL) else { return }
         Engine.shared.log("Sources: \(app.name) \(version.version) from \(version.downloadURL.absoluteString).")
         Engine.shared.receiveLink(link)
     }

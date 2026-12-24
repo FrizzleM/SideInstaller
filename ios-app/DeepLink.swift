@@ -116,6 +116,21 @@ enum DeepLink: Hashable {
         }
     }
 
+    /// The install link the app writes for an .ipa it already has the address
+    /// of, as the Sources page does. Everything but letters and digits is
+    /// escaped, so an address with a query of its own (`?token=a&sig=b%20c`)
+    /// is read back whole and as it was: with `://` and `?` left in, it would
+    /// be taken for a link whose sender didn't encode it, and its escapes kept.
+    static func installLink(for ipa: URL) -> URL? {
+        guard let encoded = ipa.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+        else { return nil }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "install"
+        components.percentEncodedQueryItems = [URLQueryItem(name: "url", value: encoded)]
+        return components.url
+    }
+
     /// The .ipa's link in an install link whose sender left it unencoded,
     /// though it has a query of its own
     /// (`install?url=https://example.com/App.ipa?token=a&sig=b%2Bc`): all that

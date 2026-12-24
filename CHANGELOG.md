@@ -100,6 +100,18 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **A release is only built from a commit whose checks passed.** The release workflow stops unless
   the three jobs of the checks workflow (Rust tests and clippy, simulator build and Swift tests,
   translations) passed for the commit it's run on. A dry run skips this.
+- **The log no longer carries an imported pairing file's name.** A problem report already left the
+  name out, since people name these files after themselves, but the log inside the report printed
+  it at import, on a failed import, when a file opened with SideInstaller was turned away during a
+  run, and at the start of each run. Those lines now say "the pairing file". One line still names a
+  file: a Shortcuts import of a file that isn't a pairing file logs the action's error, which quotes
+  the name.
+- **The source lists the SHA-256 of each IPA, and a release checks the file it published.**
+  `frizzlem.json` now carries, for each version, the hash GitHub computed for the IPA when it was
+  uploaded. AltStore and SideStore check the file they download against it and refuse another one,
+  and a file replaced on a release shows as a change in the source. The release workflow writes the
+  hash of the IPA it built to the run's summary and stops if the file on the release has another
+  one. The app's own update download isn't checked against it yet.
 
 ### Fixed
 - **A wrong pairing code no longer stops the install.** It ended with "pairing failed: SRP auth
@@ -180,6 +192,75 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **The encrypted tunnel is refused when its handshake doesn't check out.** The last check of the
   handshake with the iPhone (the server's Finished) was worked out and logged, but a mismatch
   was ignored. It now ends the connection.
+- **A malformed answer on the tunnel port no longer crashes the app.** While the tunnel was being
+  opened, three lengths were used as the other end sent them: a record's padding length (read
+  before the record's MAC was checked), a ServerHello that stopped one byte before its session ID
+  length, and the length field of the tunnel handshake's answer. A wrong one stopped SideInstaller
+  outright. Each is now an ordinary connection error, and a normal connection is handled as before.
+- **A malformed executable in an IPA or a tweak no longer closes SideInstaller.** The code that
+  reads and rewrites an executable's load commands trusted some of the offsets and sizes written in
+  the file. An IPA whose main executable had a 64-bit fat header with an offset no file can have
+  closed the app when the Customize sheet opened. So did a tweak with a fat entry whose offset and
+  size overflowed or a library command too short to hold its versions, and an app whose executable
+  had a segment placed where no file reaches, when a tweak was added to it. Each of these is now
+  read as what it is: no libraries listed, no arm64 slice, the file left as it was, or no room for
+  another library.
+- **A re-sign that stops halfway no longer leaves the certificate behind.** Re-signing
+  SideInstaller with a certificate hands the .p12, its profile and the pairing file to the new
+  copy. If the link dropped partway, those files stayed in the new copy's Documents, which is in
+  backups and open to file sharing, and nothing removed them. The old copy now removes what it
+  wrote when a write fails, and the new copy removes at launch any handover files left without
+  their closing plist for more than five minutes.
+- **Links in the activity log no longer carry their secrets.** A download, source or install link
+  is now logged without its query and fragment and without a user name and password before the
+  host, so a private or signed link (`access_token`, `X-Amz-Signature`, `rlkey` and the like) can't
+  be reused from a shared log. The host and path stay. A query is taken out as well when the link
+  was written without `https://` or has a space in its path. What you write in Report a problem and
+  SideInstaller's own crash diagnostics are now redacted like the log, so an Apple ID or a pasted
+  link in the description is masked too.
+- **Clearing Device IP uses the default straight away.** With the field under Settings › Backup
+  connection emptied, the app dialled an empty address until it was restarted, and every connection
+  over the backup route failed while the field showed 10.7.0.1. An empty field now means 10.7.0.1
+  at once.
+- **iOS 17.4 to 17.x is no longer turned away.** SideInstaller installs on iOS 17.4 and the README
+  says it works there with a pairing file, but the app still checked for iOS 18 and showed "iOS 18
+  required". The check now asks for iOS 17.4. A run on iOS 17 has not been tried on a device yet.
+- **An Apple Account that's too young for developer services is told so everywhere.** When Apple
+  refuses the account for its owner's age (developer error 1102), the Certificates page, the
+  Entitlements page and Side by Side now stop with the message the Install tab already showed. They
+  used to blame the anisette server, try the next one and end with advice about servers. The
+  Entitlements page also no longer signs in twice when two loads waited for the same turn.
+- **A problem report opened from Side by Side is about that run.** The report used to name the app
+  picked on the Install tab, the step the last install on this iPhone stopped at and its error, so
+  the issue described the wrong run. It now says “Side by Side”, the app being installed on the
+  other iPhone, the Side by Side step that failed and its error.
+- **Side by Side's log says how to reset SideStore's anisette identity.** After it sets SideStore's
+  anisette settings on the other iPhone, the log now carries the same advice as the Install tab for
+  a SideStore sign-in that still fails with -22410 or -45061: Reset adi.pb with “Keep header
+  customizations” ticked.
+- **Refresh all no longer talks about your Apple ID and seven days when a certificate signs.** With
+  a certificate picked under Settings › Signing, "Refresh all apps?" on Sideloaded apps and on My
+  apps still said the apps would be signed again with your Apple ID and that their seven days start
+  over. It now says they will be signed again with your certificate and keep their data. The
+  Refresh App and Refresh All Apps shortcuts answer "Refreshed." for one app in that case, as the
+  page already did.
+- **Installing from a source keeps a download address's own query.** A source whose download link
+  had a query of its own, such as a token or a signature (`App.ipa?token=a&sig=b`), was asked for
+  with that query mangled, so the download answered 403 or 404 or returned a web page instead of
+  the .ipa. The address is now requested exactly as the source gives it.
+- **Location no longer fails once after an install or a refresh.** Anything that rebuilt the
+  connection to the iPhone (an install, a refresh, the JIT app list, a re-pair) closed the location
+  session, and the Location page didn't notice: the next Set location, saved place, route or
+  Shortcuts action failed with "Location session closed" and only the second try worked. The page
+  now checks that the session is still open and sets it up again first when it isn't.
+- **Release notes stay on screen when a refresh is refused.** Pulling to refresh while GitHub was
+  limiting requests (or answered with an error) replaced the notes with the error message. They now
+  stay, as they already did when the network was unreachable.
+- **Editing an Apple ID into one that's already saved no longer makes a second row.** Changing a
+  saved Apple ID's email to that of another saved one left the same Apple ID twice in Settings,
+  each with its own password, and removing one of them signed the other out and forgot its team.
+  The two are now merged: the account already saved takes the new password and becomes the active
+  one. A double saved by an earlier version can be removed without signing its twin out.
 
 ## 2.6.0
 

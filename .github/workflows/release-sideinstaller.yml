@@ -297,10 +297,24 @@ jobs:
           else
             kind=(--latest)
           fi
+          sum="$(shasum -a 256 "$IPA" | cut -d' ' -f1)"
           # The tag is made on the commit that was just built.
           gh release create "$TAG" "$IPA" --title "$TAG" --notes-file "$NOTES" \
             --target "$GITHUB_SHA" "${kind[@]}"
           echo "Published $(gh release view "$TAG" --json url -q .url)" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The hash of the file this run built, kept on the run page, and
+          # compared with the one GitHub worked out for the file it received
+          # (scripts/update_altsource.py puts that one in the source). The
+          # notes don't carry it: they are shown in the app and in the source.
+          printf '\nSHA-256: `%s`\n' "$sum" | tee -a "$GITHUB_STEP_SUMMARY"
+          digest="$(gh api "repos/$GH_REPO/releases/tags/$TAG" \
+            --jq '.assets[] | select(.name=="SideInstaller.ipa") | .digest // ""' || true)"
+          if [[ -z "$digest" ]]; then
+            echo "::warning::GitHub gave no digest for SideInstaller.ipa on $TAG, so the published file wasn't compared with the one built here (sha256 $sum)."
+          elif [[ "$digest" != "sha256:$sum" ]]; then
+            echo "::error::SideInstaller.ipa on $TAG isn't the file this run built: GitHub has $digest, the build is sha256:$sum. The release is published; delete it or replace the file before anything installs it."
+            exit 1
+          fi
 
   # Same as a release published by hand: SideInstaller-Signed is told the tag,
   # signs that release's IPA with every certificate and deploys the install

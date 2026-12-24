@@ -302,10 +302,17 @@ fn decrypt_record(
         return Err(IdeviceError::InternalError("Empty decrypted data".into()));
     }
 
-    // Remove PKCS#7 padding: last byte is pad_value, remove (pad_value+1) bytes
+    // Remove PKCS#7 padding: last byte is pad_value, remove (pad_value+1) bytes.
+    // The byte is the peer's and nothing has vouched for it yet (the MAC is
+    // compared below), so it can claim more padding than the record holds.
     let pad_value = *decrypted.last().unwrap() as usize;
-    let content_len = decrypted.len() - (pad_value + 1);
     let mac_len = keys.suite.mac_key_len();
+    let content_len = decrypted
+        .len()
+        .checked_sub(pad_value + 1)
+        .ok_or_else(|| {
+            IdeviceError::InternalError("Decrypted content too short for MAC".into())
+        })?;
     if content_len < mac_len {
         return Err(IdeviceError::InternalError(
             "Decrypted content too short for MAC".into(),
@@ -440,8 +447,9 @@ async fn handshake_with_random<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 HS_SERVER_HELLO => {
                     // ServerHello layout (after 4-byte handshake header):
                     // 2 bytes version, 32 bytes random, 1 byte session_id_len,
-                    // session_id, 2 bytes cipher_suite
-                    if payload.len() >= 4 + 2 + 32 {
+                    // session_id, 2 bytes cipher_suite. The session_id length
+                    // is byte 38, so 39 bytes are needed to read it.
+                    if payload.len() >= 39 {
                         server_random.copy_from_slice(&payload[6..38]);
                         let sid_len = payload[38] as usize;
                         if payload.len() >= 39 + sid_len + 2 {
@@ -883,5 +891,64 @@ mod tests {
         let mut flight = unhex(OPENSSL_AES256_SHA384);
         *flight.last_mut().unwrap() ^= 1;
         assert!(play(&flight).await.is_err());
+    }
+
+    /// A record body that decrypts to `plaintext` (whole blocks, no MAC or
+    /// padding added) under the server's write key.
+    fn sealed(keys: &KeyBlock, plaintext: &[u8]) -> Vec<u8> {
+        let iv = [0u8; 16];
+        let ciphertext = match keys.suite {
+            CipherSuite::Aes128CbcSha => {
+                Aes128CbcEnc::new(keys.server_write_key[..16].into(), &iv.into())
+                    .encrypt_padded_vec_mut::<aes::cipher::block_padding::NoPadding>(plaintext)
+            }
+            CipherSuite::Aes256CbcSha384 => {
+                Aes256CbcEnc::new(keys.server_write_key[..32].into(), &iv.into())
+                    .encrypt_padded_vec_mut::<aes::cipher::block_padding::NoPadding>(plaintext)
+            }
+        };
+        [iv.to_vec(), ciphertext].concat()
+    }
+
+    /// The padding length is read before the MAC is compared, so any peer can
+    /// send one that is longer than the record. That is an error, as a wrong
+    /// MAC is, for every length the last byte can claim.
+    #[test]
+    fn padding_longer_than_the_record_is_refused() {
+        for suite in [CipherSuite::Aes128CbcSha, CipherSuite::Aes256CbcSha384] {
+            let master = derive_master_secret(&psk(), &client_random(), &[7u8; 32], suite);
+            let keys = derive_key_block(&master, &client_random(), &[7u8; 32], suite);
+            for blocks in [1, 2, 4] {
+                for last in [0x00, 0x0F, 0x10, 0x1F, 0x20, 0x3F, 0x40, 0xFF] {
+                    let mut plaintext = vec![0xFFu8; blocks * 16];
+                    *plaintext.last_mut().unwrap() = last;
+                    let record = sealed(&keys, &plaintext);
+                    assert!(
+                        decrypt_record(&keys, true, 0, CT_APPLICATION_DATA, &record).is_err(),
+                        "{suite:?}, {blocks} blocks, last byte {last:#04x}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A ServerHello that ends with its random, one byte short of the
+    /// session_id length, is passed over, and the handshake fails when the
+    /// server closes without sending the rest.
+    #[tokio::test]
+    async fn server_hello_cut_before_its_session_id_is_an_error() {
+        let hello = make_handshake(HS_SERVER_HELLO, &[TLS_12.as_slice(), &[0x5A; 32]].concat());
+        assert_eq!(hello.len(), 38);
+        let (ours, mut theirs) = tokio::io::duplex(4096);
+        theirs
+            .write_all(&make_record(CT_HANDSHAKE, &hello))
+            .await
+            .unwrap();
+        theirs.shutdown().await.unwrap();
+        assert!(
+            handshake_with_random(ours, &psk(), client_random())
+                .await
+                .is_err()
+        );
     }
 }

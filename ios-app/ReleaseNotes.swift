@@ -70,10 +70,13 @@ final class ReleaseNotesStore: ObservableObject {
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
 
+        // Notes already on screen stay there when a refresh fails, whether
+        // GitHub answers with an error or can't be reached.
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard status == 200 else {
+                if case .loaded = state { return }
                 // GitHub allows 60 requests an hour per address without an account.
                 state = .failed(status == 403 || status == 429
                     ? L("GitHub is limiting requests from this network. Try again in a few minutes.")
@@ -82,7 +85,6 @@ final class ReleaseNotesStore: ObservableObject {
             }
             state = .loaded(try Self.notes(from: data))
         } catch {
-            // Notes already on screen stay there when a refresh fails.
             if case .loaded = state { return }
             state = .failed(L("Couldn't load the release notes. Check your connection and try again."))
         }

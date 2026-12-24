@@ -361,11 +361,25 @@ pub unsafe fn apple_signin(
     }
 }
 
+/// The error text for a `sign_app` that failed. A failed device registration
+/// is left without the `sign_app failed: ` prefix, since nothing was signed
+/// and the app shows its own guide for it. The report prints each error after
+/// a bullet, so the first line is read without it.
+fn sign_failure_text(report: &Report) -> String {
+    let message = report_text(report);
+    if apple_session::first_line(&message).starts_with("device registration failed") {
+        message
+    } else {
+        format!("sign_app failed: {message}")
+    }
+}
+
 /// Sign the IPA at `ipa_path`, setting `*out_signed_path` to the `.app` bundle.
 ///
 /// `udid` is registered with the team before the profile is requested, or Apple
-/// rejects it with error 8220. A failure there is prefixed `device registration
-/// failed for UDID <udid>:` so the caller can show it. Empty `udid` skips this.
+/// rejects it with error 8220. A failure there contains `device registration
+/// failed for UDID <udid>:`, which the app looks for anywhere in the text (the
+/// line starts with the report's bullet). Empty `udid` skips this.
 ///
 /// `pairing_file_path` is the pairing file used to reach that device. When the
 /// IPA is AltStore, its RPPairing record goes into the bundle, as AltServer
@@ -448,16 +462,7 @@ pub unsafe fn sign_ipa(
                     extra_entitlements.as_ref(),
                 )
                 .await
-                .map_err(|e| {
-                    // Left unprefixed so the app still recognises a failed
-                    // registration and shows its guide.
-                    let message = report_text(&e);
-                    if message.starts_with("device registration failed") {
-                        message
-                    } else {
-                        format!("sign_app failed: {message}")
-                    }
-                })?;
+                .map_err(|e| sign_failure_text(&e))?;
             Ok::<_, String>(signed.to_string_lossy().to_string())
         })
     }));
@@ -1226,6 +1231,40 @@ mod altstore_pairing_file_tests {
         assert_eq!(altstore_pairing_file(file.path()), None);
         assert_eq!(altstore_pairing_file(""), None);
         assert_eq!(altstore_pairing_file("/nonexistent/pairing.plist"), None);
+    }
+}
+
+#[cfg(test)]
+mod sign_failure_tests {
+    use super::*;
+    use rootcause::prelude::*;
+
+    /// As isideload's `sign_app` raises it when the device can't be registered.
+    fn registration_failure() -> Result<(), Report> {
+        bail!("device registration failed for UDID 00008030-000A: Developer error 35");
+    }
+
+    #[test]
+    fn a_failed_registration_is_not_called_a_signing_failure() {
+        let text = sign_failure_text(&registration_failure().unwrap_err());
+        assert!(!text.contains("sign_app failed"), "{text}");
+        assert!(
+            text.contains("device registration failed for UDID 00008030-000A: Developer error 35"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn other_failures_are_signing_failures() {
+        let other = || -> Result<(), Report> {
+            let listed: Result<(), Report> =
+                Err(report!("device registration failed for UDID X: refused"));
+            listed.context("Failed to register app ID")?;
+            Ok(())
+        };
+        let text = sign_failure_text(&other().unwrap_err());
+        assert!(text.starts_with("sign_app failed: "), "{text}");
+        assert!(text.contains("Failed to register app ID"), "{text}");
     }
 }
 

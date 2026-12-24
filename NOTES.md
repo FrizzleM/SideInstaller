@@ -2262,3 +2262,112 @@ a way through: iLoader signs in through isideload and the same servers, has the 
 since 22 December (its #1591, #1600, #1608) and no release after 2.4.5 of 13 December.
 
 Not run on an iPhone: the message of a picked server, and neither of the README's two ways.
+## The Mach-O editor bounds what it reads from the file (2026-12-24)
+
+Offsets read from the file are bounded where they are read. A 64-bit value goes through
+`Int(exactly:)`, and every range check compares against what is left of the data (`size <= count -
+start`) so no sum can overflow. Malformed input keeps the results callers already handle (nothing
+listed, `.noARM64`, the file unchanged) and adds no error type. Two choices: a dylib command under
+24 bytes is copied as it is by `changeDylibPaths`, since it has no timestamp and versions to carry
+over; a segment whose file offset or size does not fit an `Int` makes `firstDataOffset` return nil,
+so growing the load commands fails with `noRoom`. Skipping that segment and using the others was
+rejected: a huge size on a low offset could let the commands grow into data. Tried on macOS only,
+with headers built byte by byte (`ios-tests/MachOEditorTests.swift`); not yet run on an iPhone.
+
+## A re-sign handover that stopped halfway (2026-12-24)
+
+It is cleaned up from both sides. `Engine.handOver` removes the files it started to write when a
+write fails. `SelfResign.takeHandoff` removes handover files that have no info plist beside them
+only when they were written more than `SelfResign.handoffGrace` (five minutes) ago. Removing them
+at once was rejected: the info plist is written last, so a new copy opened while the old one is
+still writing would delete the certificate from under a handover that then completes, and the user
+would have to re-sign. Both copies are on the same iPhone, so the file dates and the clock agree; a
+date further in the future than the grace period (clock set back) or no date counts as left behind.
+Still open: the files of a completed handover stay in Documents until the new copy is first opened.
+Not yet run on an iPhone.
+
+## Links in the log lose their query (2026-12-24)
+
+Log redaction takes a link's whole query and fragment out instead of adding more parameter names to
+the key list. Signed links name their secret differently on every host (access_token,
+X-Amz-Signature, rlkey, sig, key), so a list is always one name behind; nothing in a query is
+needed to debug a download, while scheme, host, port and path are and stay. Userinfo before the
+host is dropped by the same rule, which has to run before the email rule: that one read `pass@host`
+as an address and kept part of the password. A quote or an angle bracket ends the host and the
+path, so links listed in quotes are each read alone, but a query runs to the next whitespace or
+`"`: an apostrophe is legal there and what follows it is still the secret. A second rule takes out
+a `?name=value` that follows other text, for a link written without its scheme or with a space or
+an apostrophe in its path; the cost is that a sentence like `work?yes=no` loses its tail. Both
+patterns are flat, with a bounded scheme and name length, for the same ICU reasons as the
+number-list rule. Rejected: extending `secretKeys`. A report's description and MetricKit JSON go
+through `LogRedactor.redact` as well, since they reach the same public issue as the log. Still
+logged whole: a secret that sits in a link's path, and a custom anisette server's address.
+
+## The version check matches the deployment target (2026-12-24)
+
+`Engine.minimumTunnelOSMajorVersion` was 18 from the commit that made 18 the floor (ea572f1) and
+was not lowered when the deployment target went to 17.4, so iOS 17.4 to 17.x installed the app and
+was then refused. The floor is now `Engine.minimumTunnelOS` (17.4), compared with its minor version
+in `Engine.runsTunnel(on:)`. The other way to make code and documents agree was to raise README,
+project.yml and the changelog back to iOS 18; that was rejected because every other record here
+(deployment target, compatibility table, the changelog line "installs on iOS 17.4 and later, down
+from iOS 18") says 17.4 is intended. With the floor equal to the deployment target the check passes
+on every iPhone the app launches on; it and the requirement card are kept for the day the two
+differ again. Not yet run on an iPhone with iOS 17.4 to 17.x.
+
+## Install links the app writes itself (2026-12-24)
+
+The Sources page goes through `DeepLink.installLink(for:)`, which escapes everything but letters
+and digits in the address. `URLComponents.queryItems` leaves `://` and `?` in a value, and
+`DeepLink.unencodedLink` takes a link with both for one whose sender didn't encode it and keeps its
+text as written, escapes included. The reader was left alone because hand-written links from other
+senders depend on it (DeepLinkTests). Handing Engine the parsed `.install(URL)` without a text
+round trip was not done because it would touch receiveLink's popup flow.
+
+## One row per Apple ID (2026-12-24)
+
+Teams and the saved Apple session are kept by email, not by account id, so two rows with one email
+share them. An edit into another saved account's email merges into that account rather than being
+refused: no new string in nine languages, and the user's intent (this email, this password, active)
+is met. Editing either row of a double left by an earlier version merges the two the same way.
+Removing an account forgets the session and team only when no other saved account has the same
+email, so doubles left by earlier versions can also be cleaned up by removing one.
+
+## The IPA's hash: in the source and on the run page (2026-12-24)
+
+The releases API gives every asset a `digest` (`sha256:<hex>`; v2.5.0 to v2.7.0 have it, and
+v2.6.0's equals `shasum -a 256` of the downloaded file). `scripts/update_altsource.py` copies it
+into the version entry as `sha256` when it is a whole SHA-256 and drops the key otherwise, so a
+hash never outlives its file. AltStore and SideStore both read that key and refuse a download whose
+hash differs (`verifyHash` in each one's `VerifyAppOperation.swift`, read on 2026-12-24), so an IPA
+replaced on a release stops installing from the source until the next source update (every 6 hours)
+lists the new hash. The release workflow compares GitHub's digest with the hash of the IPA it built
+and fails on a difference, after the release is published: the failure stops the signing and source
+jobs, and the release has to be deleted by hand. Not done: the hash is not in the release notes,
+because they become the source's description and the in-app notes; no second asset, because
+SideInstaller-Signed and siboot pick the release's files and couldn't be checked from here. Left
+for the owner: immutable releases (a repository setting) and a check of the download in
+UpdateChecker.
+
+## Imported certificates: the bundle ID under an explicit App ID (2026-12-24)
+
+An app signed with an imported certificate keeps its own bundle ID in every case but one. Under the
+team's wildcard (`TEAMID.*`) each bundle gets its own `application-identifier`. Under a narrower
+wildcard (`com.example.*`) an app outside it goes under it whole, as `com.example.<its bundle ID>`:
+the one case where the bundle ID changes. Under an explicit App ID the app is not renamed to the
+profile's bundle ID: it and its extensions are signed with the profile's `application-identifier`
+as it is, which is how Feather, ESign and KSign sign through zsign. Renaming would make every app
+signed with a store's single-App-ID certificate the same app to iOS, each install replacing the
+last; keeping the bundle ID lets any number install side by side (`bundle_id_for` in
+`rust-core/src/identity.rs`). The module doc and `sideinstaller.h` said the opposite until now; the
+code and its test (`one.bundle_id_for("org.other.app") == "org.other.app"`) were already this way.
+
+## The C header is checked against the Rust functions (2026-12-24)
+
+`rust-core/include/sideinstaller.h` stays hand-written. `scripts/check_ffi_header.py` compares it
+with every `extern "C" fn si_*` in `rust-core/src`: same functions, same parameter names in the
+same order. It runs in the Translations job of the checks workflow, so the release gate covers it.
+Generating the header with cbindgen, as idevice-ffi does, would also compare types, but it would
+replace the header's comments and layout and could only be verified in CI; the script runs anywhere
+with python3. Types are not compared, so the header has to use the Rust parameter names, and a
+function pointer has to go through a typedef (the script refuses one written in place).
