@@ -188,12 +188,14 @@ struct ContentView: View {
         if let summary = engine.deviceSummary {
             StatusDot(text: summary, color: Theme.positive)
         } else {
-            let text = ConnectionHelp.status(engine.reach)
+            let text = ConnectionHelp.status(engine.reach, opensDirectly: engine.pairingOpensDirectly)
             switch engine.reach {
             case .direct, .backup:
                 StatusDot(text: text, color: Theme.positive)
             case .needsNetwork:
                 StatusDot(text: text, color: Theme.warning)
+            case .needsLoopback:
+                StatusDot(text: text, color: Theme.warning, idle: engine.startsVPNWhenNeeded)
             case .needsBackup:
                 // Install starts LocalDevVPN when that's set, so then this
                 // isn't a problem to flag.

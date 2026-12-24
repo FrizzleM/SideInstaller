@@ -1052,6 +1052,7 @@ dependencies = [
  "jktcp",
  "libc",
  "ns-keyed-archive",
+ "num-bigint",
  "obfstr",
  "openssl",
  "plist",

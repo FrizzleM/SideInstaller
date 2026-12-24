@@ -78,6 +78,12 @@ final class PairingNotification: PairingCodeSurface {
              body: L("Type this into the prompt in Settings."))
     }
 
+    func codeRefused() {
+        guard Self.isFallback else { return }
+        post(title: L("That code didn't match"), subtitle: "",
+             body: L("Tap “Pair with SideInstaller” again for a new code."))
+    }
+
     /// A success says so, since the install only goes on from the app; anything
     /// else takes the code down, and the app explains.
     func finish(paired: Bool) {

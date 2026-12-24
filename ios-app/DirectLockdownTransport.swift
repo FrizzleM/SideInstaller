@@ -4,7 +4,8 @@ import os
 
 /// Opens a TCP socket to *this* iPhone's own `lockdownd` (port 62078) with no
 /// VPN, on Wi-Fi or Personal Hotspot: how SideInstaller connects to this
-/// iPhone. The loopback VPN is only the backup, for when this doesn't open.
+/// iPhone when the pairing file holds a lockdown record. The loopback VPN is the
+/// backup, for when this doesn't open, and the only way for a file without one.
 ///
 /// ## Why this exists
 ///
@@ -42,6 +43,16 @@ import os
 /// Whether it opens below 26.4 isn't known; where it doesn't, the backup is
 /// asked for, as the VPN was before.
 ///
+/// ## What it needs
+///
+/// This only gets a request to lockdownd. Starting anything there takes a
+/// session, and a session takes a classic lockdown pair record, which a computer
+/// makes. An iPhone that paired with itself (iOS 27) has only an RPPairing
+/// record: lockdownd has no use for it, and the listener that does, on port
+/// 49152, resets every connection from one of the iPhone's own addresses. Both
+/// measured on an iPhone 16 on iOS 27.3.1; see NOTES.md, "A VPN-free route to
+/// lockdownd".
+///
 /// ## Provenance
 ///
 /// The *technique* — which socket options reach lockdownd without a VPN — was
@@ -50,9 +61,8 @@ import os
 /// behaviour) is a fact, not an expression: this is an independent
 /// reimplementation written against the Darwin headers, and **no code from
 /// ldprobe is copied or vendored** (ldprobe is AGPL-3.0; SideInstaller is not).
-/// ldprobe itself proves only the unauthenticated `QueryType`; the tunnel built
-/// on this socket (`DeviceConnection.connectDirectLockdown`) works on an iPhone
-/// 16 on iOS 27.3.1.
+/// ldprobe itself proves only the unauthenticated `QueryType`; the rest is
+/// `DeviceConnection.connectDirectLockdown`.
 enum DirectLockdownTransport {
 
     /// lockdownd's fixed TCP port.
@@ -189,40 +199,44 @@ enum DirectLockdownTransport {
     /// duplicate, so shutting it down makes them fail instead.
     final class SetupLimit: @unchecked Sendable {
         private let lock = NSLock()
-        /// Nil once it's closed, so its number, reused by then, is left alone.
-        private var fd: Int32?
+        /// Emptied once they're closed, so their numbers, reused by then, are
+        /// left alone.
+        private var fds: [Int32]
+        private var isOver = false
 
         /// Takes over `fd`, which `end` closes.
         init(closing fd: Int32, after seconds: TimeInterval) {
-            self.fd = fd
+            fds = [fd]
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + seconds) {
                 self.lock.withLock {
-                    if let fd = self.fd { _ = shutdown(fd, SHUT_RDWR) }
+                    self.isOver = true
+                    for fd in self.fds { _ = shutdown(fd, SHUT_RDWR) }
                 }
+            }
+        }
+
+        /// Takes over another connection of the same setup, a service's, under
+        /// the same limit.
+        func add(_ fd: Int32) {
+            lock.withLock {
+                fds.append(fd)
+                if isOver { _ = shutdown(fd, SHUT_RDWR) }
             }
         }
 
         /// The tunnel is up, or won't be.
         func end() {
             lock.withLock {
-                if let fd { close(fd) }
-                fd = nil
+                for fd in fds { close(fd) }
+                fds = []
             }
         }
     }
 
-    /// Opens a socket to lockdownd over the first candidate that connects.
-    /// Returns the connected descriptor (caller owns it) and which interface
-    /// it came from, or nil when there is no direct path on this network.
-    /// Why each one didn't goes to the log.
-    static func dial(port: UInt16 = lockdownPort) -> (fd: Int32, candidate: Candidate)? {
-        for candidate in candidates() {
-            if let fd = openSocket(from: candidate, port: port, refused: { error in
-                Engine.shared.log("Direct lockdown: no connection over \(candidate.name) (\(candidate.role)): \(String(cString: strerror(error))) (errno \(error)).")
-            }) {
-                return (fd, candidate)
-            }
-        }
-        return nil
+    /// `openSocket`, logging why when it doesn't connect.
+    static func dial(_ candidate: Candidate, port: UInt16 = lockdownPort) -> Int32? {
+        openSocket(from: candidate, port: port, refused: { error in
+            Engine.shared.log("Direct lockdown: no connection to port \(port) over \(candidate.name) (\(candidate.role)): \(String(cString: strerror(error))) (errno \(error)).")
+        })
     }
 }

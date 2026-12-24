@@ -22,10 +22,10 @@ keeps of its own.
 
 ## Local changes
 
-Changes 1–5 are this repo's own. Changes 6–11 are upstream fixes from after
+Changes 1–5 and 12 are this repo's own. Changes 6–11 are upstream fixes from after
 the pinned revision, taken from `master` @ `c8fff6d` (2026-11-22) because
 StikDebug ships them: they're in the idevice its 2026-11 builds link. The fork
-branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–11 are in
+branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–12 are in
 this folder only until they're committed there too, so `scripts/vendor-forks.sh
 check` reports them. To list the files again:
 `git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- idevice`,
@@ -190,17 +190,32 @@ dropped, so the caller got an AFC client on a connection with nothing behind
 it and a confusing failure on its first request. It's now
 `UnexpectedResponse("house_arrest VendContainer failed: …")`.
 
+**12. `src/remote_pairing/responder.rs`, `Cargo.toml` — a right code is no
+longer refused 1 time in 256.**
+
+Pairing answered "SRP auth failed" to the right code whenever the device's SRP
+public key started with a zero byte. `idevice-srp` drops leading zero bytes
+from the key everywhere it's hashed; Apple's CoreUtils pads it to 384 bytes for
+the scrambling parameter `u` and drops them in the two proofs. The host side
+computes its proofs itself now (`SrpProofs`), with `num-bigint`, which
+`idevice-srp` already brings in. Measured against CoreUtils on macOS 27.3, a
+`PairingSession` setup client given the right code: before, 26 of 5050
+exchanges were refused, all with a 383-byte key; with this formula, 20 of 20
+such exchanges matched, and CoreUtils took the answer. Two exchanges are the
+tests' vectors.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 5–11 to it.
+after committing changes 5–12 to it.
 
 Upstream merged change 1 as `6fb49ae` (2026-09-12, "fix(rppairing): decode
 OPACK back-references"), copied from this file, so a rebase onto a revision
 at or after it can take upstream's `opack.rs` — diff it against this one and
 keep the tests. Changes 2–4 are not upstream as of `master` @ `8970209`
 (2026-10-27) and have to be carried over, as does change 5 while upstream's
-`tun-rs` requirement lets cargo pick a release that doesn't build. Changes 6–11
+`tun-rs` requirement lets cargo pick a release that doesn't build, and change
+12, unless `responder.rs` no longer uses `idevice-srp`'s proofs. Changes 6–11
 come with any revision at or after `c8fff6d` (2026-11-22); there, `tss.rs`
 can be taken whole. Change 2 matters most:
 `rust-core/src/logging.rs` holds idevice's DEBUG output back unless Verbose

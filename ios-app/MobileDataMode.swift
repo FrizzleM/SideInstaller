@@ -230,11 +230,14 @@ final class MobileDataMode {
             leaveForWiFi()
             return false
         }
-        if !directFailed, DirectLockdownTransport.isAvailable { return false }
+        if !directFailed, engine.pairingOpensDirectly, DirectLockdownTransport.isAvailable { return false }
         guard let action = MobileDataAction.current, !action.ended else { return false }
         if links.mobileData, Loopback.current(deviceIP: engine.deviceHost) == .wireGuard {
             log("not offered for \(action.feature.rawValue): WireGuard stops in Airplane Mode.")
-            throw EngineError.message(directFailed ? ConnectionHelp.couldNotConnect : ConnectionHelp.noNetwork)
+            let opensDirectly = engine.pairingOpensDirectly
+            throw EngineError.message(directFailed && opensDirectly
+                ? ConnectionHelp.couldNotConnect(opensDirectly: true)
+                : ConnectionHelp.noNetwork(hotspotHelps: opensDirectly))
         }
         // With the backup off, Airplane Mode has nothing to connect over. What
         // failed directly asks for the backup first (`Engine.openDeviceLink`).
@@ -492,6 +495,12 @@ struct MobileDataPopup: View {
 
     private var mode: MobileDataMode { .shared }
 
+    /// Not the hotspot where it's on and didn't do, or where the pairing file
+    /// can't connect over it.
+    private var offersWiFiOnly: Bool {
+        DirectLockdownTransport.isAvailable || !Engine.shared.pairingOpensDirectly
+    }
+
     var body: some View {
         switch prompt {
         case .offer:
@@ -504,8 +513,7 @@ struct MobileDataPopup: View {
                     paragraph(L("Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when."),
                               secondary: true)
                     Label {
-                        // Not the hotspot where it's on and didn't do.
-                        Text(DirectLockdownTransport.isAvailable
+                        Text(offersWiFiOnly
                              ? L("Wi-Fi is the stable way, and the safer one. To use it, turn on Wi-Fi and try again.")
                              : L("Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again."))
                             .font(.subheadline)
@@ -520,8 +528,8 @@ struct MobileDataPopup: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
                         Button { mode.answerOffer(false) } label: {
-                            Label(DirectLockdownTransport.isAvailable ? L("Use Wi-Fi Instead")
-                                                                      : L("Use Wi-Fi or Hotspot Instead"),
+                            Label(offersWiFiOnly ? L("Use Wi-Fi Instead")
+                                                 : L("Use Wi-Fi or Hotspot Instead"),
                                   systemImage: "wifi")
                                 .font(.subheadline.weight(.medium))
                                 .frame(maxWidth: .infinity)

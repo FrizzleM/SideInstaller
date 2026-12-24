@@ -70,10 +70,10 @@ enum Shortcuts {
 
     // MARK: Tunnel
 
-    /// Makes sure this iPhone can be reached. On Wi-Fi or Personal Hotspot
-    /// SideInstaller connects by itself; without either, the action stops and
-    /// asks for one. What's left is the backup connection, on a Wi-Fi with
-    /// nothing to connect over: in the background nothing else can be opened,
+    /// Makes sure this iPhone can be reached. Where the pairing file allows it,
+    /// SideInstaller connects by itself on Wi-Fi or Personal Hotspot; with no
+    /// network, the action stops and asks for one. What's left is the loopback,
+    /// which any other pairing file needs: in the background nothing else can be opened,
     /// so with “Start LocalDevVPN when needed” on, it asks to bring
     /// SideInstaller forward; what runs next opens LocalDevVPN and comes back.
     /// If not, the action says how to set the backup up. WireGuard is up by its
@@ -84,7 +84,8 @@ enum Shortcuts {
         if engine.directConnectionAvailable { return }
         guard !engine.backupWorksHere else {
             if await engine.wireGuardProblem() != nil {
-                throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost))
+                throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost,
+                                                          opensDirectly: engine.pairingOpensDirectly))
             }
             try await offerMobileDataMode(for: intent)
             return

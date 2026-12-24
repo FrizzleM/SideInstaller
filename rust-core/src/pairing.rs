@@ -17,9 +17,11 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
 use std::time::Duration;
 
+use idevice::remote_pairing::errors::RemotePairingError;
 use idevice::remote_pairing::{
     PairableHost, PairableHostInfo, PeerDevice, RpPairingFile, RpPairingSocket,
 };
+use idevice::IdeviceError;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{oneshot, watch};
 
@@ -36,6 +38,8 @@ pub type ReadyCb = Option<
     ),
 >;
 
+/// Called with the code to show, and with "" once a code was typed wrong and the
+/// host waits for the device to ask for a new one.
 pub type PinCb = Option<extern "C" fn(pin: *const c_char, ctx: *mut c_void)>;
 
 #[repr(C)]
@@ -112,6 +116,10 @@ const LIMITS: Limits = Limits {
     code_request: Duration::from_secs(30),
     code_entry: Duration::from_secs(5 * 60),
 };
+
+/// How many wrong codes in a row end a run. Until then the host goes on waiting,
+/// and the next try gets a new code: a mistyped digit shouldn't stop an install.
+const MAX_WRONG_CODES: u32 = 5;
 
 struct Callbacks {
     ready: ReadyCb,
@@ -291,7 +299,8 @@ struct Negotiated {
     _connection: PairableHost<RpPairingSocket<TcpStream>>,
 }
 
-/// Listen, advertise, wait for a device and pair with it within `limits`.
+/// Listen, advertise, wait for a device and pair with it within `limits`, again
+/// after a wrong code.
 async fn pair(opts: &HostOptions, cbs: Callbacks, limits: Limits) -> Result<Negotiated, String> {
     let HostOptions { bind_addr, port, name, model, out_path, saved_alt_irk, identifier } = opts;
 
@@ -350,35 +359,52 @@ async fn pair(opts: &HostOptions, cbs: Callbacks, limits: Limits) -> Result<Nego
     tracing::info!("RPPairing: advertising service {service_identifier}");
     emit_ready(&cbs, &service_identifier, port, &host_info);
 
-    tracing::info!("RPPairing: MILESTONE waiting for a device to connect on advertised port {port}…");
-    let (stream, peer_addr) = listener
-        .accept()
-        .await
-        .map_err(|e| format!("accept failed: {e}"))?;
-    tracing::info!(
-        "RPPairing: MILESTONE device connected on advertised port (from {})",
-        for_log(peer_addr)
-    );
+    let mut wrong_codes = 0;
+    loop {
+        tracing::info!("RPPairing: MILESTONE waiting for a device to connect on advertised port {port}…");
+        let (stream, peer_addr) = listener
+            .accept()
+            .await
+            .map_err(|e| format!("accept failed: {e}"))?;
+        tracing::info!(
+            "RPPairing: MILESTONE device connected on advertised port (from {})",
+            for_log(peer_addr)
+        );
 
-    let socket = RpPairingSocket::new_device(stream);
-    let mut host = PairableHost::new(socket, host_info);
+        let socket = RpPairingSocket::new_device(stream);
+        let mut host = PairableHost::new(socket, host_info.clone());
 
-    let (code_shown_tx, code_shown) = oneshot::channel();
-    let conversation = host.accept(&mut pairing_file, move |pin| async move {
-        tracing::info!("RPPairing: MILESTONE PIN issued — enter {pin} on the device to confirm");
-        if let Some(cb) = cbs.pin {
-            if let Ok(c) = CString::new(pin) {
-                cb(c.as_ptr(), cbs.ctx);
+        let (code_shown_tx, code_shown) = oneshot::channel();
+        let conversation = host.accept(&mut pairing_file, move |pin| async move {
+            tracing::info!("RPPairing: MILESTONE PIN issued — enter {pin} on the device to confirm");
+            if let Some(cb) = cbs.pin {
+                if let Ok(c) = CString::new(pin) {
+                    cb(c.as_ptr(), cbs.ctx);
+                }
             }
+            let _ = code_shown_tx.send(());
+        });
+        match within_limits(conversation, code_shown, limits).await? {
+            Ok(peer) => {
+                tracing::info!("RPPairing: MILESTONE handshake complete (PIN accepted): {}", peer.model);
+                return Ok(Negotiated { peer, peer_addr, pairing_file, host_alt_irk, _connection: host });
+            }
+            Err(IdeviceError::RemotePairing(RemotePairingError::SrpAuthFailed)) => {
+                wrong_codes += 1;
+                if wrong_codes == MAX_WRONG_CODES {
+                    return Err(format!(
+                        "pairing failed: the code typed on the iPhone wasn't the one shown, {wrong_codes} times in a row"
+                    ));
+                }
+                tracing::warn!("RPPairing: the code typed on the device isn't the one shown; waiting for another try");
+                // `host` goes with this turn of the loop, hanging up on the device.
+                if let Some(cb) = cbs.pin {
+                    cb(c"".as_ptr(), cbs.ctx);
+                }
+            }
+            Err(e) => return Err(format!("pairing failed: {e}")),
         }
-        let _ = code_shown_tx.send(());
-    });
-    let peer = within_limits(conversation, code_shown, limits)
-        .await?
-        .map_err(|e| format!("pairing failed: {e}"))?;
-    tracing::info!("RPPairing: MILESTONE handshake complete (PIN accepted): {}", peer.model);
-
-    Ok(Negotiated { peer, peer_addr, pairing_file, host_alt_irk, _connection: host })
+    }
 }
 
 /// Drive idevice's pairing conversation, which waits on the device without a
@@ -552,7 +578,9 @@ mod tests {
     #[derive(Default)]
     struct Probe {
         port: AtomicU16,
+        /// A code is up: false again once it was typed wrong.
         code_shown: AtomicBool,
+        wrong_codes: AtomicU16,
     }
 
     extern "C" fn on_ready(
@@ -566,8 +594,13 @@ mod tests {
         unsafe { &*(ctx as *const Probe) }.port.store(port, Ordering::SeqCst);
     }
 
-    extern "C" fn on_pin(_pin: *const c_char, ctx: *mut c_void) {
-        unsafe { &*(ctx as *const Probe) }.code_shown.store(true, Ordering::SeqCst);
+    extern "C" fn on_pin(pin: *const c_char, ctx: *mut c_void) {
+        let probe = unsafe { &*(ctx as *const Probe) };
+        let refused = unsafe { std::ffi::CStr::from_ptr(pin) }.is_empty();
+        probe.code_shown.store(!refused, Ordering::SeqCst);
+        if refused {
+            probe.wrong_codes.fetch_add(1, Ordering::SeqCst);
+        }
     }
 
     struct Run {
@@ -647,6 +680,10 @@ mod tests {
     const HANDSHAKE: &str = r#"{"request":{"_0":{"handshake":{"_0":{"hostOptions":{"attemptPairVerify":false},"wireProtocolVersion":19}}}}}"#;
     /// Pair-setup M1: TLV8 State = 1, base64.
     const M1: &str = r#"{"event":{"_0":{"pairingData":{"_0":{"data":"BgEB","kind":"setupManualPairing","startNewSession":false}}}}}"#;
+
+    /// Pair-setup M3 with a made-up public key (2) and proof, as from a code
+    /// that isn't the one shown: State = 3, PublicKey = 02, Proof = 00.
+    const M3_WRONG: &str = r#"{"event":{"_0":{"pairingData":{"_0":{"data":"BgEDAwECBAEA","kind":"setupManualPairing","startNewSession":false}}}}}"#;
 
     /// Connect, ask for a code, and wait until the host shows it.
     fn reach_code(run: &Run) -> TcpStream {
@@ -767,6 +804,27 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert_hung_up(device);
+    }
+
+    #[test]
+    fn a_wrong_code_is_asked_for_again_and_the_last_one_ends_the_run() {
+        let run = start(LONG, false);
+        for wrong in 1..=MAX_WRONG_CODES {
+            let mut device = reach_code(&run);
+            send(&mut device, 2, M3_WRONG);
+            // The host hangs up, and waits for the next try unless it was the last.
+            assert_hung_up(device);
+            if wrong < MAX_WRONG_CODES {
+                wait_until("the refusal", || {
+                    run.probe.wrong_codes.load(Ordering::SeqCst) == wrong as u16
+                });
+                assert!(!run.probe.code_shown.load(Ordering::SeqCst));
+            }
+        }
+        match finish(run, Duration::from_secs(10)) {
+            Failure::Failed(e) => assert!(e.contains("wasn't the one shown, 5 times"), "{e}"),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

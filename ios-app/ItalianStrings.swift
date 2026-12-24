@@ -881,6 +881,13 @@ let italianStrings: [String: String] = [
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "Di nuovo in SideInstaller, scegli IPA personalizzato sotto Installa, tocca “Importa .ipa” e scegli il file. SideInstaller riconosce %@ e lo configura proprio come se l'avesse scaricato da sé.",
     "Get the .ipa": "Ottieni l'.ipa",
+    "That code didn't match": "Il codice non corrisponde",
+    "Tap “Pair with SideInstaller” again for a new code.":
+        "Tocca di nuovo “Abbina a SideInstaller” per avere un nuovo codice.",
+    "In Settings, tap “Pair with SideInstaller” again.":
+        "In Impostazioni, tocca di nuovo “Abbina a SideInstaller”.",
+    "Type the new 6-digit code SideInstaller shows you. It isn’t your iPhone’s passcode, and the old code no longer works.":
+        "Scrivi il nuovo codice di 6 cifre mostrato da SideInstaller. Non è il codice di sblocco del tuo iPhone, e il codice di prima non vale più.",
     "Pair this iPhone in Settings": "Abbina questo iPhone in Impostazioni",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
         "Apri l'app Impostazioni, poi vai in Privacy e sicurezza › Modalità sviluppatore.",
@@ -1556,6 +1563,18 @@ let italianStrings: [String: String] = [
         "Il file di abbinamento che hai importato è di tipo lockdown. Da iOS 26.4 questo iPhone chiude la connessione alle app che usano questi file, quindi non può connettersi, e nemmeno con un file nuovo dello stesso tipo.",
     "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
         "WireGuard è attivo, ma non torna indietro nulla. Attiva al suo interno il tunnel chiamato Loopback, poi riprova.",
+    "Turn on Loopback": "Attiva Loopback",
+    "Set up Loopback": "Configura Loopback",
+    "Loopback is off": "Loopback è disattivato",
+    "Wi-Fi off": "Wi-Fi disattivato",
+    "iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.":
+        "iOS permette a SideInstaller di connettersi a questo iPhone solo attraverso una VPN di loopback. La configuri una volta sola.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection.":
+        "Loopback non è attivo. Attivalo in WireGuard, poi riprova. Se non l'hai ancora configurato, le Impostazioni di SideInstaller spiegano come, in Connessione di riserva.",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.":
+        "SideInstaller si connette a questo iPhone tramite il Wi-Fi. Collegati a una rete, poi riprova.",
+    "SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN.":
+        "SideInstaller si connette a questo iPhone tramite il Wi-Fi, con Loopback attivo. Con un file di abbinamento lockdown creato su un computer non serve nessuna VPN.",
     "Ready": "Pronto",
     "Backup connection on": "Connessione di riserva attiva",
     "No Wi-Fi or hotspot": "Nessun Wi-Fi o hotspot",
@@ -1573,6 +1592,8 @@ let italianStrings: [String: String] = [
         "Non si connette ancora? Usa la connessione di riserva:",
     "You only need this when SideInstaller can't connect to this iPhone by itself.":
         "Ti serve solo quando SideInstaller non riesce a connettersi a questo iPhone da solo.",
+    "Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Loopback è una VPN che attivi nell'app gratuita WireGuard. Resta su questo iPhone e trasporta solo la connessione di SideInstaller, non il tuo traffico internet.",
     "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
         "Passa da Loopback, una VPN che attivi nell'app gratuita WireGuard. Resta su questo iPhone e trasporta solo la connessione di SideInstaller, non il tuo traffico internet.",
     "Loopback works only on Wi-Fi, and only while SideInstaller is open.":

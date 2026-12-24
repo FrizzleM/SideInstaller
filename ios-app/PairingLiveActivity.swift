@@ -86,6 +86,16 @@ final class PairingLiveActivity: PairingCodeSurface {
         }
     }
 
+    /// The code typed wasn't the one shown: back to where to go in Settings,
+    /// saying why, so the old code isn't typed again.
+    func codeRefused() {
+        enqueue { [self] in
+            guard let activity else { return }
+            let content = Self.content(.waiting, codeRefused: true)
+            await activity.update(content, alertConfiguration: Self.alert(for: content))
+        }
+    }
+
     /// Pairing ended. A success says so until the app is back in front, since
     /// the install only goes on from there; anything else just takes the
     /// activity down, and the app explains.
@@ -136,10 +146,14 @@ final class PairingLiveActivity: PairingCodeSurface {
         }
     }
 
-    private static func content(_ stage: ContentState.Stage) -> ActivityContent<ContentState> {
+    private static func content(_ stage: ContentState.Stage,
+                                codeRefused: Bool = false) -> ActivityContent<ContentState> {
         let title: String
         let detail: String
         switch stage {
+        case .waiting where codeRefused:
+            title = L("That code didn't match")
+            detail = L("Tap “Pair with SideInstaller” again for a new code.")
         case .waiting:
             title = L("Pair in Settings")
             detail = L("Privacy & Security › Developer Mode › Pair with SideInstaller")

@@ -85,7 +85,7 @@ struct SavedPlaceQuery: EnumerableEntityQuery, EntityStringQuery {
 struct SetLocationIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Set Location"
     static let description = IntentDescription(
-        "Moves this iPhone's location to a place, as Set location does on SideInstaller's Location spoofing page. It stays there until Reset Location, another place or a route moves it. Needs Wi-Fi or Personal Hotspot.",
+        "Moves this iPhone's location to a place, as Set location does on SideInstaller's Location spoofing page. It stays there until Reset Location, another place or a route moves it. Needs Wi-Fi, with Loopback on unless your pairing file connects without it.",
         categoryName: "Location Spoofing",
         searchKeywords: ["spoof", "fake", "gps", "location", "teleport"])
 

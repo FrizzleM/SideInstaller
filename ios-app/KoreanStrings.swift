@@ -797,6 +797,12 @@ let koreanStrings: [String: String] = [
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "SideInstaller로 돌아와 설치에서 “사용자 지정 .ipa”를 선택하고 “.ipa 가져오기”를 탭한 다음 파일을 고르세요. SideInstaller가 %@을(를) 인식하여 직접 다운로드한 경우와 똑같이 설정합니다.",
     "Get the .ipa": ".ipa 받기",
+    "That code didn't match": "코드가 일치하지 않습니다",
+    "Tap “Pair with SideInstaller” again for a new code.":
+        "“SideInstaller와 페어링”을 다시 탭하면 새 코드가 나타납니다.",
+    "In Settings, tap “Pair with SideInstaller” again.": "설정에서 “SideInstaller와 페어링”을 다시 탭하세요.",
+    "Type the new 6-digit code SideInstaller shows you. It isn’t your iPhone’s passcode, and the old code no longer works.":
+        "SideInstaller에 표시되는 새 6자리 코드를 입력하세요. iPhone 암호가 아니며, 이전 코드는 더 이상 사용할 수 없습니다.",
     "Pair this iPhone in Settings": "설정에서 이 iPhone 페어링",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
         "설정 앱을 열고 개인정보 보호 및 보안 › 개발자 모드로 이동하세요.",
@@ -1523,6 +1529,18 @@ let koreanStrings: [String: String] = [
         "가져온 페어링 파일은 lockdown 방식입니다. iOS 26.4부터 이 iPhone은 이런 파일을 쓰는 앱의 연결을 끊으므로 연결할 수 없으며, 같은 방식으로 새로 만들어도 마찬가지입니다.",
     "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
         "WireGuard는 켜져 있지만 아무것도 돌아오지 않습니다. WireGuard에서 Loopback이라는 이름의 터널을 켠 뒤 다시 시도하세요.",
+    "Turn on Loopback": "Loopback 켜기",
+    "Set up Loopback": "Loopback 설정",
+    "Loopback is off": "Loopback 꺼짐",
+    "Wi-Fi off": "Wi-Fi 꺼짐",
+    "iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.":
+        "iOS에서는 SideInstaller가 루프백 VPN을 통해서만 이 iPhone에 연결할 수 있습니다. 설정은 한 번만 하면 됩니다.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection.":
+        "Loopback이 켜져 있지 않습니다. WireGuard에서 켠 뒤 다시 시도하세요. 아직 설정하지 않았다면 SideInstaller 설정의 ‘예비 연결’에 방법이 나와 있습니다.",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.":
+        "SideInstaller는 Wi-Fi로 이 iPhone에 연결합니다. 네트워크에 연결한 뒤 다시 시도하세요.",
+    "SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN.":
+        "SideInstaller는 Loopback을 켠 상태에서 Wi-Fi로 이 iPhone에 연결합니다. 컴퓨터에서 만든 lockdown 페어링 파일이 있으면 VPN이 필요 없습니다.",
     "Ready": "준비됨",
     "Backup connection on": "예비 연결 켜짐",
     "No Wi-Fi or hotspot": "Wi-Fi 또는 핫스팟 없음",
@@ -1539,6 +1557,8 @@ let koreanStrings: [String: String] = [
     "Still not connecting? Use the backup connection:": "아직 연결되지 않나요? 예비 연결을 사용하세요:",
     "You only need this when SideInstaller can't connect to this iPhone by itself.":
         "SideInstaller가 스스로 이 iPhone에 연결하지 못할 때만 필요합니다.",
+    "Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Loopback은 무료 WireGuard 앱에서 켜는 VPN입니다. 이 iPhone 안에서만 작동하고 SideInstaller의 연결만 전달하며, 인터넷 트래픽은 지나가지 않습니다.",
     "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
         "무료 WireGuard 앱에서 켜는 VPN인 Loopback을 통해 연결합니다. 이 iPhone 안에서만 작동하고 SideInstaller의 연결만 전달하며, 인터넷 트래픽은 지나가지 않습니다.",
     "Loopback works only on Wi-Fi, and only while SideInstaller is open.":

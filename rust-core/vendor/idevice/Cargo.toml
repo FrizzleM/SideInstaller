@@ -62,6 +62,7 @@ hmac = { version = "0.12", optional = true }
 sha1 = { version = "0.10", optional = true }
 siphasher = { version = "1", optional = true }
 idevice-srp = { version = "0.6", optional = true }
+num-bigint = { version = "0.4", optional = true }
 rand = { version = "0.10" }
 
 obfstr = { version = "0.4", optional = true }
@@ -219,6 +220,7 @@ remote_pairing = [
   "dep:hkdf",
   "dep:chacha20poly1305",
   "dep:idevice-srp",
+  "dep:num-bigint",
   "dep:siphasher",
   "dep:uuid",
   "dep:aes",

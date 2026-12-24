@@ -853,6 +853,11 @@ let chineseStrings: [String: String] = [
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "回到 SideInstaller，在“安装”下选择“自定义 .ipa”，轻点“导入 .ipa”并选取该文件。SideInstaller 会识别出 %@，并像它自己下载的版本一样完成设置。",
     "Get the .ipa": "获取 .ipa",
+    "That code didn't match": "验证码不匹配",
+    "Tap “Pair with SideInstaller” again for a new code.": "再次轻点“与 SideInstaller 配对”以获取新的验证码。",
+    "In Settings, tap “Pair with SideInstaller” again.": "在 设置 中，再次轻点“与 SideInstaller 配对”。",
+    "Type the new 6-digit code SideInstaller shows you. It isn’t your iPhone’s passcode, and the old code no longer works.":
+        "输入 SideInstaller 显示的新 6 位验证码。它不是你的 iPhone 锁屏密码，旧的验证码已失效。",
     "Pair this iPhone in Settings": "在 设置 中配对此 iPhone",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
         "打开 设置 应用，然后进入 隐私与安全性 › 开发者模式。",
@@ -1509,6 +1514,18 @@ let chineseStrings: [String: String] = [
         "你导入的配对文件是 lockdown 类型。从 iOS 26.4 起，App 使用这类文件时，这台 iPhone 会断开连接，所以它无法连接，重新生成一个同类文件也一样。",
     "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
         "WireGuard 已打开，但没有任何数据从它返回。请在其中打开名为 Loopback 的隧道，然后重试。",
+    "Turn on Loopback": "打开 Loopback",
+    "Set up Loopback": "设置 Loopback",
+    "Loopback is off": "Loopback 已关闭",
+    "Wi-Fi off": "Wi-Fi 已关闭",
+    "iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.":
+        "iOS 只允许 SideInstaller 通过回环 VPN 连接这台 iPhone。只需设置一次。",
+    "Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection.":
+        "Loopback 没有打开。请在 WireGuard 中打开它，然后重试。如果还没有设置，SideInstaller 设置中的“备用连接”会说明方法。",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.":
+        "SideInstaller 通过 Wi-Fi 连接这台 iPhone。请加入一个网络，然后重试。",
+    "SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN.":
+        "SideInstaller 通过 Wi-Fi 连接这台 iPhone，并需要打开 Loopback。如果使用在电脑上制作的 lockdown 配对文件，则不需要 VPN。",
     "Ready": "就绪",
     "Backup connection on": "备用连接已打开",
     "No Wi-Fi or hotspot": "没有 Wi-Fi 或热点",
@@ -1525,6 +1542,8 @@ let chineseStrings: [String: String] = [
     "Still not connecting? Use the backup connection:": "还是连接不上？请使用备用连接：",
     "You only need this when SideInstaller can't connect to this iPhone by itself.":
         "只有当 SideInstaller 无法自行连接这台 iPhone 时，你才需要它。",
+    "Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Loopback 是你在免费的 WireGuard App 中打开的一个 VPN。它只在这台 iPhone 上运行，只传输 SideInstaller 的连接，不会经过你的上网流量。",
     "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
         "它通过 Loopback 连接，这是你在免费的 WireGuard App 中打开的一个 VPN。它只在这台 iPhone 上运行，只传输 SideInstaller 的连接，不会经过你的上网流量。",
     "Loopback works only on Wi-Fi, and only while SideInstaller is open.":

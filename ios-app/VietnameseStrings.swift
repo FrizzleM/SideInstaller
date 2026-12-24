@@ -881,6 +881,13 @@ let vietnameseStrings: [String: String] = [
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "Quay lại SideInstaller, chọn IPA tùy chọn trong mục Cài ứng dụng, chạm vào “Nhập .ipa” rồi chọn tệp. SideInstaller nhận ra %@ và thiết lập nó y như bản tự tải về.",
     "Get the .ipa": "Lấy tệp .ipa",
+    "That code didn't match": "Mã không khớp",
+    "Tap “Pair with SideInstaller” again for a new code.":
+        "Chạm lại vào “Ghép nối với SideInstaller” để nhận mã mới.",
+    "In Settings, tap “Pair with SideInstaller” again.":
+        "Trong Cài đặt, chạm lại vào “Ghép nối với SideInstaller”.",
+    "Type the new 6-digit code SideInstaller shows you. It isn’t your iPhone’s passcode, and the old code no longer works.":
+        "Nhập mã mới gồm 6 chữ số mà SideInstaller hiển thị. Đó không phải mật mã iPhone của bạn, và mã cũ không còn dùng được.",
     "Pair this iPhone in Settings": "Ghép nối iPhone này trong Cài đặt",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
         "Mở ứng dụng Cài đặt, rồi vào Quyền riêng tư & Bảo mật › Chế độ nhà phát triển.",
@@ -1554,6 +1561,18 @@ let vietnameseStrings: [String: String] = [
         "Tệp ghép nối bạn đã nhập là loại lockdown. Từ iOS 26.4, iPhone này ngắt kết nối với các ứng dụng dùng loại tệp đó, nên tệp này không kết nối được, và một tệp mới cùng loại cũng vậy.",
     "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
         "WireGuard đang bật, nhưng không có gì quay lại qua nó. Hãy bật đường hầm tên Loopback trong đó, rồi thử lại.",
+    "Turn on Loopback": "Bật Loopback",
+    "Set up Loopback": "Thiết lập Loopback",
+    "Loopback is off": "Loopback đang tắt",
+    "Wi-Fi off": "Wi-Fi đang tắt",
+    "iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.":
+        "iOS chỉ cho SideInstaller kết nối với iPhone này qua một VPN loopback. Bạn chỉ cần thiết lập một lần.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection.":
+        "Loopback chưa bật. Hãy bật nó trong WireGuard rồi thử lại. Nếu bạn chưa thiết lập, phần Cài đặt của SideInstaller có hướng dẫn, trong mục Kết nối dự phòng.",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.":
+        "SideInstaller kết nối với iPhone này qua Wi-Fi. Hãy tham gia một mạng rồi thử lại.",
+    "SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN.":
+        "SideInstaller kết nối với iPhone này qua Wi-Fi, khi Loopback đang bật. Với tệp ghép nối lockdown tạo trên máy tính, ứng dụng không cần VPN.",
     "Ready": "Sẵn sàng",
     "Backup connection on": "Kết nối dự phòng đang bật",
     "No Wi-Fi or hotspot": "Không có Wi-Fi hay điểm truy cập",
@@ -1571,6 +1590,8 @@ let vietnameseStrings: [String: String] = [
         "Vẫn chưa kết nối được? Hãy dùng kết nối dự phòng:",
     "You only need this when SideInstaller can't connect to this iPhone by itself.":
         "Bạn chỉ cần đến nó khi SideInstaller không thể tự kết nối với iPhone này.",
+    "Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Loopback là một VPN bạn bật trong ứng dụng WireGuard miễn phí. Nó chỉ nằm trên iPhone này và chỉ truyền kết nối của SideInstaller, không truyền lưu lượng internet của bạn.",
     "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
         "Kết nối này đi qua Loopback, một VPN bạn bật trong ứng dụng WireGuard miễn phí. Nó chỉ nằm trên iPhone này và chỉ truyền kết nối của SideInstaller, không truyền lưu lượng internet của bạn.",
     "Loopback works only on Wi-Fi, and only while SideInstaller is open.":

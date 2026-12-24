@@ -49,9 +49,9 @@ struct LoopbackTests {
 
     @Test("With no network, the card asks for Wi-Fi or Personal Hotspot and says nothing of a VPN")
     func networkGuide() {
-        let guide = Guides.network
+        let guide = Guides.network(hotspotHelps: true)
         #expect(!guide.showsLoopbackSetup)
-        for text in [guide.title, ConnectionHelp.noNetwork] + guide.steps {
+        for text in [guide.title, ConnectionHelp.noNetwork(hotspotHelps: true)] + guide.steps {
             for word in ["Loopback", "VPN", "WireGuard"] { #expect(!text.contains(word)) }
         }
     }
@@ -60,25 +60,59 @@ struct LoopbackTests {
     func reachDirect() {
         for backup in [false, true] {
             for wifi in [false, true] {
-                #expect(Engine.reach(direct: true, directFailed: false, backup: backup, wifi: wifi) == .direct)
+                #expect(Engine.reach(direct: true, directFailed: false, backup: backup, wifi: wifi,
+                                     opensDirectly: true) == .direct)
             }
         }
     }
 
     @Test("The backup is only asked for once connecting directly failed, or on a Wi-Fi with no way to")
     func reachBackup() {
-        #expect(Engine.reach(direct: true, directFailed: true, backup: false, wifi: true) == .needsBackup)
+        #expect(Engine.reach(direct: true, directFailed: true, backup: false, wifi: true, opensDirectly: true) == .needsBackup)
         // Personal Hotspot, where it didn't open.
-        #expect(Engine.reach(direct: true, directFailed: true, backup: false, wifi: false) == .needsBackup)
+        #expect(Engine.reach(direct: true, directFailed: true, backup: false, wifi: false, opensDirectly: true) == .needsBackup)
         // A Wi-Fi with only IPv6.
-        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: true) == .needsBackup)
-        #expect(Engine.reach(direct: true, directFailed: true, backup: true, wifi: true) == .backup)
-        #expect(Engine.reach(direct: false, directFailed: false, backup: true, wifi: false) == .backup)
+        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: true, opensDirectly: true) == .needsBackup)
+        #expect(Engine.reach(direct: true, directFailed: true, backup: true, wifi: true, opensDirectly: true) == .backup)
+        #expect(Engine.reach(direct: false, directFailed: false, backup: true, wifi: false, opensDirectly: true) == .backup)
     }
 
     @Test("With neither Wi-Fi nor Personal Hotspot, a network is asked for, not the backup")
     func reachNeedsNetwork() {
-        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: false) == .needsNetwork)
+        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: false, opensDirectly: true) == .needsNetwork)
+    }
+
+    @Test("Only a lockdown record connects directly; with no file yet, only where one will be imported")
+    func opensDirectly() {
+        func opens(remote: Bool, lockdown: Bool, canSelfPair: Bool) -> Bool {
+            Engine.opensDirectly(PairingFileKind(hasRemotePairing: remote, hasLockdown: lockdown, udid: nil),
+                                 canSelfPair: canSelfPair)
+        }
+        for canSelfPair in [false, true] {
+            #expect(opens(remote: false, lockdown: true, canSelfPair: canSelfPair))
+            #expect(opens(remote: true, lockdown: true, canSelfPair: canSelfPair))
+            // What iOS 27 makes when an iPhone pairs itself.
+            #expect(!opens(remote: true, lockdown: false, canSelfPair: canSelfPair))
+        }
+        #expect(!opens(remote: false, lockdown: false, canSelfPair: true))
+        #expect(opens(remote: false, lockdown: false, canSelfPair: false))
+    }
+
+    @Test("A pairing file that can't connect directly has Loopback asked for before anything is tried")
+    func reachNeedsLoopback() {
+        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: true, opensDirectly: false) == .needsLoopback)
+        #expect(Engine.reach(direct: false, directFailed: false, backup: true, wifi: true, opensDirectly: false) == .backup)
+        #expect(Engine.reach(direct: false, directFailed: false, backup: false, wifi: false, opensDirectly: false) == .needsNetwork)
+    }
+
+    @Test("Loopback's own card says why and how, and never to try the other network or the hotspot")
+    func loopbackGuide() {
+        #expect(Guides.loopback.showsLoopbackSetup)
+        #expect(Guides.loopback.steps.first == ConnectionHelp.whyLoopback)
+        let texts = Guides.loopback.steps + Guides.network(hotspotHelps: false).steps
+            + [ConnectionHelp.noNetwork(hotspotHelps: false), ConnectionHelp.couldNotConnect(opensDirectly: false)]
+        #expect(!texts.contains { $0.contains("Hotspot") })
+        #expect(ConnectionHelp.couldNotConnect(opensDirectly: false).contains("Loopback"))
     }
 
     @Test("A connect goes over the backup first only where the direct route failed and the backup can work")

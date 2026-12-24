@@ -1596,6 +1596,7 @@ dependencies = [
  "jktcp",
  "libc",
  "ns-keyed-archive",
+ "num-bigint",
  "plist",
  "plist-macro",
  "rand 0.10.2",

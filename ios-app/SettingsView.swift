@@ -264,7 +264,7 @@ struct SettingsView: View {
     /// backup connection's page, for when it can't.
     private var connectionSection: some View {
         Section {
-            LabeledContent(L("This iPhone"), value: ConnectionHelp.status(engine.reach))
+            LabeledContent(L("This iPhone"), value: ConnectionHelp.status(engine.reach, opensDirectly: engine.pairingOpensDirectly))
             NavigationLink {
                 BackupConnectionView()
             } label: {
@@ -273,7 +273,9 @@ struct SettingsView: View {
         } header: {
             Text(L("Connection"))
         } footer: {
-            Text(L("SideInstaller connects to this iPhone by itself, over Wi-Fi or Personal Hotspot. The backup connection is only for when that doesn't work."))
+            Text(engine.pairingOpensDirectly
+                 ? L("SideInstaller connects to this iPhone by itself, over Wi-Fi or Personal Hotspot. The backup connection is only for when that doesn't work.")
+                 : L("SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN."))
         }
     }
 

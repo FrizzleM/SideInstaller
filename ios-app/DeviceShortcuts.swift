@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 struct IsTunnelConnectedIntent: AppIntent {
     static let title: LocalizedStringResource = "Is Backup Connection On"
     static let description = IntentDescription(
-        "True while SideInstaller's backup connection is up: Loopback in WireGuard, or LocalDevVPN. The actions that talk to this iPhone (location spoofing, refreshing, installing) only need it where SideInstaller can't connect over Wi-Fi or Personal Hotspot by itself.",
+        "True while SideInstaller's Loopback is up: in WireGuard, or LocalDevVPN. The actions that talk to this iPhone (location spoofing, refreshing, installing) need it, unless your pairing file connects without it.",
         categoryName: "Backup connection",
         searchKeywords: ["loopback", "vpn", "tunnel", "status", "connected"])
 
@@ -122,7 +122,7 @@ struct ImportPairingFileIntent: AppIntent {
 struct InstallPairingIntoAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Install Pairing File into Apps"
     static let description = IntentDescription(
-        "Writes the pairing file into every app on this iPhone that reads one (SideStore, LiveContainer, StikDebug, Feather and more), as Install pairing into all apps does. Gives the apps' names. Needs Wi-Fi or Personal Hotspot.",
+        "Writes the pairing file into every app on this iPhone that reads one (SideStore, LiveContainer, StikDebug, Feather and more), as Install pairing into all apps does. Gives the apps' names. Needs Wi-Fi, with Loopback on unless your pairing file connects without it.",
         categoryName: "Pairing",
         searchKeywords: ["pairing", "sidestore", "stikdebug", "feather", "jit"])
 
@@ -154,7 +154,7 @@ struct InstallPairingIntoAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct ShowDeveloperModeIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Show Developer Mode in Settings"
     static let description = IntentDescription(
-        "Makes the Developer Mode switch appear under Settings › Privacy & Security, as the same button in SideInstaller's Settings does. Nothing changes when it's already on. Needs a working pairing file, and Wi-Fi or Personal Hotspot.",
+        "Makes the Developer Mode switch appear under Settings › Privacy & Security, as the same button in SideInstaller's Settings does. Nothing changes when it's already on. Needs a working pairing file and Wi-Fi, with Loopback on unless the file connects without it.",
         categoryName: "Device",
         searchKeywords: ["developer mode", "amfi", "settings", "jit"])
 

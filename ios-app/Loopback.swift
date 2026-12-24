@@ -4,9 +4,12 @@ import UIKit
 
 // MARK: - Loopback
 //
-// SideInstaller connects to this iPhone directly, on Wi-Fi or Personal Hotspot
-// (`DirectLockdownTransport`). This is its backup connection, for where that
-// doesn't open, and the pages only bring it up then (`Engine.Reach`).
+// With a pairing file that holds a lockdown record, SideInstaller connects to
+// this iPhone directly, on Wi-Fi or Personal Hotspot (`DirectLockdownTransport`).
+// This is the backup connection then, for where that doesn't open, and the pages
+// only bring it up when it didn't. An iPhone that paired itself (iOS 27) has no
+// such record, and this is the only way to it, so there the pages ask for it
+// first (`Engine.Reach`).
 //
 // The loopback VPN hands this iPhone's connections to Device IP (10.7.0.1)
 // back to it with their addresses swapped, so the iPhone takes them as a
@@ -91,11 +94,13 @@ enum Loopback {
         }
     }
 
-    /// Why something that didn't get through directly can't go on over the
-    /// backup either: another app holds WireGuard's port, nothing comes back
-    /// through WireGuard, or the backup isn't on.
-    static func notOnMessage(deviceIP: String) -> String {
-        guard current(deviceIP: deviceIP) == .wireGuard else { return ConnectionHelp.couldNotConnect }
+    /// Why something can't go on over the loopback: another app holds
+    /// WireGuard's port, nothing comes back through WireGuard, or it isn't on.
+    /// `opensDirectly` is whether the pairing file connects without it.
+    static func notOnMessage(deviceIP: String, opensDirectly: Bool) -> String {
+        guard current(deviceIP: deviceIP) == .wireGuard else {
+            return ConnectionHelp.couldNotConnect(opensDirectly: opensDirectly)
+        }
         if WireGuardServer.status().state == .taken { return wireGuardTakenMessage }
         return ErrorHelp.explained(L("WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again."))
     }
@@ -211,23 +216,32 @@ final class WireGuardServer {
 
 // MARK: - What the pages say
 
-/// How SideInstaller gets to this iPhone, in the words every page uses: over
-/// Wi-Fi or Personal Hotspot, and over the backup connection only when that
-/// didn't work.
+/// How SideInstaller gets to this iPhone, in the words every page uses. Where the
+/// pairing file connects directly (`opensDirectly`): over Wi-Fi or Personal
+/// Hotspot, and over the backup connection only when that didn't work. Where it
+/// doesn't: over Wi-Fi with Loopback on.
 enum ConnectionHelp {
     /// The state in a few words, for the status dot and Settings.
-    static func status(_ reach: Engine.Reach) -> String {
+    static func status(_ reach: Engine.Reach, opensDirectly: Bool) -> String {
         switch reach {
-        case .direct:       L("Ready")
-        case .backup:       L("Backup connection on")
-        case .needsNetwork: L("No Wi-Fi or hotspot")
-        case .needsBackup:  L("Couldn't connect")
+        case .direct:        L("Ready")
+        case .backup:        opensDirectly ? L("Backup connection on") : L("Ready")
+        case .needsNetwork:  opensDirectly ? L("No Wi-Fi or hotspot") : L("Wi-Fi off")
+        case .needsLoopback: L("Loopback is off")
+        case .needsBackup:   L("Couldn't connect")
         }
     }
 
+    /// Why Loopback is asked for before anything was tried.
+    static var whyLoopback: String {
+        L("iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.")
+    }
+
     /// Why something can't start: there's nothing to connect over.
-    static var noNetwork: String {
-        ErrorHelp.explained(L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again."))
+    static func noNetwork(hotspotHelps: Bool) -> String {
+        ErrorHelp.explained(hotspotHelps
+            ? L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again.")
+            : L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again."))
     }
 
     /// What to try before the backup connection.
@@ -236,14 +250,18 @@ enum ConnectionHelp {
     }
 
     /// Why something that was tried didn't get through, and what's left.
-    static var couldNotConnect: String {
-        ErrorHelp.explained(L("SideInstaller couldn't connect to this iPhone. Try the other network: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot. If that doesn't work either, set up the backup connection: it's in SideInstaller's Settings, under Backup connection."))
+    static func couldNotConnect(opensDirectly: Bool) -> String {
+        guard opensDirectly else {
+            return ErrorHelp.explained(L("Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection."))
+        }
+        return ErrorHelp.explained(L("SideInstaller couldn't connect to this iPhone. Try the other network: Personal Hotspot if you're on Wi-Fi, or Wi-Fi if you're on Personal Hotspot. If that doesn't work either, set up the backup connection: it's in SideInstaller's Settings, under Backup connection."))
     }
 }
 
 /// What a page shows while it can't connect to this iPhone: the network to
-/// join, or once the direct connection didn't open here, the other one to try
-/// and the backup connection. Nothing while `Engine.showsConnectionNote` is off.
+/// join, Loopback where the pairing file needs it, or once the direct connection
+/// didn't open here, the other network to try and the backup connection. Nothing
+/// while `Engine.showsConnectionNote` is off.
 struct ConnectionNote: View {
     @Environment(Engine.self) private var engine
     @State private var showBackup = false
@@ -251,9 +269,22 @@ struct ConnectionNote: View {
     var body: some View {
         if engine.reach == .needsNetwork {
             note(L("Join Wi-Fi"), systemImage: "wifi", tint: Theme.warning,
-                 text: L("SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.")) {
+                 text: engine.pairingOpensDirectly
+                    ? L("SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.")
+                    : L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.")) {
                 StartLocalDevVPNButton()
             }
+        } else if engine.reach == .needsLoopback, engine.asksForBackup {
+            note(L("Turn on Loopback"), systemImage: "arrow.triangle.branch", tint: Theme.warning,
+                 text: ConnectionHelp.whyLoopback) {
+                Button { showBackup = true } label: {
+                    Label(L("Set up Loopback"), systemImage: "arrow.triangle.branch")
+                        .font(.footnote.weight(.medium))
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                .controlSize(.small)
+            }
+            .sheet(isPresented: $showBackup) { LoopbackSetupSheet() }
         } else if engine.asksForBackup {
             note(L("Couldn't connect to this iPhone"), systemImage: "exclamationmark.triangle",
                  tint: Theme.negative, text: ConnectionHelp.tryOtherNetwork) {
@@ -325,7 +356,9 @@ struct LoopbackSetup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if afterFailure {
+            if !engine.pairingOpensDirectly {
+                paragraph(ConnectionHelp.whyLoopback)
+            } else if afterFailure {
                 paragraph(ConnectionHelp.tryOtherNetwork)
                 Text(L("Still not connecting? Use the backup connection:"))
                     .font(.subheadline.weight(.medium))
@@ -333,7 +366,9 @@ struct LoopbackSetup: View {
             } else {
                 paragraph(L("You only need this when SideInstaller can't connect to this iPhone by itself."))
             }
-            paragraph(L("It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic."),
+            paragraph(engine.pairingOpensDirectly
+                ? L("It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.")
+                : L("Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic."),
                       secondary: true)
 
             NumberedSteps(steps: [
@@ -405,6 +440,7 @@ struct LoopbackSetup: View {
 
 /// `LoopbackSetup` as a sheet of its own.
 struct LoopbackSetupSheet: View {
+    @Environment(Engine.self) private var engine
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -413,7 +449,7 @@ struct LoopbackSetupSheet: View {
                 LoopbackSetup()
                     .padding(20)
             }
-            .navigationTitle(L("Backup connection"))
+            .navigationTitle(engine.pairingOpensDirectly ? L("Backup connection") : L("Turn on Loopback"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

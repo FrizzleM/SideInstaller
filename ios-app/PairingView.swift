@@ -304,11 +304,12 @@ struct PairingPopup: View {
             PairingCodePopup(pin: pin, caption: L("Type this into the prompt in Settings."),
                              onClose: close)
         case .pairInSettings:
-            PopupCard(title: Self.pairInSettingsTitle,
+            let steps = Guides.pairing(codeRefused: Engine.shared.pairingCodeRefused)
+            PopupCard(title: Engine.shared.pairingCodeRefused ? steps.title : Self.pairInSettingsTitle,
                       systemImage: "gearshape",
                       tint: Theme.accent,
                       onClose: close) {
-                NumberedSteps(steps: Guides.pairing.steps)
+                NumberedSteps(steps: steps.steps)
             }
         case .error(let message):
             PopupCard(title: L("Something went wrong"),

@@ -53,7 +53,7 @@ struct ProblemReport {
         }
         details += [
             Detail(label: "Connection", value: englishStatus(engine.reach),
-                   shown: ConnectionHelp.status(engine.reach)),
+                   shown: ConnectionHelp.status(engine.reach, opensDirectly: engine.pairingOpensDirectly)),
             connection("Backup connection", engine.vpnConnected),
             Detail(label: "Backup app", value: engine.loopbackApp?.name ?? "–"),
             connection("Wi-Fi", engine.wifiConnected),
@@ -173,6 +173,7 @@ struct ProblemReport {
         case .direct:       return "Ready (direct)"
         case .backup:       return "Backup connection on"
         case .needsNetwork: return "No Wi-Fi or hotspot"
+        case .needsLoopback: return "Loopback off (the pairing file has no lockdown record)"
         case .needsBackup:  return "Couldn't connect directly"
         }
     }

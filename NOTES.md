@@ -1162,9 +1162,10 @@ lockdownd's own port (`lockdownPairRecordDirect`) is closed too:
   the cause. This reset isn't new in iOS 27: it started with 26.4, see
   [iOS 26.4+: lockdownd hangs up on loopback connections](#ios-264-lockdownd-hangs-up-on-loopback-connections).
 - `127.0.0.1:62078` and the phone's own Wi-Fi address: `connect` fails with EPERM
-  (os error 1). iOS doesn't let an app reach them.
+  (os error 1) on an ordinary socket. An IPv4-mapped one from the Wi-Fi address
+  gets through, which wasn't known then: see "A VPN-free route to lockdownd".
 
-A classic record would therefore be useless on iOS 27 even if the app had one.
+A classic record is therefore useless through the loopback on iOS 27.
 minimuxer and Feather reach lockdownd at `10.7.0.1:62078`, and
 [SideStore#1532](https://github.com/SideStore/SideStore/issues/1532) reports
 exactly this with a complete computer-made record on iOS 27: every connection
@@ -1330,11 +1331,17 @@ can't be reached this way: the app asks for Wi-Fi or Personal Hotspot there.
 **What we built on it.** `DirectLockdownTransport` (a clean-room reimplementation
 of the socket dance — **no ldprobe code is copied**; ldprobe is AGPL, this repo
 isn't) opens the socket and hands the fd to `idevice_from_fd`.
-`DeviceConnection.connectDirectLockdown` then runs the ordinary CoreDeviceProxy
-chain over it: `core_device_proxy_new` → `…get_server_rsd_port` →
-`…create_tcp_adapter` → `adapter_connect(rsdPort)` → `rsd_handshake_new`, with the
-heartbeat over the RSD tunnel (`heartbeat_connect_rsd`, as the debugger session
-uses), so nothing in the path touches a loopback provider. Every symbol was
+`DeviceConnection.openDirectTunnel` then speaks lockdown over it: `lockdownd_new`
+→ `lockdownd_start_session` with the file's lockdown record →
+`lockdownd_start_service`, dialling the port it gives from the same address
+(`idevice_start_session` when it asks for TLS). It starts
+`com.apple.mobile.heartbeat` first, then CoreDeviceProxy, and runs the ordinary
+chain over that socket: `core_device_proxy_new` → `…get_server_rsd_port` →
+`…create_tcp_adapter` → `adapter_connect(rsdPort)` → `rsd_handshake_new`. Nothing
+in the path touches a loopback provider. Until 2026-12-24 the raw lockdownd socket
+went straight to `core_device_proxy_new`, whose CDTunnel handshake lockdownd
+doesn't speak: it hung up every time (`early eof`, `ConnectionReset`), on every
+iPhone. Every symbol was
 already exported in the pinned FFI — no Rust change, no `build-rust.sh` run.
 `DeviceConnection.connect` tries this route first, on every iOS, for this iPhone's
 own link (never Side by Side, which reaches another iPhone), and falls through to
@@ -1343,19 +1350,40 @@ once it failed from the current addresses and the backup is on, the backup goes
 first and this route last, so a run doesn't pay for the same failure at every
 connect. `DeviceConnection.route` says which one a connection came up over.
 `Engine.directConnectionAvailable` (cached with the rest of the network state, since
-it reads the interface list) says whether it can be dialled: an address to source
-from.
+it reads the interface list) says whether it can be dialled: a pairing file with a
+lockdown record, and an address to source from.
 
-**The loopback VPN is only the backup.** The app's texts call it the *backup
-connection*, and nothing mentions it until this route failed. `Engine.reach` is
-what every page shows, through `ConnectionHelp.status` (the dot) and
-`ConnectionNote` (the card):
+**Which pairing files can use it: only those with a lockdown record.** Measured on
+an iPhone 16 on iOS 27.3.1 (2026-12-24, Wi-Fi, no VPN, a probe in a scratch copy):
+
+- lockdownd answers `QueryType` on a socket from en0's address, bound to lo0 or
+  not. From a loopback address it resets.
+- The remote-pairing listener (49152), which takes an RPPairing record, reset all
+  77 address combinations that connected. The same bytes from a Mac get its normal
+  434-byte answer, so it's the source it turns down, not the message.
+- Without a session `StartService` answers `SessionInactive`, and a session wants a
+  record the iPhone knows (`InvalidHostID` otherwise).
+- `GetValue DevicePublicKey`, which making a lockdown record starts with, answers
+  `GetProhibited`, so the iPhone doesn't look able to make itself one this way.
+  `Pair` itself wasn't tried.
+
+So an iPhone that paired itself (iOS 27, RPPairing alone) has no way in but the
+loopback. `Engine.opensDirectly` is that rule, and `pairingOpensDirectly` its
+answer for the file in use. With no file yet it's false where the iPhone can pair
+itself, since that's the kind it will make.
+
+**The loopback VPN is the backup where the file connects directly, and the way in
+where it doesn't.** In the first case the app calls it the *backup connection*, and
+nothing mentions it until this route failed. In the second the pages ask for
+Loopback before anything is tried. `Engine.reach` is what every page shows, through
+`ConnectionHelp.status` (the dot) and `ConnectionNote` (the card):
 
 | `reach` | When | What it says |
 | --- | --- | --- |
 | `.direct` | there's an address, and it didn't fail from there | Ready |
 | `.backup` | it failed or there's no address, and the loopback is on | Backup connection on |
-| `.needsNetwork` | no Wi-Fi or Personal Hotspot | Join Wi-Fi, or turn on Personal Hotspot |
+| `.needsNetwork` | no Wi-Fi or Personal Hotspot | Join Wi-Fi, or turn on Personal Hotspot (only where the file connects directly) |
+| `.needsLoopback` | the file doesn't connect directly, and the loopback is off | Turn on Loopback |
 | `.needsBackup` | it failed, or that Wi-Fi gives no IPv4 address | the other network first, then the backup |
 
 **Who uses it: everything that opens the device link.** All of it goes through
@@ -1399,9 +1427,12 @@ after 10 s, and the loopback routes get their turn.
 it goes. It used to count it as handed over, which left a connection to lockdownd
 open for every connect.
 
-**On a device:** works with no loopback VPN on an iPhone 16 on iOS 27.3.1
-(2026-12-23, as reported by its user, no logs kept): Pairing on Wi-Fi and on mobile
-data with Personal Hotspot, and Install. **In the simulator:** `DirectLockdownTransportTests` for the
+**On a device:** an iPhone 16 on iOS 27.3.1 (2026-12-24), on Wi-Fi with no VPN and
+a lockdown record made by a Mac: the tunnel came up in 0.11 s, listed 51 user apps,
+took a second connection beside the first, and still answered after 37 s. An earlier
+note here said Pairing and Install worked with no VPN on 2026-12-23, over Personal
+Hotspot too. No log backed it, and the code of that day couldn't have connected
+directly. **In the simulator:** `DirectLockdownTransportTests` for the
 interface selection and ordering (Wi-Fi first, then the hotspot bridge; loopback,
 cellular, tunnels and link-local dropped), the socket and who owns its descriptor
 (a listener on 127.0.0.1 standing in for lockdownd), and the rules above that are
@@ -1411,9 +1442,10 @@ Loopback after about 10 s and Pairing's Scan says it isn't on; it goes on by
 itself when Wi-Fi is joined; a lockdownd that resets the connection is given up on
 at once, and one that never answers after 10 s. **Not run on a device yet:**
 
-- Location, JIT, refreshes, Developer Mode, crash logs and Shortcuts, one by one.
-- iOS 26.4 to 26.x.
-- Personal Hotspot on other versions. [ldprobe#1](https://github.com/zhosix/ldprobe/issues/1)
+- Install, Location, JIT, refreshes, Developer Mode, crash logs and Shortcuts, one
+  by one.
+- Anything below iOS 27.
+- Personal Hotspot. [ldprobe#1](https://github.com/zhosix/ldprobe/issues/1)
   reports lockdownd on iOS 27.2 resetting every direct connection there, which
   would leave the loopback as the way in on mobile data.
 - A location set over this route when the iPhone leaves that Wi-Fi: the

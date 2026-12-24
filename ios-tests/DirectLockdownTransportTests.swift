@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import SideInstallerFFI
 import Testing
 @testable import SideInstaller
@@ -136,6 +137,87 @@ struct DirectLockdownTransportTests {
         #expect(DirectLockdownTransport.openSocket(from: thisMachine, port: listener.port,
                                                    refused: { error = $0 }) == nil)
         #expect(error == ECONNREFUSED)
+    }
+
+    @Test("lockdownd is asked for a session under the pair record, and a refused record is told apart")
+    func speaksLockdown() throws {
+        let listener = try listen()
+        defer { close(listener.fd) }
+        let fd = try #require(DirectLockdownTransport.openSocket(from: thisMachine, port: listener.port))
+        let peer = accept(listener.fd, nil, nil)
+        try #require(peer >= 0)
+
+        // Stands in for lockdownd: answers `GetValue`, then turns the record down
+        // as it does one from a computer this iPhone doesn't trust.
+        let requests = OSAllocatedUnfairLock<[[String: String]]>(initialState: [])
+        let served = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            defer { close(peer); served.signal() }
+            while let request = Self.readRequest(peer) {
+                requests.withLock { $0.append(request) }
+                let name = request["Request"] ?? ""
+                Self.reply(peer, name == "GetValue"
+                    ? ["Request": name, "Key": request["Key"] ?? "", "Value": "27.3.1"]
+                    : ["Request": name, "Error": "InvalidHostID"])
+            }
+        }
+
+        let record = try pairRecord(hostID: "TEST-HOST")
+        defer { idevice_pairing_file_free(record) }
+        let failure = #expect(throws: DeviceConnection.FFIError.self) {
+            try DeviceConnection().openDirectTunnel(over: thisMachine, lockdown: fd, pairRecord: record, hostname: "test")
+        }
+        served.wait()
+        let seen = requests.withLock { $0 }
+        #expect(seen.map { $0["Request"] } == ["GetValue", "StartSession"])
+        #expect(seen.last?["HostID"] == "TEST-HOST")
+        #expect(DeviceConnection.recordWasRefused(try #require(failure)))
+    }
+
+    @Test("lockdownd hanging up isn't taken for a refused record")
+    func hangUpIsNotARefusal() {
+        for message in ["Socket(Custom { kind: UnexpectedEof, error: \"early eof\" })",
+                        "Socket(Os { code: 54, kind: ConnectionReset, message: \"Connection reset by peer\" })"] {
+            #expect(!DeviceConnection.recordWasRefused(DeviceConnection.FFIError(code: 1, subCode: 0, message: message)))
+        }
+    }
+
+    /// A pair record of the right shape, whose certificates are never used.
+    private func pairRecord(hostID: String) throws -> OpaquePointer {
+        let certificate = Data("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".utf8)
+        let data = try PropertyListSerialization.data(fromPropertyList: [
+            "DeviceCertificate": certificate, "HostCertificate": certificate, "RootCertificate": certificate,
+            "HostPrivateKey": Data("host".utf8), "RootPrivateKey": Data("root".utf8),
+            "SystemBUID": "TEST-BUID", "HostID": hostID, "WiFiMACAddress": "00:00:00:00:00:00",
+        ] as [String: Any], format: .xml, options: 0)
+        var record: OpaquePointer?
+        let error = data.withUnsafeBytes {
+            idevice_pairing_file_from_bytes($0.bindMemory(to: UInt8.self).baseAddress, UInt(data.count), &record)
+        }
+        if let error { idevice_error_free(error) }
+        return try #require(record)
+    }
+
+    /// One lockdown message: a length, big-endian, and a property list. Nil when
+    /// what comes isn't one, or the connection is over.
+    private static func readRequest(_ fd: Int32) -> [String: String]? {
+        func read(_ count: Int) -> [UInt8]? {
+            var bytes = [UInt8](repeating: 0, count: count)
+            return recv(fd, &bytes, count, MSG_WAITALL) == count ? bytes : nil
+        }
+        guard let head = read(4) else { return nil }
+        let length = head.reduce(0) { $0 << 8 | Int($1) }
+        guard length < 1 << 16, let body = read(length),
+              let message = try? PropertyListSerialization.propertyList(from: Data(body), format: nil) as? [String: Any]
+        else { return nil }
+        return message.compactMapValues { $0 as? String }
+    }
+
+    private static func reply(_ fd: Int32, _ message: [String: String]) {
+        guard let body = try? PropertyListSerialization.data(fromPropertyList: message, format: .xml, options: 0) else { return }
+        var length = UInt32(body.count).bigEndian
+        let frame = Data(bytes: &length, count: 4) + body
+        _ = frame.withUnsafeBytes { send(fd, $0.baseAddress, $0.count, 0) }
     }
 
     /// A TCP listener on 127.0.0.1, on a port of the system's choosing.

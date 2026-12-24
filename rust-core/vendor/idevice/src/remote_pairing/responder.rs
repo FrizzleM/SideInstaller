@@ -18,11 +18,12 @@ use chacha20poly1305::{
 };
 use hkdf::Hkdf;
 use idevice_srp::{client::SrpClient, groups::G_3072, server::SrpServer};
+use num_bigint::BigUint;
 use plist::Value;
 use plist_macro::{PlistExt, plist};
 use rand::{Rng as _, RngExt as _};
 use rsa::signature::SignerMut as _;
-use sha2::Sha512;
+use sha2::{Digest as _, Sha512};
 use tracing::{debug, warn};
 
 use crate::IdeviceError;
@@ -120,6 +121,59 @@ impl Default for PairableHostInfo {
 
 /// SRP username used by Apple's pair-setup. Both sides hash with this.
 const SRP_USERNAME: &[u8] = b"Pair-Setup";
+
+/// Both sides' proofs of one SRP exchange and the key it settles on, computed
+/// as Apple's CoreUtils does.
+///
+/// `SrpServer::process_reply` hashes the device's public key without its
+/// leading zero bytes everywhere. CoreUtils pads it to the group's size for the
+/// scrambling parameter `u`, and only there, so whenever the key started with a
+/// zero byte (1 pairing in 256) the right code was turned down as a wrong one.
+struct SrpProofs {
+    /// What the device has to send (M1).
+    client: [u8; 64],
+    /// What it's answered with (M2).
+    server: [u8; 64],
+    key: [u8; 64],
+}
+
+impl SrpProofs {
+    /// `None` for a public key that is a multiple of the prime, which would
+    /// settle on the same key whatever the code.
+    fn compute(b_priv: &[u8], verifier: &[u8], a_pub: &[u8], b_pub: &[u8], salt: &[u8]) -> Option<Self> {
+        let hash = |parts: &[&[u8]]| -> [u8; 64] {
+            let mut d = Sha512::new();
+            parts.iter().for_each(|part| d.update(part));
+            d.finalize().into()
+        };
+        let n = &G_3072.n;
+        let n_bytes = n.to_bytes_be();
+        let pad = |bytes: &[u8]| {
+            let mut padded = vec![0u8; n_bytes.len().saturating_sub(bytes.len())];
+            padded.extend_from_slice(bytes);
+            padded
+        };
+
+        let a = BigUint::from_bytes_be(a_pub);
+        if &a % n == BigUint::default() {
+            return None;
+        }
+        let a_bytes = a.to_bytes_be();
+
+        let u = BigUint::from_bytes_be(&hash(&[&pad(&a_bytes), &pad(b_pub)]));
+        let v = BigUint::from_bytes_be(verifier);
+        let secret = ((&a * v.modpow(&u, n)) % n).modpow(&BigUint::from_bytes_be(b_priv), n);
+        let key = hash(&[&secret.to_bytes_be()]);
+
+        let mut group = hash(&[&n_bytes]);
+        for (byte, g) in group.iter_mut().zip(hash(&[&G_3072.g.to_bytes_be()])) {
+            *byte ^= g;
+        }
+        let client = hash(&[&group, &hash(&[SRP_USERNAME]), salt, &a_bytes, b_pub, &key]);
+        let server = hash(&[&a_bytes, &client, &key]);
+        Some(Self { client, server, key })
+    }
+}
 
 /// The responder side of rppairing: accepts a device-initiated pairing.
 ///
@@ -304,14 +358,12 @@ impl<R: super::RpPairingSocketProvider> PairableHost<R> {
             ));
         }
 
-        let verifier = srp_server
-            .process_reply(&b_priv, &verifier, &a_pub, SRP_USERNAME, &salt)
-            .map_err(|e| {
-                warn!("SRP process_reply failed: {e:?}");
-                RemotePairingError::SrpAuthFailed
-            })?;
+        let Some(srp) = SrpProofs::compute(&b_priv, &verifier, &a_pub, &b_pub, &salt) else {
+            warn!("SRP: the device sent an illegal public key");
+            return Err(RemotePairingError::SrpAuthFailed.into());
+        };
 
-        if verifier.verify_client(&client_proof).is_err() {
+        if srp.client[..] != client_proof[..] {
             warn!("SRP client proof verification failed (wrong PIN?)");
             // Tell the device authentication failed.
             self.send_pairing_tlv(&[
@@ -328,7 +380,7 @@ impl<R: super::RpPairingSocketProvider> PairableHost<R> {
             return Err(RemotePairingError::SrpAuthFailed.into());
         }
 
-        let session_key = verifier.key().to_vec();
+        let session_key = srp.key.to_vec();
 
         // m4
         debug!("Sending pair-setup M4 (server proof)");
@@ -339,7 +391,7 @@ impl<R: super::RpPairingSocketProvider> PairableHost<R> {
             },
             tlv::TLV8Entry {
                 tlv_type: Tt::Proof,
-                data: verifier.proof().to_vec(),
+                data: srp.server.to_vec(),
             },
         ])
         .await?;
@@ -548,5 +600,100 @@ impl<R: super::RpPairingSocketProvider> std::fmt::Debug for PairableHost<R> {
             .field("sequence_number", &self.sequence_number)
             .field("host_info", &self.host_info)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One exchange, in hex: our code, salt and private key, and what Apple's
+    /// CoreUtils (macOS 27.3, a `PairingSession` setup client given that code)
+    /// answered with. It took `m2` in return.
+    struct Exchange {
+        pin: &'static str,
+        salt: &'static str,
+        b: &'static str,
+        a: &'static str,
+        proof: &'static str,
+        m2: &'static str,
+    }
+
+    /// The first one's public key starts with a zero byte, which isn't sent.
+    const EXCHANGES: [Exchange; 2] = [
+        Exchange {
+            pin: "757373",
+            salt: "dbdb29ee4e1a08f1c32f9d27d3ef2b2c",
+            b: "3965f1e69719b588fe187a1d063f2cf75cc57a6ac3f8d35724323e9d8014d476",
+            a: "60803418ae7de7b60b84b785b101b0e119da179622837fe7abe2c848ea9299191e13e80f538101af23da9c23d5c1d970\
+             64afbe52bba4f82bccccfe2ba59f6d479068c472231885b4525d5783f6737b4de982149b49da38f7a08d75ebf0ac6693\
+             896da043773549f35d3ac566306e9e06e7bcffb60c9dab8d774781c37a696c31c82a7e9e67470197dcc0defa2c81f448\
+             ad7660c77b9426992df6560996624cf229c4a849b85f70333a28079da151cbc1f67edd43870ae222eca428a9ce3776dd\
+             1ce7adfefe5d7b3769a39ffac3b96263789c2c5d136679f2e00702878d9e3f550a99840e9605542e0c503dbc08140f91\
+             6c258d0b663c3aa88ea75d86b6707e0355bc004d215ea369f27d027f34ec9c081f33cf77d28dbc6b769808f2724b5213\
+             0a729239bb0ea7776b324297932f32b7a07503a0fb86bb3bc87eda4b9be11650add2b99408f116e8f9ffdcfa9bb4571c\
+             83aa14aaf69281c28f28fe89dd0396be20fb1baf4bba220c1d3d08a05a661e3da051e87ef0d445931bed4b9f7acb39",
+            proof: "9e9465f33b885ccff91193dfb7ae14825b0858c549162a9a37a4873c47b49bf3d7fb1ca6e47b55ce786209c6fd5e76d4\
+             5715029280a9cdbceaa45462c33f6d9e",
+            m2: "3cef9d4f4e5d00d78b792f36d2ec1c775eb68baa1dc1f93459166d6ae4badcf893c884fa268de94f69acd2654b9ecc94\
+             421149446475c2b03ececcaa89839a9f",
+        },
+        Exchange {
+            pin: "577376",
+            salt: "230027a119519c88d29618eb9317e675",
+            b: "957f02cd4cd15802c5766260e4b75a8486cf70d58c0cb40f7224c2f8fb792960",
+            a: "0751f6a0049294f6e42eee9369f6121a550fd73d8660c04f9c61aec576270da6aa874b180cd695913904a1c7faf0e376\
+             01a0afe58e094bfa64a32073b2fb43a230b91ca3448786375daa42e3f7125c7f1cc2f9768a2e7d2ad8b6a9f2334d4bf3\
+             e6fb07dd019f996d57024cbf34d9f1b447e967eb674a10d0627a4ba2f531fcb55c69533212b2e4110ae30b4944317c79\
+             e28c4c905cd528db57427923b35ae9d6a8dbe3d05d0a2eaddc1ebbd2a6ee4016ee680c76ba191c56f39869b5278fb4be\
+             d6f09614706aa193d75ae4edb1d9254376374cebe47524f1130d56d87fcce3e5bb63f8091eda6dcb895c1f6195714f81\
+             10742178010e5e433ccae2b9dc56018dc4c5a0b4aa019d633f97d01ba96709db7dcfde661e3d9f0a5052f3419fbb78c0\
+             df26a3e22062144200cdfcd5d035649a15b9a4abc37e92ccc0df0ae825c36d49b1199ba2ce741219f0c548e5247e18e3\
+             b2a0d191d7bc174beb72cf1c3109de902a0d69c724c8f3d518ced39c6f2990043361ff49b50ca2b6efe8d1adf8301da0",
+            proof: "f9e19931e4c5d117d6c2c7f2843723fd61036bf66e770aac5ea71fbf6ae2961fbc2826ecfc5c91eff0670d401086e2ae\
+             224c13fd2d21cbb9cc66d3448858c6bf",
+            m2: "b3ca8a5d6fbbd36bfa1b8269ff40036d72247858693bce4ae116b6f971bf7fc8182f8edf05c860450338092edc1cf0ca\
+             2eb8d9175c35072a1061facff0dbe6da",
+        },
+    ];
+
+    fn bytes(hex: &str) -> Vec<u8> {
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    fn proofs(exchange: &Exchange, pin: &str) -> SrpProofs {
+        let (salt, b) = (bytes(exchange.salt), bytes(exchange.b));
+        let verifier =
+            SrpClient::<Sha512>::new(&G_3072).compute_verifier(SRP_USERNAME, pin.as_bytes(), &salt);
+        let b_pub = SrpServer::<Sha512>::new(&G_3072).compute_public_ephemeral(&b, &verifier);
+        SrpProofs::compute(&b, &verifier, &bytes(exchange.a), &b_pub, &salt).unwrap()
+    }
+
+    #[test]
+    fn apples_proof_of_the_right_code_is_accepted() {
+        assert_eq!(bytes(EXCHANGES[0].a).len(), 383);
+        assert_eq!(bytes(EXCHANGES[1].a).len(), 384);
+        for exchange in &EXCHANGES {
+            let ours = proofs(exchange, exchange.pin);
+            assert_eq!(ours.client[..], bytes(exchange.proof)[..]);
+            assert_eq!(ours.server[..], bytes(exchange.m2)[..]);
+        }
+    }
+
+    #[test]
+    fn another_code_is_not() {
+        for exchange in &EXCHANGES {
+            assert_ne!(proofs(exchange, "000000").client[..], bytes(exchange.proof)[..]);
+        }
+    }
+
+    #[test]
+    fn a_public_key_that_is_a_multiple_of_the_prime_is_refused() {
+        for a in [vec![0u8; 384], G_3072.n.to_bytes_be()] {
+            assert!(SrpProofs::compute(&[1], &[2], &a, &[3], &[4]).is_none());
+        }
     }
 }
