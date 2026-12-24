@@ -2,7 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.1
 
 ### Changed
 - **An app from your own IPA no longer gets the pairing file.** After installing a custom .ipa, from
