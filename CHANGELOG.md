@@ -42,6 +42,11 @@ All notable changes to SideInstaller are documented here.
   turned down six identities there, and the message said to pick another server without naming
   Auto. It now ends with the sentence the other failures of a picked server have: only that server
   was tried, and Auto goes on to the others when one fails (#235, #236).
+- **A malformed answer on the tunnel port no longer crashes the app.** While the tunnel was being
+  opened, three lengths were used as the other end sent them: a record's padding length (read
+  before the record's MAC was checked), a ServerHello that stopped one byte before its session ID
+  length, and the length field of the tunnel handshake's answer. A wrong one stopped SideInstaller
+  outright. Each is now an ordinary connection error, and a normal connection is handled as before.
 
 ## 2.7.0
 
