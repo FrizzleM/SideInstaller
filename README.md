@@ -116,6 +116,31 @@ How SideInstaller (2.7.0 or later) connects depends on the pairing file:
   records): SideInstaller connects by itself, with no VPN, over Wi-Fi or Personal Hotspot. If it says
   it couldn't, try the other of the two, then Loopback.
 
+### Sign-in stops at error -29004
+
+"Auth error -29004", "possible environment mismatch", is Apple turning down the made-up Mac the
+sign-in comes from (the anisette identity) before it looks at your Apple account or password. Your
+account is fine. Since about 20 December 2026 Apple refuses roughly half of all new identities and
+never takes one it has refused.
+
+SideInstaller 2.6.0 and older keep the refused identity, so trying again gives the same error.
+From 2.7.0 on, SideInstaller makes another and tries again by itself, and Apple asks for a
+verification code once more. Leave Settings › Anisette Server on Auto, which goes on to a second
+server when one keeps being refused.
+
+A version that can't sign in can't sign its own update either. Get 2.7.0 or later another way:
+
+- **With an enterprise certificate**, under [Legacy](#legacy-enterprise-certificates) on the
+  install page, once the version that page shows is 2.7.0 or later. Those builds are already
+  signed, so nothing has to sign in. siboot, the page's other way, has a sign-in of its own.
+- **In LiveContainer**, if it's on the iPhone: open `SideInstaller.ipa` from the
+  [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy
+  there, so it needs the pairing file and the sign-in again.
+
+A sideloader on a computer can install `SideInstaller.ipa` too, but one that signs in through an
+anisette server gets the same refusal from Apple: iLoader's users have reported -29004 since
+22 December 2026 as well.
+
 ### Loopback
 
 It's under **Settings › Backup connection**, which has the steps and shares the file they need:
