@@ -24,6 +24,12 @@ All notable changes to SideInstaller are documented here.
   run, and at the start of each run. Those lines now say "the pairing file". One line still names a
   file: a Shortcuts import of a file that isn't a pairing file logs the action's error, which quotes
   the name.
+- **The source lists the SHA-256 of each IPA, and a release checks the file it published.**
+  `frizzlem.json` now carries, for each version, the hash GitHub computed for the IPA when it was
+  uploaded. AltStore and SideStore check the file they download against it and refuse another one,
+  and a file replaced on a release shows as a change in the source. The release workflow writes the
+  hash of the IPA it built to the run's summary and stops if the file on the release has another
+  one. The app's own update download isn't checked against it yet.
 
 ### Fixed
 - **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and

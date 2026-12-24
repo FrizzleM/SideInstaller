@@ -2332,3 +2332,19 @@ refused: no new string in nine languages, and the user's intent (this email, thi
 is met. Editing either row of a double left by an earlier version merges the two the same way.
 Removing an account forgets the session and team only when no other saved account has the same
 email, so doubles left by earlier versions can also be cleaned up by removing one.
+
+## The IPA's hash: in the source and on the run page (2026-12-24)
+
+The releases API gives every asset a `digest` (`sha256:<hex>`; v2.5.0 to v2.7.0 have it, and
+v2.6.0's equals `shasum -a 256` of the downloaded file). `scripts/update_altsource.py` copies it
+into the version entry as `sha256` when it is a whole SHA-256 and drops the key otherwise, so a
+hash never outlives its file. AltStore and SideStore both read that key and refuse a download whose
+hash differs (`verifyHash` in each one's `VerifyAppOperation.swift`, read on 2026-12-24), so an IPA
+replaced on a release stops installing from the source until the next source update (every 6 hours)
+lists the new hash. The release workflow compares GitHub's digest with the hash of the IPA it built
+and fails on a difference, after the release is published: the failure stops the signing and source
+jobs, and the release has to be deleted by hand. Not done: the hash is not in the release notes,
+because they become the source's description and the in-app notes; no second asset, because
+SideInstaller-Signed and siboot pick the release's files and couldn't be checked from here. Left
+for the owner: immutable releases (a repository setting) and a check of the download in
+UpdateChecker.

@@ -6,10 +6,16 @@ Every app in the source names its GitHub repo through its downloadURL
 lists that repo's published, non-prerelease releases and makes the app's
 `versions` list hold only the latest one that has an .ipa attached, with the
 version taken from the tag (v1.3.0 -> 1.3.0), the release notes as the
-description and the asset's own URL and size. Older versions are never listed.
+description and the asset's own URL, size and SHA-256. Older versions are
+never listed.
 
 The entry is merged, not rebuilt: keys added by hand to it are kept, and only
-version, date, downloadURL, localizedDescription and size are rewritten. A
+version, date, downloadURL, localizedDescription, size and sha256 are
+rewritten. sha256 is the digest GitHub computed when the asset was uploaded,
+so the source says which file it lists and a file put in its place later
+shows as a change to this one; an asset GitHub has no digest for (uploaded
+before it kept them) is listed without the key. AltStore and SideStore check
+the IPA they download against it. A
 hand-added entry hosted somewhere other than that repo's release downloads
 competes on its date like any release, so it stays only while it is the
 newest. The app's top-level version fields are then set from the entry, pinned
@@ -39,6 +45,9 @@ import urllib.request
 SOURCE_FILE = os.environ.get("SOURCE_FILE", "frizzlem.json")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO_RE = re.compile(r"^https://github\.com/([^/]+)/([^/]+)/releases/")
+# AltStore and SideStore refuse an IPA whose hash isn't the listed one, so
+# only a whole SHA-256 is listed.
+DIGEST_RE = re.compile(r"sha256:([0-9a-fA-F]{64})")
 
 
 def api(path):
@@ -96,6 +105,12 @@ def sync_app(app):
             "localizedDescription": (rel.get("body") or "").strip(),
             "size": ipa["size"],
         })
+        digest = DIGEST_RE.fullmatch(ipa.get("digest") or "")
+        if digest:
+            entry["sha256"] = digest.group(1).lower()
+        else:
+            # A hash kept from an earlier run would be of another file.
+            entry.pop("sha256", None)
         versions.append(entry)
 
     # Hand-added versions hosted anywhere but this repo's releases stay in
