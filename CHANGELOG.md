@@ -112,6 +112,11 @@ All notable changes to SideInstaller are documented here.
 - **Release notes stay on screen when a refresh is refused.** Pulling to refresh while GitHub was
   limiting requests (or answered with an error) replaced the notes with the error message. They now
   stay, as they already did when the network was unreachable.
+- **Editing an Apple ID into one that's already saved no longer makes a second row.** Changing a
+  saved Apple ID's email to that of another saved one left the same Apple ID twice in Settings,
+  each with its own password, and removing one of them signed the other out and forgot its team.
+  The two are now merged: the account already saved takes the new password and becomes the active
+  one. A double saved by an earlier version can be removed without signing its twin out.
 
 ## 2.7.0
 

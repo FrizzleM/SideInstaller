@@ -2323,3 +2323,12 @@ and digits in the address. `URLComponents.queryItems` leaves `://` and `?` in a 
 text as written, escapes included. The reader was left alone because hand-written links from other
 senders depend on it (DeepLinkTests). Handing Engine the parsed `.install(URL)` without a text
 round trip was not done because it would touch receiveLink's popup flow.
+
+## One row per Apple ID (2026-12-24)
+
+Teams and the saved Apple session are kept by email, not by account id, so two rows with one email
+share them. An edit into another saved account's email merges into that account rather than being
+refused: no new string in nine languages, and the user's intent (this email, this password, active)
+is met. Editing either row of a double left by an earlier version merges the two the same way.
+Removing an account forgets the session and team only when no other saved account has the same
+email, so doubles left by earlier versions can also be cleaned up by removing one.
