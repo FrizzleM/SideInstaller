@@ -109,6 +109,9 @@ All notable changes to SideInstaller are documented here.
   session, and the Location page didn't notice: the next Set location, saved place, route or
   Shortcuts action failed with "Location session closed" and only the second try worked. The page
   now checks that the session is still open and sets it up again first when it isn't.
+- **Release notes stay on screen when a refresh is refused.** Pulling to refresh while GitHub was
+  limiting requests (or answered with an error) replaced the notes with the error message. They now
+  stay, as they already did when the network was unreachable.
 
 ## 2.7.0
 
