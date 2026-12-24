@@ -2262,3 +2262,14 @@ a way through: iLoader signs in through isideload and the same servers, has the 
 since 22 December (its #1591, #1600, #1608) and no release after 2.4.5 of 13 December.
 
 Not run on an iPhone: the message of a picked server, and neither of the README's two ways.
+## The Mach-O editor bounds what it reads from the file (2026-12-24)
+
+Offsets read from the file are bounded where they are read. A 64-bit value goes through
+`Int(exactly:)`, and every range check compares against what is left of the data (`size <= count -
+start`) so no sum can overflow. Malformed input keeps the results callers already handle (nothing
+listed, `.noARM64`, the file unchanged) and adds no error type. Two choices: a dylib command under
+24 bytes is copied as it is by `changeDylibPaths`, since it has no timestamp and versions to carry
+over; a segment whose file offset or size does not fit an `Int` makes `firstDataOffset` return nil,
+so growing the load commands fails with `noRoom`. Skipping that segment and using the others was
+rejected: a huge size on a low offset could let the commands grow into data. Tried on macOS only,
+with headers built byte by byte (`ios-tests/MachOEditorTests.swift`); not yet run on an iPhone.

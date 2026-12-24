@@ -47,6 +47,14 @@ All notable changes to SideInstaller are documented here.
   before the record's MAC was checked), a ServerHello that stopped one byte before its session ID
   length, and the length field of the tunnel handshake's answer. A wrong one stopped SideInstaller
   outright. Each is now an ordinary connection error, and a normal connection is handled as before.
+- **A malformed executable in an IPA or a tweak no longer closes SideInstaller.** The code that
+  reads and rewrites an executable's load commands trusted some of the offsets and sizes written in
+  the file. An IPA whose main executable had a 64-bit fat header with an offset no file can have
+  closed the app when the Customize sheet opened. So did a tweak with a fat entry whose offset and
+  size overflowed or a library command too short to hold its versions, and an app whose executable
+  had a segment placed where no file reaches, when a tweak was added to it. Each of these is now
+  read as what it is: no libraries listed, no arm64 slice, the file left as it was, or no room for
+  another library.
 
 ## 2.7.0
 

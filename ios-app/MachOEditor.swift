@@ -154,7 +154,9 @@ enum MachOEditor {
             var out = Data(), touched = false
             for command in commands.list {
                 let old = Data(commands.bytes[command.offset..<(command.offset + command.size)])
-                if let name = dylibName(commands: commands.bytes, at: command.offset, cmd: command.cmd),
+                // One too short to hold a timestamp and versions is left as it is.
+                if command.size >= 24,
+                   let name = dylibName(commands: commands.bytes, at: command.offset, cmd: command.cmd),
                    let new = map(name), new != name {
                     var bytes = dylibCommand(new, cmd: command.cmd)
                     // Keep its timestamp and versions.
@@ -216,7 +218,7 @@ enum MachOEditor {
     /// ("does not match fat header"), which Feather works around the same way.
     static func thinToARM64(_ url: URL) throws -> Thinning {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        guard data.count >= 8 else { return .noARM64 }
+        guard data.count >= 12 else { return .noARM64 }
         let first = be32(data, 0)
         if le32(data, 0) == magic64 {
             return isARM64(cpu: le32(data, 4), sub: le32(data, 8)) ? .unchanged : .noARM64
@@ -226,9 +228,10 @@ enum MachOEditor {
         for i in 0..<min(Int(be32(data, 4)), 16) {
             let at = 8 + i * stride
             guard at + stride <= data.count, isARM64(cpu: be32(data, at), sub: be32(data, at + 4)) else { continue }
-            let offset = first == fatMagic ? Int(be32(data, at + 8)) : Int(be32(data, at + 8)) << 32 | Int(be32(data, at + 12))
-            let size = first == fatMagic ? Int(be32(data, at + 12)) : Int(be32(data, at + 16)) << 32 | Int(be32(data, at + 20))
-            guard offset + size <= data.count else { return .noARM64 }
+            let offset = first == fatMagic ? Int(be32(data, at + 8)) : Int(exactly: be64(data, at + 8))
+            let size = first == fatMagic ? Int(be32(data, at + 12)) : Int(exactly: be64(data, at + 16))
+            // The slice has to lie inside the file, whatever its header says.
+            guard let offset, let size, offset <= data.count, size <= data.count - offset else { return .noARM64 }
             let slice = Data(data[(data.startIndex + offset)..<(data.startIndex + offset + size)])
             try slice.write(to: url, options: .atomic)
             return .thinned
@@ -246,7 +249,8 @@ enum MachOEditor {
     private struct Commands { let bytes: Data; let list: [Command] }
 
     /// Where each slice starts: 0 for a thin file, the fat header's offsets
-    /// otherwise.
+    /// otherwise. A 64-bit offset no file can have is left out, so every one
+    /// returned is zero or more.
     private static func sliceOffsets(_ data: Data) -> [Int] {
         guard data.count >= 8 else { return [] }
         let first = be32(data, 0)
@@ -256,8 +260,7 @@ enum MachOEditor {
             return (0..<min(count, 16)).compactMap { i in
                 let at = 8 + i * stride
                 guard at + stride <= data.count else { return nil }
-                return first == fatMagic ? Int(be32(data, at + 8))
-                    : Int(be32(data, at + 8)) << 32 | Int(be32(data, at + 12))
+                return first == fatMagic ? Int(be32(data, at + 8)) : Int(exactly: be64(data, at + 8))
             }
         }
         return le32(data, 0) == magic64 ? [0] : []
@@ -278,10 +281,10 @@ enum MachOEditor {
     /// A 64-bit slice's load commands, from `data` holding at least its header
     /// and commands from `offset`. Nil when it's not a 64-bit Mach-O or is cut short.
     private static func loadCommands(_ data: Data, at offset: Int) -> Commands? {
-        guard offset + headerSize <= data.count, le32(data, offset) == magic64 else { return nil }
+        guard offset >= 0, offset <= data.count - headerSize, le32(data, offset) == magic64 else { return nil }
         let count = Int(le32(data, offset + 16)), size = Int(le32(data, offset + 20))
         let start = offset + headerSize
-        guard start + size <= data.count else { return nil }
+        guard size <= data.count - start else { return nil }
         let bytes = Data(data[(data.startIndex + start)..<(data.startIndex + start + size)])
         var list: [Command] = [], at = 0
         for _ in 0..<count {
@@ -302,7 +305,9 @@ enum MachOEditor {
         for command in commands.list where command.cmd == lcSegment64 {
             let at = command.offset
             guard at + 72 <= commands.bytes.count else { continue }
-            let fileOffset = Int(le64(commands.bytes, at + 40)), fileSize = Int(le64(commands.bytes, at + 48))
+            // A segment placed where no file reaches says nothing about the room.
+            guard let fileOffset = Int(exactly: le64(commands.bytes, at + 40)),
+                  let fileSize = Int(exactly: le64(commands.bytes, at + 48)) else { return nil }
             let sections = Int(le32(commands.bytes, at + 64))
             if sections == 0 {
                 if fileSize > 0 { consider(fileOffset) }
@@ -423,6 +428,10 @@ enum MachOEditor {
     private static func be32(_ d: Data, _ at: Int) -> UInt32 {
         let i = d.startIndex + at
         return UInt32(d[i]) << 24 | UInt32(d[i + 1]) << 16 | UInt32(d[i + 2]) << 8 | UInt32(d[i + 3])
+    }
+
+    private static func be64(_ d: Data, _ at: Int) -> UInt64 {
+        UInt64(be32(d, at)) << 32 | UInt64(be32(d, at + 4))
     }
 
     private static func putLE32(_ d: inout Data, _ at: Int, _ value: UInt32) {
