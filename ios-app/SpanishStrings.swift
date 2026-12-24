@@ -1305,6 +1305,8 @@ let spanishStrings: [String: String] = [
         "No se está reproduciendo ninguna ruta.",
     "Open SideInstaller and accept its terms first.":
         "Primero abre SideInstaller y acepta sus términos.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "¿Entregar el archivo de emparejamiento de SideInstaller? Quien lo tenga puede instalar apps en este iPhone, leer sus datos y depurarlas. Continúa solo si confías en su destino.",
     "Pick where the route starts, or set a location first.":
         "Elige dónde empieza la ruta o fija antes una ubicación.",
     "Route started: %@, about %@.":

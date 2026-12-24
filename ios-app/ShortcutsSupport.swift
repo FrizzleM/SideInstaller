@@ -37,9 +37,7 @@ enum Shortcuts {
     /// into the message the app would show for it. Nothing runs before the
     /// terms are accepted, as in the app.
     static func run<T>(_ action: String, _ work: () async throws -> T) async throws -> T {
-        guard UserDefaults.standard.bool(forKey: SetupView.acceptedTermsKey) else {
-            throw ShortcutError(L("Open SideInstaller and accept its terms first."))
-        }
+        try requireAcceptedTerms()
         let engine = Engine.shared
         engine.log("Shortcuts: \(action)")
         do {
@@ -54,6 +52,15 @@ enum Shortcuts {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             engine.log("⛔️ Shortcuts: \(action): \(message)")
             throw ShortcutError(message)
+        }
+    }
+
+    /// Stops an action while the terms aren't accepted. `run` checks it; an
+    /// action that asks something before `run` checks it first, so nobody is
+    /// asked to confirm what is then turned down.
+    static func requireAcceptedTerms() throws {
+        guard UserDefaults.standard.bool(forKey: SetupView.acceptedTermsKey) else {
+            throw ShortcutError(L("Open SideInstaller and accept its terms first."))
         }
     }
 

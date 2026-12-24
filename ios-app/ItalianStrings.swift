@@ -1302,6 +1302,8 @@ let italianStrings: [String: String] = [
         "Nessun percorso in riproduzione.",
     "Open SideInstaller and accept its terms first.":
         "Apri prima SideInstaller e accettane i termini.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "Consegnare il file di abbinamento di SideInstaller? Chi lo possiede può installare app su questo iPhone, leggerne i dati ed eseguirne il debug. Continua solo se ti fidi di dove sta andando.",
     "Pick where the route starts, or set a location first.":
         "Scegli da dove parte il percorso, oppure imposta prima una posizione.",
     "Route started: %@, about %@.":
