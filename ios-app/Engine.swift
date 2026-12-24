@@ -1586,7 +1586,7 @@ final class Engine {
         if reused {
             log(importedPairingName == nil
                 ? "Found an existing pairing file — trying it first."
-                : "Using the pairing file you imported (\(importedPairingName ?? "")).")
+                : "Using the pairing file you imported.")
             pairingFilePath = path
             setStep(.pair, .done)
         } else {
@@ -2548,12 +2548,15 @@ final class Engine {
     /// a new pairing file closes the link they use.
     @MainActor
     func open(_ file: URL) -> Bool {
+        let isPairingFile = ["mobiledevicepairing", "plist"].contains(file.pathExtension.lowercased())
         guard !isRunning, !SideloadedAppsManager.shared.isRefreshing else {
-            log("⛔️ Didn't take in \(file.lastPathComponent), opened with SideInstaller while an install was running.")
+            // A pairing file goes unnamed in the log, as in a report: people
+            // name these after themselves.
+            log("⛔️ Didn't take in \(isPairingFile ? "a pairing file" : file.lastPathComponent), opened with SideInstaller while an install was running.")
             Self.discardInboxCopy(file)
             return false
         }
-        if ["mobiledevicepairing", "plist"].contains(file.pathExtension.lowercased()) {
+        if isPairingFile {
             Task { await importPairingFile(from: file) }
         } else {
             installSource = .custom
@@ -4223,20 +4226,25 @@ final class Engine {
         // Delete the picker's temporary copy once the import is done.
         defer { isImportingPairing = false; Self.discardInboxCopy(url) }
         lastError = nil
-        log("Importing pairing file \(url.lastPathComponent) …")
+        log("Importing a pairing file …")
         do {
             let data = try Self.readImport(from: url)
             let kind = PairingFileKind.of(data: data)
             guard kind.isUsable else {
                 lastError = ErrorHelp.explained(L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.",
                                                   url.lastPathComponent))
-                log("⛔️ Pairing import: \(lastError ?? "")")
+                // The log leaves the file's name out, as a report does:
+                // people name these after themselves.
+                log("⛔️ Pairing import: the file picked isn't a pairing file.")
                 return
             }
             try adoptPairingFile(data, kind: kind, name: url.lastPathComponent)
         } catch {
             lastError = L("Couldn't import %@: %@", url.lastPathComponent, error.localizedDescription)
-            log("⛔️ Pairing import: \(lastError ?? "")")
+            // Foundation's description quotes the file's name, so the log
+            // carries the error's domain and code instead.
+            let reason = error as NSError
+            log("⛔️ Pairing import: couldn't read or keep the file (\(reason.domain) \(reason.code)).")
         }
     }
 
@@ -4252,7 +4260,7 @@ final class Engine {
             throw EngineError.message(ErrorHelp.explained(L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.",
                                                             name)))
         }
-        log("Importing pairing file \(name) from Shortcuts …")
+        log("Importing a pairing file from Shortcuts …")
         try adoptPairingFile(data, kind: kind, name: name)
     }
 
@@ -4273,7 +4281,7 @@ final class Engine {
         let records = [kind.hasLockdown ? "lockdown" : nil,
                        kind.hasRemotePairing ? "remote-pairing" : nil]
             .compactMap { $0 }.joined(separator: " + ")
-        log("Imported \(name) (\(data.count) bytes, \(records) record\(records.contains("+") ? "s" : "")\(kind.udid.map { ", UDID \($0)" } ?? "")).")
+        log("Imported the pairing file (\(data.count) bytes, \(records) record\(records.contains("+") ? "s" : "")\(kind.udid.map { ", UDID \($0)" } ?? "")).")
         if Self.lockdownWorksOverLoopback {
             if !kind.hasLockdown {
                 log("⚠️ No lockdown record in that file — SideStore and Feather can't read it, though the install itself will work.")

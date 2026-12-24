@@ -18,6 +18,12 @@ All notable changes to SideInstaller are documented here.
 - **A release is only built from a commit whose checks passed.** The release workflow stops unless
   the three jobs of the checks workflow (Rust tests and clippy, simulator build and Swift tests,
   translations) passed for the commit it's run on. A dry run skips this.
+- **The log no longer carries an imported pairing file's name.** A problem report already left the
+  name out, since people name these files after themselves, but the log inside the report printed
+  it at import, on a failed import, when a file opened with SideInstaller was turned away during a
+  run, and at the start of each run. Those lines now say "the pairing file". One line still names a
+  file: a Shortcuts import of a file that isn't a pairing file logs the action's error, which quotes
+  the name.
 
 ### Fixed
 - **A link in an IPA that leads out of the app is left out.** An IPA can carry symbolic links, and
