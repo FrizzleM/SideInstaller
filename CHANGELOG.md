@@ -5,11 +5,19 @@ All notable changes to SideInstaller are documented here.
 ## Unreleased
 
 ### Fixed
+- **Sign-in gets past error -20970 for Apple IDs that are right** (#260). Since 25 December
+  Apple gives that answer, "Your account information was entered incorrectly", to a sign-in that
+  doesn't say which app it comes from, without looking at the account. SideInstaller now says it's
+  SideInstaller. The same change in siboot has signed in with a real Apple ID.
+- **Sign-in makes up to 20 anisette identities on each of two servers**, up from six. Apple now
+  turns down eleven in twelve new ones with -29004, so a first sign-in takes about 40 seconds on
+  average and up to two and a half minutes. The one Apple takes is kept for the next sign-ins.
+  Cancel waits for the server in use to be done.
 - **Error -20970 at sign-in no longer says the password is wrong.** Since 25 December Apple has
   answered the first sign-in request with it for Apple IDs that are right too, before the password
   is sent, and AltServer users report the same. The message now says that the password wasn't
   checked, asks to look for a typo in the address, and warns that a new password or more attempts
-  won't help and can lock the account. It doesn't make the sign-in work (#260).
+  won't help and can lock the account.
 
 ## 2.7.0
 

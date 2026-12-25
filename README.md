@@ -131,8 +131,8 @@ How SideInstaller (2.7.0 or later) connects depends on the pairing file:
 
 "Auth error -29004", "possible environment mismatch", is Apple turning down the made-up Mac the
 sign-in comes from (the anisette identity) before it looks at your Apple account or password. Your
-account is fine. Since about 20 December 2026 Apple refuses roughly half of all new identities and
-never takes one it has refused.
+account is fine. Since about 20 December 2026 Apple refuses many new identities, roughly half at
+first and eleven in twelve on 25 December, and never takes one it has refused.
 
 SideInstaller 2.6.0 and older keep the refused identity, so trying again gives the same error.
 From 2.7.0 on, SideInstaller makes another and tries again by itself, and Apple asks for a

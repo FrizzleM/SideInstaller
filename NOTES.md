@@ -2371,3 +2371,25 @@ Generating the header with cbindgen, as idevice-ffi does, would also compare typ
 replace the header's comments and layout and could only be verified in CI; the script runs anywhere
 with python3. Types are not compared, so the header has to use the Rust parameter names, and a
 function pointer has to go through a typedef (the script refuses one written in place).
+
+## Sign-in names the app, and offers twenty identities (2026-12-25)
+
+Since 25 December Apple answers GrandSlam's `init` with -20970 for Apple IDs that are right (#255 to
+#258, now #260). It does so when the request doesn't name the app it comes from, and then doesn't
+look at the account at all. The measurements are in `rust-core/vendor/isideload/README.md`, change 2.
+Decided: `init` and `complete` name SideInstaller (`app_headers` in isideload's `apple_account.rs`).
+With the name Apple answers about the anisette identity again, and it took only 27 of 326 new ones
+that day, so `MAX_IDENTITIES` went from 6 to 20.
+
+Rejected: the name of an app of Apple's. Any name works, so it's our own. Rejected: the name in every
+request of the sign-in. The token request and the 2FA pages answer a made-up account the same without
+it, and one of the token request's errors is "Invalid Requester (person or application)".
+
+What to keep in mind: an identity takes 3 to 4 seconds, so a sign-in takes about 40 seconds on
+average and two and a half minutes at most. With Auto about one in 30 still ends with -29004, with a
+picked server about one in six. Cancel takes effect between servers only (`si_apple_signin` can't be
+stopped), so it can take over a minute; stopping between identities needs a cancel like pairing's
+`PairCancel`. An address with a typo still gets -20970, so its message stays.
+
+The same change in siboot signed in with a real account on a Mac (2026-12-25, its owner's report).
+SideInstaller's own sign-in was tried with made-up accounts only, and not yet on an iPhone.

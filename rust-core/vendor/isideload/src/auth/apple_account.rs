@@ -40,9 +40,29 @@ pub const PHONE_CODE_REFUSED: &str =
 pub const DEVICE_CODE_UNCONFIRMED: &str = "Apple didn't confirm sending a code to your Apple devices. If one arrived, enter it; if not, try another way.";
 
 /// How many anisette identities a sign-in offers Apple through one server
-/// before it gives up on -29004. With about every second one refused
-/// (2026-12-24), six fail together about once in 60 sign-ins.
-const MAX_IDENTITIES: usize = 6;
+/// before it gives up on -29004. Apple took 27 of 326 new ones on 2026-12-25
+/// (every second one the day before), so twenty on each of the two servers the
+/// app tries all fail about once in 30 sign-ins. Each takes 3 to 4 seconds.
+const MAX_IDENTITIES: usize = 20;
+
+/// The app the password exchange (`init`, `complete`) says it comes from.
+/// Since 2026-12-25 Apple answers an `init` that names none with -20970, "Your
+/// account information was entered incorrectly", whatever the address, an empty
+/// one included: it doesn't look the account up. With a name in either header,
+/// any name, it does. The other requests are read without one, so they're sent
+/// as before.
+fn app_headers() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "X-Apple-I-Client-Bundle-Id",
+        HeaderValue::from_static("com.frizzlem.sideinstaller"),
+    );
+    headers.insert(
+        "X-Apple-Client-App-Name",
+        HeaderValue::from_static("SideInstaller"),
+    );
+    headers
+}
 
 pub struct AppleAccount {
     pub email: String,
@@ -926,8 +946,8 @@ impl AppleAccount {
             })
         };
 
-        // Apple refuses about half of all new anisette identities here, before
-        // it looks at the account (-29004), and never changes its mind about
+        // Apple refuses most new anisette identities here, before it looks at
+        // the account (-29004), and never changes its mind about
         // one: another identity is the only way on (see
         // `RemoteV3AnisetteProvider::refuse_identity`).
         let mut identities = 1;
@@ -943,7 +963,7 @@ impl AppleAccount {
 
             let mut response = self
                 .grandslam_client
-                .plist_request(&gs_service_url, &init_request(&cpd), None, true)
+                .plist_request(&gs_service_url, &init_request(&cpd), Some(app_headers()), true)
                 .await
                 .context("Failed to send initial login request")?;
 
@@ -963,7 +983,7 @@ impl AppleAccount {
                     .get_client_provided_data();
                 response = self
                     .grandslam_client
-                    .plist_request(&gs_service_url, &init_request(&cpd), None, true)
+                    .plist_request(&gs_service_url, &init_request(&cpd), Some(app_headers()), true)
                     .await
                     .context("Failed to send initial login request after the anisette resync")?;
             }
@@ -1045,12 +1065,12 @@ impl AppleAccount {
 
         debug!("Sending proof login request");
 
-        let mut close_headers = HeaderMap::new();
-        close_headers.insert("Connection", HeaderValue::from_static("close"));
+        let mut proof_headers = app_headers();
+        proof_headers.insert("Connection", HeaderValue::from_static("close"));
 
         let response2 = self
             .grandslam_client
-            .plist_request(&gs_service_url, &req2, Some(close_headers), true)
+            .plist_request(&gs_service_url, &req2, Some(proof_headers), true)
             .await
             .context("Failed to send proof login request")?
             .check_grandslam_error()
@@ -1664,7 +1684,9 @@ mod refused_identity_tests {
     }
 
     /// Answers `init` with -29004 for the first `refused` identities, and with
-    /// -20970 (no such account) for the rest. Notes which identities asked.
+    /// -20970 (no such account) for the rest. Notes which identities asked. A
+    /// request that names no app gets -20970 at once, as from Apple, and isn't
+    /// noted.
     fn serve(refused: usize) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/grandslam/GsService2", listener.local_addr().unwrap());
@@ -1687,9 +1709,15 @@ mod refused_identity_tests {
                     .nth(1)
                     .map(|rest| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
                     .unwrap_or_default();
-                let (ec, hsc) =
-                    if id.parse::<usize>().unwrap() <= refused { (-29004, 433) } else { (-20970, 200) };
-                seen.lock().unwrap().push(id);
+                let named = text.to_lowercase().contains("x-apple-client-app-name: sideinstaller\r\n");
+                let (ec, hsc) = if named && id.parse::<usize>().unwrap() <= refused {
+                    (-29004, 433)
+                } else {
+                    (-20970, 200)
+                };
+                if named {
+                    seen.lock().unwrap().push(id);
+                }
                 let body = format!(
                     "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\
                      <key>Response</key><dict><key>Status</key><dict>\

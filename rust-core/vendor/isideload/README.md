@@ -520,6 +520,45 @@ one on a storage directory holding an identity Apple refuses: all nine got to
 SideInstaller signed in and installed all the way through on an iPhone 16 on
 iOS 27.3.1 the same day (its owner's report).
 
+Since 2026-12-25 Apple answers `init` with -20970 for Apple IDs that are right
+too (SideInstaller #256, #257, BariStore #118, AltStore #1922), when it comes
+from the Mac above and names no app. Measured that day with made-up accounts,
+`init` only, through the macOS servers:
+
+- Without an app's name, 36 of 36 fresh identities got -20970, and Apple
+  wasn't looking at the account: 14 tries never locked an address, and an empty
+  one got -20970 too. iLoader's `<MacBookPro17,1> <Mac OS X;27.2.1;26B131>` got
+  -29004 instead, 24 of 24.
+- With one, any name, in `X-Apple-Client-App-Name`, `X-Apple-I-Client-Bundle-Id`
+  or cpd's `capp` or `cbid`, the answers are about the account again: an empty
+  address gets -80002, "Username is invalid", and a made-up one is locked
+  (-20209) at the tenth try. An empty name counts as none.
+- Then -29004 comes for eleven in twelve new identities (27 of 326 were
+  accepted), through every macOS server. As on 2026-12-24 the answer belongs to
+  the identity. Nothing sent while provisioning or signing in changed it: the
+  client, the app, the other identity fields (`X-Apple-I-MD-RINFO` as Apple
+  returns it when provisioning ends, LU, time, locale), the one-time password's
+  flags, or a version 4 or 5 UUID as the device ID.
+- Fourteen refused tries didn't count towards an address's lock.
+
+- `apple_account.rs`'s `app_headers` names SideInstaller in `init` and
+  `complete`. The other requests stay as they were: an `apptokens` with a
+  nonsense token gets -20356, "Invalid Requester (person or application)", and
+  the pages under gsa.apple.com/auth answer 401, with a name or without, so a
+  missing name doesn't stop them, and Apple might not give Xcode's token to an
+  app of another name.
+- `MAX_IDENTITIES` is 20, at 3 to 4 seconds each.
+
+Tests: `cargo test --lib` (76; the stand-in for GsService2 answers an `init`
+that names no app as Apple does, so the `refused_identity_tests` fail without
+the name). A throwaway test ran the app's `apple_session::open` with made-up
+accounts seven times, through four servers. In five runs Apple looked the
+account up after 1 to 10 identities (5 to 34 seconds), and the tenth sign-in got
+-20209. In the other two all 20 were refused (65 and 75 seconds); there the app
+goes on to a second server. With a real account siboot, which names its app in
+the same two requests, signed in as far as the token the same day (its owner's
+report). **Not verified:** this crate itself with a real account.
+
 **3. `src/auth/apple_account.rs`, `builder.rs`, `grandslam.rs` — let the user
 choose how the 2FA code arrives.**
 

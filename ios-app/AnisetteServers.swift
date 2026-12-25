@@ -324,11 +324,11 @@ extension AnisetteServer {
     /// servers share the identity Apple turned down. The loop stops when every
     /// server left is ruled out.
     ///
-    /// -29004 is a refusal of one anisette identity, and Apple refuses about
-    /// half of all new ones (2026-12-24), so isideload has offered it six
-    /// before the error gets here. After a second server's six it isn't luck
-    /// any more: going on would only make dozens of identities on servers
-    /// people run for free.
+    /// -29004 is a refusal of one anisette identity, and Apple refuses most
+    /// new ones (eleven in twelve on 2026-12-25), so isideload has offered it
+    /// twenty before the error gets here. After a second server's twenty it's
+    /// hardly luck any more: going on would only make dozens of identities on
+    /// servers people run for free.
     struct AppleRefusals {
         private let servers: [AnisetteServer]
         private var byClient: [ADILibrary.Client: Int] = [:]

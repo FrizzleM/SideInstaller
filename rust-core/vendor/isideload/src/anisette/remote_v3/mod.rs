@@ -427,12 +427,13 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
         }
     }
 
-    /// Since about 2026-12-20 Apple refuses roughly half of all newly
-    /// provisioned identities at the first sign-in request, with -29004,
-    /// "possible environment mismatch". The answer belongs to the identity: it
-    /// stays the same however often it's asked, through whichever server and
-    /// whatever client is reported, while another identity has the same even
-    /// chance again. One made in this sign-in is deleted, as nothing was ever
+    /// Since about 2026-12-20 Apple refuses many newly provisioned identities
+    /// at the first sign-in request, with -29004, "possible environment
+    /// mismatch": half of them on 2026-12-24, eleven in twelve the day after.
+    /// The answer belongs to the identity: it stays the same however often
+    /// it's asked, through whichever server and whatever client is reported,
+    /// while another identity has the same chance again. One made in this
+    /// sign-in is deleted, as nothing was ever
     /// issued to it; one from before is only marked, for the token it may have.
     fn refuse_identity(&mut self) -> bool {
         self.full_sign_in = true;

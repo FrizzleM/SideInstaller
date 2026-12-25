@@ -2213,8 +2213,8 @@ final class Engine {
     /// Detects GrandSlam -29004, "This action could not be completed due to
     /// possible environment mismatch": Apple turning down the first sign-in
     /// request, before the password is checked (#223). It says nothing about
-    /// the account: Apple refuses about half of all new anisette identities
-    /// since December 2026. isideload replaces a refused one by itself, so
+    /// the account: Apple refuses most new anisette identities since
+    /// December 2026. isideload replaces a refused one by itself, so
     /// this is what's left after several (`AnisetteServer.AppleRefusals`).
     static func isAppleEnvironmentMismatch(_ raw: String) -> Bool {
         raw.contains("-29004") || raw.lowercased().contains("environment mismatch")
