@@ -219,9 +219,16 @@ struct RootView: View {
     /// whose run is waiting on its popups ahead of the others, so those are
     /// never pushed down out of sight.
     private var popups: [PopupItem] {
-        let pages = [engine.popups.map(PopupItem.install),
+        let install = engine.popups
+        let certificates = certManager.popups.map(PopupItem.certificates)
+        // The error 7460 popup's buttons go through the Certificates manager.
+        // What they ran into comes above that popup, whose card is taller than
+        // the screen: under it, nobody would see it.
+        let certificatesFirst = install.contains(.certConflict)
+        let pages = [certificatesFirst ? certificates : [],
+                     install.map(PopupItem.install),
                      pairingManager.popups.map(PopupItem.pairing),
-                     certManager.popups.map(PopupItem.certificates),
+                     certificatesFirst ? [] : certificates,
                      entitlementsManager.popups.map(PopupItem.entitlements),
                      locationManager.popups.map(PopupItem.location),
                      appsManager.popups.map(PopupItem.apps),

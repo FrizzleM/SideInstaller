@@ -194,7 +194,8 @@ SideInstaller opens three kinds of `sideinstaller://` link, and asks before acti
   page) asks SideStore for its own with
   `sidestore://certificate?callback_template=sideinstaller://certificate?data=$(BASE64_CERT)&password=$(PASSWORD)`
   (percent-encoded), so a free Apple ID's one certificate serves both apps. That reply is the one
-  link that doesn't ask again: SideStore has just asked whether to export it.
+  link that doesn't ask again: SideStore has just asked whether to export it. SideStore has a
+  certificate only once you're signed in to it; if you come back without one, SideInstaller says so.
 
 Discord and most chat apps only make `https://` links tappable, so to post an install link there use
 `https://sideinstaller.net/open.html?url=<percent-encoded https link to an .ipa>`. That page shows

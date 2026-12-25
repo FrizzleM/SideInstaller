@@ -308,10 +308,10 @@ let japaneseStrings: [String: String] = [
     "Checking the certificate": "証明書を確認中",
     "SideStore opens and sends back its certificate. SideInstaller then signs with it too, so on a free Apple ID neither app has to revoke the other's.":
         "SideStore が開き、証明書を送り返します。その後は SideInstaller もその証明書で署名するので、無料の Apple ID でもどちらのアプリも相手の証明書を失効させる必要がなくなります。",
-    "Apple won't issue a second signing certificate for this Apple ID. If SideStore made the one it has, SideInstaller can sign with that one too, and nothing is revoked. Revoking it lets the install continue as well — but it can't be undone.":
-        "Apple はこの Apple ID に 2 つ目の署名用証明書を発行しません。既存の証明書を SideStore が作成した場合は、SideInstaller もその証明書で署名でき、何も失効しません。失効させてもインストールを続行できますが、この操作は取り消せません。",
-    "If SideStore made it, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
-        "SideStore が作成した証明書なら、上の「SideStore の証明書を使う」をタップしてください。SideInstaller もその証明書で署名し、何も失効しません。",
+    "Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.":
+        "Apple はこの Apple ID に 2 つ目の署名用証明書を発行しません。この Apple ID で SideStore にサインインしている場合は、SideInstaller も SideStore の証明書で署名でき、何も失効しません。サインインしていない場合は、既存の証明書を失効させてください。インストールを続行できますが、この操作は取り消せません。",
+    "If you're signed in to SideStore with this Apple ID, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
+        "この Apple ID で SideStore にサインインしている場合は、上の「SideStore の証明書を使う」をタップしてください。SideInstaller もその証明書で署名し、何も失効しません。",
     "SideInstaller signs with “%@” from now on. Nothing was revoked, so the apps already signed with it keep working.":
         "今後 SideInstaller は「%@」で署名します。何も失効していないため、この証明書で署名済みのアプリはそのまま使えます。",
     "SideInstaller already signs with “%@”.": "SideInstaller はすでに「%@」で署名しています。",
@@ -324,6 +324,8 @@ let japaneseStrings: [String: String] = [
     "Couldn't use that certificate: %@": "その証明書を使用できませんでした：%@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "この iPhone には SideStore がインストールされていないため、証明書を取得できません。",
+    "SideStore didn't send its certificate. If you haven't signed in to SideStore yet, it has none: sign in there with this Apple ID, then try again.":
+        "SideStore から証明書が送られてきませんでした。SideStore にまだサインインしていない場合、SideStore に証明書はありません。この Apple ID で SideStore にサインインしてから、もう一度お試しください。",
     "Inside LiveContainer, SideStore can't send its certificate back to SideInstaller, and LiveContainer doesn't hold one yet. In LiveContainer's Settings, tap “Import Certificate From SideStore” (sign in to SideStore first if it has no certificate), then try again here.":
         "LiveContainer 内では SideStore が証明書を SideInstaller に送り返せず、LiveContainer もまだ証明書を持っていません。LiveContainer の「Settings」で「Import Certificate From SideStore」をタップし（SideStore に証明書がない場合は先に SideStore にサインインしてください）、ここでもう一度お試しください。",
     "The certificate LiveContainer holds for SideStore isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed. If SideStore has made a new one since, tap “Refresh Certificate from SideStore” in LiveContainer's Settings, then try again here.":
@@ -478,6 +480,7 @@ let japaneseStrings: [String: String] = [
     "Refreshed %d of %d apps.": "%d／%d 個のアプリを更新しました。",
     "Refresh all apps?": "すべてのアプリを更新しますか？",
     "Refresh all": "すべて更新",
+    "My apps|Refresh": "更新",
     "%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.":
         "%@ をあなたの Apple ID で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残り、7日間が数え直されます。",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":

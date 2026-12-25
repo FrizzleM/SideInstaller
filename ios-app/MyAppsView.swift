@@ -276,7 +276,7 @@ struct MyAppsView: View {
         default:
             if refreshable {
                 Button { manager.refresh(bundleID: status.id) } label: {
-                    Text(L("Refresh"))
+                    Text(L("My apps|Refresh"))
                 }
                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 .controlSize(.small)

@@ -376,15 +376,10 @@ struct LoopbackSetup: View {
                 L("Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration."),
                 L("Turn on Loopback in WireGuard, then come back here."),
             ])
-            HStack(spacing: 8) {
-                link(L("App Store"), to: Loopback.wireGuardStore)
-                if let configURL {
-                    ShareLink(item: configURL) {
-                        Label(L("Share Loopback.conf"), systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .controlSize(.small)
-                }
+            // One under the other where a language's words don't fit side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .leading, spacing: 12) { buttons }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -399,6 +394,19 @@ struct LoopbackSetup: View {
         .labelStyle(SnugLabelStyle())
         .task {
             if configURL == nil { configURL = try? Loopback.configFile() }
+        }
+    }
+
+    /// WireGuard in the App Store, and Loopback.conf to share with it.
+    @ViewBuilder
+    private var buttons: some View {
+        link(L("App Store"), to: Loopback.wireGuardStore)
+        if let configURL {
+            ShareLink(item: configURL) {
+                Label(L("Share Loopback.conf"), systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .controlSize(.small)
         }
     }
 

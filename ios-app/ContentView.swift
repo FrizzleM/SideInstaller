@@ -1504,7 +1504,8 @@ struct InstallPopup: View {
     /// button gets it (from SideStore, or inside LiveContainer from
     /// LiveContainer), signs with that and retries the install. The other
     /// loads the certificates; the dialog asks which one to revoke, then
-    /// retries the install.
+    /// retries the install. What either runs into comes up as the Certificates
+    /// popup, above this one.
     private var certConflictPopup: some View {
         let sideStoreCertificate = engine.canUseSideStoreCertificate
         return PopupCard(title: L("A certificate already exists"),
@@ -1513,27 +1514,13 @@ struct InstallPopup: View {
                          onClose: close) {
             VStack(alignment: .leading, spacing: 16) {
                 Text(sideStoreCertificate
-                     ? L("Apple won't issue a second signing certificate for this Apple ID. If SideStore made the one it has, SideInstaller can sign with that one too, and nothing is revoked. Revoking it lets the install continue as well — but it can't be undone.")
+                     ? L("Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.")
                      : L("Apple won't issue a second signing certificate for this Apple ID. Revoking the one it already has lets the install continue — but it can't be undone."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if sideStoreCertificate {
-                    Button {
-                        certManager.requestSideStoreCertificate(retryInstall: true)
-                    } label: {
-                        HStack(spacing: 8) {
-                            if certManager.isImporting {
-                                ProgressView()
-                                Text(L("Checking the certificate"))
-                            } else {
-                                Image(systemName: "checkmark.seal")
-                                Text(L("Use SideStore's certificate"))
-                            }
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(certManager.isBusy)
+                    sideStoreCertificateButton
                 }
                 Button {
                     // Load first, so the chooser can name the certificates.
@@ -1553,8 +1540,6 @@ struct InstallPopup: View {
                 }
                 .buttonStyle(SecondaryButtonStyle(tint: Theme.warning), sound: .tap)
                 .disabled(certManager.isBusy)
-                // A failed load, revoke or import shows as the Certificates
-                // popup, under this one.
             }
             .animation(.smooth(duration: 0.3), value: certManager.isWorking)
             .animation(.smooth(duration: 0.3), value: certManager.isImporting)
@@ -1578,6 +1563,33 @@ struct InstallPopup: View {
                     + (certManager.certs.contains(where: \.signedSideInstaller)
                        ? " " + L("Revoking the certificate SideInstaller itself is signed with stops it from opening too, until it's installed again.")
                        : ""))
+        }
+    }
+
+    /// Asks for SideStore's certificate and retries the install with it: the
+    /// popup's main button, until SideStore turns out to have none.
+    @ViewBuilder
+    private var sideStoreCertificateButton: some View {
+        let recommended = !engine.sideStoreSentNoCertificate
+        let button = Button {
+            certManager.requestSideStoreCertificate(retryInstall: true)
+        } label: {
+            HStack(spacing: 8) {
+                if certManager.isImporting {
+                    ProgressView().controlSize(recommended ? .regular : .small)
+                    Text(L("Checking the certificate"))
+                } else {
+                    Image(systemName: "checkmark.seal")
+                    Text(L("Use SideStore's certificate"))
+                }
+            }
+            .frame(maxWidth: recommended ? nil : .infinity)
+        }
+        .disabled(certManager.isBusy)
+        if recommended {
+            button.buttonStyle(PrimaryButtonStyle())
+        } else {
+            button.buttonStyle(SecondaryButtonStyle(), sound: .tap)
         }
     }
 

@@ -15,6 +15,18 @@ All notable changes to SideInstaller are documented here.
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and
   a report can end up in a public issue. Both now say "‹file name›"; the message on screen still
   has the name.
+- **The “A certificate already exists” popup is no longer a dead end when SideStore has no
+  certificate.** It recommended **Use SideStore's certificate** even with a SideStore nobody had
+  signed in to, which has none to send, and said nothing when you came back without one. It now
+  says who that button is for, and when nothing comes back it says why and stops recommending it.
+  The Certificates page's button says so too.
+- **What that popup's buttons run into can be seen.** A certificate that isn't your Apple ID's, or
+  a failed revoke, came up under the popup's long card, past the bottom of the screen. It comes up
+  above it now.
+- **My apps' Refresh button says it refreshes the app**, as **Refresh all** does. In Italian,
+  Spanish, French, Portuguese, Vietnamese, Chinese and Korean it had the word for reloading a list.
+- **Share Loopback.conf fits on one line.** Where it doesn't fit beside **App Store**, as in
+  Italian, the two buttons go one under the other.
 
 ## 2.7.1
 
