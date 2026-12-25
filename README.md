@@ -16,6 +16,17 @@
 
 ---
 
+> [!WARNING]
+> **Sign-in stops with error -20970? It doesn't mean your Apple ID or password is wrong.**
+>
+> Since 25 December Apple has been turning down sign-ins from sideloading tools with error -20970, also
+> for Apple IDs that are right, before the password is checked. SideInstaller up to 2.7.0 shows that as
+> "Incorrect Apple ID or password". AltServer users report the same error.
+>
+> **We're working on a fix.** Until then, don't change your password and don't keep retrying: it won't help,
+> and too many attempts can lock the account. The number is in the activity log. If it says -22406
+> instead, Apple did check the password: try it once at [account.apple.com](https://account.apple.com).
+
 > [!CAUTION]
 > **Only install SideInstaller from the official source.**
 >
