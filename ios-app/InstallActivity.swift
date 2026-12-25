@@ -494,24 +494,40 @@ final class InstallActivity {
         Engine.shared.log("Background task: running — the install carries on if you leave SideInstaller.")
     }
 
-    /// iOS took the task back: the user stopped it from its Live Activity, or
-    /// the system needed the resources.
+    /// What a run does once iOS has taken its background task back.
+    enum AfterExpiry { case carriesOn, waitsForUser, cancels }
+
+    /// iOS says neither why it took the task back nor whether it was the user,
+    /// so this goes by what the run would lose. An app with a system alert or
+    /// Notification Center over it is `.inactive` and still runs, as in front.
+    /// A run waiting for the user makes no progress, which iOS may take for a
+    /// stalled task, and has nothing to do in the background until the user is
+    /// back. Anything else can't go on there.
+    static func afterExpiry(in appState: UIApplication.State, needsUser: Bool) -> AfterExpiry {
+        guard appState == .background else { return .carriesOn }
+        return needsUser ? .waitsForUser : .cancels
+    }
+
+    /// iOS took the task back: the user stopped it from its Live Activity, the
+    /// run looked stalled, or the system needed the resources.
     private func taskExpired(_ expired: BGTask) {
         guard expired === task else { return }
         task = nil
         taskID = nil
         stoppedTaskHold?.cancel()
         stoppedTaskHold = nil
+        // Before the task is completed: that may be all that keeps the app running.
+        if running { beginGrace() }
         expired.setTaskCompleted(success: false)
         guard running else { return }
-        if UIApplication.shared.applicationState == .active {
-            // In front, the run doesn't need it.
-            Engine.shared.log("Background task: iOS ended it — the install carries on while SideInstaller is open.")
-        } else {
-            // There's no telling the two apart, and either way the run can't go
-            // on in the background.
-            Engine.shared.log("Background task: stopped from its Live Activity, or iOS took it back — cancelling the install.")
-            beginGrace()
+        let appState = UIApplication.shared.applicationState
+        switch Self.afterExpiry(in: appState, needsUser: currentNeed() != nil) {
+        case .carriesOn:
+            Engine.shared.log("Background task: iOS ended it with SideInstaller \(appState == .active ? "in front" : "covered") — the install carries on while it's open.")
+        case .waitsForUser:
+            Engine.shared.log("Background task: iOS ended it while the install waits for you — it goes on once SideInstaller is open again.")
+        case .cancels:
+            Engine.shared.log("Background task: stopped from its Live Activity, or iOS took it back in the background — cancelling the install.")
             Engine.shared.cancelOneClick()
         }
     }
