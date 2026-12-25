@@ -2,7 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.1
 
 ### Fixed
 - **Sign-in gets past error -20970 for Apple IDs that are right** (#260). Since 25 December

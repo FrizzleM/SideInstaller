@@ -7,7 +7,7 @@
 **Install SideStore and LiveContainer directly on your iPhone. No PC required.**
 
 [![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.7.0-2669ed?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.1-2669ed?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
 [![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
 
@@ -17,14 +17,16 @@
 ---
 
 > [!WARNING]
-> **"Incorrect Apple ID or password" at sign-in? Yours may well be right (error -20970).**
+> **"Incorrect Apple ID or password" at sign-in? Get 2.7.1 (error -20970).**
 >
 > Since 25 December Apple has been turning down sign-ins from sideloading tools with error -20970, also
 > for Apple IDs that are right, before the password is checked. SideInstaller up to 2.7.0 shows that as
-> "Incorrect Apple ID or password". AltServer users report the same error.
+> "Incorrect Apple ID or password". **2.7.1 has the fix.** An older version can't sign in to update
+> itself, so [get 2.7.1 another way](#sign-in-stops-at-error--29004).
 >
-> **We're working on a fix**, updates are in [#260](https://github.com/FrizzleM/SideInstaller/issues/260). Until then, don't change your password and don't keep retrying: it won't help,
-> and too many attempts can lock the account. The number is in the activity log. If it says -22406
+> Don't change your password because of this, and don't keep retrying on an older version: too many
+> attempts can lock the account. If 2.7.1 still shows -20970, check the address for a typo, then tell us
+> in [#260](https://github.com/FrizzleM/SideInstaller/issues/260). If the activity log says -22406
 > instead, Apple did check the password: try it once at [account.apple.com](https://account.apple.com).
 
 > [!CAUTION]
@@ -136,13 +138,14 @@ first and eleven in twelve on 25 December, and never takes one it has refused.
 
 SideInstaller 2.6.0 and older keep the refused identity, so trying again gives the same error.
 From 2.7.0 on, SideInstaller makes another and tries again by itself, and Apple asks for a
-verification code once more. Leave Settings › Anisette Server on Auto, which goes on to a second
+verification code once more. A first sign-in with 2.7.1 can take up to two and a half minutes, since it
+may have to make many identities. Leave Settings › Anisette Server on Auto, which goes on to a second
 server when one keeps being refused.
 
-A version that can't sign in can't sign its own update either. Get 2.7.0 or later another way:
+A version that can't sign in can't sign its own update either. Get 2.7.1 or later another way:
 
 - **With an enterprise certificate**, under [Legacy](#legacy-enterprise-certificates) on the
-  install page, once the version that page shows is 2.7.0 or later. Those builds are already
+  install page, once the version that page shows is 2.7.1 or later. Those builds are already
   signed, so nothing has to sign in. siboot, the page's other way, has a sign-in of its own.
 - **In LiveContainer**, if it's on the iPhone: open `SideInstaller.ipa` from the
   [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy
