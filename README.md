@@ -17,7 +17,7 @@
 ---
 
 > [!WARNING]
-> **Sign-in stops with error -20970? It doesn't mean your Apple ID or password is wrong.**
+> **"Incorrect Apple ID or password" at sign-in? Yours may well be right (error -20970).**
 >
 > Since 25 December Apple has been turning down sign-ins from sideloading tools with error -20970, also
 > for Apple IDs that are right, before the password is checked. SideInstaller up to 2.7.0 shows that as
