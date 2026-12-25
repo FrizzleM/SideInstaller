@@ -40,6 +40,8 @@ Not released yet.
   Spanish, French, Portuguese, Vietnamese, Chinese and Korean it had the word for reloading a list.
 - **Share Loopback.conf fits on one line.** Where it doesn't fit beside **App Store**, as in
   Italian, the two buttons go one under the other.
+- **Unused profiles leaves out an extension's profile that's in use.** An app from another tool can
+  have one for each extension, and those were listed as if no installed app needed them.
 
 ## 2.7.1
 

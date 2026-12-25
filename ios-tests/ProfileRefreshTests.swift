@@ -235,6 +235,20 @@ struct ProfileRefreshTests {
         #expect(entry.extensionProfiles.map(\.uuid) == ["EXT"])
     }
 
+    @Test("An extension's profile isn't listed as unused, unless it's left over")
+    func unusedProfiles() throws {
+        let app = try #require(SideloadedApp(plist: [
+            "ProfileValidated": true, "CFBundleIdentifier": "com.example.App.ABCDE12345",
+            "Entitlements": ["application-identifier": Self.appID]]))
+        let id = Self.granted(Self.appID + ".Widget")
+        let own = try profile("APP")
+        let widget = try profile("EXT", entitlements: id)
+        let leftOver = try profile("EXT-OLD", days: 1, entitlements: id)
+        let other = try profile("OTHER", entitlements: Self.granted("ABCDE12345.com.example.Apple.ABCDE12345"))
+        let unmatched = ProfileMatcher.match(apps: [app], profiles: [own, widget, leftOver, other]).unmatched
+        #expect(Set(unmatched.map(\.uuid)) == ["EXT-OLD", "OTHER"])
+    }
+
     @Test("On until the user turns it off")
     func onByDefault() throws {
         let suite = "ProfileRefreshTests.\(UUID().uuidString)"

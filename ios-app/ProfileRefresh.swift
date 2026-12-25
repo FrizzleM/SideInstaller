@@ -51,20 +51,20 @@ enum ProfileRefresh {
         guard installed == ipaVersion || UpdateChecker.isNewer(installed, than: ipaVersion) else {
             return "version \(installed) is installed and the IPA is \(ipaVersion)"
         }
-        if hasExtensionProfiles(app) {
+        if !extensionProfilesInUse(app).isEmpty {
             return "its extensions have profiles of their own"
         }
         return nil
     }
 
-    /// Whether `app`'s extensions run under profiles of their own, which a new
+    /// The profiles of their own that `app`'s extensions run under, which a new
     /// profile for the app does nothing for. SideInstaller signs extensions
     /// with the app's profile; other tools can give each its own, fetched along
     /// with the app's. One that runs out a day or more before the app's is left
     /// over from an earlier signing.
-    static func hasExtensionProfiles(_ app: SideloadedAppStatus) -> Bool {
-        guard let expires = app.current?.expirationDate else { return false }
-        return app.extensionProfiles.contains {
+    static func extensionProfilesInUse(_ app: SideloadedAppStatus) -> [ProvisioningProfile] {
+        guard let expires = app.current?.expirationDate else { return [] }
+        return app.extensionProfiles.filter {
             ($0.expirationDate ?? .distantPast) > expires.addingTimeInterval(-86_400)
         }
     }

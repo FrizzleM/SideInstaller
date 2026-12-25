@@ -261,7 +261,10 @@ enum ProfileMatcher {
                                            byBundleID: byBundleID, wildcards: wildcards)
             claimed.formUnion(matched.map(\.uuid))
             let ofExtensions = specific.filter { $0.bundleIdentifier.hasPrefix(app.bundleID + ".") }
-            return SideloadedAppStatus(app: app, profiles: matched, extensionProfiles: ofExtensions)
+            let status = SideloadedAppStatus(app: app, profiles: matched, extensionProfiles: ofExtensions)
+            // Ones left over from an earlier signing stay among the unused.
+            claimed.formUnion(ProfileRefresh.extensionProfilesInUse(status).map(\.uuid))
+            return status
         }
 
         // Profiles no app matched (deleted apps, unused wildcards). Shown because
