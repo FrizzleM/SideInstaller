@@ -506,7 +506,21 @@ final class Engine {
     private(set) var isCancelling: Bool = false
 
     /// Set when the pipeline stops on an error; cleared on a new run.
-    var lastError: String?
+    var lastError: String? {
+        didSet { lastErrorWithoutFileName = nil }
+    }
+
+    /// `lastError` for a problem report, when it quotes the name of a pairing
+    /// file: people name these after themselves, and a report can be public.
+    /// Set after `lastError`, which clears it.
+    private(set) var lastErrorWithoutFileName: String?
+
+    /// Stands in for that name.
+    private static let fileNameMarker = "‹file name›"
+
+    private static func notAPairingFile(_ name: String) -> String {
+        L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.", name)
+    }
 
     /// Set once the whole pipeline has completed successfully.
     var finished: Bool = false
@@ -4191,8 +4205,8 @@ final class Engine {
             let data = try Self.readImport(from: url)
             let kind = PairingFileKind.of(data: data)
             guard kind.isUsable else {
-                lastError = ErrorHelp.explained(L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.",
-                                                  url.lastPathComponent))
+                lastError = ErrorHelp.explained(Self.notAPairingFile(url.lastPathComponent))
+                lastErrorWithoutFileName = Self.notAPairingFile(Self.fileNameMarker)
                 // The log leaves the file's name out, as a report does:
                 // people name these after themselves.
                 log("⛔️ Pairing import: the file picked isn't a pairing file.")
@@ -4204,6 +4218,7 @@ final class Engine {
             // Foundation's description quotes the file's name, so the log
             // carries the error's domain and code instead.
             let reason = error as NSError
+            lastErrorWithoutFileName = L("Couldn't import %@: %@", Self.fileNameMarker, "\(reason.domain) \(reason.code)")
             log("⛔️ Pairing import: couldn't read or keep the file (\(reason.domain) \(reason.code)).")
         }
     }
@@ -4217,8 +4232,7 @@ final class Engine {
         }
         let kind = PairingFileKind.of(data: data)
         guard data.count <= 1 << 20, kind.isUsable else {
-            throw EngineError.message(ErrorHelp.explained(L("%@ isn't a pairing file. Pick the file your computer made — a .mobiledevicepairing or .plist holding this iPhone's pair record.",
-                                                            name)))
+            throw ShortcutError(Self.notAPairingFile(name), logged: Self.notAPairingFile(Self.fileNameMarker))
         }
         log("Importing a pairing file from Shortcuts …")
         try adoptPairingFile(data, kind: kind, name: name)
@@ -4321,7 +4335,9 @@ final class Engine {
                 try adoptPairingFile(file.data, kind: file.kind, name: file.displayName)
             } catch {
                 lastError = L("Couldn't import %@: %@", file.displayName, error.localizedDescription)
-                log("⛔️ Pairing import: \(lastError ?? "")")
+                let reason = error as NSError
+                lastErrorWithoutFileName = L("Couldn't import %@: %@", Self.fileNameMarker, "\(reason.domain) \(reason.code)")
+                log("⛔️ Pairing import: couldn't keep the file (\(reason.domain) \(reason.code)).")
             }
         case .certificate(let cert):
             certificateToImport = CertificateImport(certificate: cert, retryInstall: false)

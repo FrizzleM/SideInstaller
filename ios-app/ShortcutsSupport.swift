@@ -22,9 +22,13 @@ import UIKit
 /// What a Shortcuts action stops with; Shortcuts shows its text.
 struct ShortcutError: Error, CustomLocalizedStringResourceConvertible {
     let message: String
+    /// What the activity log gets, where `message` quotes something the log
+    /// leaves out.
+    let logged: String
 
-    init(_ message: String) {
+    init(_ message: String, logged: String? = nil) {
         self.message = message
+        self.logged = logged ?? message
     }
 
     var localizedStringResource: LocalizedStringResource { "\(message)" }
@@ -46,7 +50,7 @@ enum Shortcuts {
             engine.log("Shortcuts: \(action) stopped.")
             throw CancellationError()
         } catch let error as ShortcutError {
-            engine.log("⛔️ Shortcuts: \(action): \(error.message)")
+            engine.log("⛔️ Shortcuts: \(action): \(error.logged)")
             throw error
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

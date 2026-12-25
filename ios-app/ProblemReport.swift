@@ -70,7 +70,7 @@ struct ProblemReport {
             app = installing(engine)
             failedStepName = failed.map { englishTitle($0, source) }
             failedStepShown = failed.map { $0.title(for: source) }
-            error = engine.lastError
+            error = engine.lastErrorWithoutFileName ?? engine.lastError
         }
         var details = [
             Detail(label: "SideInstaller", value: appVersion),
