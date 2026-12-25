@@ -16,19 +16,6 @@
 
 ---
 
-> [!WARNING]
-> **"Incorrect Apple ID or password" at sign-in? Get 2.7.1 (error -20970).**
->
-> Since 25 December Apple has been turning down sign-ins from sideloading tools with error -20970, also
-> for Apple IDs that are right, before the password is checked. SideInstaller up to 2.7.0 shows that as
-> "Incorrect Apple ID or password". **2.7.1 has the fix.** An older version can't sign in to update
-> itself, so [get 2.7.1 another way](#sign-in-stops-at-error--29004).
->
-> Don't change your password because of this, and don't keep retrying on an older version: too many
-> attempts can lock the account. If 2.7.1 still shows -20970, check the address for a typo, then tell us
-> in [#260](https://github.com/FrizzleM/SideInstaller/issues/260). If the activity log says -22406
-> instead, Apple did check the password: try it once at [account.apple.com](https://account.apple.com).
-
 > [!CAUTION]
 > **Only install SideInstaller from the official source.**
 >
@@ -141,6 +128,9 @@ From 2.7.0 on, SideInstaller makes another and tries again by itself, and Apple 
 verification code once more. A first sign-in with 2.7.1 can take up to two and a half minutes, since it
 may have to make many identities. Leave Settings › Anisette Server on Auto, which goes on to a second
 server when one keeps being refused.
+
+Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", is fixed in 2.7.1. If 2.7.1
+still shows it, check the address for a typo.
 
 A version that can't sign in can't sign its own update either. Get 2.7.1 or later another way:
 
