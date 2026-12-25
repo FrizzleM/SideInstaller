@@ -731,6 +731,8 @@ let japaneseStrings: [String: String] = [
         "SideInstaller が Apple に接続できません。この iPhone はインターネットに接続されていません。Wi-Fi に接続するかモバイルデータ通信をオンにしてから、もう一度お試しください。",
     "Apple is temporarily limiting sign-ins for this Apple ID or network (HTTP 429). Trying other servers won't help, and every attempt can extend the wait, so leave it a while before signing in again.":
         "Apple がこの Apple ID またはネットワークからのサインインを一時的に制限しています（HTTP 429）。別のサーバーを試しても解決せず、試すたびに待ち時間が延びる可能性があるため、しばらく時間をおいてから再度サインインしてください。",
+    "Apple turned this sign-in down before checking the password (error -20970). Check that the Apple ID's email address has no typo. If it's right, the cause is most likely on Apple's side: a new password or more attempts won't help, and too many attempts can lock the account. Try again later.":
+        "Apple はパスワードを確認する前にこのサインインを拒否しました（エラー -20970）。Apple ID のメールアドレスに入力ミスがないか確認してください。正しい場合、原因は Apple 側にある可能性が高く、パスワードを変更したり何度も試したりしても解決しません。試行回数が多すぎるとアカウントがロックされることがあります。しばらくしてから再度お試しください。",
     "If you're sure the password is right, Apple may be limiting sign-in attempts: wait a while before trying again.":
         "パスワードが正しいことが確かな場合は、Apple がサインインの試行を制限している可能性があります。しばらく時間をおいてから再度お試しください。",
     "Apple has locked this Apple Account for security reasons (error -20209), so every sign-in fails until it's unlocked. Reset its password at iforgot.apple.com, then sign in again with the new password.":
