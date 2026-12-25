@@ -9,7 +9,7 @@ All notable changes to SideInstaller are documented here.
   answered the first sign-in request with it for Apple IDs that are right too, before the password
   is sent, and AltServer users report the same. The message now says that the password wasn't
   checked, asks to look for a typo in the address, and warns that a new password or more attempts
-  won't help and can lock the account. It doesn't make the sign-in work.
+  won't help and can lock the account. It doesn't make the sign-in work (#260).
 
 ## 2.7.0
 
