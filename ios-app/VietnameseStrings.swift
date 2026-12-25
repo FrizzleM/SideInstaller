@@ -499,6 +499,10 @@ let vietnameseStrings: [String: String] = [
         "%@ sẽ được ký lại bằng Apple ID của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu, và bảy ngày bắt đầu lại.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d ứng dụng sẽ được ký lại bằng Apple ID của bạn và cài đè lên các bản đang có trên thiết bị này. Chúng giữ nguyên dữ liệu, và bảy ngày bắt đầu lại.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ sẽ nhận một hồ sơ cấp phép mới từ Apple, và bảy ngày bắt đầu lại. Nếu chưa đủ, ứng dụng sẽ được ký và cài đặt lại. Ứng dụng giữ nguyên dữ liệu.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d ứng dụng sẽ nhận hồ sơ cấp phép mới từ Apple, và bảy ngày bắt đầu lại. Ứng dụng nào chưa đủ sẽ được ký và cài đặt lại. Chúng giữ nguyên dữ liệu.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

@@ -486,12 +486,12 @@ pub unsafe extern "C" fn si_fetch_profile(
     session: *mut SignSession,
     app_id: *const c_char,
     app_name: *const c_char,
-    udid: *const c_char,
-    device_name: *const c_char,
+    app_group: *const c_char,
+    memory_limit: i32,
     out_profile: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
-    account::fetch_profile(session, app_id, app_name, udid, device_name, out_profile, out_error)
+    account::fetch_profile(session, app_id, app_name, app_group, memory_limit != 0, out_profile, out_error)
 }
 
 /// Free a sign session.

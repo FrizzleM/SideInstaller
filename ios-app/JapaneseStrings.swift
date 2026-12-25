@@ -485,6 +485,10 @@ let japaneseStrings: [String: String] = [
         "%@ をあなたの Apple ID で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残り、7日間が数え直されます。",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d 個のアプリをあなたの Apple ID で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残り、7日間が数え直されます。",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ は Apple から新しいプロビジョニングプロファイルを受け取り、7日間が数え直されます。それで足りない場合は、署名してインストールし直します。データはそのまま残ります。",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d 個のアプリが Apple から新しいプロビジョニングプロファイルを受け取り、7日間が数え直されます。それで足りないアプリは、署名してインストールし直します。データはそのまま残ります。",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ を自分の証明書で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残ります。",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

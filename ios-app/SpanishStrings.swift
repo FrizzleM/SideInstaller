@@ -501,6 +501,10 @@ let spanishStrings: [String: String] = [
         "%@ se firmará de nuevo con tu Apple ID y se instalará sobre la copia de este dispositivo. Conserva sus datos y sus siete días empiezan de cero.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d apps se firmarán de nuevo con tu Apple ID y se instalarán sobre las copias de este dispositivo. Conservan sus datos y sus siete días empiezan de cero.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ recibirá un nuevo perfil de aprovisionamiento de Apple y sus siete días empezarán de cero. Si no basta, se firmará y se instalará de nuevo. Conserva sus datos.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d apps recibirán nuevos perfiles de aprovisionamiento de Apple y sus siete días empezarán de cero. Si a alguna no le basta, se firmará y se instalará de nuevo. Conservan sus datos.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ se firmará de nuevo con tu certificado y se instalará sobre la copia de este dispositivo. Conserva sus datos.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

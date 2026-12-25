@@ -104,7 +104,8 @@ struct MyAppsView: View {
                 let jobs = manager.mineRefreshable
                 Text(SideloadedAppsManager.refreshQuestion(count: jobs.count,
                                                            name: jobs.first?.name ?? "",
-                                                           withCertificate: engine.signsWithImportedCertificate))
+                                                           withCertificate: engine.signsWithImportedCertificate,
+                                                           profilesOnly: engine.profileOnlyRefresh))
             }
         }
     }

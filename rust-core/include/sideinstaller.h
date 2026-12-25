@@ -405,11 +405,11 @@ int32_t si_appid_quota(SignSession *session,
 
 // A new provisioning profile for an app that is installed already, so that it
 // can be refreshed without being signed again. `app_id` is the installed app's
-// bundle id, team suffix included; `app_name` names the App ID if it has to be
-// registered again; `udid` and `device_name` register the device, as in
-// si_sign_ipa. BLOCKS. Sets the App ID up as si_sign_ipa does for an app that
-// isn't an app store (app group, and Increased Memory Limit where Apple allows
-// it), registering it again when Apple has expired it. Never asks for a
+// bundle id, team suffix included. BLOCKS. An App ID the team still has is used
+// as it is. One Apple has expired is registered again, named `app_name`, with
+// the app group `app_group` (null for none) and, when `memory_limit` isn't 0,
+// Increased Memory Limit: pass what the app's current profile grants. Compare
+// the new profile with that one before installing it. Never asks for a
 // certificate, so it can't revoke one. On success *out_profile is the profile,
 // base64-encoded.
 // Returns 0 on success, non-zero on error (*out_error set). Free strings with
@@ -417,8 +417,8 @@ int32_t si_appid_quota(SignSession *session,
 int32_t si_fetch_profile(SignSession *session,
                          const char *app_id,
                          const char *app_name,
-                         const char *udid,
-                         const char *device_name,
+                         const char *app_group,
+                         int32_t memory_limit,
                          char **out_profile,
                          char **out_error);
 

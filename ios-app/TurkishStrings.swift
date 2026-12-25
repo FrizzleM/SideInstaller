@@ -462,6 +462,10 @@ let turkishStrings: [String: String] = [
         "%@ Apple kimliğinle yeniden imzalanıp bu cihazdaki kopyanın üzerine yüklenecek. Verileri korunur ve yedi günü yeniden başlar.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d uygulama Apple kimliğinle yeniden imzalanıp bu cihazdaki kopyaların üzerine yüklenecek. Verileri korunur ve yedi günleri yeniden başlar.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ Apple'dan yeni bir sağlama profili alacak ve yedi günü yeniden başlayacak. Bu yetmezse yeniden imzalanıp yüklenir. Verileri korunur.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d uygulama Apple'dan yeni sağlama profilleri alacak ve yedi günleri yeniden başlayacak. Bunun yetmediği uygulama yeniden imzalanıp yüklenir. Verileri korunur.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ sertifikanla yeniden imzalanıp bu cihazdaki kopyanın üzerine yüklenecek. Verileri korunur.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

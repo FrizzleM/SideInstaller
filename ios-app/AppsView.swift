@@ -164,6 +164,9 @@ struct SideloadedAppStatus: Identifiable, Equatable {
 
     let app: SideloadedApp
     let profiles: [ProvisioningProfile]
+    /// Profiles for the App IDs under the app's, which its extensions have
+    /// when each was given one of its own.
+    var extensionProfiles: [ProvisioningProfile] = []
 
     var id: String { app.bundleID }
 
@@ -257,7 +260,8 @@ enum ProfileMatcher {
             let matched = matchingProfiles(for: app, byAppID: byAppID,
                                            byBundleID: byBundleID, wildcards: wildcards)
             claimed.formUnion(matched.map(\.uuid))
-            return SideloadedAppStatus(app: app, profiles: matched)
+            let ofExtensions = specific.filter { $0.bundleIdentifier.hasPrefix(app.bundleID + ".") }
+            return SideloadedAppStatus(app: app, profiles: matched, extensionProfiles: ofExtensions)
         }
 
         // Profiles no app matched (deleted apps, unused wildcards). Shown because
@@ -493,7 +497,7 @@ final class SideloadedAppsManager: ObservableObject {
 
     // MARK: - Refresh all
 
-    /// Re-signs and reinstalls every refreshable app, one at a time (they share
+    /// Refreshes every refreshable app, one at a time (they share
     /// one device link and signing queue, and Apple's API is rate-limited).
     func refreshAll() {
         refresh(refreshable)
@@ -748,12 +752,23 @@ extension SideloadedAppsManager {
     /// being `name`. An imported certificate signs in the Apple ID's place and
     /// its apps last as long as its profile does, so with one the question
     /// names the certificate and promises no seven days.
-    nonisolated static func refreshQuestion(count: Int, name: String, withCertificate: Bool) -> String {
+    ///
+    /// With `profilesOnly`, Settings › Advanced › Refresh with profiles only,
+    /// an app is signed again only where a new profile can't do.
+    nonisolated static func refreshQuestion(count: Int, name: String, withCertificate: Bool,
+                                            profilesOnly: Bool) -> String {
         if withCertificate {
             return count == 1
                 ? L("%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.",
                     name)
                 : L("%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.",
+                    count)
+        }
+        if profilesOnly {
+            return count == 1
+                ? L("%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.",
+                    name)
+                : L("%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.",
                     count)
         }
         return count == 1
@@ -819,7 +834,8 @@ struct AppsView: View {
         } message: {
             Text(SideloadedAppsManager.refreshQuestion(count: manager.refreshable.count,
                                                        name: manager.refreshable.first?.name ?? "",
-                                                       withCertificate: engine.signsWithImportedCertificate))
+                                                       withCertificate: engine.signsWithImportedCertificate,
+                                                       profilesOnly: engine.profileOnlyRefresh))
         }
     }
 

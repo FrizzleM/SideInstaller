@@ -233,8 +233,8 @@ final class Engine {
 
     /// Settings › Advanced › Refresh with profiles only: a refresh installs a
     /// new provisioning profile for an app instead of signing and installing
-    /// the app again, where that is safe (`ProfileRefresh`). Off by default.
-    var profileOnlyRefresh: Bool = UserDefaults.standard.bool(forKey: ProfileRefresh.enabledKey) {
+    /// the app again, where that is safe (`ProfileRefresh`). On by default.
+    var profileOnlyRefresh: Bool = ProfileRefresh.isEnabled() {
         didSet {
             guard profileOnlyRefresh != oldValue else { return }
             UserDefaults.standard.set(profileOnlyRefresh, forKey: ProfileRefresh.enabledKey)
@@ -4928,9 +4928,10 @@ final class Engine {
 
     // MARK: Refreshing what's already installed
     //
-    // Free provisioning profiles expire after seven days. A refresh re-signs the
-    // app and installs it over itself, reusing the pipeline's sign and install
-    // steps without touching the one-click checklist.
+    // Free provisioning profiles expire after seven days. A refresh installs a
+    // new one for the app or, where that can't do, re-signs the app and installs
+    // it over itself, reusing the pipeline's sign and install steps without
+    // touching the one-click checklist.
 
     /// Prepares for a refresh: checks iOS and credentials, opens the device link
     /// (which provides the UDID for signing), and signs in.
@@ -4957,13 +4958,13 @@ final class Engine {
         try await signIn(updatingChecklist: false, purpose: .refresh)
     }
 
-    /// Re-signs `ipaPath` (issuing a new provisioning profile) and installs it
-    /// over the existing copy. Bundle ID, team and certificate are unchanged, so
-    /// installd treats it as an upgrade and app data is kept.
+    /// Refreshes one app. With Refresh with profiles only on, and `installed`
+    /// saying what the device has of the app, a new provisioning profile is all
+    /// that is installed where that is safe (`refreshProfileOnly`).
     ///
-    /// With Refresh with profiles only on, and `installed` saying what the
-    /// device has of the app, a new profile alone is installed first where
-    /// that is safe (`refreshProfileOnly`).
+    /// Otherwise re-signs `ipaPath` (issuing a new provisioning profile) and
+    /// installs it over the existing copy. Bundle ID, team and certificate are
+    /// unchanged, so installd treats it as an upgrade and app data is kept.
     @MainActor
     func refreshInstalledApp(named name: String, ipaPath: String,
                              installed: SideloadedAppStatus? = nil) async throws {
@@ -4977,7 +4978,7 @@ final class Engine {
         if identity == nil { try await MobileDataMode.shared.requireInternet(.signing) }
         if identity == nil, profileOnlyRefresh, let installed {
             switch try await refreshProfileOnly(installed, named: name, ipaPath: ipaPath, udid: udid,
-                                                deviceName: device, pairingFilePath: path) {
+                                                pairingFilePath: path) {
             case .refreshed:
                 return
             case .fullRefresh(let reason, let usedDeviceLink):
@@ -5041,7 +5042,7 @@ final class Engine {
     /// leaving the app itself as it is. Throws only when the user stops it.
     @MainActor
     private func refreshProfileOnly(_ installed: SideloadedAppStatus, named name: String, ipaPath: String,
-                                    udid: String, deviceName: String,
+                                    udid: String,
                                     pairingFilePath path: String) async throws -> ProfileRefreshOutcome {
         let ipa = URL(fileURLWithPath: ipaPath)
         // The IPA is read off the main thread.
@@ -5049,9 +5050,7 @@ final class Engine {
             (IPALibrary.appInfo(at: ipa)?.version,
              IPACustomizationStore.forInstall(of: ipa).applicable(to: ipa) != nil)
         }.value
-        if let reason = ProfileRefresh.fullRefreshReason(bundleID: installed.app.bundleID,
-                                                         installedVersion: installed.app.version,
-                                                         ipaVersion: ipaVersion,
+        if let reason = ProfileRefresh.fullRefreshReason(for: installed, ipaVersion: ipaVersion,
                                                          isCustomized: isCustomized) {
             return .fullRefresh(reason: reason, usedDeviceLink: false)
         }
@@ -5063,8 +5062,7 @@ final class Engine {
         let fetched: Data
         do {
             fetched = try await withAppleSession {
-                try self.performFetchProfile(session: $0, appID: appID, name: name,
-                                             udid: udid, deviceName: deviceName)
+                try self.performFetchProfile(session: $0, appID: appID, name: name, replacing: old)
             }
         } catch is CancellationError {
             throw CancellationError()
@@ -5108,12 +5106,15 @@ final class Engine {
 
     /// `si_fetch_profile`: a new provisioning profile for the installed app
     /// whose bundle ID is `appID`, as the bytes of a `.mobileprovision` file.
+    /// An App ID Apple has expired is registered again with the app group and
+    /// memory limit that `old`, the app's current profile, grants.
     private func performFetchProfile(session: OpaquePointer, appID: String, name: String,
-                                     udid: String, deviceName: String) throws -> Data {
+                                     replacing old: ProvisioningProfile) throws -> Data {
         log("Asking Apple for a new provisioning profile for \(appID) …")
         var profile: UnsafeMutablePointer<CChar>?
         var error: UnsafeMutablePointer<CChar>?
-        let rc = si_fetch_profile(session, appID, name, udid, deviceName, &profile, &error)
+        let rc = si_fetch_profile(session, appID, name, ProfileRefresh.appGroup(of: old),
+                                  ProfileRefresh.hasIncreasedMemoryLimit(old) ? 1 : 0, &profile, &error)
         guard rc == 0 else {
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }

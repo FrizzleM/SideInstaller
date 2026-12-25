@@ -502,6 +502,10 @@ let frenchStrings: [String: String] = [
         "%@ sera signée à nouveau avec votre Apple ID et installée par-dessus la copie présente sur cet appareil. Elle conserve ses données et ses sept jours repartent de zéro.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d apps seront signées à nouveau avec votre Apple ID et installées par-dessus les copies présentes sur cet appareil. Elles conservent leurs données et leurs sept jours repartent de zéro.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ recevra un nouveau profil de provisionnement d'Apple et ses sept jours repartiront de zéro. Si cela ne suffit pas, elle sera signée et installée à nouveau. Elle conserve ses données.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d apps recevront de nouveaux profils de provisionnement d'Apple et leurs sept jours repartiront de zéro. Si cela ne suffit pas pour une app, elle sera signée et installée à nouveau. Elles conservent leurs données.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ sera signée à nouveau avec votre certificat et installée par-dessus la copie présente sur cet appareil. Elle conserve ses données.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

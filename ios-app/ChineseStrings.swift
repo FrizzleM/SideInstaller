@@ -481,6 +481,10 @@ let chineseStrings: [String: String] = [
         "%@ 将用你的 Apple ID 重新签名，并覆盖安装到本设备上的副本。数据会保留，七天重新开始计算。",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d 个应用将用你的 Apple ID 重新签名，并覆盖安装到本设备上的副本。数据会保留，七天重新开始计算。",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ 将从 Apple 获取新的描述文件，七天重新开始计算。如果这样还不够，会重新签名并安装。数据会保留。",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d 个应用将从 Apple 获取新的描述文件，七天重新开始计算。如果某个应用这样还不够，会重新签名并安装。数据会保留。",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ 将用你的证书重新签名，并覆盖安装到本设备上的副本。数据会保留。",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
