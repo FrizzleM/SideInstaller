@@ -788,6 +788,8 @@ let chineseStrings: [String: String] = [
         "SideInstaller 无法连接 Apple：这台 iPhone 没有连接互联网。请连接无线局域网或打开蜂窝数据，然后重试。",
     "Apple is temporarily limiting sign-ins for this Apple ID or network (HTTP 429). Trying other servers won't help, and every attempt can extend the wait, so leave it a while before signing in again.":
         "Apple 正在暂时限制此 Apple ID 或此网络的登录（HTTP 429）。换用其他服务器无济于事，每次尝试还可能延长等待时间，请过一段时间再登录。",
+    "Apple turned this sign-in down before checking the password (error -20970). Check that the Apple ID's email address has no typo. If it's right, the cause is most likely on Apple's side: a new password or more attempts won't help, and too many attempts can lock the account. Try again later.":
+        "Apple 在检查密码之前就拒绝了这次登录（错误 -20970）。请检查 Apple ID 的电子邮件地址有没有输错。如果没有输错，原因很可能在 Apple 那边：更改密码或反复尝试都没有用，而且尝试次数过多可能会导致账户被锁定。请稍后再试。",
     "If you're sure the password is right, Apple may be limiting sign-in attempts: wait a while before trying again.":
         "如果你确定密码正确，可能是 Apple 正在限制登录尝试：请过一段时间再试。",
     "Apple has locked this Apple Account for security reasons (error -20209), so every sign-in fails until it's unlocked. Reset its password at iforgot.apple.com, then sign in again with the new password.":

@@ -732,6 +732,8 @@ let koreanStrings: [String: String] = [
         "SideInstaller가 Apple에 연결할 수 없습니다. 이 iPhone이 인터넷에 연결되어 있지 않습니다. Wi-Fi에 연결하거나 셀룰러 데이터를 켠 뒤 다시 시도하세요.",
     "Apple is temporarily limiting sign-ins for this Apple ID or network (HTTP 429). Trying other servers won't help, and every attempt can extend the wait, so leave it a while before signing in again.":
         "이 Apple ID 또는 네트워크의 로그인을 Apple이 일시적으로 제한하고 있습니다(HTTP 429). 다른 서버를 시도해도 소용없고, 시도할 때마다 대기 시간이 늘어날 수 있으니 한동안 기다렸다가 다시 로그인하세요.",
+    "Apple turned this sign-in down before checking the password (error -20970). Check that the Apple ID's email address has no typo. If it's right, the cause is most likely on Apple's side: a new password or more attempts won't help, and too many attempts can lock the account. Try again later.":
+        "Apple이 암호를 확인하기 전에 이 로그인을 거부했습니다(오류 -20970). Apple ID의 이메일 주소에 오타가 없는지 확인하세요. 주소가 맞다면 원인은 Apple 쪽에 있을 가능성이 높습니다. 암호를 바꾸거나 여러 번 시도해도 소용이 없으며, 너무 많이 시도하면 계정이 잠길 수 있습니다. 나중에 다시 시도하세요.",
     "If you're sure the password is right, Apple may be limiting sign-in attempts: wait a while before trying again.":
         "암호가 확실히 맞다면, Apple이 로그인 시도를 제한하고 있을 수 있습니다. 잠시 기다린 뒤 다시 시도하세요.",
     "Apple has locked this Apple Account for security reasons (error -20209), so every sign-in fails until it's unlocked. Reset its password at iforgot.apple.com, then sign in again with the new password.":

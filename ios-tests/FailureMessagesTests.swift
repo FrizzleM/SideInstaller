@@ -89,6 +89,28 @@ struct FailureMessagesTests {
         #expect(pinned != message)
     }
 
+    // MARK: Credentials Apple rejects
+
+    /// As the activity log of an iPhone on iOS 27.3 showed it on 2026-12-25, for
+    /// an address that was right.
+    private let refusedAtInit = "login failed: \n ● Failed to log in to Apple ID\n ├ vendor/isideload/src/auth/apple_account.rs:259\n │\n ● GrandSlam error during initial login request\n ├ vendor/isideload/src/auth/apple_account.rs:988\n │\n ● Auth error -20970: Your account information was entered incorrectly.\n ╰ vendor/isideload/src/auth/grandslam.rs:347"
+
+    @Test("-20970 stops the sign-in without blaming the password")
+    func refusedBeforeThePassword() {
+        // Still a credential error, so no other server is tried.
+        #expect(Engine.isCredentialError(refusedAtInit))
+        let message = Engine.credentialErrorMessage(for: refusedAtInit)
+        #expect(message.contains("-20970"))
+        #expect(message != Engine.credentialErrorMessage(for: wrongPassword))
+    }
+
+    @Test("A wrong password keeps its message")
+    func wrongPasswordMessage() {
+        let message = Engine.credentialErrorMessage(for: wrongPassword)
+        #expect(message.hasPrefix(L("Incorrect Apple ID or password. Check your Apple Account email and password, then try again.")))
+        #expect(!message.contains("-20970"))
+    }
+
     // MARK: A pairing port that answers nobody
 
     @Test("An iPhone that can pair with itself is told to, and both name the port")

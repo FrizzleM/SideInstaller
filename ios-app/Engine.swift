@@ -1942,7 +1942,7 @@ final class Engine {
                 if Self.isCredentialError(failure) {
                     signInStatus = "sign-in failed"
                     log("Apple ID credentials rejected: \(failure)")
-                    throw EngineError.message(Self.credentialErrorMessage)
+                    throw EngineError.message(Self.credentialErrorMessage(for: failure))
                 }
                 // Not logged in through a server on Apple's Android library
                 // (-80046): nothing reached Apple, and the server isn't at fault.
@@ -2125,14 +2125,20 @@ final class Engine {
     /// GrandSlam codes meaning the credentials themselves were rejected.
     private static let credentialErrorCodes = [
         "-20101",   // invalid username/password
-        "-20970",   // "Your account information was entered incorrectly." (no such Apple ID, since 2026-10-15; was -20101)
+        "-20970",   // "Your account information was entered incorrectly." (no such Apple ID since 2026-10-15, when it was -20101; also for right ones since 2026-12-25)
         "-22406",   // "Enter the correct password for this Apple Account."
     ]
 
-    /// Shown when Apple rejects the credentials. Includes a rate-limit hint because
-    /// Apple can also return -22406 for a correct password while throttling.
-    static var credentialErrorMessage: String {
-        L("Incorrect Apple ID or password. Check your Apple Account email and password, then try again.")
+    /// Shown when Apple rejects the credentials, from the raw error. Includes a
+    /// rate-limit hint because Apple can also return -22406 for a correct
+    /// password while throttling. -20970 gets its own text: it answers the first
+    /// request, which carries the address and not the password, and since
+    /// 2026-12-25 Apple gives it to addresses that are right as well.
+    static func credentialErrorMessage(for raw: String) -> String {
+        if raw.contains("-20970") {
+            return L("Apple turned this sign-in down before checking the password (error -20970). Check that the Apple ID's email address has no typo. If it's right, the cause is most likely on Apple's side: a new password or more attempts won't help, and too many attempts can lock the account. Try again later.")
+        }
+        return L("Incorrect Apple ID or password. Check your Apple Account email and password, then try again.")
             + " " + L("If you're sure the password is right, Apple may be limiting sign-in attempts: wait a while before trying again.")
     }
 

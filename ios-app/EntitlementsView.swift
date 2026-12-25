@@ -331,7 +331,7 @@ final class EntitlementsManager: ObservableObject {
                     throw EngineError.emailUnverified
                 }
                 if Engine.isCredentialError(failure) {
-                    throw EngineError.message(Engine.credentialErrorMessage)
+                    throw EngineError.message(Engine.credentialErrorMessage(for: failure))
                 }
                 // Not logged in through an Android-ADI server (-80046).
                 if Engine.isAndroidADISkip(failure) {

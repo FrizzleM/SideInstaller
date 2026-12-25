@@ -2,6 +2,15 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Fixed
+- **Error -20970 at sign-in no longer says the password is wrong.** Since 25 December Apple has
+  answered the first sign-in request with it for Apple IDs that are right too, before the password
+  is sent, and AltServer users report the same. The message now says that the password wasn't
+  checked, asks to look for a typo in the address, and warns that a new password or more attempts
+  won't help and can lock the account. It doesn't make the sign-in work (#260).
+
 ## 2.7.0
 
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
