@@ -104,7 +104,8 @@ struct MyAppsView: View {
                 let jobs = manager.mineRefreshable
                 Text(SideloadedAppsManager.refreshQuestion(count: jobs.count,
                                                            name: jobs.first?.name ?? "",
-                                                           withCertificate: engine.signsWithImportedCertificate))
+                                                           withCertificate: engine.signsWithImportedCertificate,
+                                                           profilesOnly: engine.profileOnlyRefresh))
             }
         }
     }
@@ -276,7 +277,7 @@ struct MyAppsView: View {
         default:
             if refreshable {
                 Button { manager.refresh(bundleID: status.id) } label: {
-                    Text(L("Refresh"))
+                    Text(L("My apps|Refresh"))
                 }
                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 .controlSize(.small)

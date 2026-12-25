@@ -309,10 +309,10 @@ let koreanStrings: [String: String] = [
     "Checking the certificate": "인증서 확인 중",
     "SideStore opens and sends back its certificate. SideInstaller then signs with it too, so on a free Apple ID neither app has to revoke the other's.":
         "SideStore가 열리고 자신의 인증서를 돌려보냅니다. 그러면 SideInstaller도 같은 인증서로 서명하므로, 무료 Apple ID에서도 두 앱이 서로의 인증서를 폐기할 필요가 없습니다.",
-    "Apple won't issue a second signing certificate for this Apple ID. If SideStore made the one it has, SideInstaller can sign with that one too, and nothing is revoked. Revoking it lets the install continue as well — but it can't be undone.":
-        "Apple은 이 Apple ID에 서명 인증서를 2개 발급하지 않습니다. 이미 있는 인증서를 SideStore가 만들었다면 SideInstaller도 그 인증서로 서명할 수 있으며, 아무것도 폐기되지 않습니다. 그 인증서를 폐기해도 설치를 계속할 수 있지만, 이 작업은 되돌릴 수 없습니다.",
-    "If SideStore made it, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
-        "SideStore가 만든 인증서라면 위의 “SideStore의 인증서 사용”을 탭하세요. SideInstaller도 그 인증서로 서명하며, 아무것도 폐기되지 않습니다.",
+    "Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.":
+        "Apple은 이 Apple ID에 서명 인증서를 2개 발급하지 않습니다. 이 Apple ID로 SideStore에 로그인되어 있다면 SideInstaller도 SideStore의 인증서로 서명할 수 있으며, 아무것도 폐기되지 않습니다. 그렇지 않다면 이미 있는 인증서를 폐기하세요. 설치를 계속할 수 있지만, 이 작업은 되돌릴 수 없습니다.",
+    "If you're signed in to SideStore with this Apple ID, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
+        "이 Apple ID로 SideStore에 로그인되어 있다면 위의 “SideStore의 인증서 사용”을 탭하세요. SideInstaller도 그 인증서로 서명하며, 아무것도 폐기되지 않습니다.",
     "SideInstaller signs with “%@” from now on. Nothing was revoked, so the apps already signed with it keep working.":
         "이제부터 SideInstaller는 “%@” 인증서로 서명합니다. 폐기된 것은 없으므로 이 인증서로 이미 서명한 앱은 계속 작동합니다.",
     "SideInstaller already signs with “%@”.": "SideInstaller는 이미 “%@” 인증서로 서명하고 있습니다.",
@@ -325,6 +325,8 @@ let koreanStrings: [String: String] = [
     "Couldn't use that certificate: %@": "해당 인증서를 사용하지 못했습니다: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "이 iPhone에 SideStore가 설치되어 있지 않아서 가져올 인증서가 없습니다.",
+    "SideStore didn't send its certificate. If you haven't signed in to SideStore yet, it has none: sign in there with this Apple ID, then try again.":
+        "SideStore가 인증서를 보내지 않았습니다. 아직 SideStore에 로그인하지 않았다면 SideStore에는 인증서가 없습니다. 이 Apple ID로 SideStore에 로그인한 다음 다시 시도하세요.",
     "Inside LiveContainer, SideStore can't send its certificate back to SideInstaller, and LiveContainer doesn't hold one yet. In LiveContainer's Settings, tap “Import Certificate From SideStore” (sign in to SideStore first if it has no certificate), then try again here.":
         "LiveContainer 안에서는 SideStore가 인증서를 SideInstaller로 돌려보낼 수 없고, LiveContainer에도 아직 인증서가 없습니다. LiveContainer의 설정에서 “Import Certificate From SideStore”를 탭한 다음(SideStore에 인증서가 없다면 먼저 SideStore에 로그인하세요) 여기서 다시 시도하세요.",
     "The certificate LiveContainer holds for SideStore isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed. If SideStore has made a new one since, tap “Refresh Certificate from SideStore” in LiveContainer's Settings, then try again here.":
@@ -479,10 +481,15 @@ let koreanStrings: [String: String] = [
     "Refreshed %d of %d apps.": "앱 %d개를 갱신했습니다(전체 %d개).",
     "Refresh all apps?": "모든 앱을 갱신하시겠습니까?",
     "Refresh all": "모두 갱신",
+    "My apps|Refresh": "갱신",
     "%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.":
         "%@ 앱을 Apple ID로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지되고, 7일이 다시 시작됩니다.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "앱 %d개를 Apple ID로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지되고, 7일이 다시 시작됩니다.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ 앱이 Apple에서 새 프로비저닝 프로파일을 받아 7일이 다시 시작됩니다. 그것으로 부족하면 앱을 다시 서명하고 설치합니다. 데이터는 그대로 유지됩니다.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "앱 %d개가 Apple에서 새 프로비저닝 프로파일을 받아 7일이 다시 시작됩니다. 그것으로 부족한 앱은 다시 서명하고 설치합니다. 데이터는 그대로 유지됩니다.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ 앱을 내 인증서로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지됩니다.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

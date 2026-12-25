@@ -150,8 +150,15 @@ extension Localizer {
 }
 
 /// Translate one source string, falling back to the English key itself.
+///
+/// Where other languages need two words for one English one, the key says which
+/// is meant before a `|`, a part that never shows: `L("My apps|Refresh")` gives
+/// an app its seven days back ("Rinnova"), `L("Refresh")` reads a list again
+/// ("Aggiorna").
 func L(_ key: String) -> String {
-    Localizer.effectiveLanguage.table?[key] ?? key
+    if let translation = Localizer.effectiveLanguage.table?[key] { return translation }
+    guard let bar = key.firstIndex(of: "|") else { return key }
+    return String(key[key.index(after: bar)...])
 }
 
 /// `L` for copy with values in it, as a `String(format:)` pattern.

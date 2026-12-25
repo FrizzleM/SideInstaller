@@ -312,10 +312,10 @@ let frenchStrings: [String: String] = [
     "Checking the certificate": "Vérification du certificat",
     "SideStore opens and sends back its certificate. SideInstaller then signs with it too, so on a free Apple ID neither app has to revoke the other's.":
         "SideStore s'ouvre et renvoie son certificat. SideInstaller signe ensuite aussi avec lui : avec un Apple ID gratuit, aucune des deux apps n'a plus à révoquer celui de l'autre.",
-    "Apple won't issue a second signing certificate for this Apple ID. If SideStore made the one it has, SideInstaller can sign with that one too, and nothing is revoked. Revoking it lets the install continue as well — but it can't be undone.":
-        "Apple n'émettra pas un second certificat de signature pour cet Apple ID. Si c'est SideStore qui a créé celui qui existe, SideInstaller peut signer avec lui aussi, sans rien révoquer. Le révoquer permet aussi de poursuivre l'installation, mais c'est irréversible.",
-    "If SideStore made it, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
-        "Si c'est SideStore qui l'a créé, touchez « Utiliser le certificat de SideStore » ci-dessus : SideInstaller signe aussi avec lui, et rien n'est révoqué.",
+    "Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.":
+        "Apple n'émettra pas un second certificat de signature pour cet Apple ID. Si SideStore est connecté avec cet Apple ID, SideInstaller peut signer aussi avec le certificat de SideStore, sans rien révoquer. Sinon, révoquez celui qui existe : l'installation se poursuit alors, mais c'est irréversible.",
+    "If you're signed in to SideStore with this Apple ID, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
+        "Si SideStore est connecté avec cet Apple ID, touchez « Utiliser le certificat de SideStore » ci-dessus : SideInstaller signe aussi avec lui, et rien n'est révoqué.",
     "SideInstaller signs with “%@” from now on. Nothing was revoked, so the apps already signed with it keep working.":
         "SideInstaller signe désormais avec « %@ ». Rien n'a été révoqué : les apps déjà signées avec lui continuent de fonctionner.",
     "SideInstaller already signs with “%@”.": "SideInstaller signe déjà avec « %@ ».",
@@ -328,6 +328,8 @@ let frenchStrings: [String: String] = [
     "Couldn't use that certificate: %@": "Impossible d'utiliser ce certificat : %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "SideStore n'est pas installé sur cet iPhone, il n'y a donc aucun certificat à récupérer.",
+    "SideStore didn't send its certificate. If you haven't signed in to SideStore yet, it has none: sign in there with this Apple ID, then try again.":
+        "SideStore n'a pas envoyé son certificat. S'il n'est encore connecté à aucun Apple ID, il n'en a pas : connectez-vous à SideStore avec cet Apple ID, puis réessayez.",
     "Inside LiveContainer, SideStore can't send its certificate back to SideInstaller, and LiveContainer doesn't hold one yet. In LiveContainer's Settings, tap “Import Certificate From SideStore” (sign in to SideStore first if it has no certificate), then try again here.":
         "Dans LiveContainer, SideStore ne peut pas renvoyer son certificat à SideInstaller, et LiveContainer n'en a pas encore. Dans les Settings de LiveContainer, touchez « Import Certificate From SideStore » (connectez-vous d'abord à SideStore s'il n'a pas de certificat), puis réessayez ici.",
     "The certificate LiveContainer holds for SideStore isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed. If SideStore has made a new one since, tap “Refresh Certificate from SideStore” in LiveContainer's Settings, then try again here.":
@@ -495,10 +497,15 @@ let frenchStrings: [String: String] = [
     "Refreshed %d of %d apps.": "%d app sur %d renouvelées.",
     "Refresh all apps?": "Renouveler toutes les apps ?",
     "Refresh all": "Tout renouveler",
+    "My apps|Refresh": "Renouveler",
     "%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.":
         "%@ sera signée à nouveau avec votre Apple ID et installée par-dessus la copie présente sur cet appareil. Elle conserve ses données et ses sept jours repartent de zéro.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d apps seront signées à nouveau avec votre Apple ID et installées par-dessus les copies présentes sur cet appareil. Elles conservent leurs données et leurs sept jours repartent de zéro.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ recevra un nouveau profil de provisionnement d'Apple et ses sept jours repartiront de zéro. Si cela ne suffit pas, elle sera signée et installée à nouveau. Elle conserve ses données.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d apps recevront de nouveaux profils de provisionnement d'Apple et leurs sept jours repartiront de zéro. Si cela ne suffit pas pour une app, elle sera signée et installée à nouveau. Elles conservent leurs données.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ sera signée à nouveau avec votre certificat et installée par-dessus la copie présente sur cet appareil. Elle conserve ses données.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

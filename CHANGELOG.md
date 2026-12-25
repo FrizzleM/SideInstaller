@@ -2,7 +2,20 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.2 (work in progress)
+
+Not released yet.
+
+### Changed
+- **A refresh renews an app with a new provisioning profile, without signing it again**, the way
+  siboot, SideStore and AltStore do, so it takes seconds and almost no free space. That was
+  **Refresh with profiles only** under Settings › Advanced, off by default until now; it's on unless
+  you had turned it off yourself. SideStore, AltStore, StikStore, LiveContainer and Madeira are
+  refreshed this way too. An app is still signed and installed again when the IPA is newer than
+  what's installed, when Customize changes it, when its extensions have profiles of their own, when
+  an entitlement was turned on since, or when the new profile can't replace the old one.
+- **An app that updated itself isn't taken back to the older IPA** by such a refresh.
+- **"Refresh all apps?" says what will happen**, by whether profiles are enough.
 
 ### Fixed
 - **An install is no longer cancelled while it waits for the 2FA code.** On iOS 26 and later, iOS
@@ -15,6 +28,20 @@ All notable changes to SideInstaller are documented here.
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and
   a report can end up in a public issue. Both now say "‹file name›"; the message on screen still
   has the name.
+- **The “A certificate already exists” popup is no longer a dead end when SideStore has no
+  certificate.** It recommended **Use SideStore's certificate** even with a SideStore nobody had
+  signed in to, which has none to send, and said nothing when you came back without one. It now
+  says who that button is for, and when nothing comes back it says why and stops recommending it.
+  The Certificates page's button says so too.
+- **What that popup's buttons run into can be seen.** A certificate that isn't your Apple ID's, or
+  a failed revoke, came up under the popup's long card, past the bottom of the screen. It comes up
+  above it now.
+- **My apps' Refresh button says it refreshes the app**, as **Refresh all** does. In Italian,
+  Spanish, French, Portuguese, Vietnamese, Chinese and Korean it had the word for reloading a list.
+- **Share Loopback.conf fits on one line.** Where it doesn't fit beside **App Store**, as in
+  Italian, the two buttons go one under the other.
+- **Unused profiles leaves out an extension's profile that's in use.** An app from another tool can
+  have one for each extension, and those were listed as if no installed app needed them.
 
 ## 2.7.1
 

@@ -2119,6 +2119,37 @@ if the device link was opened. Not yet run on an iPhone: `misagent_install` over
 and an app launching after the old profile's expiry with only the new one installed, are the two
 things to confirm before the Beta badge comes off.
 
+**On by default, and for the app stores too (2026-12-26).** siboot refreshes this way always, on
+the same iPhones, and was much faster for it.
+
+- `si_fetch_profile` no longer changes an App ID the team still has: it lists the App IDs and
+  downloads the profile, as siboot does. It used to set the app group and Increased Memory Limit
+  each time, which is wrong for SideStore, LiveContainer + SideStore (whose group is SideStore's)
+  and Madeira (no group). An expired App ID is registered again with the group and memory limit the
+  *current* profile grants, so one rule covers every app.
+- That is what `alwaysReinstalled` guarded, so it is gone. What a full refresh renews inside an app
+  store is its certificate, which `replacementProblem` already requires to be unchanged, and
+  AltStore's sealed pairing file, which Tools › Pairing replaces. SideStore's own refresh, for
+  itself included, installs profiles only. LiveContainer decides whether to sign a guest again by
+  asking iOS about its signature, not by the profile in its bundle. SideStore reads its own expiry
+  from that embedded profile, so it can show fewer days than it has until it refreshes itself.
+- New refusals: a profile that grants *more* than the current one (an entitlement turned on under
+  Tools › Entitlements needs the app signed with it, and a refresh used to bring that), and
+  extensions with App IDs of their own (`SideloadedAppStatus.extensionProfiles`), whose profiles
+  this wouldn't renew. SideInstaller signs extensions with the app's profile, so that is about apps
+  another tool signed, or a SideStore that has refreshed itself.
+- An IPA older than what's installed no longer forces the full refresh, which took an app that had
+  updated itself back.
+- A paid team's download can return the profile it already has; that doesn't last longer, so the
+  app is signed again as before.
+
+Run on an iPhone 16 on iOS 27.3.1 (2026-12-26, this change on top of main at 72e7bcd, over
+LocalDevVPN): SideStore Nightly was refreshed in 1.9 s once signed in. `misagent_install` over the
+RSD tunnel worked, `devicectl` lists the new profile beside the old ones with the same
+entitlements, the app's bundle folder is the same as before, and SideStore opens. Still owed: an
+app opening once its old profile has run out, an App ID registered again, and a refresh that falls
+back to signing.
+
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
 `performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing

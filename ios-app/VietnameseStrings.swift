@@ -312,10 +312,10 @@ let vietnameseStrings: [String: String] = [
     "Checking the certificate": "Đang kiểm tra chứng chỉ",
     "SideStore opens and sends back its certificate. SideInstaller then signs with it too, so on a free Apple ID neither app has to revoke the other's.":
         "SideStore sẽ mở ra và gửi lại chứng chỉ của nó. Sau đó SideInstaller cũng ký bằng chứng chỉ này, nên với Apple ID miễn phí, không ứng dụng nào phải thu hồi chứng chỉ của ứng dụng kia.",
-    "Apple won't issue a second signing certificate for this Apple ID. If SideStore made the one it has, SideInstaller can sign with that one too, and nothing is revoked. Revoking it lets the install continue as well — but it can't be undone.":
-        "Apple sẽ không cấp chứng chỉ ký thứ hai cho Apple ID này. Nếu chứng chỉ sẵn có do SideStore tạo, SideInstaller cũng có thể ký bằng nó mà không thu hồi gì cả. Thu hồi nó cũng giúp quá trình cài đặt tiếp tục — nhưng không thể hoàn tác.",
-    "If SideStore made it, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
-        "Nếu chứng chỉ đó do SideStore tạo, hãy chạm “Dùng chứng chỉ của SideStore” ở trên: SideInstaller cũng ký bằng chứng chỉ đó, và không có gì bị thu hồi.",
+    "Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.":
+        "Apple sẽ không cấp chứng chỉ ký thứ hai cho Apple ID này. Nếu bạn đã đăng nhập SideStore bằng Apple ID này, SideInstaller cũng có thể ký bằng chứng chỉ của SideStore mà không thu hồi gì cả. Nếu chưa, hãy thu hồi chứng chỉ sẵn có: quá trình cài đặt sẽ tiếp tục, nhưng không thể hoàn tác.",
+    "If you're signed in to SideStore with this Apple ID, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
+        "Nếu bạn đã đăng nhập SideStore bằng Apple ID này, hãy chạm “Dùng chứng chỉ của SideStore” ở trên: SideInstaller cũng ký bằng chứng chỉ đó, và không có gì bị thu hồi.",
     "SideInstaller signs with “%@” from now on. Nothing was revoked, so the apps already signed with it keep working.":
         "Từ giờ SideInstaller ký bằng “%@”. Không có gì bị thu hồi, nên các ứng dụng đã được ký bằng chứng chỉ này vẫn hoạt động.",
     "SideInstaller already signs with “%@”.": "SideInstaller đã ký bằng “%@” rồi.",
@@ -328,6 +328,8 @@ let vietnameseStrings: [String: String] = [
     "Couldn't use that certificate: %@": "Không thể dùng chứng chỉ đó: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "SideStore chưa được cài trên iPhone này, nên không có chứng chỉ nào để lấy.",
+    "SideStore didn't send its certificate. If you haven't signed in to SideStore yet, it has none: sign in there with this Apple ID, then try again.":
+        "SideStore không gửi chứng chỉ của nó. Nếu bạn chưa đăng nhập SideStore thì nó chưa có chứng chỉ nào: hãy đăng nhập tại đó bằng Apple ID này, rồi thử lại.",
     "Inside LiveContainer, SideStore can't send its certificate back to SideInstaller, and LiveContainer doesn't hold one yet. In LiveContainer's Settings, tap “Import Certificate From SideStore” (sign in to SideStore first if it has no certificate), then try again here.":
         "Trong LiveContainer, SideStore không thể gửi lại chứng chỉ cho SideInstaller, và LiveContainer cũng chưa có chứng chỉ nào. Trong Settings của LiveContainer, chạm vào “Import Certificate From SideStore” (hãy đăng nhập SideStore trước nếu nó chưa có chứng chỉ), rồi thử lại tại đây.",
     "The certificate LiveContainer holds for SideStore isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed. If SideStore has made a new one since, tap “Refresh Certificate from SideStore” in LiveContainer's Settings, then try again here.":
@@ -492,10 +494,15 @@ let vietnameseStrings: [String: String] = [
     "Refreshed %d of %d apps.": "Đã gia hạn %d trong %d ứng dụng.",
     "Refresh all apps?": "Gia hạn tất cả ứng dụng?",
     "Refresh all": "Gia hạn tất cả",
+    "My apps|Refresh": "Gia hạn",
     "%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.":
         "%@ sẽ được ký lại bằng Apple ID của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu, và bảy ngày bắt đầu lại.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d ứng dụng sẽ được ký lại bằng Apple ID của bạn và cài đè lên các bản đang có trên thiết bị này. Chúng giữ nguyên dữ liệu, và bảy ngày bắt đầu lại.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ sẽ nhận một hồ sơ cấp phép mới từ Apple, và bảy ngày bắt đầu lại. Nếu chưa đủ, ứng dụng sẽ được ký và cài đặt lại. Ứng dụng giữ nguyên dữ liệu.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d ứng dụng sẽ nhận hồ sơ cấp phép mới từ Apple, và bảy ngày bắt đầu lại. Ứng dụng nào chưa đủ sẽ được ký và cài đặt lại. Chúng giữ nguyên dữ liệu.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":

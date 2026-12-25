@@ -68,10 +68,8 @@ struct ProfileRefreshTests {
         let new = try profile()
         #expect(canReplace(old, new))
         #expect(ProfileRefresh.replacementProblem(old: old, new: new, udid: Self.udid, now: Self.now) == nil)
-        // More certificates and entitlements than before are fine.
-        var more = Self.granted()
-        more["com.apple.developer.kernel.increased-memory-limit"] = true
-        let wider = try profile(entitlements: more, certificates: [Self.otherCertificate, Self.certificate])
+        // More certificates than before are fine.
+        let wider = try profile(certificates: [Self.otherCertificate, Self.certificate])
         #expect(canReplace(old, wider))
         // A profile that has run out can still be replaced.
         let lapsed = try profile("OLD", days: -1)
@@ -136,6 +134,31 @@ struct ProfileRefreshTests {
         #expect(!canReplace(old, withoutDebugging))
     }
 
+    @Test("An entitlement turned on since takes signing the app again")
+    func grantsMore() throws {
+        let old = try current()
+        var more = Self.granted()
+        more[ProfileRefresh.memoryLimitKey] = true
+        let wider = try profile(entitlements: more)
+        #expect(!canReplace(old, wider))
+        let oldWithIt = try profile("OLD", days: 2, entitlements: more)
+        #expect(canReplace(oldWithIt, wider))
+    }
+
+    @Test("What an App ID registered again is given comes from the current profile")
+    func appIDSetup() throws {
+        let plain = try current()
+        #expect(ProfileRefresh.appGroup(of: plain) == "group.com.example.App.ABCDE12345")
+        #expect(!ProfileRefresh.hasIncreasedMemoryLimit(plain))
+        // Madeira's has the memory limit and no app group.
+        var madeira = Self.granted()
+        madeira[ProfileRefresh.appGroupsKey] = nil
+        madeira[ProfileRefresh.memoryLimitKey] = true
+        let other = try profile(entitlements: madeira)
+        #expect(ProfileRefresh.appGroup(of: other) == nil)
+        #expect(ProfileRefresh.hasIncreasedMemoryLimit(other))
+    }
+
     @Test("A profile without this device doesn't replace it")
     func device() throws {
         let old = try current()
@@ -147,33 +170,94 @@ struct ProfileRefreshTests {
         #expect(!canReplace(old, new, udid: ""))
     }
 
-    private func reason(_ bundleID: String = "com.example.App.ABCDE12345", installed: String? = "1.2",
-                        ipa: String? = "1.2", customized: Bool = false) -> String? {
-        ProfileRefresh.fullRefreshReason(bundleID: bundleID, installedVersion: installed,
-                                         ipaVersion: ipa, isCustomized: customized)
+    private func installed(_ bundleID: String = "com.example.App.ABCDE12345", version: String? = "1.2",
+                           extensions: [ProvisioningProfile] = []) throws -> SideloadedAppStatus {
+        var plist: [String: Any] = ["ProfileValidated": true, "CFBundleIdentifier": bundleID]
+        plist["CFBundleShortVersionString"] = version
+        return SideloadedAppStatus(app: try #require(SideloadedApp(plist: plist)),
+                                   profiles: [try current()], extensionProfiles: extensions)
     }
 
-    @Test("An app at its IPA's version, signed as it is, may be refreshed with a profile")
-    func eligible() {
-        #expect(reason() == nil)
+    private func reason(_ app: SideloadedAppStatus, ipa: String? = "1.2", customized: Bool = false) -> String? {
+        ProfileRefresh.fullRefreshReason(for: app, ipaVersion: ipa, isCustomized: customized)
     }
 
-    @Test("App stores, LiveContainer and Madeira are always installed again")
-    func alwaysReinstalled() {
-        #expect(reason("com.SideStore.SideStore.ABCDE12345") != nil)
-        #expect(reason("com.rileytestut.AltStore.ABCDE12345") != nil)
-        #expect(reason("app.stik.store.ABCDE12345") != nil)
-        #expect(reason("com.kdt.livecontainer.ABCDE12345") != nil)
-        #expect(reason("com.kdt.livecontainer") != nil)
-        #expect(reason("\(MadeiraPairingHandoff.bundleID).ABCDE12345") != nil)
+    @Test("Any app at its IPA's version may be refreshed with a profile, app stores too")
+    func eligible() throws {
+        for id in ["com.example.App", "com.SideStore.SideStore", "com.rileytestut.AltStore", "app.stik.store",
+                   "com.kdt.livecontainer", MadeiraPairingHandoff.bundleID] {
+            let app = try installed("\(id).ABCDE12345")
+            #expect(reason(app) == nil, "\(id)")
+        }
     }
 
-    @Test("Another version, an unknown one or a customized app is installed again")
-    func reinstalls() {
-        #expect(reason(ipa: "1.3") != nil)
-        #expect(reason(installed: nil) != nil)
-        #expect(reason(ipa: nil) != nil)
-        #expect(reason(installed: "", ipa: "") != nil)
-        #expect(reason(customized: true) != nil)
+    @Test("A newer IPA is installed; an older one doesn't take an updated app back")
+    func versions() throws {
+        let app = try installed()
+        #expect(reason(app, ipa: "1.3") != nil)
+        #expect(reason(app, ipa: "1.1") == nil)
+        // Builds of one version can't be told apart by age.
+        #expect(reason(app, ipa: "1.2-nightly.2") != nil)
+        #expect(reason(app, ipa: nil) != nil)
+        let unknown = try installed(version: nil)
+        #expect(reason(unknown) != nil)
+        let empty = try installed(version: "")
+        #expect(reason(empty, ipa: "") != nil)
+    }
+
+    @Test("A customized app is installed again")
+    func customized() throws {
+        let app = try installed()
+        #expect(reason(app, customized: true) != nil)
+    }
+
+    @Test("Extensions with profiles of their own are signed again, unless those are left over")
+    func extensionProfiles() throws {
+        let id = Self.granted(Self.appID + ".Widget")
+        let beside = try profile("EXT", days: 2, entitlements: id)
+        let leftOver = try profile("EXT-OLD", days: -3, entitlements: id)
+        let withOwn = try installed(extensions: [beside])
+        #expect(reason(withOwn) != nil)
+        let withLeftOver = try installed(extensions: [leftOver])
+        #expect(reason(withLeftOver) == nil)
+    }
+
+    @Test("Matching gives an app its extensions' profiles, and none of another app's")
+    func matchesExtensions() throws {
+        let app = try #require(SideloadedApp(plist: [
+            "ProfileValidated": true, "CFBundleIdentifier": "com.example.App.ABCDE12345",
+            "Entitlements": ["application-identifier": Self.appID]]))
+        let own = try profile("APP")
+        let widget = try profile("EXT", entitlements: Self.granted(Self.appID + ".Widget"))
+        let other = try profile("OTHER", entitlements: Self.granted("ABCDE12345.com.example.Apple.ABCDE12345"))
+        let entry = try #require(ProfileMatcher.match(apps: [app], profiles: [own, widget, other]).entries.first)
+        #expect(entry.profiles.map(\.uuid) == ["APP"])
+        #expect(entry.extensionProfiles.map(\.uuid) == ["EXT"])
+    }
+
+    @Test("An extension's profile isn't listed as unused, unless it's left over")
+    func unusedProfiles() throws {
+        let app = try #require(SideloadedApp(plist: [
+            "ProfileValidated": true, "CFBundleIdentifier": "com.example.App.ABCDE12345",
+            "Entitlements": ["application-identifier": Self.appID]]))
+        let id = Self.granted(Self.appID + ".Widget")
+        let own = try profile("APP")
+        let widget = try profile("EXT", entitlements: id)
+        let leftOver = try profile("EXT-OLD", days: 1, entitlements: id)
+        let other = try profile("OTHER", entitlements: Self.granted("ABCDE12345.com.example.Apple.ABCDE12345"))
+        let unmatched = ProfileMatcher.match(apps: [app], profiles: [own, widget, leftOver, other]).unmatched
+        #expect(Set(unmatched.map(\.uuid)) == ["EXT-OLD", "OTHER"])
+    }
+
+    @Test("On until the user turns it off")
+    func onByDefault() throws {
+        let suite = "ProfileRefreshTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(ProfileRefresh.isEnabled(in: defaults))
+        defaults.set(false, forKey: ProfileRefresh.enabledKey)
+        #expect(!ProfileRefresh.isEnabled(in: defaults))
+        defaults.set(true, forKey: ProfileRefresh.enabledKey)
+        #expect(ProfileRefresh.isEnabled(in: defaults))
     }
 }

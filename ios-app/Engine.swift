@@ -233,8 +233,8 @@ final class Engine {
 
     /// Settings › Advanced › Refresh with profiles only: a refresh installs a
     /// new provisioning profile for an app instead of signing and installing
-    /// the app again, where that is safe (`ProfileRefresh`). Off by default.
-    var profileOnlyRefresh: Bool = UserDefaults.standard.bool(forKey: ProfileRefresh.enabledKey) {
+    /// the app again, where that is safe (`ProfileRefresh`). On by default.
+    var profileOnlyRefresh: Bool = ProfileRefresh.isEnabled() {
         didSet {
             guard profileOnlyRefresh != oldValue else { return }
             UserDefaults.standard.set(profileOnlyRefresh, forKey: ProfileRefresh.enabledKey)
@@ -738,9 +738,19 @@ final class Engine {
     /// When SideStore was last asked for its pairing file, so the file it sends
     /// back can be told from one some other link brought.
     @ObservationIgnored private var sideStorePairingRequestedAt: Date?
-    /// When SideStore was last asked for its certificate, and whether the
-    /// install that stopped on error 7460 runs again once it's in.
-    @ObservationIgnored private var sideStoreCertificateRequest: (at: Date, retryInstall: Bool)?
+    /// SideStore, asked for its certificate, which it sends back as a link.
+    private struct SideStoreCertificateRequest {
+        let at = Date()
+        /// Runs the install that stopped on error 7460 again once it's in.
+        let retryInstall: Bool
+        /// Says that nothing came back. Called once; a certificate that comes
+        /// after all is still taken.
+        var unanswered: (@MainActor () -> Void)?
+    }
+    @ObservationIgnored private var sideStoreCertificateRequest: SideStoreCertificateRequest?
+    /// True once SideStore had no certificate to send for the install that
+    /// stopped on error 7460, so its popup stops recommending that way on.
+    private(set) var sideStoreSentNoCertificate = false
     /// A certificate a link brought, for `RootView` to hand to the Certificates
     /// manager, which checks it against the Apple ID's own before using it.
     var certificateToImport: CertificateImport?
@@ -777,10 +787,12 @@ final class Engine {
         showCustomImport(IPALibrary.customImport()?.url)
         // A Madeira CI build from before Madeira had channels is its nightly.
         IPALibrary.moveMadeiraCIBuildsToNightly()
-        // What's installed may have changed while the app was away.
+        // What's installed may have changed while the app was away, and the user
+        // may be back from SideStore, asked for its certificate.
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             self?.foregroundVisits += 1
+            Task { @MainActor in await self?.noticeMissingSideStoreCertificate() }
         }
     }
 
@@ -2905,6 +2917,7 @@ final class Engine {
             // already exists offers revoke-and-retry, never revoked automatically.
             if case EngineError.certExists = error {
                 setGuide(Guides.certExists(sideStoreCertificate: canUseSideStoreCertificate))
+                sideStoreSentNoCertificate = false
                 certConflict = true
             }
             if case let EngineError.deviceRegistration(udid, raw) = error {
@@ -4293,6 +4306,8 @@ final class Engine {
             // LocalDevVPN comes back with a bare `sideinstaller://`.
             if let action { log("Ignored a sideinstaller://\(action) link: this version has no such action.") }
         case .invalid(let message):
+            // SideStore answered, if with something that can't be read.
+            if url.host()?.lowercased() == "certificate" { sideStoreCertificateRequest = nil }
             log("⛔️ Link: \(message)")
             // A run's own popups come first; the log keeps the reason.
             if !isRunning { lastError = message }
@@ -4606,14 +4621,17 @@ final class Engine {
     /// Opens SideStore, which asks whether to export its certificate and sends
     /// it back as a `sideinstaller://certificate` link. `retryInstall` runs the
     /// install again once the certificate is in. Calls `failed` when SideStore
-    /// can't be opened.
+    /// can't be opened, and `unanswered` when the user comes back from it
+    /// without a certificate.
     @MainActor
-    func requestSideStoreCertificate(retryInstall: Bool, failed: @escaping @MainActor () -> Void) {
+    func requestSideStoreCertificate(retryInstall: Bool, failed: @escaping @MainActor () -> Void,
+                                     unanswered: @escaping @MainActor () -> Void) {
         // SideStore takes the template percent-decoded, so all of it is encoded.
         let template = DeepLink.certificateCallbackTemplate
             .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
         guard let url = URL(string: "sidestore://certificate?callback_template=\(template)") else { return }
-        sideStoreCertificateRequest = (Date(), retryInstall)
+        sideStoreCertificateRequest = SideStoreCertificateRequest(retryInstall: retryInstall,
+                                                                  unanswered: unanswered)
         log("Asking SideStore for its certificate …")
         UIApplication.shared.open(url) { opened in
             Task { @MainActor in
@@ -4622,6 +4640,26 @@ final class Engine {
                 failed()
             }
         }
+    }
+
+    /// Says so when the user is back from SideStore and it sent no certificate.
+    /// One nobody has signed in to has none: it tells the user on its own
+    /// screen and sends nothing, so coming back without a link is all there is
+    /// to go by here.
+    @MainActor
+    private func noticeMissingSideStoreCertificate() async {
+        guard let request = sideStoreCertificateRequest, let unanswered = request.unanswered,
+              Date().timeIntervalSince(request.at) < Self.sideStoreReplyWindow else { return }
+        // The link comes in as SideInstaller gets to the front. It can also be
+        // in front for a moment on the way to SideStore, once iOS has asked
+        // whether to open it.
+        let visit = foregroundVisits
+        try? await Task.sleep(for: .seconds(1))
+        guard visit == foregroundVisits, UIApplication.shared.applicationState == .active,
+              sideStoreCertificateRequest?.at == request.at else { return }
+        sideStoreCertificateRequest?.unanswered = nil
+        if request.retryInstall { sideStoreSentNoCertificate = true }
+        unanswered()
     }
 
     /// Forget that the pairing file was imported, once a fresh one has been
@@ -4890,9 +4928,10 @@ final class Engine {
 
     // MARK: Refreshing what's already installed
     //
-    // Free provisioning profiles expire after seven days. A refresh re-signs the
-    // app and installs it over itself, reusing the pipeline's sign and install
-    // steps without touching the one-click checklist.
+    // Free provisioning profiles expire after seven days. A refresh installs a
+    // new one for the app or, where that can't do, re-signs the app and installs
+    // it over itself, reusing the pipeline's sign and install steps without
+    // touching the one-click checklist.
 
     /// Prepares for a refresh: checks iOS and credentials, opens the device link
     /// (which provides the UDID for signing), and signs in.
@@ -4919,13 +4958,13 @@ final class Engine {
         try await signIn(updatingChecklist: false, purpose: .refresh)
     }
 
-    /// Re-signs `ipaPath` (issuing a new provisioning profile) and installs it
-    /// over the existing copy. Bundle ID, team and certificate are unchanged, so
-    /// installd treats it as an upgrade and app data is kept.
+    /// Refreshes one app. With Refresh with profiles only on, and `installed`
+    /// saying what the device has of the app, a new provisioning profile is all
+    /// that is installed where that is safe (`refreshProfileOnly`).
     ///
-    /// With Refresh with profiles only on, and `installed` saying what the
-    /// device has of the app, a new profile alone is installed first where
-    /// that is safe (`refreshProfileOnly`).
+    /// Otherwise re-signs `ipaPath` (issuing a new provisioning profile) and
+    /// installs it over the existing copy. Bundle ID, team and certificate are
+    /// unchanged, so installd treats it as an upgrade and app data is kept.
     @MainActor
     func refreshInstalledApp(named name: String, ipaPath: String,
                              installed: SideloadedAppStatus? = nil) async throws {
@@ -4939,7 +4978,7 @@ final class Engine {
         if identity == nil { try await MobileDataMode.shared.requireInternet(.signing) }
         if identity == nil, profileOnlyRefresh, let installed {
             switch try await refreshProfileOnly(installed, named: name, ipaPath: ipaPath, udid: udid,
-                                                deviceName: device, pairingFilePath: path) {
+                                                pairingFilePath: path) {
             case .refreshed:
                 return
             case .fullRefresh(let reason, let usedDeviceLink):
@@ -5003,7 +5042,7 @@ final class Engine {
     /// leaving the app itself as it is. Throws only when the user stops it.
     @MainActor
     private func refreshProfileOnly(_ installed: SideloadedAppStatus, named name: String, ipaPath: String,
-                                    udid: String, deviceName: String,
+                                    udid: String,
                                     pairingFilePath path: String) async throws -> ProfileRefreshOutcome {
         let ipa = URL(fileURLWithPath: ipaPath)
         // The IPA is read off the main thread.
@@ -5011,9 +5050,7 @@ final class Engine {
             (IPALibrary.appInfo(at: ipa)?.version,
              IPACustomizationStore.forInstall(of: ipa).applicable(to: ipa) != nil)
         }.value
-        if let reason = ProfileRefresh.fullRefreshReason(bundleID: installed.app.bundleID,
-                                                         installedVersion: installed.app.version,
-                                                         ipaVersion: ipaVersion,
+        if let reason = ProfileRefresh.fullRefreshReason(for: installed, ipaVersion: ipaVersion,
                                                          isCustomized: isCustomized) {
             return .fullRefresh(reason: reason, usedDeviceLink: false)
         }
@@ -5025,8 +5062,7 @@ final class Engine {
         let fetched: Data
         do {
             fetched = try await withAppleSession {
-                try self.performFetchProfile(session: $0, appID: appID, name: name,
-                                             udid: udid, deviceName: deviceName)
+                try self.performFetchProfile(session: $0, appID: appID, name: name, replacing: old)
             }
         } catch is CancellationError {
             throw CancellationError()
@@ -5070,12 +5106,15 @@ final class Engine {
 
     /// `si_fetch_profile`: a new provisioning profile for the installed app
     /// whose bundle ID is `appID`, as the bytes of a `.mobileprovision` file.
+    /// An App ID Apple has expired is registered again with the app group and
+    /// memory limit that `old`, the app's current profile, grants.
     private func performFetchProfile(session: OpaquePointer, appID: String, name: String,
-                                     udid: String, deviceName: String) throws -> Data {
+                                     replacing old: ProvisioningProfile) throws -> Data {
         log("Asking Apple for a new provisioning profile for \(appID) …")
         var profile: UnsafeMutablePointer<CChar>?
         var error: UnsafeMutablePointer<CChar>?
-        let rc = si_fetch_profile(session, appID, name, udid, deviceName, &profile, &error)
+        let rc = si_fetch_profile(session, appID, name, ProfileRefresh.appGroup(of: old),
+                                  ProfileRefresh.hasIncreasedMemoryLimit(old) ? 1 : 0, &profile, &error)
         guard rc == 0 else {
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }
@@ -5989,7 +6028,7 @@ enum Guides {
                 L("Apple returned error 7460: this Apple ID already has an iOS development certificate, or a request for one is still pending."),
                 L("SideInstaller couldn't reuse it. That happens when the certificate was issued somewhere else — AltStore, SideStore, Sideloadly or Xcode on another device — so the private key it needs isn't on this iPhone."),
                 sideStoreCertificate
-                    ? L("If SideStore made it, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.")
+                    ? L("If you're signed in to SideStore with this Apple ID, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.")
                     : nil,
                 L("Use “Revoke and retry” above, or open Certificates in the Tools tab, tap “Load certificates”, and revoke it there."),
                 L("Revoking is permanent: every app already signed with that certificate stops launching, on every device."),
