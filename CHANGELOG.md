@@ -2,6 +2,15 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Fixed
+- **A problem report no longer names a pairing file that couldn't be imported.** After a failed
+  import, the report's Error line quoted the message on screen, file name included, and so did the
+  log line of a failed Import Pairing File shortcut. People name these files after themselves, and
+  a report can end up in a public issue. Both now say "‹file name›"; the message on screen still
+  has the name.
+
 ## 2.7.1
 
 ### Fixed
