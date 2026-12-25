@@ -5,6 +5,11 @@ All notable changes to SideInstaller are documented here.
 ## Unreleased
 
 ### Fixed
+- **An install is no longer cancelled while it waits for the 2FA code.** On iOS 26 and later, iOS
+  can end the install's background task while SideInstaller waits for you, and SideInstaller took
+  that for a tap on the stop button if a system alert covered it or you had left to read the code.
+  The install now waits, and goes on once you're back. The same goes for anything else it needs
+  from you, such as the App IDs prompt or Loopback.
 - **A problem report no longer names a pairing file that couldn't be imported.** After a failed
   import, the report's Error line quoted the message on screen, file name included, and so did the
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and

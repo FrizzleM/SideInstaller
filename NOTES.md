@@ -713,8 +713,22 @@ would start after the user stopped waiting. On iOS 27 the submission goes throug
 the async `submitTaskRequest(_:)` (the sync one is deprecated there, and the
 header says not to call the new one on the main thread). If iOS ends the task
 while the app is in the background, that's the stop button or iOS reclaiming the
-time, which can't be told apart, and the run is cancelled; in front, the run just
-carries on.
+time, which can't be told apart, and the run is cancelled, unless it's waiting for
+the user; in front, the run just carries on.
+
+*What counts as in the background (2026-12-25).* On an iPhone 16 Pro (iOS 27.3) a
+run was cancelled 12 s after it asked for the 2FA code, with nobody touching the
+stop button. The rule was "anything but `.active`", and `.inactive` is also an app
+with a system alert over it, such as Apple's own sign-in one. The log has the app
+resigning active 2 s after the prompt (SideInstaller's own activity went up for the
+need), not whether it went on to the background, so both are covered
+(`afterExpiry`): only `.background` counts, and there a run that waits for the
+user (`currentNeed()`) isn't cancelled either. It makes no progress, and the header says iOS may expire a
+task that appears stalled. Without the task it has the half minute any app gets,
+then it's paused until SideInstaller is open again, as below iOS 26. The price: the
+stop button doesn't cancel a run that is waiting, or one whose app is only covered,
+by Notification Center for instance. Cancel in the app does. The log line now tells
+the cases apart. Not yet seen on a device.
 
 **Below 26, or when iOS turns the task down: a Live Activity.**
 `InstallActivityAttributes` (shared with the extension like the pairing one) and
