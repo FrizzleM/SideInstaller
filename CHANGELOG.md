@@ -2,14 +2,16 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.2 (work in progress)
+
+Not released yet.
 
 ### Changed
 - **A refresh renews an app with a new provisioning profile, without signing it again**, the way
   siboot, SideStore and AltStore do, so it takes seconds and almost no free space. That was
-  **Refresh with profiles only** under Settings › Advanced, off by default until now; it's on now,
-  unless you had turned it off yourself. SideStore, AltStore, StikStore, LiveContainer and Madeira
-  are refreshed this way too. An app is still signed and installed again when the IPA is newer than
+  **Refresh with profiles only** under Settings › Advanced, off by default until now; it's on unless
+  you had turned it off yourself. SideStore, AltStore, StikStore, LiveContainer and Madeira are
+  refreshed this way too. An app is still signed and installed again when the IPA is newer than
   what's installed, when Customize changes it, when its extensions have profiles of their own, when
   an entitlement was turned on since, or when the new profile can't replace the old one.
 - **An app that updated itself isn't taken back to the older IPA** by such a refresh.
