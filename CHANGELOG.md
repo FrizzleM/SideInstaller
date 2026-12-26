@@ -27,8 +27,8 @@ Not released yet.
   install itself again, iOS closes it as it replaces the app, so the apps listed after it were never
   refreshed, and the Refresh All Apps shortcut ended with "SideInstaller unexpectedly quit". Every
   other app is done first now. With a profile-only refresh, the default from this version,
-  SideInstaller isn't replaced and stays open, so the shortcut gets its answer. When it does have
-  to sign itself again, the shortcut still can't report back.
+  SideInstaller isn't replaced and stays open. The shortcut can still end with an error after a
+  refresh that worked: that is being looked into.
 - **A problem report no longer names a pairing file that couldn't be imported.** After a failed
   import, the report's Error line quoted the message on screen, file name included, and so did the
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and

@@ -2164,8 +2164,15 @@ already notes for #194), so the shortcut never gets its result, and any job afte
   only when the full refresh is needed: a newer IPA, another certificate, an imported one.
 - Not done: answering Shortcuts before the app replaces itself. The result would have to be given
   before the last job has run. In that case the shortcut still reports that the app quit.
-- Not seen on a device. Whether the reporter's other apps were skipped isn't known: they said the
-  refresh completes, so SideInstaller may have been last in their list already.
+- Not seen on a device. The reporter's SideInstaller was last in the list already, so no app of
+  theirs was skipped.
+- The reporter then turned on profile-only refresh in 2.7.1: SideInstaller stayed open and 3 of 3
+  apps were refreshed (LiveContainer signed again, the other two by profile), yet the shortcut
+  still ended with "unknown error". So the app closing is one cause and not the only one. Not
+  established: whether the action runs out of the time iOS gives one in the background. The
+  refresh actions run there, kept alive by the silent audio, while the install actions open the
+  app (`openAppWhenRun`). The iOS 27 SDK has `IntentCancellationReason.timeout` and
+  `LongRunningIntent.performBackgroundTask`, which nothing here uses.
 
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
