@@ -559,11 +559,21 @@ final class SideloadedAppsManager: ObservableObject {
         load(quiet: true)
     }
 
-    /// Refreshes `selected` in the background, as the page lists them. A run
-    /// that can't start says why in a popup when `showsFailure` is set.
+    /// `jobs` with the one for `own`, the bundle ID of the app running them,
+    /// moved to the end. When SideInstaller signs and installs its own copy
+    /// again, iOS ends this process as it replaces the app (#194), and the
+    /// jobs after it would never run.
+    nonisolated static func ownCopyLast(_ jobs: [RefreshJob], own: String?) -> [RefreshJob] {
+        guard let own else { return jobs }
+        return jobs.filter { $0.bundleID != own } + jobs.filter { $0.bundleID == own }
+    }
+
+    /// Refreshes `selected` in the background, as the page lists them, with
+    /// SideInstaller's own copy last (`ownCopyLast`). A run that can't start
+    /// says why in a popup when `showsFailure` is set.
     @discardableResult
     private func startRefresh(_ selected: [RefreshJob], showsFailure: Bool) -> Task<RefreshOutcome, Never> {
-        jobs = selected
+        jobs = Self.ownCopyLast(selected, own: Bundle.main.bundleIdentifier)
         isRefreshing = true
         lastError = nil
         refreshSummary = nil

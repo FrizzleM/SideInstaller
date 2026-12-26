@@ -2150,6 +2150,23 @@ entitlements, the app's bundle folder is the same as before, and SideStore opens
 app opening once its old profile has run out, an App ID registered again, and a refresh that falls
 back to signing.
 
+## Refresh all: SideInstaller's own copy goes last (2026-12-26, #268)
+
+A daily automation running the Refresh All Apps shortcut on 2.7.1 ended every time with
+"SideInstaller unexpectedly quit", though the refresh had worked. `startRefresh` ran the jobs in
+the page's order and treated SideInstaller's own copy like any app. A full refresh of it installs
+over the running app, and iOS ends the process as it replaces the app (what `Engine.install`
+already notes for #194), so the shortcut never gets its result, and any job after it never runs.
+
+- `SideloadedAppsManager.ownCopyLast` moves the job whose bundle ID is `Bundle.main`'s to the end.
+  It's in `startRefresh`, so the page, My apps and both shortcuts get it.
+- With a profile-only refresh (the default from 2.7.2) the app isn't replaced, so this matters
+  only when the full refresh is needed: a newer IPA, another certificate, an imported one.
+- Not done: answering Shortcuts before the app replaces itself. The result would have to be given
+  before the last job has run. In that case the shortcut still reports that the app quit.
+- Not seen on a device. Whether the reporter's other apps were skipped isn't known: they said the
+  refresh completes, so SideInstaller may have been last in their list already.
+
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
 `performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing

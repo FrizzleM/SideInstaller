@@ -19,6 +19,21 @@ struct MyAppsTests {
                    ipa: URL(fileURLWithPath: "/tmp/\(bundleID).ipa"), teamID: team)
     }
 
+    @Test("A refresh does SideInstaller's own copy last, and keeps the others in order")
+    func ownCopyGoesLast() {
+        let own = "net.example.SideInstaller.TEAM123456"
+        let jobs = [job("a", team: nil), job(own, team: nil), job("b", team: nil), job("c", team: nil)]
+        #expect(SideloadedAppsManager.ownCopyLast(jobs, own: own).map(\.bundleID) == ["a", "b", "c", own])
+    }
+
+    @Test("A refresh without SideInstaller's own copy keeps its order")
+    func orderKeptWithoutOwnCopy() {
+        let jobs = [job("a", team: nil), job("b", team: nil)]
+        #expect(SideloadedAppsManager.ownCopyLast(jobs, own: "net.example.SideInstaller") == jobs)
+        #expect(SideloadedAppsManager.ownCopyLast(jobs, own: nil) == jobs)
+        #expect(SideloadedAppsManager.ownCopyLast([], own: "a").isEmpty)
+    }
+
     /// A scratch suite, emptied first, so the test leaves the app's own alone.
     private func defaults() throws -> UserDefaults {
         let name = "MyAppsTests"
