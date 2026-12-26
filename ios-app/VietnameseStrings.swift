@@ -507,10 +507,10 @@ let vietnameseStrings: [String: String] = [
         "%@ sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d ứng dụng sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên các bản đang có trên thiết bị này. Chúng giữ nguyên dữ liệu.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "%d ứng dụng có thể được ký lại từ một tệp IPA đã có trên iPhone này.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "%d ứng dụng có thể được ký lại từ các tệp IPA đã có trên iPhone này.",
+    "%d app can be refreshed from this page.":
+        "%d ứng dụng có thể được gia hạn từ trang này.",
+    "%d apps can be refreshed from this page.":
+        "%d ứng dụng có thể được gia hạn từ trang này.",
     "Reload": "Tải lại",
     "Waiting": "Đang chờ",
     "In progress": "Đang chạy",
@@ -705,6 +705,8 @@ let vietnameseStrings: [String: String] = [
     "Delete": "Xóa",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@” (%@) sẽ bị xóa. Bạn có thể tải lại bất cứ lúc nào từ tab Cài ứng dụng.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@” (%@) sẽ bị xóa. SideInstaller vẫn có thể gia hạn ứng dụng được cài từ tệp này bằng hồ sơ cấp phép mới, nhưng không thể ký lại ứng dụng nếu thiếu tệp này.",
     "Couldn't delete %@: %@": "Không thể xóa %@: %@",
     "Server": "Máy chủ",
     "Custom…": "Tùy chỉnh…",
@@ -1343,6 +1345,8 @@ let vietnameseStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "Không thể gia hạn %@: SideInstaller không có tệp IPA để ký lại. Hãy gia hạn trong ứng dụng đã cài nó, hoặc nhập tệp .ipa của nó vào SideInstaller trước.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "Lần này %@ phải được ký lại, nhưng SideInstaller không có tệp IPA đã dùng để cài ứng dụng. Hãy cài lại từ tab Cài ứng dụng, bằng tệp IPA đó hoặc một tệp mới hơn. Ứng dụng giữ nguyên dữ liệu.",
     "%@ is installed.":
         "%@ đã được cài đặt.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":

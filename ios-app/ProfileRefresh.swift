@@ -34,22 +34,31 @@ enum ProfileRefresh {
         profile.entitlements[memoryLimitKey] as? Bool == true
     }
 
+    /// What `fullRefreshReason` compares an installed app with: the IPA it can
+    /// be signed again from.
+    struct IPAState {
+        let version: String?
+        /// The Customize sheet changes the IPA as it is signed.
+        let isCustomized: Bool
+    }
+
     /// Why `app` has to be signed and installed again from its IPA, for the
-    /// log; nil when a new profile may do. `isCustomized` is set when the
-    /// Customize sheet changes the IPA as it is signed.
-    static func fullRefreshReason(for app: SideloadedAppStatus, ipaVersion: String?,
-                                  isCustomized: Bool) -> String? {
-        if isCustomized {
-            return "Customize changes it as it is signed"
-        }
-        // An IPA newer than what's installed is an update the refresh brings.
-        // An older one isn't: the app updated itself since, and signing the
-        // IPA again would take it back.
-        guard let installed = app.app.version, !installed.isEmpty, let ipaVersion else {
-            return "its version isn't known"
-        }
-        guard installed == ipaVersion || UpdateChecker.isNewer(installed, than: ipaVersion) else {
-            return "version \(installed) is installed and the IPA is \(ipaVersion)"
+    /// log; nil when a new profile may do. With no `ipa` there's nothing newer
+    /// or customized to bring, so only what a profile can't do counts.
+    static func fullRefreshReason(for app: SideloadedAppStatus, ipa: IPAState?) -> String? {
+        if let ipa {
+            if ipa.isCustomized {
+                return "Customize changes it as it is signed"
+            }
+            // An IPA newer than what's installed is an update the refresh
+            // brings. An older one isn't: the app updated itself since, and
+            // signing the IPA again would take it back.
+            guard let installed = app.app.version, !installed.isEmpty, let version = ipa.version else {
+                return "its version isn't known"
+            }
+            guard installed == version || UpdateChecker.isNewer(installed, than: version) else {
+                return "version \(installed) is installed and the IPA is \(version)"
+            }
         }
         if !extensionProfilesInUse(app).isEmpty {
             return "its extensions have profiles of their own"

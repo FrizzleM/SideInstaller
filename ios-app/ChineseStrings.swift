@@ -489,10 +489,10 @@ let chineseStrings: [String: String] = [
         "%@ 将用你的证书重新签名，并覆盖安装到本设备上的副本。数据会保留。",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d 个应用将用你的证书重新签名，并覆盖安装到本设备上的副本。数据会保留。",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "有 %d 个应用可以用这台 iPhone 上已有的 IPA 重新签名。",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "有 %d 个应用可以用这台 iPhone 上已有的 IPA 重新签名。",
+    "%d app can be refreshed from this page.":
+        "有 %d 个应用可以从本页续签。",
+    "%d apps can be refreshed from this page.":
+        "有 %d 个应用可以从本页续签。",
     "Reload": "重新读取",
     "Waiting": "等待中",
     "In progress": "进行中",
@@ -680,6 +680,8 @@ let chineseStrings: [String: String] = [
     "Delete": "删除",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@”（%@）将被移除。你随时可以从“安装”标签页重新下载。",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@”（%@）将被移除。SideInstaller 仍可用新的描述文件为由它安装的应用续签，但没有这个文件就无法重新签名。",
     "Couldn't delete %@: %@": "无法删除 %@：%@",
     "Server": "服务器",
     "Custom…": "自定义…",
@@ -1298,6 +1300,8 @@ let chineseStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "无法续签 %@：SideInstaller 没有可用来重新签名的 IPA。请在安装它的应用里续签，或先将它的 .ipa 导入 SideInstaller。",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "%@ 这次需要重新签名，但 SideInstaller 没有安装它时所用的 IPA。请在“安装”标签页用那个 IPA 或更新的 IPA 重新安装。数据会保留。",
     "%@ is installed.":
         "%@ 已安装。",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":

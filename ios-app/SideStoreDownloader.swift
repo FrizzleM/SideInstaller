@@ -1912,6 +1912,13 @@ enum IPALibrary {
         /// The release picked under Advanced that the app downloaded this as;
         /// nil for the latest build, and for anything the user supplied.
         let version: String?
+
+        /// Which of SideInstaller's own builds the app downloaded this as, the
+        /// same for every release of it. Nil for anything the user supplied:
+        /// two of those are only the same app when they're the same IPA.
+        var line: String? {
+            isImported || source == .custom ? nil : "\(source.rawValue).\(channel.rawValue)"
+        }
     }
 
     /// Which build a filename names, loose about case, separators and versions,
@@ -2143,18 +2150,39 @@ extension IPALibrary {
         let version: String?
         /// `MinimumOSVersion`: the oldest iOS that takes it, e.g. "17.0".
         var minimumOS: String?
+        /// Tells it from another build with the same bundle ID.
+        var facts = BuildFacts()
     }
 
-    /// IPAs on disk with their app info, newest first, one per bundle ID (the
-    /// same build can exist as both a download and an import).
+    /// IPAs on disk with their app info, newest first. Two can have the same
+    /// bundle ID and be different apps, as a fork and the original are:
+    /// `RefreshIPA.pick` tells which one an installed app came from.
     static func installable() -> [(entry: Entry, info: AppInfo)] {
-        var seen = Set<String>()
-        return scan().compactMap { entry in
+        scan().compactMap { entry in
             // As the Customize sheet's saved choices install it.
-            guard let info = appInfo(at: entry.url).map({ IPACustomizationStore.forInstall(of: entry.url).effectiveInfo(of: $0, ipa: entry.url) }),
-                  seen.insert(info.bundleID).inserted else { return nil }
-            return (entry, info)
+            appInfo(at: entry.url).map {
+                (entry, IPACustomizationStore.forInstall(of: entry.url).effectiveInfo(of: $0, ipa: entry.url))
+            }
         }
+    }
+
+    /// Tells an IPA from any other by what's in it: the SHA-256 of its files'
+    /// names, sizes and checksums, which the archive's directory lists, so only
+    /// that is read. The same for a copy under another name or date. Nil if it
+    /// can't be read.
+    static func contentID(of url: URL) -> String? {
+        guard let files = archiveFiles(at: url), !files.isEmpty else { return nil }
+        var hasher = SHA256()
+        for line in files.map({ "\($0.path)\0\($0.size)\0\($0.crc)\n" }).sorted() {
+            hasher.update(data: Data(line.utf8))
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The `Entry.line` of the IPA at `url`, when it's one of those `scan` lists.
+    static func line(of url: URL) -> String? {
+        let path = url.standardizedFileURL.path
+        return scan().first { $0.url.standardizedFileURL.path == path }?.line
     }
 
     /// Reads an IPA's main `Info.plist`. Nil if it can't be read; such files are
@@ -2171,7 +2199,8 @@ extension IPALibrary {
             : (bundleName?.isEmpty == false ? bundleName! : bundleID)
         return AppInfo(bundleID: bundleID, name: name,
                        version: dict["CFBundleShortVersionString"] as? String,
-                       minimumOS: dict["MinimumOSVersion"] as? String)
+                       minimumOS: dict["MinimumOSVersion"] as? String,
+                       facts: BuildFacts(plist: dict))
     }
 
     /// The build of SideInstaller's own that the IPA at `url` is, told by its

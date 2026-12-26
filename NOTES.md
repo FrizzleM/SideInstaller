@@ -2193,6 +2193,41 @@ already notes for #194), so the shortcut never gets its result, and any job afte
   app (`openAppWhenRun`). The iOS 27 SDK has `IntentCancellationReason.timeout` and
   `LongRunningIntent.performBackgroundTask`, which nothing here uses.
 
+## A refresh signs only the app's own IPA, or none (2026-12-26)
+
+A user refreshed a LiveContainer fork and got LiveContainer back. With the IPAs deleted, the
+refresh was refused; with the fork's IPA kept, it worked. Two faults:
+
+- `pair` matched an installed app to an IPA by bundle ID alone, newest first, and `installable()`
+  kept one IPA per bundle ID. The fork has the original's bundle ID, so a LiveContainer downloaded
+  later was taken for it. A higher version in that IPA even forced the full refresh, as an update.
+  In 2.7.1 LiveContainer was signed again whatever the setting (`alwaysReinstalled`).
+- A job needed an IPA, though a profile-only refresh uses it just to look for a newer version and
+  for Customize.
+
+Now `InstalledBuildLedger` notes, at each install and full refresh, the IPA's `contentID` (a hash of
+the archive's file list, so a copy or a second import of it counts), its `line` (source and channel,
+for the app's own downloads only) and what the signed Info.plist says (`BuildFacts`).
+`RefreshIPA.pick` gives a job that IPA, or a later download of the same line, or nothing. With no
+record, or one the device contradicts (the app updated itself, or another tool replaced it), it
+takes an IPA only when exactly one agrees on version and build, and on executable, Xcode, SDK and
+Mac where both say.
+
+- A job without an IPA gets a new profile whatever the setting. When that can't do, the error says
+  to install the app again. When Apple or the device link failed, it's that error instead, since
+  the next try may work.
+- An imported certificate has no profile to fetch, so those jobs are left out with one picked.
+- Lost on purpose: a newer IPA that was only imported, or that shares nothing but the bundle ID with
+  an app from before the record, no longer updates the app. That is what replaced the fork.
+- Rejected: IPAs that can't be deleted while their app is installed (the user's other idea). They
+  can take hundreds of megabytes, the Files app deletes them anyway, and the wrong one could still
+  be picked with both in storage.
+- Left as it is: importing an app's IPA still replaces an earlier import with the same bundle ID
+  (#192), so importing LiveContainer drops a fork's IPA. The fork then gets profiles only.
+- siboot has neither fault: it keeps the path of each app's own IPA, and asks for a profile first.
+- Not run on an iPhone. The device's side of `BuildFacts` rests on installation_proxy's answer
+  carrying the Info.plist keys; one it leaves out isn't compared.
+
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
 `performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing

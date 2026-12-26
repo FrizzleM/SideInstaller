@@ -127,6 +127,8 @@ struct SideloadedApp: Identifiable, Equatable {
     let version: String?
     /// `CFBundleVersion`, the build number.
     let build: String?
+    /// Tells it from another build with the same bundle ID.
+    let facts: BuildFacts
     /// `TEAMID.bundle.id` from the app's signed entitlements. When missing,
     /// profile matching falls back to the bundle ID.
     let applicationIdentifier: String?
@@ -148,6 +150,7 @@ struct SideloadedApp: Identifiable, Equatable {
         self.name = display?.isEmpty == false ? display! : (bundleName?.isEmpty == false ? bundleName! : bundleID)
         self.version = plist["CFBundleShortVersionString"] as? String
         self.build = plist["CFBundleVersion"] as? String
+        self.facts = BuildFacts(plist: plist)
         self.applicationIdentifier = entitlements?["application-identifier"] as? String
     }
 
@@ -345,7 +348,7 @@ enum ProfileMatcher {
 }
 
 /// One app a refresh will act on: what is installed, and the IPA on disk it
-/// will be signed again from.
+/// can be signed again from.
 struct RefreshJob: Identifiable, Equatable {
 
     enum State: Equatable {
@@ -356,7 +359,9 @@ struct RefreshJob: Identifiable, Equatable {
     /// The bundle id as installed — team id and all.
     let bundleID: String
     let name: String
-    let ipa: URL
+    /// Nil when none here is known to be the build that's installed
+    /// (`RefreshIPA`): only a new provisioning profile can refresh it then.
+    let ipa: URL?
     /// Team ID the app is currently signed under (from its current profile).
     let teamID: String?
     var state: State = .pending
@@ -393,12 +398,18 @@ final class SideloadedAppsManager: ObservableObject {
     @Published private(set) var lastRefreshed: Date?
     @Published var lastError: String?
 
-    /// The apps a refresh can act on: an installed app whose IPA is still in
-    /// Documents. Rebuilt on every load.
-    @Published private(set) var refreshable: [RefreshJob] = []
-    /// Apps on the page with no IPA to sign again from, for the note that says
-    /// why they aren't included.
-    @Published private(set) var unrefreshable = 0
+    /// The listed apps SideInstaller installed or has an IPA for. Rebuilt on
+    /// every load.
+    @Published private var refreshCandidates: [RefreshJob] = []
+    /// The apps a refresh can act on. A new provisioning profile needs no IPA;
+    /// an imported certificate has none to fetch, so it always signs the IPA
+    /// again.
+    var refreshable: [RefreshJob] {
+        engine.signsWithImportedCertificate ? refreshCandidates.filter { $0.ipa != nil } : refreshCandidates
+    }
+    /// How many apps on the page can't be refreshed, for the note that says why
+    /// they aren't included.
+    var unrefreshable: Int { max(0, entries.count - refreshable.count) }
     /// The run in progress, or the last one's results until another starts.
     @Published private(set) var jobs: [RefreshJob] = []
     @Published private(set) var isRefreshing = false {
@@ -496,6 +507,7 @@ final class SideloadedAppsManager: ObservableObject {
         if !onDevice.isEmpty {
             InstalledAppsLedger.keep(onDevice)
             SourceReleaseLedger.keep(onDevice)
+            InstalledBuildLedger.keep(onDevice)
         }
         recorded = InstalledAppsLedger.installed()
         await rebuildRefreshable()
@@ -529,7 +541,7 @@ final class SideloadedAppsManager: ObservableObject {
 
     /// The listed apps SideInstaller installed, for the My apps tab.
     var mine: [SideloadedAppStatus] {
-        MyApps.select(entries, recorded: recorded, refreshable: refreshable)
+        MyApps.select(entries, recorded: recorded, refreshable: refreshCandidates)
     }
 
     /// The refresh jobs for `mine`.
@@ -538,7 +550,7 @@ final class SideloadedAppsManager: ObservableObject {
         return refreshable.filter { ids.contains($0.bundleID) }
     }
 
-    /// The job that refreshes `bundleID`, when there's an IPA to refresh it from.
+    /// The job that refreshes `bundleID`, when it can be refreshed.
     func job(for bundleID: String) -> RefreshJob? {
         refreshable.first { $0.bundleID == bundleID }
     }
@@ -626,7 +638,7 @@ final class SideloadedAppsManager: ObservableObject {
                     refreshStatus = L("Refreshing %@", job.name)
                     do {
                         try await engine.refreshInstalledApp(
-                            named: job.name, bundleID: job.bundleID, ipaPath: job.ipa.path,
+                            named: job.name, bundleID: job.bundleID, ipaPath: job.ipa?.path,
                             installed: entries.first { $0.app.bundleID == job.bundleID })
                         jobs[index].state = .done
                         refreshed += 1
@@ -726,42 +738,57 @@ final class SideloadedAppsManager: ObservableObject {
         (error as? LocalizedError)?.errorDescription ?? String(describing: error)
     }
 
-    /// Finds which listed apps have a matching IPA in Documents. The IPAs are
-    /// read off the main thread.
+    /// Finds which listed apps can be refreshed, and the IPA in Documents each
+    /// came from. The IPAs are read off the main thread.
     private func rebuildRefreshable() async {
+        let builds = InstalledBuildLedger.all()
         let installed = entries.map {
             InstalledRef(bundleID: $0.app.bundleID, name: $0.app.name,
-                         teamID: $0.current?.teamIdentifier)
+                         teamID: $0.current?.teamIdentifier, facts: $0.app.facts,
+                         isRecorded: recorded.contains($0.app.bundleID), build: builds[$0.app.bundleID])
         }
         let matched = await Task.detached(priority: .userInitiated) {
             SideloadedAppsManager.pair(installed, with: IPALibrary.installable())
         }.value
-        refreshable = matched
-        unrefreshable = max(0, entries.count - matched.count)
-        engine.log("Sideloaded apps: \(matched.count) of \(entries.count) can be refreshed from an IPA on disk.")
+        refreshCandidates = matched
+        let withoutIPA = matched.filter { $0.ipa == nil }.map(\.name)
+        engine.log("Sideloaded apps: \(matched.count - withoutIPA.count) of \(entries.count) can be signed again from an IPA on disk."
+                   + (withoutIPA.isEmpty ? "" : " Refreshed with a new profile only, as no IPA here is known to be the one installed: \(withoutIPA.joined(separator: ", "))."))
     }
 
     /// A page entry cut down to what the matching needs, so that work can be
     /// handed off the main actor.
-    private struct InstalledRef: Sendable {
+    struct InstalledRef: Sendable {
         let bundleID: String
         let name: String
         let teamID: String?
+        let facts: BuildFacts
+        /// SideInstaller recorded installing it (`InstalledAppsLedger`).
+        let isRecorded: Bool
+        /// Which build it installed, when it noted that.
+        let build: InstalledBuild?
     }
 
-    /// One job per installed app that an IPA on disk would reinstall, in the
-    /// page's own order.
-    private nonisolated static func pair(
+    /// One job per installed app that SideInstaller installed or that has the
+    /// bundle ID of an IPA on disk, in the page's own order. The job only gets
+    /// an IPA that is known to be that app's: a fork and the original share
+    /// their bundle ID.
+    nonisolated static func pair(
         _ installed: [InstalledRef],
         with library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)]
     ) -> [RefreshJob] {
         installed.compactMap { app in
-            guard let match = library.first(where: {
+            let candidates = library.filter {
                 ProfileMatcher.installed(app.bundleID, isBuiltFrom: $0.info.bundleID,
                                          teamID: app.teamID)
-            }) else { return nil }
+            }.map {
+                RefreshIPA.Candidate(url: $0.entry.url, content: IPALibrary.contentID(of: $0.entry.url),
+                                     line: $0.entry.line, facts: $0.info.facts)
+            }
+            guard app.isRecorded || !candidates.isEmpty else { return nil }
             return RefreshJob(bundleID: app.bundleID, name: app.name,
-                              ipa: match.entry.url, teamID: app.teamID)
+                              ipa: RefreshIPA.pick(for: app.facts, installedAs: app.build, from: candidates),
+                              teamID: app.teamID)
         }
     }
 }
@@ -854,7 +881,8 @@ struct AppsView: View {
             Text(SideloadedAppsManager.refreshQuestion(count: manager.refreshable.count,
                                                        name: manager.refreshable.first?.name ?? "",
                                                        withCertificate: engine.signsWithImportedCertificate,
-                                                       profilesOnly: engine.profileOnlyRefresh))
+                                                       profilesOnly: engine.profileOnlyRefresh
+                                                           || manager.refreshable.allSatisfy { $0.ipa == nil }))
         }
     }
 
@@ -902,9 +930,9 @@ struct AppsView: View {
                         .tint(Theme.accent)
                 }
                 Text(manager.refreshable.count == 1
-                     ? L("%d app can be signed again from an IPA already on this iPhone.",
+                     ? L("%d app can be refreshed from this page.",
                          manager.refreshable.count)
-                     : L("%d apps can be signed again from IPAs already on this iPhone.",
+                     : L("%d apps can be refreshed from this page.",
                          manager.refreshable.count))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
@@ -1031,8 +1059,8 @@ struct AppsView: View {
         }
     }
 
-    /// Note explaining that apps without an IPA in SideInstaller can't be
-    /// refreshed.
+    /// Note explaining that apps SideInstaller didn't install and has no IPA
+    /// for can't be refreshed.
     @ViewBuilder
     private var refreshNote: some View {
         if manager.hasLoaded && manager.unrefreshable > 0 && !manager.entries.isEmpty {

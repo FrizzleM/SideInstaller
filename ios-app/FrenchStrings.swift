@@ -510,10 +510,10 @@ let frenchStrings: [String: String] = [
         "%@ sera signée à nouveau avec votre certificat et installée par-dessus la copie présente sur cet appareil. Elle conserve ses données.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d apps seront signées à nouveau avec votre certificat et installées par-dessus les copies présentes sur cet appareil. Elles conservent leurs données.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "%d app peut être signée à nouveau depuis un IPA déjà présent sur cet iPhone.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "%d apps peuvent être signées à nouveau depuis des IPA déjà présents sur cet iPhone.",
+    "%d app can be refreshed from this page.":
+        "%d app peut être renouvelée depuis cette page.",
+    "%d apps can be refreshed from this page.":
+        "%d apps peuvent être renouvelées depuis cette page.",
     "Reload": "Recharger",
     "Waiting": "En attente",
     "In progress": "En cours",
@@ -710,6 +710,8 @@ let frenchStrings: [String: String] = [
     "Delete": "Supprimer",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "« %@ » (%@) sera supprimé. Vous pourrez le retélécharger à tout moment depuis l'onglet Installer.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "« %@ » (%@) sera supprimé. SideInstaller pourra toujours renouveler une app installée depuis ce fichier avec un nouveau profil de provisionnement, mais ne pourra plus la signer à nouveau sans lui.",
     "Couldn't delete %@: %@": "Impossible de supprimer %@ : %@",
     "Server": "Serveur",
     "Custom…": "Personnalisé…",
@@ -1351,6 +1353,8 @@ let frenchStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "Impossible de renouveler %@ : SideInstaller n'a pas d'IPA pour la signer à nouveau. Renouvelez-la dans l'app qui l'a installée, ou importez d'abord son .ipa dans SideInstaller.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "Cette fois, %@ doit être signée à nouveau, et SideInstaller n'a pas l'IPA depuis lequel elle a été installée. Réinstallez-la depuis l'onglet Installer, avec cet IPA ou un plus récent. Elle conserve ses données.",
     "%@ is installed.":
         "%@ est installé.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":

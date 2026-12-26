@@ -493,10 +493,10 @@ let japaneseStrings: [String: String] = [
         "%@ を自分の証明書で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残ります。",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d 個のアプリを自分の証明書で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残ります。",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "この iPhone にある IPA から %d 個のアプリを署名し直せます。",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "この iPhone にある IPA から %d 個のアプリを署名し直せます。",
+    "%d app can be refreshed from this page.":
+        "このページから %d 個のアプリを更新できます。",
+    "%d apps can be refreshed from this page.":
+        "このページから %d 個のアプリを更新できます。",
     "Reload": "再読み込み",
     "Waiting": "待機中",
     "In progress": "実行中",
@@ -621,6 +621,8 @@ let japaneseStrings: [String: String] = [
     "Delete": "削除",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "「%@」（%@）が削除されます。「インストール」タブからいつでも再ダウンロードできます。",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "「%@」（%@）が削除されます。このファイルからインストールしたアプリは、新しいプロビジョニングプロファイルで引き続き更新できますが、このファイルがないと署名し直すことはできません。",
     "Couldn't delete %@: %@": "%@ を削除できませんでした：%@",
     "Server": "サーバー",
     "Custom…": "カスタム…",
@@ -1312,6 +1314,8 @@ let japaneseStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "%@ を更新できません。SideInstaller に署名し直すための IPA がありません。インストール元のアプリで更新するか、先にその .ipa を SideInstaller に読み込んでください。",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "%@ は今回、署名し直す必要がありますが、インストールに使った IPA が SideInstaller にありません。「インストール」タブで、その IPA か新しい IPA を使ってもう一度インストールしてください。データはそのまま残ります。",
     "%@ is installed.":
         "%@ をインストールしました。",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":

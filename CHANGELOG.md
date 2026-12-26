@@ -67,6 +67,18 @@ Most of these come from siboot, which had them first.
   other app is done first now. With a profile-only refresh, the default from this version,
   SideInstaller isn't replaced and stays open. The shortcut can still end with an error after a
   refresh that worked: that is being looked into.
+- **A refresh no longer turns a fork into the original app.** When it had to sign an app again,
+  SideInstaller took the newest IPA with the app's bundle ID, and a fork usually keeps the
+  original's: a LiveContainer fork came back as LiveContainer. SideInstaller now notes which IPA it
+  installs each app from and only signs that one again, or a later download of the same build when
+  it's one of those offered under Install. For an app installed before this version, it takes an IPA
+  only when it's the one IPA with the same version and build as the app. A newer IPA you import no
+  longer updates an app by a refresh: install it from the Install tab.
+- **An app can be refreshed after its IPA is deleted.** A new provisioning profile doesn't need the
+  IPA, but SideInstaller left those apps out and said they couldn't be refreshed. It asks for the
+  IPA only when the app really has to be signed again, and then says so instead of installing
+  another build. Refreshing with an imported certificate always signs again, so it still needs the
+  IPA. Deleting an imported IPA in Settings says what you lose.
 - **A problem report no longer names a pairing file that couldn't be imported.** After a failed
   import, the report's Error line quoted the message on screen, file name included, and so did the
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and

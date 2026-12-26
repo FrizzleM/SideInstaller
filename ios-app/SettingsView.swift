@@ -104,8 +104,11 @@ struct SettingsView: View {
             Button(L("Cancel"), role: .cancel) { pendingDelete = nil }
         } message: {
             if let item = pendingDelete {
-                Text(L("“%@” (%@) will be removed. You can download it again any time from the Install tab.",
-                       item.fileName, item.sizeText))
+                Text(item.isImported
+                     ? L("“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.",
+                         item.fileName, item.sizeText)
+                     : L("“%@” (%@) will be removed. You can download it again any time from the Install tab.",
+                         item.fileName, item.sizeText))
             }
         }
     }
