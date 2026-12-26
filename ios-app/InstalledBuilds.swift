@@ -7,7 +7,7 @@ import Foundation
 // taking any IPA with the same bundle ID replaced a LiveContainer fork with
 // LiveContainer. What was installed is noted here, and a refresh only signs an
 // IPA again that is known to be that build, or a later download of the same
-// one of SideInstaller's own builds.
+// one of SideInstaller's own builds. JIT reads an app's code from no other.
 
 /// What an app's Info.plist says about the build it is. Signing leaves these
 /// alone, and installation_proxy reports them for an installed app.
@@ -93,8 +93,9 @@ enum InstalledBuildLedger {
     }
 }
 
-/// Which of the IPAs here an installed app may be signed again from.
-enum RefreshIPA {
+/// Which of the IPAs here is an installed app's own: what a refresh may sign it
+/// again from, and JIT may read its code in.
+enum OwnIPA {
     /// An IPA that has the app's bundle ID.
     struct Candidate {
         let url: URL
@@ -106,6 +107,20 @@ enum RefreshIPA {
         let facts: BuildFacts
     }
 
+    /// The IPAs of `library`, newest first, with the bundle ID of the app
+    /// installed as `bundleID`. Another build's can be among them.
+    static func candidates(
+        for bundleID: String, teamID: String?,
+        in library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)]
+    ) -> [Candidate] {
+        library.filter {
+            ProfileMatcher.installed(bundleID, isBuiltFrom: $0.info.bundleID, teamID: teamID)
+        }.map {
+            Candidate(url: $0.entry.url, content: IPALibrary.contentID(of: $0.entry.url),
+                      line: $0.entry.line, facts: $0.info.facts)
+        }
+    }
+
     /// The IPA among `candidates`, newest first, that the app reporting
     /// `device` is; nil when none is known to be. `record` is what
     /// SideInstaller noted installing it.
@@ -115,13 +130,13 @@ enum RefreshIPA {
     /// or that something else has replaced or updated since, takes the only one
     /// that says it's the same build: two different ones can't be told apart.
     static func pick(for device: BuildFacts, installedAs record: InstalledBuild?,
-                     from candidates: [Candidate]) -> URL? {
+                     from candidates: [Candidate]) -> Candidate? {
         if let record, let ipa = record.ipa, record.facts.agrees(with: device) {
-            if let own = candidates.first(where: { $0.content == ipa }) { return own.url }
+            if let own = candidates.first(where: { $0.content == ipa }) { return own }
             guard let line = record.line else { return nil }
-            return candidates.first { $0.line == line }?.url
+            return candidates.first { $0.line == line }
         }
         let same = candidates.filter { $0.content != nil && $0.facts.matches(device) }
-        return Set(same.map(\.content)).count == 1 ? same.first?.url : nil
+        return Set(same.map(\.content)).count == 1 ? same.first : nil
     }
 }

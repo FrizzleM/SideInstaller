@@ -1161,8 +1161,10 @@ struct JITApp: Identifiable, Equatable {
     let bundleID: String
     let name: String
     let version: String?
-    /// The team that signed it, to find the IPA it came from.
+    /// The team that signed it, and which build it is, to find the IPA it came
+    /// from.
     let teamID: String?
+    let facts: BuildFacts
     /// Set for an app inside LiveContainer.
     let guest: LiveContainerApp?
 
@@ -1188,14 +1190,17 @@ struct JITApp: Identifiable, Equatable {
         self.init(bundleID: bundleID,
                   name: Self.name(of: plist) ?? bundleID,
                   version: plist["CFBundleShortVersionString"] as? String,
-                  teamID: entitlements["com.apple.developer.team-identifier"] as? String)
+                  teamID: entitlements["com.apple.developer.team-identifier"] as? String,
+                  facts: BuildFacts(plist: plist))
     }
 
-    init(bundleID: String, name: String, version: String?, teamID: String? = nil) {
+    init(bundleID: String, name: String, version: String?, teamID: String? = nil,
+         facts: BuildFacts = BuildFacts()) {
         self.bundleID = bundleID
         self.name = name
         self.version = version
         self.teamID = teamID
+        self.facts = facts
         guest = nil
     }
 
@@ -1205,6 +1210,7 @@ struct JITApp: Identifiable, Equatable {
         name = guest.name
         version = guest.version
         teamID = nil
+        facts = BuildFacts()
         self.guest = guest
     }
 
@@ -1276,7 +1282,7 @@ final class JITManager: ObservableObject {
     /// How the apps' own code asks for JIT, by `id`: what Auto goes by for an
     /// app no list names.
     private var requests: [String: Set<JITRequest>] = [:]
-    /// The same by IPA, so each is read once.
+    /// The same by IPA (`IPALibrary.contentID`), so each is read once.
     private var readIPAs: [String: Set<JITRequest>] = [:]
     /// Silent audio and the rest of `KeepAlive.startDebugSession`, so
     /// SideInstaller isn't suspended while the app it opened is in front: a
@@ -1383,6 +1389,22 @@ final class JITManager: ObservableObject {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// The IPA of `library` each of `apps` came from, by the app's `id`, for
+    /// those that have one known to be theirs: a fork's code can ask for JIT in
+    /// another way than the original's, whose bundle ID it has. `builds` is
+    /// what SideInstaller noted installing.
+    nonisolated static func ownIPAs(
+        of apps: [JITApp], in library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)],
+        builds: [String: InstalledBuild]
+    ) -> [String: OwnIPA.Candidate] {
+        var own: [String: OwnIPA.Candidate] = [:]
+        for app in apps {
+            own[app.id] = OwnIPA.pick(for: app.facts, installedAs: builds[app.bundleID],
+                                      from: OwnIPA.candidates(for: app.bundleID, teamID: app.teamID, in: library))
+        }
+        return own
+    }
+
     /// How the apps no list names ask for JIT, from the code in the IPAs
     /// SideInstaller has of them. Only where Auto depends on it.
     private func codeRequests(of apps: [JITApp]) async -> [String: Set<JITRequest>] {
@@ -1394,15 +1416,12 @@ final class JITManager: ObservableObject {
         let (found, all) = await Task.detached(priority: .userInitiated) {
             var found: [String: Set<JITRequest>] = [:]
             var all = read
-            let library = IPALibrary.installable()
-            for app in unknown {
-                guard let entry = library.first(where: {
-                    ProfileMatcher.installed(app.bundleID, isBuiltFrom: $0.info.bundleID, teamID: app.teamID)
-                })?.entry else { continue }
-                let key = "\(entry.url.path) \(entry.size) \(entry.modified?.timeIntervalSince1970 ?? 0)"
-                guard let requests = all[key] ?? IPALibrary.jitRequests(inIPA: entry.url) else { continue }
-                all[key] = requests
-                found[app.id] = requests
+            for (id, ipa) in Self.ownIPAs(of: unknown, in: IPALibrary.installable(),
+                                          builds: InstalledBuildLedger.all()) {
+                guard let content = ipa.content,
+                      let requests = all[content] ?? IPALibrary.jitRequests(inIPA: ipa.url) else { continue }
+                all[content] = requests
+                found[id] = requests
             }
             return (found, all)
         }.value

@@ -2208,7 +2208,7 @@ refresh was refused; with the fork's IPA kept, it worked. Two faults:
 Now `InstalledBuildLedger` notes, at each install and full refresh, the IPA's `contentID` (a hash of
 the archive's file list, so a copy or a second import of it counts), its `line` (source and channel,
 for the app's own downloads only) and what the signed Info.plist says (`BuildFacts`).
-`RefreshIPA.pick` gives a job that IPA, or a later download of the same line, or nothing. With no
+`OwnIPA.pick` gives a job that IPA, or a later download of the same line, or nothing. With no
 record, or one the device contradicts (the app updated itself, or another tool replaced it), it
 takes an IPA only when exactly one agrees on version and build, and on executable, Xcode, SDK and
 Mac where both say.
@@ -2225,6 +2225,11 @@ Mac where both say.
 - Left as it is: importing an app's IPA still replaces an earlier import with the same bundle ID
   (#192), so importing LiveContainer drops a fork's IPA. The fork then gets profiles only.
 - siboot has neither fault: it keeps the path of each app's own IPA, and asks for a profile first.
+- JIT had the first fault too (fixed 2026-12-27): Auto reads how an app asks for JIT in its IPA, and
+  took the newest with its bundle ID, so a fork that makes the legacy call could be opened with the
+  universal mode of the original. `JITManager.ownIPAs` goes through `OwnIPA` as the refresh does. An
+  app with no IPA known to be its own, one that updated itself included, gets Auto's default, as an
+  app with no IPA always did.
 - Not run on an iPhone. The device's side of `BuildFacts` rests on installation_proxy's answer
   carrying the Info.plist keys; one it leaves out isn't compared.
 

@@ -282,6 +282,48 @@ struct JITCodeScanTests {
         #expect(IPALibrary.jitRequests(inIPA: folder.appendingPathComponent("none.ipa")) == nil)
     }
 
+    @Test("A fork's code is read from its own IPA, never from the original's")
+    func forkIsReadFromItsOwn() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JITFork-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func plist(_ version: String) -> [String: Any] {
+            ["CFBundleIdentifier": "com.example.emu", "CFBundleName": "Emu", "CFBundleExecutable": "Emu",
+             "CFBundleShortVersionString": version, "CFBundleVersion": "1"]
+        }
+        func ipa(_ name: String, _ version: String,
+                 _ request: JITRequest) throws -> (entry: IPALibrary.Entry, info: IPALibrary.AppInfo) {
+            let url = folder.appendingPathComponent(name)
+            let info = try PropertyListSerialization.data(fromPropertyList: plist(version), format: .xml, options: 0)
+            try storedZip([("Payload/Emu.app/Info.plist", info),
+                           ("Payload/Emu.app/Emu", executable(code: nops(4) + le32(request.instruction)))]).write(to: url)
+            return (IPALibrary.Entry(source: .custom, channel: .stable, url: url, size: 0, modified: nil,
+                                     isImported: true, version: nil),
+                    try #require(IPALibrary.appInfo(at: url)))
+        }
+        let fork = try ipa("Fork.ipa", "1.2", .legacy)
+        // Newer, so it's listed first; and one that says it's the same version.
+        let original = try ipa("Emu.ipa", "1.3", .universal)
+        let twin = try ipa("Twin.ipa", "1.2", .universal)
+        var device = plist("1.2")
+        device["CFBundleIdentifier"] = "com.example.emu.ABCDE12345"
+        device["Entitlements"] = ["get-task-allow": true, "com.apple.developer.team-identifier": "ABCDE12345"]
+        let app = try #require(JITApp(plist: device))
+        func requests(_ library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)],
+                      noted: Bool) -> Set<JITRequest>? {
+            let build = InstalledBuild(ipa: IPALibrary.contentID(of: fork.entry.url), line: nil, facts: app.facts)
+            return JITManager.ownIPAs(of: [app], in: library, builds: noted ? [app.bundleID: build] : [:])[app.id]
+                .flatMap { IPALibrary.jitRequests(inIPA: $0.url) }
+        }
+        #expect(requests([original, fork], noted: false) == [.legacy])
+        #expect(requests([original, twin, fork], noted: true) == [.legacy])
+        // Its own is gone, or can't be told from another: nothing is read.
+        #expect(requests([original], noted: false) == nil)
+        #expect(requests([twin], noted: true) == nil)
+        #expect(requests([twin, fork], noted: false) == nil)
+    }
+
     @Test("Auto follows the code of an app no list names")
     func automatic() {
         func resolve(_ name: String, _ requests: Set<JITRequest>, bundleID: String = "", txm: Bool = true) -> JITProtocol {

@@ -17,7 +17,8 @@ Most of these come from siboot, which had them first.
   **Enable JIT** opens one straight away, with no LiveContainer screen in between. Apps LiveContainer
   opens in windows of their own (Multitask) get JIT too.
 - **Auto picks an app's JIT mode from the app's own code** when no list names it. SideInstaller reads
-  how the app asks for JIT from the IPA it signed it from.
+  how the app asks for JIT from the IPA it signed it from, never from another app's with the same
+  bundle ID, as a fork and the original have.
 - **JIT shows how much of the developer disk image has arrived**, with a way to stop it. The
   17 MB came down with nothing on screen, below iOS 26.4.
 - **A Shortcuts action, Open App with JIT**, also for the apps inside LiveContainer.
