@@ -489,10 +489,10 @@ let chineseStrings: [String: String] = [
         "%@ 将用你的证书重新签名，并覆盖安装到本设备上的副本。数据会保留。",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d 个应用将用你的证书重新签名，并覆盖安装到本设备上的副本。数据会保留。",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "有 %d 个应用可以用这台 iPhone 上已有的 IPA 重新签名。",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "有 %d 个应用可以用这台 iPhone 上已有的 IPA 重新签名。",
+    "%d app can be refreshed from this page.":
+        "有 %d 个应用可以从本页续签。",
+    "%d apps can be refreshed from this page.":
+        "有 %d 个应用可以从本页续签。",
     "Reload": "重新读取",
     "Waiting": "等待中",
     "In progress": "进行中",
@@ -680,6 +680,8 @@ let chineseStrings: [String: String] = [
     "Delete": "删除",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@”（%@）将被移除。你随时可以从“安装”标签页重新下载。",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@”（%@）将被移除。SideInstaller 仍可用新的描述文件为由它安装的应用续签，但没有这个文件就无法重新签名。",
     "Couldn't delete %@: %@": "无法删除 %@：%@",
     "Server": "服务器",
     "Custom…": "自定义…",
@@ -1298,6 +1300,8 @@ let chineseStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "无法续签 %@：SideInstaller 没有可用来重新签名的 IPA。请在安装它的应用里续签，或先将它的 .ipa 导入 SideInstaller。",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "%@ 这次需要重新签名，但 SideInstaller 没有安装它时所用的 IPA。请在“安装”标签页用那个 IPA 或更新的 IPA 重新安装。数据会保留。",
     "%@ is installed.":
         "%@ 已安装。",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":
@@ -1587,6 +1591,8 @@ let chineseStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "只有当 SideInstaller 无法自行连接这台 iPhone 时才会启动。",
     "Needs Wi-Fi on their iPhone": "对方的 iPhone 需要连接 Wi-Fi",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "从 App Store 获取 WireGuard，并从 sideinstaller.net/loopback 添加 Loopback：SideInstaller 通过它连接。",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "让对方的 iPhone 保持连接 Wi-Fi：SideInstaller 通过它工作。",
 
@@ -1873,4 +1879,153 @@ let chineseStrings: [String: String] = [
         "回到这里并轻点“继续”。到安装时，SideInstaller 会再次要求打开 Loopback。",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "打开你自己的 VPN，然后打开 SideInstaller 并轻点“继续”。",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "这不是 anisette 客户端配置。SideStore、siboot 和 SideInstaller 会把它导出为 .json 文件。",
+    "no anisette servers configured": "未配置 anisette 服务器",
+    "The anisette server didn't say: %@": "anisette 服务器没有说明：%@",
+    "Client": "客户端",
+    "Client info": "客户端信息",
+    "User agent": "User agent",
+    "Device ID": "设备 ID",
+    "Made by SideInstaller": "由 SideInstaller 生成",
+    "Local user ID": "本地用户 ID",
+    "Serial number": "序列号",
+    "Not sent": "不发送",
+    "The server's": "服务器的值",
+    "Routing info": "路由信息",
+    "Locale and Xcode": "语言地区与 Xcode",
+    "Locale": "语言地区",
+    "Time zone": "时区",
+    "Xcode version": "Xcode 版本",
+    "Client config": "客户端配置",
+    "Reset the client config?": "还原客户端配置？",
+    "SideInstaller goes back to its own values.": "SideInstaller 会改回自己的值。",
+    "Use the server's": "使用服务器的配置",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "SideInstaller 登录时向 Apple 说明的设备信息。留空即使用 SideInstaller 自己的值；填写其他值时，Apple 可能会拒绝登录。文件与 SideStore 和 siboot 使用的相同。",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.": "Apple 会拒绝“<macOS;…>”。请写成“<Mac OS X;…>”。",
+    "Discard changes": "放弃更改",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "正在安装或续签 App 时无法更改客户端配置。",
+    "%@ can't be that: only plain letters, digits and signs, on one line.": "%@ 不能这样填写：只能使用一行普通的字母、数字和符号。",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "已保存。对 Apple 来说这是另一台设备，因此 SideInstaller 会重新登录，并可能要求你输入验证码。",
+    "Saved.": "已保存。",
+    "That's what %@ says. Save to use it.": "这是 %@ 给出的配置。保存后生效。",
+    "Read %@. Save to use it.": "已读取 %@。保存后生效。",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "正在删除第 %d 个，共 %d 个",
+    "Apple kept %d of %d: %@": "Apple 保留了 %d 个，共 %d 个：%@",
+    "Saved. %@ gets its app groups once it's signed and installed again.": "已保存。%@ 重新签名并安装后才会获得它的 App 群组。",
+    "Apple sent no provisioning profile.": "Apple 没有返回描述文件。",
+    "Developer portal": "开发者门户",
+    "Load": "加载",
+    "Refused": "已拒绝",
+    "App IDs": "App ID",
+    "Provisioning profiles": "描述文件",
+    "App groups": "App 群组",
+    "Devices": "设备",
+    "Search by name or identifier": "按名称或标识符搜索",
+    "Apple refused this list: %@": "Apple 拒绝了此列表：%@",
+    "Delete all": "全部删除",
+    "Each app signed for your team has one, by its bundle ID.": "为你的团队签名的每个 App 都有一个，以其 bundle id 区分。",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "免费 Apple ID 每 7 天可注册 10 个，每个在 7 天后过期。",
+    "%d left now.": "现在还剩 %d 个。",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "它让 App 能在你团队的设备上运行。SideInstaller 会在安装或续签 App 时获取所需的描述文件。",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "同一群组中的 App 可以共享文件。App 能使用哪些群组，在它的 App ID 上设置。",
+    "Apps signed for your team run on these.": "为你的团队签名的 App 可在这些设备上运行。",
+    "Register an App ID": "注册 App ID",
+    "Add an app group": "添加 App 群组",
+    "Register a device": "注册设备",
+    "Nothing here yet.": "这里还没有内容。",
+    "Save the file": "存储文件",
+    "Copy the identifier": "复制标识符",
+    "Disabled": "已停用",
+    "Copy the UDID": "复制 UDID",
+    "Options": "选项",
+    "Delete this App ID?": "删除此 App ID？",
+    "Delete this profile?": "删除此描述文件？",
+    "Delete all %d profiles?": "删除全部 %d 个描述文件？",
+    "Delete this app group?": "删除此 App 群组？",
+    "Remove this device?": "移除此设备？",
+    "Its provisioning profiles go with it.": "它的描述文件会一并删除。",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "这不会归还你 10 个名额中的一个：“%@”会一直被占用到 %@，在此之前，使用它的 App 无法续签。",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "“%@”会从 Apple 的门户中移除。已安装的 App 在过期前仍可打开。",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "手动创建的也包括在内。已安装的 App 在过期前仍可打开，Apple 会在下次安装或续签时创建新的描述文件。",
+    "Apps that share files through “%@” can't once they're signed again.": "通过“%@”共享文件的 App 在重新签名后将无法再共享。",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "为“%@”制作的描述文件将不再对它有效。Apple 可能会将它以停用状态保留在列表中；在付费团队中，它在本会员年度内仍占用名额。",
+    "Kind": "类型",
+    "iPhone, iPad or Apple Watch": "iPhone、iPad 或 Apple Watch",
+    "The bundle ID the app is signed with.": "App 签名所用的 bundle id。",
+    "The identifier apps use for the group. It starts with “group.”.": "App 用于该群组的标识符，以“group.”开头。",
+    "The device's UDID, as a computer shows it in Finder or iTunes.": "设备的 UDID，即电脑在“访达”或 iTunes 中显示的那个。",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "bundle id 的格式类似 com.example.app：只含字母、数字、点和连字符。",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "App 群组的标识符以“group.”开头，例如 group.com.example.app。",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "这不是 UDID：应为 40 个字母和数字，或 8 个、一个连字符再加 16 个。",
+    "Bundle ID": "Bundle ID",
+    "Expires": "过期时间",
+    "Save profile": "存储描述文件",
+    "None on.": "未启用任何功能。",
+    "Add capabilities": "添加功能",
+    "It has app groups on. Apple tells which only in its profile.": "它启用了 App 群组。具体是哪些，Apple 只在它的描述文件中说明。",
+    "Read its app groups": "读取它的 App 群组",
+    "Your team's app groups aren't loaded.": "尚未加载你团队的 App 群组。",
+    "Your team has no app groups yet. Add one under App groups.": "你的团队还没有 App 群组。请在“App 群组”中添加一个。",
+    "Saving puts these in place of the ones it has.": "保存后，这些会取代它现有的群组。",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "你手动设置了客户端配置，Apple 可能不接受它。请在“设置 › Anisette 服务器 › 客户端配置”中还原。",
+    "Refresh every day": "每天续签",
+    "In the Shortcuts app, make a new shortcut.": "在“快捷指令”App 中新建一个快捷指令。",
+    "Add “Set VPN”, and have it connect to Loopback.": "添加“设定VPN”，让它连接到 Loopback。",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "添加 SideInstaller 的“Refresh All Apps”，再添加“显示通知”并使用其结果。",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "在“自动化”中添加“特定时间”：选“每天”和“立即运行”，然后选择该快捷指令。",
+    "Open Shortcuts": "打开“快捷指令”",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer 中已没有 %@，或者它被隐藏或锁定了。请重新加载应用。",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ 不在此 iPhone 上，或者其签名方式不允许调试器附加。",
+    "%@ quit before JIT was on.": "%@ 在 JIT 开启之前就退出了。",
+    "JIT is on for %@ already. Quit it, then try again.": "%@ 的 JIT 已经开启。请先退出它，然后重试。",
+    "JIT is being turned on for another app. Try again when it's done.": "正在为另一个应用开启 JIT。完成后请重试。",
+    "In LiveContainer": "在 LiveContainer 中",
+    "LiveContainer's apps couldn't be read: %@": "无法读取 LiveContainer 中的应用：%@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "没有可列出的应用。隐藏和锁定的应用，以及 LiveContainer 与其副本共享的应用不会显示。",
+    "Each opens straight in LiveContainer, with JIT on.": "每个应用都会直接在 LiveContainer 中打开，并开启 JIT。",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "用“快捷指令”每天续签",
+    "Set by hand": "手动设置",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "这是正式发布前的构建，可能不稳定。它会覆盖安装到此 iPhone 上的副本，并保留其数据。",
+    "Beta builds": "测试版构建",
+    "Builds from before a release. They may be unstable.": "正式发布前的构建，可能不稳定。",
+    "Screenshots": "截屏",
 ]

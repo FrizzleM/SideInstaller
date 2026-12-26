@@ -52,6 +52,24 @@ enum MachOEditor {
         return commands.list.compactMap { dylibName(commands: commands.bytes, at: $0.offset, cmd: $0.cmd) }
     }
 
+    /// Where the first slice's code is in the file (its `__TEXT` segment), from
+    /// the file's first bytes. Nil while its load commands aren't all there.
+    static func code(inHeader header: Data) -> Range<Int>? {
+        guard let slice = sliceOffsets(header).first,
+              let commands = loadCommands(header, at: slice) else { return nil }
+        for command in commands.list where command.cmd == lcSegment64 && command.size >= 72 {
+            let at = commands.bytes.startIndex + command.offset
+            guard commands.bytes[(at + 8)..<(at + 24)].prefix(while: { $0 != 0 }).elementsEqual("__TEXT".utf8),
+                  let offset = Int(exactly: le64(commands.bytes, command.offset + 40)),
+                  let size = Int(exactly: le64(commands.bytes, command.offset + 48)) else { continue }
+            let (start, startOverflows) = slice.addingReportingOverflow(offset)
+            let (end, endOverflows) = start.addingReportingOverflow(size)
+            guard !startOverflows, !endOverflows else { return nil }
+            return start..<end
+        }
+        return nil
+    }
+
     /// The libraries the file at `url` loads, from its first slice.
     static func dylibs(of url: URL) -> [String] {
         guard let head = firstSlice(of: url) else { return [] }
@@ -96,15 +114,14 @@ enum MachOEditor {
             }
             let dropped = Set(loads.suffix(trailing).map(\.offset))
             var out = Data(), kept = 0, changed = !dropped.isEmpty
+            var taken = Set(named.compactMap { $0 }).subtracting(names)
             for command in commands.list {
                 if dropped.contains(command.offset) { continue }
                 var bytes = Data(commands.bytes[command.offset..<(command.offset + command.size)])
                 if let name = dylibName(commands: commands.bytes, at: command.offset, cmd: command.cmd),
-                   names.contains(name), bytes.count - Int(le32(bytes, 8)) > missingPath.utf8.count {
-                    let nameAt = Int(le32(bytes, 8))
-                    putLE32(&bytes, 0, lcLoadWeakDylib)
-                    bytes.replaceSubrange((bytes.startIndex + nameAt)..<bytes.endIndex,
-                                          with: Data(missingPath.utf8) + Data(count: bytes.count - nameAt - missingPath.utf8.count))
+                   names.contains(name) {
+                    bytes = dylibCommand(unlike(taken, missingPath), cmd: lcLoadWeakDylib)
+                    taken.insert(unlike(taken, missingPath))
                     found.insert(name)
                     changed = true
                 }
@@ -119,10 +136,19 @@ enum MachOEditor {
         return names.filter(found.contains).sorted()
     }
 
-    /// What a library kept in its place is pointed at: nothing is there. Two
-    /// characters, so it fits in any dylib command (24 bytes of header, then
-    /// the name padded to 8).
+    /// What a library kept in its place is pointed at: nothing is there.
     private static let missingPath = "/-"
+
+    /// `path`, or another way to write it when it's `taken`: "/./-",
+    /// "@rpath/./X.dylib". dyld refuses a file that names a library twice
+    /// ("duplicate linked dylib"), once it's built with a recent SDK.
+    private static func unlike(_ taken: Set<String>, _ path: String) -> String {
+        var path = path
+        while taken.contains(path), let slash = path.firstIndex(of: "/") {
+            path.replaceSubrange(slash...slash, with: "/./")
+        }
+        return path
+    }
 
     // MARK: Adding
 
@@ -152,12 +178,23 @@ enum MachOEditor {
         var changed = Set<String>()
         try editSlices(of: url) { commands in
             var out = Data(), touched = false
+            // What each becomes, by its place, and the paths that stay: two
+            // may become one, as Substrate and libhooker both become ElleKit.
+            var becomes: [Int: String] = [:], taken = Set<String>()
+            for command in commands.list {
+                guard let name = dylibName(commands: commands.bytes, at: command.offset, cmd: command.cmd) else { continue }
+                // One too short to hold a timestamp and versions is left as it is.
+                if command.size >= 24, let new = map(name), new != name {
+                    becomes[command.offset] = new
+                } else {
+                    taken.insert(name)
+                }
+            }
             for command in commands.list {
                 let old = Data(commands.bytes[command.offset..<(command.offset + command.size)])
-                // One too short to hold a timestamp and versions is left as it is.
-                if command.size >= 24,
-                   let name = dylibName(commands: commands.bytes, at: command.offset, cmd: command.cmd),
-                   let new = map(name), new != name {
+                if let name = dylibName(commands: commands.bytes, at: command.offset, cmd: command.cmd),
+                   let new = becomes[command.offset].map({ unlike(taken, $0) }) {
+                    taken.insert(new)
                     var bytes = dylibCommand(new, cmd: command.cmd)
                     // Keep its timestamp and versions.
                     bytes.replaceSubrange(12..<24, with: old[(old.startIndex + 12)..<(old.startIndex + 24)])

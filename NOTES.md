@@ -1872,11 +1872,30 @@ breakpoint and the debugger prepares the region by writing a byte to each
 debugger stays attached answering, in the ways StikDebug's scripts do, here in
 Swift rather than JavaScriptCore (`JITProtocol`): universal (`brk #0xf00d`,
 `x16` 0 detach, 1 prepare at `x0` or allocate with `_M<size>,rx`, address
-back in `x0`; `#0x69` answered 0xE0000069 as universal.js does), legacy
+back in `x0`; `#0x69` prepared when it names a region, else answered
+0xE0000069 as universal.js does), legacy
 (`brk #0x69` regions, then detach: 1 for UTM/DolphiniOS/Flycast/ARMSX2, 3 for
 maciOS) and Geode (`#0x69`, `#0x70` copy ≤ 4 MB, `#0x71`). Auto picks by app
-name from StikDebug's list (`JITApps`), the universal calls for any other app
-on TXM; the menu under an app overrides it (`jitModes` in UserDefaults).
+name from StikDebug's list (`JITApps`), then by the requests in the app's own
+code, the universal calls for any other app on TXM; the menu under an app
+overrides it (`jitModes` in UserDefaults).
+
+**The app's own code** (2026-12-26, from siboot). `JITCodeScan` streams the
+first slice's `__TEXT` out of the IPA the app was signed from and looks for
+`brk #0xf00d` and `brk #0x69`. Legacy only when the legacy call is there alone;
+LiveContainer is always universal, whatever its code has, since the apps it
+opens decide. An app with no IPA in the library stays universal.
+
+**In LiveContainer** (2026-12-26, from siboot). `LiveContainerApps.swift` reads
+LiveContainer's apps over house_arrest, as its own `LCAppInfo.m` does, without
+the hidden and locked ones and those in the app group. Opening one launches
+LiveContainer suspended with `-selected <folder>`, which is what LiveContainer's
+own JIT launch passes, so it opens the app without showing itself. An app it
+never ran gets its data container first, as LiveContainer would make it: with
+none, the launch goes to LiveContainer's own screen. Its Multitask windows are
+separate `LiveProcess` processes, so a second DVT session lists processes every
+0.25 s and each new window gets a debugserver connection of its own (one is kept
+ready, since the window waits for nobody).
 Differences from the scripts: a stop that isn't a known request passes its
 signal on with `vCont;S<sig>:<tid>` and takes that reply as the next stop
 (universal.js sends another `c` after it, dropping the stop), SIGINT/SIGSTOP
@@ -2174,6 +2193,41 @@ already notes for #194), so the shortcut never gets its result, and any job afte
   app (`openAppWhenRun`). The iOS 27 SDK has `IntentCancellationReason.timeout` and
   `LongRunningIntent.performBackgroundTask`, which nothing here uses.
 
+## A refresh signs only the app's own IPA, or none (2026-12-26)
+
+A user refreshed a LiveContainer fork and got LiveContainer back. With the IPAs deleted, the
+refresh was refused; with the fork's IPA kept, it worked. Two faults:
+
+- `pair` matched an installed app to an IPA by bundle ID alone, newest first, and `installable()`
+  kept one IPA per bundle ID. The fork has the original's bundle ID, so a LiveContainer downloaded
+  later was taken for it. A higher version in that IPA even forced the full refresh, as an update.
+  In 2.7.1 LiveContainer was signed again whatever the setting (`alwaysReinstalled`).
+- A job needed an IPA, though a profile-only refresh uses it just to look for a newer version and
+  for Customize.
+
+Now `InstalledBuildLedger` notes, at each install and full refresh, the IPA's `contentID` (a hash of
+the archive's file list, so a copy or a second import of it counts), its `line` (source and channel,
+for the app's own downloads only) and what the signed Info.plist says (`BuildFacts`).
+`RefreshIPA.pick` gives a job that IPA, or a later download of the same line, or nothing. With no
+record, or one the device contradicts (the app updated itself, or another tool replaced it), it
+takes an IPA only when exactly one agrees on version and build, and on executable, Xcode, SDK and
+Mac where both say.
+
+- A job without an IPA gets a new profile whatever the setting. When that can't do, the error says
+  to install the app again. When Apple or the device link failed, it's that error instead, since
+  the next try may work.
+- An imported certificate has no profile to fetch, so those jobs are left out with one picked.
+- Lost on purpose: a newer IPA that was only imported, or that shares nothing but the bundle ID with
+  an app from before the record, no longer updates the app. That is what replaced the fork.
+- Rejected: IPAs that can't be deleted while their app is installed (the user's other idea). They
+  can take hundreds of megabytes, the Files app deletes them anyway, and the wrong one could still
+  be picked with both in storage.
+- Left as it is: importing an app's IPA still replaces an earlier import with the same bundle ID
+  (#192), so importing LiveContainer drops a fork's IPA. The fork then gets profiles only.
+- siboot has neither fault: it keeps the path of each app's own IPA, and asks for a profile first.
+- Not run on an iPhone. The device's side of `BuildFacts` rests on installation_proxy's answer
+  carrying the Info.plist keys; one it leaves out isn't compared.
+
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
 `performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing
@@ -2462,6 +2516,35 @@ stopped), so it can take over a minute; stopping between identities needs a canc
 
 The same change in siboot signed in with a real account on a Mac (2026-12-25, its owner's report).
 SideInstaller's own sign-in was tried with made-up accounts only, and not yet on an iPhone.
+
+## Parity with siboot (2026-12-26)
+
+Every feature only one of the two apps had was looked at, and ported where the platform allows it.
+siboot's side is in its `ashell/README.md`. What came here:
+
+- **Developer portal** (`portal.rs`, `si_portal`, `DeveloperPortal*.swift`). One FFI call that takes
+  and returns JSON, rather than one per request: there are 17. It runs over the Certificates page's
+  sign-in (`CertManager.askPortal`), so opening it doesn't sign in twice. Apple replaces an App ID's
+  groups with the ones sent, and its lists don't say which it has, so they're read from its profile
+  before they can be changed.
+- **Client config** (`client_config.rs`, `AnisetteClientConfig*.swift`, isideload change 23). The
+  fields and the file are SideStore's. An identity belongs to the device it was provisioned as
+  (-22410 otherwise), so another client info, device ID, local user ID or serial number gets one of
+  its own and the saved sign-ins are dropped; the rest changes nothing about the identity.
+- **JIT** in LiveContainer, by the app's code, and from Shortcuts: see "JIT" above.
+- **Sources**: `releaseChannels`, screenshots, two more tries, and the last answer kept in Caches.
+  A beta track is never offered as an update: its versions don't compare with the stable ones.
+- **My apps › Refresh them every day with Shortcuts**, the steps for an automation.
+
+Rejected: a **Stable** channel for SideStore and LiveContainer + SideStore, which siboot has. It was
+taken out here in 2.6.0 on purpose.
+
+Verified: unit tests (`DeveloperPortalTests`, `AnisetteClientConfigTests`, `JITTests`,
+`SourcesTests`; in Rust `portal.rs`, `client_config.rs` and isideload's anisette tests), and each new
+page in the iOS 27.3 simulator with staged data from a scratch copy; Sources with SideStore's and
+LiveContainer's real sources. Not verified: nothing was sent to Apple, so no portal request and no
+sign-in with a client config; and nothing ran on an iPhone, so no launch into LiveContainer, no
+window and no container made for a first run.
 
 ## Source updates by build and marketing version (2026-12-26, #266)
 

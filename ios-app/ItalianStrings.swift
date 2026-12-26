@@ -506,10 +506,10 @@ let italianStrings: [String: String] = [
         "%@ verrà firmata di nuovo con il tuo certificato e installata sopra la copia presente su questo dispositivo. Mantiene i suoi dati.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d app verranno firmate di nuovo con il tuo certificato e installate sopra le copie presenti su questo dispositivo. Mantengono i loro dati.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "%d app può essere firmata di nuovo da un IPA già presente su questo iPhone.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "%d app possono essere firmate di nuovo da IPA già presenti su questo iPhone.",
+    "%d app can be refreshed from this page.":
+        "%d app può essere rinnovata da questa pagina.",
+    "%d apps can be refreshed from this page.":
+        "%d app possono essere rinnovate da questa pagina.",
     "Reload": "Ricarica",
     "Waiting": "In attesa",
     "In progress": "In corso",
@@ -704,6 +704,8 @@ let italianStrings: [String: String] = [
     "Delete": "Elimina",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@” (%@) verrà rimosso. Puoi riscaricarlo quando vuoi dalla scheda Installa.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@” (%@) verrà rimosso. SideInstaller potrà ancora rinnovare un'app installata da questo file con un nuovo profilo di provisioning, ma senza il file non potrà firmarla di nuovo.",
     "Couldn't delete %@: %@": "Impossibile eliminare %@: %@",
     "Server": "Server",
     "Custom…": "Personalizzato…",
@@ -1345,6 +1347,8 @@ let italianStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "Impossibile rinnovare %@: SideInstaller non ha un IPA da cui firmarla di nuovo. Rinnovala nell'app che l'ha installata, oppure importa prima il suo .ipa in SideInstaller.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "Questa volta %@ va firmata di nuovo, e SideInstaller non ha l'IPA da cui è stata installata. Installala di nuovo dalla scheda Installa, con quell'IPA o uno più recente. Mantiene i suoi dati.",
     "%@ is installed.":
         "%@ è installato.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":
@@ -1637,6 +1641,8 @@ let italianStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "Avviata solo quando SideInstaller non riesce a connettersi a questo iPhone da solo.",
     "Needs Wi-Fi on their iPhone": "Serve il Wi-Fi sul loro iPhone",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "Scarica WireGuard dall'App Store e aggiungi Loopback da sideinstaller.net/loopback: SideInstaller si collega attraverso di esso.",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "Tenete il loro iPhone sul Wi-Fi: SideInstaller funziona così.",
 
@@ -1940,4 +1946,166 @@ let italianStrings: [String: String] = [
         "Torna qui e tocca Continua. SideInstaller chiede di nuovo Loopback quando è il momento di installare.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "Attiva la tua VPN, poi apri SideInstaller e tocca Continua.",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "Questa non è una configurazione client anisette. SideStore, siboot e SideInstaller ne esportano una come file .json.",
+    "no anisette servers configured": "nessun server anisette configurato",
+    "The anisette server didn't say: %@": "Il server anisette non lo ha detto: %@",
+    "Client": "Client",
+    "Client info": "Informazioni client",
+    "User agent": "User agent",
+    "Device ID": "ID dispositivo",
+    "Made by SideInstaller": "Creato da SideInstaller",
+    "Local user ID": "ID utente locale",
+    "Serial number": "Numero di serie",
+    "Not sent": "Non inviato",
+    "The server's": "Quello del server",
+    "Routing info": "Informazioni di instradamento",
+    "Locale and Xcode": "Lingua e Xcode",
+    "Locale": "Lingua",
+    "Time zone": "Fuso orario",
+    "Xcode version": "Versione di Xcode",
+    "Client config": "Configurazione client",
+    "Reset the client config?": "Ripristinare la configurazione client?",
+    "SideInstaller goes back to its own values.": "SideInstaller torna ai propri valori.",
+    "Use the server's": "Usa quella del server",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "Quello che SideInstaller dice ad Apple del dispositivo da cui accede. Un campo vuoto è il valore di SideInstaller; con altri, Apple può rifiutare l'accesso. Il file è quello che usano SideStore e siboot.",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.": "Apple rifiuta “<macOS;…>”. Scrivi “<Mac OS X;…>”.",
+    "Discard changes": "Annulla le modifiche",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "La configurazione client non si può cambiare mentre un'app viene installata o rinnovata.",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@ non può essere così: solo lettere semplici, cifre e simboli, su una riga.",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "Salvato. Per Apple questo è un altro dispositivo, quindi SideInstaller accede di nuovo e può chiederti un codice.",
+    "Saved.": "Salvato.",
+    "That's what %@ says. Save to use it.": "È quello che dice %@. Salva per usarla.",
+    "Read %@. Save to use it.": "Letto %@. Salva per usarla.",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "Eliminazione di %d su %d",
+    "Apple kept %d of %d: %@": "Apple ne ha tenuti %d su %d: %@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "Salvato. %@ avrà i suoi gruppi di app quando verrà firmata e installata di nuovo.",
+    "Apple sent no provisioning profile.": "Apple non ha inviato alcun profilo di provisioning.",
+    "Developer portal": "Portale sviluppatori",
+    "Load": "Carica",
+    "Refused": "Rifiutato",
+    "App IDs": "App ID",
+    "Provisioning profiles": "Profili di provisioning",
+    "App groups": "Gruppi di app",
+    "Devices": "Dispositivi",
+    "Search by name or identifier": "Cerca per nome o identificatore",
+    "Apple refused this list: %@": "Apple ha rifiutato questo elenco: %@",
+    "Delete all": "Elimina tutti",
+    "Each app signed for your team has one, by its bundle ID.":
+        "Ogni app firmata per il tuo team ne ha uno, in base al suo bundle ID.",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "Un Apple ID gratuito ne ha 10 ogni 7 giorni, e ognuno scade dopo 7 giorni.",
+    "%d left now.": "Ne restano %d.",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "Ciò che permette a un'app di funzionare sui dispositivi del tuo team. SideInstaller ottiene quello che serve a un'app mentre la installa o la rinnova.",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "Le app dello stesso gruppo condividono i file. Quali può usare un'app si imposta sul suo App ID.",
+    "Apps signed for your team run on these.": "Le app firmate per il tuo team funzionano su questi.",
+    "Register an App ID": "Registra un App ID",
+    "Add an app group": "Aggiungi un gruppo di app",
+    "Register a device": "Registra un dispositivo",
+    "Nothing here yet.": "Ancora niente qui.",
+    "Save the file": "Salva il file",
+    "Copy the identifier": "Copia l'identificatore",
+    "Disabled": "Disattivato",
+    "Copy the UDID": "Copia l'UDID",
+    "Options": "Opzioni",
+    "Delete this App ID?": "Eliminare questo App ID?",
+    "Delete this profile?": "Eliminare questo profilo?",
+    "Delete all %d profiles?": "Eliminare tutti i %d profili?",
+    "Delete this app group?": "Eliminare questo gruppo di app?",
+    "Remove this device?": "Rimuovere questo dispositivo?",
+    "Its provisioning profiles go with it.": "Vengono eliminati anche i suoi profili di provisioning.",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "Non ti restituisce uno dei tuoi 10: “%@” resta occupato fino al %@, e fino ad allora un'app che lo usa non si può rinnovare.",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "“%@” sparisce dal portale di Apple. Le app installate continuano ad aprirsi fino alla scadenza.",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "Anche quelli creati a mano. Le app installate continuano ad aprirsi fino alla scadenza, e Apple crea un nuovo profilo alla prossima installazione o al prossimo rinnovo.",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "Le app che condividono file tramite “%@” non potranno più farlo quando verranno firmate di nuovo.",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "I profili creati per “%@” non valgono più per lui. Apple può tenerlo nell'elenco come disattivato e, in un team a pagamento, occupa ancora il suo posto per quest'anno di iscrizione.",
+    "Kind": "Tipo",
+    "iPhone, iPad or Apple Watch": "iPhone, iPad o Apple Watch",
+    "The bundle ID the app is signed with.": "Il bundle ID con cui l'app viene firmata.",
+    "The identifier apps use for the group. It starts with “group.”.":
+        "L'identificatore che le app usano per il gruppo. Inizia con “group.”.",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "L'UDID del dispositivo, come lo mostra un computer nel Finder o in iTunes.",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "Un bundle ID è fatto così: com.example.app, con lettere, cifre, punti e trattini.",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "L'identificatore di un gruppo di app inizia con “group.”, come group.com.example.app.",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "Questo non è un UDID: 40 lettere e cifre, oppure 8, un trattino e 16.",
+    "Bundle ID": "Bundle ID",
+    "Expires": "Scade",
+    "Save profile": "Salva profilo",
+    "None on.": "Nessuna attiva.",
+    "Add capabilities": "Aggiungi funzionalità",
+    "It has app groups on. Apple tells which only in its profile.":
+        "Ha i gruppi di app attivi. Apple dice quali solo nel suo profilo.",
+    "Read its app groups": "Leggi i suoi gruppi di app",
+    "Your team's app groups aren't loaded.": "I gruppi di app del tuo team non sono caricati.",
+    "Your team has no app groups yet. Add one under App groups.":
+        "Il tuo team non ha ancora gruppi di app. Aggiungine uno in Gruppi di app.",
+    "Saving puts these in place of the ones it has.": "Salvando, questi prendono il posto di quelli che ha.",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "Hai impostato a mano la configurazione client, e Apple potrebbe non accettarla. Ripristinala in Impostazioni › Server Anisette › Configurazione client.",
+    "Refresh every day": "Rinnova ogni giorno",
+    "In the Shortcuts app, make a new shortcut.": "Nell'app Comandi Rapidi, crea un nuovo comando.",
+    "Add “Set VPN”, and have it connect to Loopback.":
+        "Aggiungi “Imposta VPN” e fallo connettere a Loopback.",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "Aggiungi “Refresh All Apps” di SideInstaller, poi “Mostra notifica” con il suo risultato.",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "In Automazioni, aggiungi “Ora del giorno”: Ogni giorno ed Esegui immediatamente. Poi scegli il comando.",
+    "Open Shortcuts": "Apri Comandi Rapidi",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer non ha più %@, oppure la nasconde o la blocca. Carica di nuovo le app.",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ non è su questo iPhone, o non è firmata in modo che un debugger possa collegarsi.",
+    "%@ quit before JIT was on.": "%@ si è chiusa prima che il JIT fosse attivo.",
+    "JIT is on for %@ already. Quit it, then try again.":
+        "Il JIT è già attivo per %@. Chiudila, poi riprova.",
+    "JIT is being turned on for another app. Try again when it's done.":
+        "Il JIT si sta attivando per un'altra app. Riprova quando ha finito.",
+    "In LiveContainer": "In LiveContainer",
+    "LiveContainer's apps couldn't be read: %@": "Impossibile leggere le app di LiveContainer: %@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "Nessuna app da mostrare. Le app nascoste e bloccate, e quelle che LiveContainer condivide con le sue copie, non compaiono.",
+    "Each opens straight in LiveContainer, with JIT on.":
+        "Ognuna si apre direttamente in LiveContainer, con il JIT attivo.",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "Rinnovale ogni giorno con Comandi Rapidi",
+    "Set by hand": "Impostata a mano",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "È una build precedente a una versione, quindi può essere instabile. Viene installata sopra la copia su questo iPhone, che mantiene i suoi dati.",
+    "Beta builds": "Build beta",
+    "Builds from before a release. They may be unstable.":
+        "Build precedenti a una versione. Possono essere instabili.",
+    "Screenshots": "Schermate",
 ]

@@ -329,8 +329,11 @@ extension AnisetteServer {
     /// twenty before the error gets here. After a second server's twenty it's
     /// hardly luck any more: going on would only make dozens of identities on
     /// servers people run for free.
+    ///
+    /// With a client info set by hand, every server reports that one device.
     struct AppleRefusals {
         private let servers: [AnisetteServer]
+        private let oneDevice: Bool
         private var byClient: [ADILibrary.Client: Int] = [:]
         private var mismatches: [ADILibrary.Client: Int] = [:]
         private var outdated: Set<ADILibrary.Client> = []
@@ -338,7 +341,10 @@ extension AnisetteServer {
         /// HTTP 503 refusals so far.
         private(set) var count = 0
 
-        init(servers: [AnisetteServer]) { self.servers = servers }
+        init(servers: [AnisetteServer], clientConfig: AnisetteClientConfig = .saved) {
+            self.servers = servers
+            oneDevice = !clientConfig[.clientInfo].isEmpty
+        }
 
         /// Counts a 503 refusal of the attempt through `address`.
         mutating func record(_ address: String) {
@@ -382,7 +388,7 @@ extension AnisetteServer {
         }
 
         private func client(of address: String) -> ADILibrary.Client {
-            AnisetteServer.library(of: address, in: servers).client
+            oneDevice ? .mac : AnisetteServer.library(of: address, in: servers).client
         }
 
         /// Whether, after a 503 refusal, the sign-in should stop: at least two

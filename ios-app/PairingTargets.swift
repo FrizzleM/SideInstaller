@@ -844,8 +844,11 @@ enum SideStoreAnisetteHandoff {
     /// is client info saved for a Mac that `keepsClientInfo`.
     /// Anything else (none saved, so SideStore's default; a Windows PC or an
     /// Android phone, as guides for -80045 had people save; a Mac spelled
-    /// `macOS`, or older than macOS 10.13) becomes `clientInfo`.
-    static func applySettings(to prefs: inout [String: Any]) -> [String] {
+    /// `macOS`, or older than macOS 10.13) becomes `clientInfo`. What's set by
+    /// hand in SideInstaller (`config`) goes over it: the anisette identity
+    /// SideStore gets was made with it, and it has the same fields.
+    static func applySettings(to prefs: inout [String: Any],
+                              config: AnisetteClientConfig = .saved) -> [String] {
         var changes: [String] = []
         if prefs["useOnDeviceAnisette"] as? Bool != false {
             prefs["useOnDeviceAnisette"] = false
@@ -862,10 +865,16 @@ enum SideStoreAnisetteHandoff {
             prefs["menuAnisetteURL"] = server
             changes.append("server “SideStore (New)”")
         }
-        if !keepsClientInfo(prefs["customAnisetteClientInfo"] as? String ?? "") {
+        if !config[.clientInfo].isEmpty || !keepsClientInfo(prefs["customAnisetteClientInfo"] as? String ?? "") {
             prefs["customAnisetteClientInfo"] = clientInfo
             prefs["customAnisetteUserAgent"] = userAgent
-            changes.append("client info macOS 26.6, spelled “Mac OS X”")
+            if config.isEmpty { changes.append("client info macOS 26.6, spelled “Mac OS X”") }
+        }
+        if !config.isEmpty {
+            for field in AnisetteClientConfig.Field.allCases where !config[field].isEmpty {
+                prefs[field.sideStoreKey] = config[field]
+            }
+            changes.append("SideInstaller's client config")
         }
         return changes
     }

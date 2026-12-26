@@ -41,8 +41,8 @@ enum InstalledAppsLedger {
 /// a device.
 enum MyApps {
     /// The apps SideInstaller recorded installing, and, from before it kept a
-    /// record, the ones it can sign again from an IPA it holds that carry the
-    /// team suffix its signing adds.
+    /// record, the ones it holds an IPA for that carry the team suffix its
+    /// signing adds.
     static func select(_ entries: [SideloadedAppStatus], recorded: Set<String>,
                        refreshable: [RefreshJob]) -> [SideloadedAppStatus] {
         let signedHere = Set(refreshable.filter { job in
@@ -105,7 +105,8 @@ struct MyAppsView: View {
                 Text(SideloadedAppsManager.refreshQuestion(count: jobs.count,
                                                            name: jobs.first?.name ?? "",
                                                            withCertificate: engine.signsWithImportedCertificate,
-                                                           profilesOnly: engine.profileOnlyRefresh))
+                                                           profilesOnly: engine.profileOnlyRefresh
+                                                               || jobs.allSatisfy { $0.ipa == nil }))
             }
         }
     }
@@ -181,6 +182,14 @@ struct MyAppsView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if !manager.isRefreshing, manager.hasLoaded, !refreshable.isEmpty {
+                Button(L("Refresh them every day with Shortcuts")) {
+                    engine.showGuide(Guides.refreshDaily(needsLoopback: !engine.pairingOpensDirectly))
+                }
+                .font(.footnote.weight(.medium))
+                .tint(Theme.accent)
+                .padding(.top, 4)
+            }
         }
     }
 
@@ -251,6 +260,7 @@ struct MyAppsView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if !refreshable {
+                    // Only with an imported certificate, which signs it again.
                     Text(L("Its IPA is gone. Install it again to refresh it."))
                         .font(.caption2)
                         .foregroundStyle(Theme.muted)

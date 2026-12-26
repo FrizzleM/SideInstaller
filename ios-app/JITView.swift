@@ -20,16 +20,23 @@ struct JITView: View {
                     PanelCard { ConnectionNote() }.cascadeItem(1)
                 }
                 sessionCard
+                if let progress = manager.downloadProgress {
+                    PanelCard { DiskImageDownloadRow(progress: progress) { manager.cancelDownload() } }
+                        .transition(.cardAppear)
+                }
                 loadButton.cascadeItem(1)
-                if manager.apps.count >= Self.searchableCount { searchField }
+                if isSearchable { searchField }
                 // Errors show as a popup, which `RootView` lays over the app.
                 appList
+                guestList
             }
             .padding(20)
             .pageColumn()
             .animation(.smooth(duration: 0.35), value: manager.apps)
+            .animation(.smooth(duration: 0.35), value: manager.guests)
             .animation(.smooth(duration: 0.3), value: manager.isLoading)
             .animation(.smooth(duration: 0.35), value: manager.status)
+            .animation(.smooth(duration: 0.3), value: manager.downloadProgress == nil)
             .animation(.smooth(duration: 0.3), value: engine.reach)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -47,7 +54,7 @@ struct JITView: View {
                 StatusDot(text: L("JIT on for %@", status.app.name), color: Theme.positive)
                     .transition(.opacity)
             } else if manager.hasLoaded {
-                let count = manager.apps.count
+                let count = manager.apps.count + (manager.guests?.count ?? 0)
                 StatusDot(text: count == 1 ? L("%d app can use JIT", count) : L("%d apps can use JIT", count),
                           color: Theme.positive, idle: count == 0)
                     .transition(.opacity)
@@ -141,10 +148,13 @@ struct JITView: View {
             .fieldBackground()
     }
 
+    private var isSearchable: Bool {
+        manager.apps.count + (manager.guests?.count ?? 0) >= Self.searchableCount
+    }
+
     /// The apps the search leaves, all of them without one.
-    private var shownApps: [JITApp] {
-        guard manager.apps.count >= Self.searchableCount else { return manager.apps }
-        return manager.apps.filter { $0.matches(query) }
+    private func shown(_ apps: [JITApp]) -> [JITApp] {
+        isSearchable ? apps.filter { $0.matches(query) } : apps
     }
 
     @ViewBuilder
@@ -154,10 +164,10 @@ struct JITView: View {
         } else if !manager.apps.isEmpty {
             VStack(spacing: 12) {
                 // Enumerated so rows redraw on a language change.
-                ForEach(Array(shownApps.enumerated()), id: \.element.id) { index, app in
+                ForEach(Array(shown(manager.apps).enumerated()), id: \.element.id) { index, app in
                     appRow(app).cascadeItem(2 + index)
                 }
-                if shownApps.isEmpty {
+                if shown(manager.apps).isEmpty, shown(manager.guests ?? []).isEmpty {
                     Text(L("Nothing found for “%@”.", query.trimmingCharacters(in: .whitespaces)))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -167,13 +177,44 @@ struct JITView: View {
         }
     }
 
+    /// The apps inside LiveContainer, each opened in it with JIT in the same
+    /// tap. Not there without a LiveContainer to open them with.
+    @ViewBuilder
+    private var guestList: some View {
+        if let guests = manager.guests, query.isEmpty || !shown(guests).isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionTitle(title: L("In LiveContainer"), systemImage: "shippingbox")
+                    Text(note(on: guests))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(Array(shown(guests).enumerated()), id: \.element.id) { _, app in
+                    appRow(app)
+                }
+            }
+            .padding(.top, 8)
+            .transition(.cardAppear)
+        }
+    }
+
+    private func note(on guests: [JITApp]) -> String {
+        if let error = manager.guestsError {
+            return L("LiveContainer's apps couldn't be read: %@", error)
+        }
+        return guests.isEmpty
+            ? L("No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.")
+            : L("Each opens straight in LiveContainer, with JIT on.")
+    }
+
     private func appRow(_ app: JITApp) -> some View {
         PanelCard {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.name)
                         .font(.subheadline.weight(.medium))
-                    Text(app.bundleID)
+                    Text(app.shownBundleID)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -228,7 +269,7 @@ struct JITView: View {
             manager.enable(app)
         } label: {
             HStack(spacing: 6) {
-                if manager.startingBundleID == app.bundleID
+                if manager.startingID == app.id
                     || (manager.status?.app == app && manager.status?.phase != .attached) {
                     ProgressView().controlSize(.small)
                 } else {

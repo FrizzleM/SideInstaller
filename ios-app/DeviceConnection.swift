@@ -2083,17 +2083,23 @@ final class DeviceConnection {
                 dict = parsedDict
             }
             edit(&dict)
-            let data = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
-            // Replaced by a rename, as cfprefsd saves it: an in-place rewrite
-            // keeps the inode, and cfprefsd keeps serving the copy it cached.
-            let staging = remotePath + ".sideinstaller"
-            let written = try writeVerified(afc, remotePath: staging, data: data)
-            try check(staging.withCString { from in
-                          remotePath.withCString { afc_rename_path(afc, from, $0) }
-                      },
-                      "afc_rename_path(\(staging) → \(remotePath)) failed")
-            return written
+            return try replacePlist(afc, remotePath: remotePath, with: dict)
         }
+    }
+
+    /// Writes `dict` at `remotePath` as a binary plist. Returns the byte count.
+    @discardableResult
+    private func replacePlist(_ afc: OpaquePointer, remotePath: String, with dict: [String: Any]) throws -> Int {
+        let data = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+        // Replaced by a rename, as cfprefsd saves it: an in-place rewrite
+        // keeps the inode, and cfprefsd keeps serving the copy it cached.
+        let staging = remotePath + ".sideinstaller"
+        let written = try writeVerified(afc, remotePath: staging, data: data)
+        try check(staging.withCString { from in
+                      remotePath.withCString { afc_rename_path(afc, from, $0) }
+                  },
+                  "afc_rename_path(\(staging) → \(remotePath)) failed")
+        return written
     }
 
     /// Writes `data` at `containerPath` (relative to the container root) in
@@ -2120,6 +2126,85 @@ final class DeviceConnection {
                 guard error.code == 106 && error.subCode == 8 else { throw error }
             }
         }
+    }
+
+    // MARK: LiveContainer's apps (house_arrest)
+
+    /// The apps in LiveContainer's own Documents, by name. `host` is
+    /// LiveContainer's bundle ID on the device. The ones it hides, locks or
+    /// shares with its copies aren't listed (`LiveContainerApp`).
+    func liveContainerApps(in host: String) throws -> [LiveContainerApp] {
+        try withAppContainer(host, reachingLibrary: true) { afc in
+            try fileNames(afc, in: "/\(LiveContainerFiles.apps)")
+                .filter { $0.hasSuffix(".app") }
+                .compactMap { try liveContainerApp(afc, folder: $0)?.app }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+    }
+
+    /// `app` as it is in LiveContainer now, ready to be opened from outside:
+    /// one that was never opened gets the data container LiveContainer makes
+    /// before the first time (`LiveContainerFiles.firstRun`). Nil when
+    /// LiveContainer doesn't have it any more, or hides or locks it.
+    func readyLiveContainerApp(_ app: LiveContainerApp, in host: String) throws -> LiveContainerApp? {
+        try withAppContainer(host, reachingLibrary: true) { afc in
+            var found = try liveContainerApp(afc, folder: app.folder)
+            if found?.app.bundleID != app.bundleID {
+                // Installed again since, in another folder.
+                found = nil
+                for folder in try fileNames(afc, in: "/\(LiveContainerFiles.apps)") where folder.hasSuffix(".app") {
+                    guard let other = try liveContainerApp(afc, folder: folder),
+                          other.app.bundleID == app.bundleID else { continue }
+                    found = other
+                    break
+                }
+            }
+            guard let found else { return nil }
+            if let first = LiveContainerFiles.firstRun(of: found.app.bundleID, settings: found.settings) {
+                if let container = first.container {
+                    try replacePlist(afc, remotePath: "/\(LiveContainerFiles.data)/\(container.folder)/LCContainerInfo.plist",
+                                     with: container.info)
+                }
+                try replacePlist(afc, remotePath: "/\(LiveContainerFiles.apps)/\(found.app.folder)/LCAppInfo.plist",
+                                 with: first.settings)
+                Engine.shared.log("LiveContainer: \(found.app.name) had no data container yet, so it got one.")
+            }
+            return found.app
+        }
+    }
+
+    /// The app in one of LiveContainer's folders, with its `LCAppInfo.plist`.
+    /// Nil when there's none to list there.
+    private func liveContainerApp(_ afc: OpaquePointer, folder: String) throws -> (app: LiveContainerApp, settings: [String: Any])? {
+        func plist(_ name: String) throws -> [String: Any]? {
+            guard let data = try readIfPresent(afc, remotePath: "/\(LiveContainerFiles.apps)/\(folder)/\(name)") else { return nil }
+            return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        }
+        guard let info = try plist("Info.plist") else { return nil }
+        let settings = try plist("LCAppInfo.plist") ?? [:]
+        return LiveContainerApp(folder: folder, info: info, settings: settings).map { ($0, settings) }
+    }
+
+    /// What's in a folder, or nothing if there's no such folder. The array and
+    /// its strings are freed as `crashReportNames` frees them.
+    private func fileNames(_ afc: OpaquePointer, in directory: String) throws -> [String] {
+        var entries: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+        var count = 0
+        if let error = ffiError(directory.withCString { afc_list_directory(afc, $0, &entries, &count) },
+                                "afc_list_directory(\(directory)) failed") {
+            // AFC error 106, sub-code 8: ObjectNotFound.
+            if error.code == 106 && error.subCode == 8 { return [] }
+            throw error
+        }
+        guard let entries else { return [] }
+        defer { free(entries) }
+        var names: [String] = []
+        for i in 0..<count {
+            guard let entry = entries[i] else { continue }
+            names.append(String(cString: entry))
+            idevice_string_free(entry)
+        }
+        return names.filter { $0 != "." && $0 != ".." }
     }
 
     /// Opens an AFC client on `bundleID`'s container over house_arrest and runs
@@ -2573,7 +2658,9 @@ final class DeviceConnection {
     /// process control, to launch the app suspended, and debugserver, to
     /// attach to it. Both come with the developer disk image, so without one
     /// mounted the first of them is what fails. StikDebug opens the same two.
-    func openDebugSession() throws -> DebugServerSession {
+    ///
+    /// Without `withDebugger` it's DVT alone, to follow the processes running.
+    func openDebugSession(withDebugger: Bool = true) throws -> DebugServerSession {
         guard let adapter, let handshake else { throw fail("not connected") }
         var server: OpaquePointer?
         try check(remote_server_connect_rsd(adapter, handshake, &server),
@@ -2587,6 +2674,9 @@ final class DeviceConnection {
         guard let control else {
             remote_server_free(server)
             throw fail("process control handle was null")
+        }
+        guard withDebugger else {
+            return DebugServerSession(remoteServer: server, processControl: control, debugProxy: nil)
         }
         var proxy: OpaquePointer?
         if let error = ffiError(debug_proxy_connect_rsd(adapter, handshake, &proxy),
@@ -2823,7 +2913,7 @@ final class DebugServerSession {
     }
 
     fileprivate init(remoteServer: OpaquePointer, processControl: OpaquePointer,
-                     debugProxy: OpaquePointer) {
+                     debugProxy: OpaquePointer?) {
         self.remoteServer = remoteServer
         self.processControl = processControl
         self.debugProxy = debugProxy
@@ -2838,16 +2928,22 @@ final class DebugServerSession {
     private static let closed = DeviceConnection.FFIError(code: -1, subCode: 0,
                                                           message: "the debugging session is closed")
 
-    /// Launches `bundleID` suspended and returns its PID. A copy already
-    /// running is quit first, so the app starts afresh under the debugger,
-    /// which is when JIT apps look for it.
-    func launchSuspended(bundleID: String) throws -> UInt64 {
+    /// Launches `bundleID` suspended, with `arguments`, and returns its PID. A
+    /// copy already running is quit first, so the app starts afresh under the
+    /// debugger, which is when JIT apps look for it.
+    func launchSuspended(bundleID: String, arguments: [String] = []) throws -> UInt64 {
         dvtLock.lock()
         defer { dvtLock.unlock() }
         guard let processControl else { throw Self.closed }
+        let copies = arguments.map { strdup($0) }
+        defer { copies.forEach { free($0) } }
+        let list = copies.map { UnsafePointer($0) }
         var pid: UInt64 = 0
         try check(bundleID.withCString { id in
-            process_control_launch_app(processControl, id, nil, 0, nil, 0, true, true, &pid)
+            list.withUnsafeBufferPointer { arguments in
+                process_control_launch_app(processControl, id, nil, 0, arguments.baseAddress,
+                                           UInt(arguments.count), true, true, &pid)
+            }
         }, "process_control_launch_app(\(bundleID)) failed")
         return pid
     }

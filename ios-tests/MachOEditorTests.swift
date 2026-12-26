@@ -329,6 +329,35 @@ struct MachOEditorTests {
         }
     }
 
+    /// dyld refuses a file that names a library twice ("duplicate linked
+    /// dylib '/-'"), so no two may end up with the same path.
+    @Test("Libraries that would end up with the same path each get their own")
+    func noPathTwice() throws {
+        let data = executable(loading: ["@rpath/A.dylib", "@rpath/One.dylib", "@rpath/B.dylib", "@rpath/Two.dylib",
+                                        "/-", "/usr/lib/libSystem.B.dylib"], padding: 0)
+        try withFile(data) { url in
+            let removed = try MachOEditor.removeDylibs(["@rpath/One.dylib", "@rpath/Two.dylib"], from: url)
+            #expect(removed == ["@rpath/One.dylib", "@rpath/Two.dylib"])
+            #expect(MachOEditor.dylibs(of: url) == ["@rpath/A.dylib", "/./-", "@rpath/B.dylib", "/././-", "/-",
+                                                    "/usr/lib/libSystem.B.dylib"])
+            #expect(contents(of: url)?.count == data.count)
+        }
+
+        // A tweak that links Substrate and libhooker: ElleKit is both.
+        let tweak = executable(loading: ["/usr/lib/libsubstrate.dylib", "/usr/lib/libhooker.dylib",
+                                         "@rpath/Stays.dylib", "/old/Stays.dylib"], padding: 128)
+        var asked: [String] = []
+        try withFile(tweak) { url in
+            _ = try MachOEditor.changeDylibPaths(in: url) { path in
+                asked.append(path)
+                return path.hasPrefix("/usr/lib/") ? "@rpath/Kit.dylib" : path == "/old/Stays.dylib" ? "@rpath/Stays.dylib" : nil
+            }
+            #expect(MachOEditor.dylibs(of: url) == ["@rpath/Kit.dylib", "@rpath/./Kit.dylib", "@rpath/Stays.dylib",
+                                                    "@rpath/./Stays.dylib"])
+        }
+        #expect(asked.count == 4)
+    }
+
     @Test("With no padding, or padding that isn't empty, there's no room for another library")
     func noRoom() throws {
         let tight = executable(loading: ["/usr/lib/libSystem.B.dylib"], padding: 0)

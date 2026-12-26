@@ -179,7 +179,15 @@ struct ProfileRefreshTests {
     }
 
     private func reason(_ app: SideloadedAppStatus, ipa: String? = "1.2", customized: Bool = false) -> String? {
-        ProfileRefresh.fullRefreshReason(for: app, ipaVersion: ipa, isCustomized: customized)
+        ProfileRefresh.fullRefreshReason(for: app, ipa: .init(version: ipa, isCustomized: customized))
+    }
+
+    @Test("With no IPA, only what a profile can't do counts")
+    func withoutIPA() throws {
+        #expect(ProfileRefresh.fullRefreshReason(for: try installed(), ipa: nil) == nil)
+        #expect(ProfileRefresh.fullRefreshReason(for: try installed(version: nil), ipa: nil) == nil)
+        let widget = try profile("EXT", days: 2, entitlements: Self.granted(Self.appID + ".Widget"))
+        #expect(ProfileRefresh.fullRefreshReason(for: try installed(extensions: [widget]), ipa: nil) != nil)
     }
 
     @Test("Any app at its IPA's version may be refreshed with a profile, app stores too")

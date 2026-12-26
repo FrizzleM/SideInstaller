@@ -1912,6 +1912,13 @@ enum IPALibrary {
         /// The release picked under Advanced that the app downloaded this as;
         /// nil for the latest build, and for anything the user supplied.
         let version: String?
+
+        /// Which of SideInstaller's own builds the app downloaded this as, the
+        /// same for every release of it. Nil for anything the user supplied:
+        /// two of those are only the same app when they're the same IPA.
+        var line: String? {
+            isImported || source == .custom ? nil : "\(source.rawValue).\(channel.rawValue)"
+        }
     }
 
     /// Which build a filename names, loose about case, separators and versions,
@@ -2143,18 +2150,39 @@ extension IPALibrary {
         let version: String?
         /// `MinimumOSVersion`: the oldest iOS that takes it, e.g. "17.0".
         var minimumOS: String?
+        /// Tells it from another build with the same bundle ID.
+        var facts = BuildFacts()
     }
 
-    /// IPAs on disk with their app info, newest first, one per bundle ID (the
-    /// same build can exist as both a download and an import).
+    /// IPAs on disk with their app info, newest first. Two can have the same
+    /// bundle ID and be different apps, as a fork and the original are:
+    /// `RefreshIPA.pick` tells which one an installed app came from.
     static func installable() -> [(entry: Entry, info: AppInfo)] {
-        var seen = Set<String>()
-        return scan().compactMap { entry in
+        scan().compactMap { entry in
             // As the Customize sheet's saved choices install it.
-            guard let info = appInfo(at: entry.url).map({ IPACustomizationStore.forInstall(of: entry.url).effectiveInfo(of: $0, ipa: entry.url) }),
-                  seen.insert(info.bundleID).inserted else { return nil }
-            return (entry, info)
+            appInfo(at: entry.url).map {
+                (entry, IPACustomizationStore.forInstall(of: entry.url).effectiveInfo(of: $0, ipa: entry.url))
+            }
         }
+    }
+
+    /// Tells an IPA from any other by what's in it: the SHA-256 of its files'
+    /// names, sizes and checksums, which the archive's directory lists, so only
+    /// that is read. The same for a copy under another name or date. Nil if it
+    /// can't be read.
+    static func contentID(of url: URL) -> String? {
+        guard let files = archiveFiles(at: url), !files.isEmpty else { return nil }
+        var hasher = SHA256()
+        for line in files.map({ "\($0.path)\0\($0.size)\0\($0.crc)\n" }).sorted() {
+            hasher.update(data: Data(line.utf8))
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The `Entry.line` of the IPA at `url`, when it's one of those `scan` lists.
+    static func line(of url: URL) -> String? {
+        let path = url.standardizedFileURL.path
+        return scan().first { $0.url.standardizedFileURL.path == path }?.line
     }
 
     /// Reads an IPA's main `Info.plist`. Nil if it can't be read; such files are
@@ -2171,7 +2199,8 @@ extension IPALibrary {
             : (bundleName?.isEmpty == false ? bundleName! : bundleID)
         return AppInfo(bundleID: bundleID, name: name,
                        version: dict["CFBundleShortVersionString"] as? String,
-                       minimumOS: dict["MinimumOSVersion"] as? String)
+                       minimumOS: dict["MinimumOSVersion"] as? String,
+                       facts: BuildFacts(plist: dict))
     }
 
     /// The build of SideInstaller's own that the IPA at `url` is, told by its
@@ -2234,6 +2263,30 @@ extension IPALibrary {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         return contents(of: file.entry, handle, maxSize: 1 << 30)
+    }
+
+    /// Hands a file's uncompressed bytes to `take` a piece at a time, so a large
+    /// one is never in memory whole, until `take` returns false. False when
+    /// they can't be read that far.
+    static func read(_ file: ArchiveFile, in url: URL, _ take: (Data) -> Bool) -> Bool {
+        let entry = file.entry
+        guard entry.compressedSize > 0, let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let start = dataOffset(of: entry, handle),
+              (try? handle.seek(toOffset: UInt64(start))) != nil else { return false }
+        var stopped = false
+        let pass = { (piece: Data) -> Bool in
+            if !take(piece) { stopped = true }
+            return !stopped
+        }
+        switch entry.method {
+        case 0:
+            return copy(entry.compressedSize, from: handle, to: pass) != nil || stopped
+        case 8:
+            return inflate(entry.compressedSize, from: handle, to: pass) == entry.uncompressedSize || stopped
+        default:
+            return false
+        }
     }
 
     /// Up to the first `maxBytes` uncompressed bytes of a file, without
@@ -2426,12 +2479,17 @@ extension IPALibrary {
     /// Copies the next `count` bytes of `input` to `output`, a megabyte at a
     /// time. Returns how many it wrote, or nil when a read or write fails.
     private static func copy(_ count: Int, from input: FileHandle, to output: FileHandle) -> Int? {
+        copy(count, from: input) { (try? output.write(contentsOf: $0)) != nil }
+    }
+
+    /// The same, each piece handed to `take`, which ends it by returning false.
+    private static func copy(_ count: Int, from input: FileHandle, to take: (Data) -> Bool) -> Int? {
         var left = count
         while left > 0 {
             // Each chunk is released before the next is read.
             let copied: Int? = autoreleasepool {
                 guard let chunk = try? input.read(upToCount: min(left, 1 << 20)), !chunk.isEmpty,
-                      (try? output.write(contentsOf: chunk)) != nil else { return nil }
+                      take(chunk) else { return nil }
                 return chunk.count
             }
             guard let copied else { return nil }
@@ -2444,6 +2502,12 @@ extension IPALibrary {
     /// a megabyte at a time. Returns how many bytes it wrote, or nil when the
     /// data is damaged or cut short, or a read or write fails.
     private static func inflate(_ count: Int, from input: FileHandle, to output: FileHandle) -> Int? {
+        inflate(count, from: input) { (try? output.write(contentsOf: $0)) != nil }
+    }
+
+    /// The same, each piece handed to `take`, which ends it by returning false.
+    /// A piece is only good until `take` returns.
+    private static func inflate(_ count: Int, from input: FileHandle, to take: (Data) -> Bool) -> Int? {
         let chunkSize = 1 << 20
         let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
         defer { stream.deallocate() }
@@ -2472,7 +2536,7 @@ extension IPALibrary {
                         let produced = chunkSize - stream.pointee.dst_size
                         if produced > 0 {
                             let out = Data(bytesNoCopy: buffer, count: produced, deallocator: .none)
-                            guard (try? output.write(contentsOf: out)) != nil else { return nil }
+                            guard take(out) else { return nil }
                             written += produced
                         }
                         switch status {

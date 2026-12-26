@@ -344,6 +344,7 @@ mod services_request_tests {
             AnisetteClientInfo {
                 client_info: "<test>".into(),
                 user_agent: "test".into(),
+                xcode_version: None,
             },
             false,
         )

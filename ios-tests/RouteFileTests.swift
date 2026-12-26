@@ -106,6 +106,44 @@ struct RouteFileTests {
         #expect(pairs(copied) == [[48.8584, 2.2945], [-33.8568, 151.2153]])
     }
 
+    @Test("CSV from a spreadsheet: empty cells keep their place, decimal commas between semicolons are read")
+    func spreadsheets() throws {
+        let gaps = try points("""
+            lat,ele,lon,time
+            48.8584,,2.2945,2026-11-01T10:00:00Z
+            48.8606,35,2.3376,2026-11-01T10:01:00Z
+            """)
+        #expect(pairs(gaps) == [[48.8584, 2.2945], [48.8606, 2.3376]])
+
+        let commas = try points("lat;lon\n48,8584;2,2945\n-33,8568;151,2153")
+        #expect(pairs(commas) == [[48.8584, 2.2945], [-33.8568, 151.2153]])
+        #expect(pairs(try points("48,8584\t2,2945")) == [[48.8584, 2.2945]])
+        // Excel's "CSV UTF-8" starts with a mark, before the first column's name.
+        #expect(pairs(try points("\u{FEFF}\"lon\",\"lat\"\r\n\"2.2945\",\"48.8584\"\r\n")) == [[48.8584, 2.2945]])
+    }
+
+    @Test("Text saved as Windows-1252, UTF-8 or UTF-16", arguments: [String.Encoding.windowsCP1252, .utf8, .utf16])
+    func encodings(_ encoding: String.Encoding) throws {
+        // An even number of bytes in Windows-1252, which could pass for UTF-16.
+        let text = "caff\u{E8},48.8584,2.2945\nmus\u{E9}e,48.8606,2.3376\n"
+        let data = try #require(text.data(using: encoding))
+        let read = try RouteFile.points(in: data, fileName: "places.csv")
+        #expect(pairs(read) == [[48.8584, 2.2945], [48.8606, 2.3376]])
+    }
+
+    @Test("GPX and GeoJSON saved as UTF-16")
+    func utf16() throws {
+        let gpx = """
+            <?xml version="1.0" encoding="UTF-16"?>
+            <gpx version="1.1"><trk><trkseg><trkpt lat="48.8584" lon="2.2945"/></trkseg></trk></gpx>
+            """
+        let json = "{\"type\": \"Point\", \"coordinates\": [2.2945, 48.8584]}"
+        for text in [gpx, json] {
+            let data = try #require(text.data(using: .utf16))
+            #expect(pairs(try RouteFile.points(in: data, fileName: "place")) == [[48.8584, 2.2945]])
+        }
+    }
+
     @Test("A file of neither, or broken XML, is refused with what to import instead")
     func refused() throws {
         #expect(try points("no numbers here").isEmpty)

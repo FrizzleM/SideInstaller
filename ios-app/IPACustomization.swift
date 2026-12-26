@@ -266,10 +266,17 @@ struct IPACustomizationStore: Equatable {
         guard let saved = load(bundleID: info.bundleID)?.resolved(for: info),
               !saved.changesNothing,
               (IPALibrary.knownSource(ofIPAAt: ipa) != nil) == forKnownBuilds else { return info }
+        var facts = info.facts
+        if let version = saved.version {
+            // `apply` writes it as both.
+            facts.version = version
+            facts.build = version
+        }
         return IPALibrary.AppInfo(bundleID: saved.bundleID ?? info.bundleID,
                                   name: saved.name ?? info.name,
                                   version: saved.version ?? info.version,
-                                  minimumOS: saved.minimumOS ?? info.minimumOS)
+                                  minimumOS: saved.minimumOS ?? info.minimumOS,
+                                  facts: facts)
     }
 
     private func file(_ bundleID: String, _ ext: String) -> URL {

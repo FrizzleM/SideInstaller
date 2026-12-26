@@ -430,6 +430,23 @@ void si_sign_session_free(SignSession *session);
 // password changes. Returns 1 if one was saved, 0 otherwise.
 int32_t si_forget_apple_session(const char *storage_dir, const char *apple_id);
 
+// What sign-in reports to Apple of the device, set by hand (Settings › Anisette
+// Server › Client config), for every sign-in from now on. `json` is an object
+// with any of SideStore's fields: clientInfo, userAgent, customDeviceID,
+// customLocalUserID, customSerialNumber, customRoutingInfo, customLocale,
+// customTimeZone, customXcodeVersion. One left out or empty is SideInstaller's
+// own value. A saved developer session is only reused as the device it was
+// issued to, so changing the client info, device ID, local user ID or serial
+// number takes a new sign-in. Returns 0, 1 when a value fits no header (its
+// header's name in `out_error`; the config stays as it was), or 2 when `json`
+// isn't that.
+int32_t si_set_client_config(const char *json, char **out_error);
+
+// What the anisette server at `url` says it is: {"clientInfo", "userAgent"} in
+// `out_json`. Blocks for up to 30 s. Returns 0, 1 when it didn't say (why in
+// `out_error`), or 2 on a panic or a null argument.
+int32_t si_server_client_config(const char *url, char **out_json, char **out_error);
+
 // ---------------------------------------------------------------------------
 // Certificate management — list + revoke iOS development certificates
 // ---------------------------------------------------------------------------
@@ -523,6 +540,27 @@ int32_t si_appid_enable(CertSession *session,
                         const char *capabilities,
                         char **out_json,
                         char **out_error);
+
+// ---------------------------------------------------------------------------
+// Developer portal — App IDs, provisioning profiles, app groups and devices
+// ---------------------------------------------------------------------------
+//
+// Reuses the certificate session, as the entitlements calls do.
+
+// Ask Apple for one of the team's lists, for a profile's file, or to change
+// something. BLOCKS. `request` is a JSON object: "op" names what (app_ids,
+// profiles, groups, devices, add_app_id, delete_app_id, app_groups_of,
+// set_groups, app_profile, profile, delete_profile, add_group, rename_group,
+// delete_group, add_device, rename_device, delete_device), and the rest is what
+// it takes (rust-core/src/portal.rs, `Request`). On success *out_json is a heap
+// JSON object: {"app_ids": [...], "left": n|null}, {"profiles": [...]},
+// {"groups": [...]}, {"devices": [...]}, {"file": base64}, or {} for a change.
+// Free with si_string_free. Returns non-zero on error (*out_error set, in
+// Apple's own words when it's Apple that refused).
+int32_t si_portal(CertSession *session,
+                  const char *request,
+                  char **out_json,
+                  char **out_error);
 
 #ifdef __cplusplus
 }

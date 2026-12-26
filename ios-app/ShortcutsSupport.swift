@@ -16,8 +16,8 @@ import UIKit
 // doesn't have (its own translations are in the *Strings.swift tables). What
 // they report when they run goes through `L`, like the rest of the app.
 //
-// The actions are in LocationShortcuts.swift, AppsShortcuts.swift and
-// DeviceShortcuts.swift.
+// The actions are in LocationShortcuts.swift, AppsShortcuts.swift,
+// JITShortcuts.swift and DeviceShortcuts.swift.
 
 /// What a Shortcuts action stops with; Shortcuts shows its text.
 struct ShortcutError: Error, CustomLocalizedStringResourceConvertible {

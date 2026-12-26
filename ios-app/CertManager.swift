@@ -85,6 +85,9 @@ private struct CertImportResult: Decodable {
 /// blocking FFI calls run on a background queue.
 final class CertManager: ObservableObject {
 
+    /// The app's own, shared by the Certificates and Developer portal pages.
+    static let shared = CertManager()
+
     @Published private(set) var certs: [DevCert] = []
     @Published private(set) var isSignedIn = false
     @Published private(set) var teamSummary: String?
@@ -867,6 +870,56 @@ final class CertManager: ObservableObject {
         engine.log("Certificate import: \(msg)")
         if rc == Self.importNotOnTeam { throw ImportNotOnTeam() }
         throw EngineError.message(L("Couldn't use that certificate: %@", msg))
+    }
+
+    // MARK: - The Developer portal page
+
+    /// Asks Apple's developer portal over this page's session, signing in
+    /// first when there's none: `request` is `si_portal`'s JSON, and so is
+    /// what comes back. A session Apple has ended meanwhile is replaced by a
+    /// new sign-in, once.
+    @MainActor
+    func askPortal(_ request: Data) async throws -> Data {
+        let id = engine.normalizedAppleID, pw = engine.applePassword
+        guard !id.isEmpty, !pw.isEmpty else {
+            throw EngineError.message(ErrorHelp.explained(L("No Apple ID saved. Add one in Settings › Account.")))
+        }
+        let began = signOuts
+        if !isSignedIn { try await signIn(id: id, pw: pw) }
+        do {
+            let answer = try await onQueue { try self.performPortal(request) }
+            try checkNotSignedOut(since: began)
+            return answer
+        } catch let error as EngineError where Self.isEndedSession(error.errorDescription ?? "") {
+            try checkNotSignedOut(since: began)
+            engine.log("Developer portal: Apple has ended the session; signing in again.")
+            freeSession()
+            isSignedIn = false
+            try await signIn(id: id, pw: pw)
+            let answer = try await onQueue { try self.performPortal(request) }
+            try checkNotSignedOut(since: began)
+            return answer
+        }
+    }
+
+    /// Apple's error 1100, "Your session has expired. Please log in.", as
+    /// rust-core's `portal.rs` words it.
+    static func isEndedSession(_ failure: String) -> Bool {
+        failure.contains("(Apple code 1100)")
+    }
+
+    private func performPortal(_ request: Data) throws -> Data {
+        guard let session = self.session else { throw EngineError.message("Not signed in.") }
+        var json: UnsafeMutablePointer<CChar>?
+        var error: UnsafeMutablePointer<CChar>?
+        let rc = si_portal(session, String(decoding: request, as: UTF8.self), &json, &error)
+        if rc == 0 {
+            defer { json.map { si_string_free($0) } }
+            return Data((json.map { String(cString: $0) } ?? "{}").utf8)
+        }
+        let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
+        error.map { si_string_free($0) }
+        throw EngineError.message(msg)
     }
 
     // MARK: - Helpers

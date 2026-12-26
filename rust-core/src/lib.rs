@@ -10,6 +10,7 @@ extern crate idevice_ffi as _;
 mod account;
 mod apple_session;
 mod certs;
+mod client_config;
 mod deb;
 mod entitlements;
 mod error_text;
@@ -22,6 +23,7 @@ mod p12;
 mod pair_verify_tests;
 mod pairing;
 mod pairing_port;
+mod portal;
 mod team;
 mod wireguard;
 
@@ -503,6 +505,32 @@ pub unsafe extern "C" fn si_sign_session_free(session: *mut SignSession) {
     account::sign_session_free(session)
 }
 
+/// Set by hand what sign-in reports of the device (SideStore's "client config"),
+/// for every sign-in from now on: see [`client_config::set`].
+///
+/// # Safety
+/// `json` must be null or a valid C string; `out_error` null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn si_set_client_config(
+    json: *const c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    client_config::set(json, out_error)
+}
+
+/// What the anisette server at `url` says it is: see [`client_config::of_server`].
+///
+/// # Safety
+/// `url` must be null or a valid C string; the out pointers must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn si_server_client_config(
+    url: *const c_char,
+    out_json: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    client_config::of_server(url, out_json, out_error)
+}
+
 /// Forget the developer session saved for `apple_id`, so its next sign-in logs
 /// in to Apple again. Returns 1 if one was saved, 0 otherwise.
 ///
@@ -648,4 +676,20 @@ pub unsafe extern "C" fn si_appid_enable(
     out_error: *mut *mut c_char,
 ) -> i32 {
     entitlements::appid_enable(session, app_id_id, capabilities, out_json, out_error)
+}
+
+/// Ask Apple's developer portal for the team's App IDs, provisioning profiles,
+/// app groups or devices, or change one: `request` is JSON, and so is the
+/// answer in `*out_json`. Blocks.
+///
+/// # Safety
+/// See `portal::portal`.
+#[no_mangle]
+pub unsafe extern "C" fn si_portal(
+    session: *mut CertSession,
+    request: *const c_char,
+    out_json: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    portal::portal(session, request, out_json, out_error)
 }

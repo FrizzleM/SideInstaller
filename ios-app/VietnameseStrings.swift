@@ -507,10 +507,10 @@ let vietnameseStrings: [String: String] = [
         "%@ sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên bản đang có trên thiết bị này. Ứng dụng giữ nguyên dữ liệu.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d ứng dụng sẽ được ký lại bằng chứng chỉ của bạn và cài đè lên các bản đang có trên thiết bị này. Chúng giữ nguyên dữ liệu.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "%d ứng dụng có thể được ký lại từ một tệp IPA đã có trên iPhone này.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "%d ứng dụng có thể được ký lại từ các tệp IPA đã có trên iPhone này.",
+    "%d app can be refreshed from this page.":
+        "%d ứng dụng có thể được gia hạn từ trang này.",
+    "%d apps can be refreshed from this page.":
+        "%d ứng dụng có thể được gia hạn từ trang này.",
     "Reload": "Tải lại",
     "Waiting": "Đang chờ",
     "In progress": "Đang chạy",
@@ -705,6 +705,8 @@ let vietnameseStrings: [String: String] = [
     "Delete": "Xóa",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@” (%@) sẽ bị xóa. Bạn có thể tải lại bất cứ lúc nào từ tab Cài ứng dụng.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@” (%@) sẽ bị xóa. SideInstaller vẫn có thể gia hạn ứng dụng được cài từ tệp này bằng hồ sơ cấp phép mới, nhưng không thể ký lại ứng dụng nếu thiếu tệp này.",
     "Couldn't delete %@: %@": "Không thể xóa %@: %@",
     "Server": "Máy chủ",
     "Custom…": "Tùy chỉnh…",
@@ -1343,6 +1345,8 @@ let vietnameseStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "Không thể gia hạn %@: SideInstaller không có tệp IPA để ký lại. Hãy gia hạn trong ứng dụng đã cài nó, hoặc nhập tệp .ipa của nó vào SideInstaller trước.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "Lần này %@ phải được ký lại, nhưng SideInstaller không có tệp IPA đã dùng để cài ứng dụng. Hãy cài lại từ tab Cài ứng dụng, bằng tệp IPA đó hoặc một tệp mới hơn. Ứng dụng giữ nguyên dữ liệu.",
     "%@ is installed.":
         "%@ đã được cài đặt.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":
@@ -1635,6 +1639,8 @@ let vietnameseStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "Chỉ khởi động khi SideInstaller không thể tự kết nối với iPhone này.",
     "Needs Wi-Fi on their iPhone": "Cần Wi-Fi trên iPhone của họ",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "Tải WireGuard từ App Store và thêm Loopback từ sideinstaller.net/loopback: SideInstaller kết nối thông qua nó.",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "Hãy để iPhone của họ kết nối Wi-Fi: SideInstaller hoạt động qua đó.",
 
@@ -1938,4 +1944,168 @@ let vietnameseStrings: [String: String] = [
         "Quay lại đây và chạm vào Tiếp tục. SideInstaller sẽ yêu cầu Loopback lần nữa khi đến lúc cài đặt.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "Bật VPN của bạn, rồi mở SideInstaller và chạm vào Tiếp tục.",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "Đó không phải là cấu hình máy khách anisette. SideStore, siboot và SideInstaller xuất cấu hình dưới dạng tệp .json.",
+    "no anisette servers configured": "chưa cấu hình máy chủ anisette nào",
+    "The anisette server didn't say: %@": "Máy chủ anisette không cho biết: %@",
+    "Client": "Máy khách",
+    "Client info": "Thông tin máy khách",
+    "User agent": "User agent",
+    "Device ID": "ID thiết bị",
+    "Made by SideInstaller": "Do SideInstaller tạo",
+    "Local user ID": "ID người dùng cục bộ",
+    "Serial number": "Số sê-ri",
+    "Not sent": "Không gửi",
+    "The server's": "Của máy chủ",
+    "Routing info": "Thông tin định tuyến",
+    "Locale and Xcode": "Ngôn ngữ và Xcode",
+    "Locale": "Ngôn ngữ",
+    "Time zone": "Múi giờ",
+    "Xcode version": "Phiên bản Xcode",
+    "Client config": "Cấu hình máy khách",
+    "Reset the client config?": "Đặt lại cấu hình máy khách?",
+    "SideInstaller goes back to its own values.": "SideInstaller sẽ dùng lại các giá trị của mình.",
+    "Use the server's": "Dùng cấu hình của máy chủ",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "Những gì SideInstaller cho Apple biết về thiết bị mà nó đăng nhập. Ô trống là giá trị của SideInstaller; với giá trị khác, Apple có thể từ chối đăng nhập. Tệp này là tệp mà SideStore và siboot dùng.",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.":
+        "Apple từ chối “<macOS;…>”. Hãy viết “<Mac OS X;…>”.",
+    "Discard changes": "Bỏ các thay đổi",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "Không thể đổi cấu hình máy khách khi đang cài đặt hoặc gia hạn một ứng dụng.",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@ không thể như vậy: chỉ dùng chữ cái thường, chữ số và ký hiệu, trên một dòng.",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "Đã lưu. Apple coi đây là một thiết bị khác, nên SideInstaller sẽ đăng nhập lại và có thể hỏi mã.",
+    "Saved.": "Đã lưu.",
+    "That's what %@ says. Save to use it.": "Đó là những gì %@ cho biết. Lưu để dùng.",
+    "Read %@. Save to use it.": "Đã đọc %@. Lưu để dùng.",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "Đang xóa %d trên %d",
+    "Apple kept %d of %d: %@": "Apple giữ lại %d trên %d: %@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "Đã lưu. %@ sẽ có các nhóm ứng dụng khi được ký và cài đặt lại.",
+    "Apple sent no provisioning profile.": "Apple không gửi hồ sơ cấp phép nào.",
+    "Developer portal": "Cổng nhà phát triển",
+    "Load": "Tải",
+    "Refused": "Bị từ chối",
+    "App IDs": "App ID",
+    "Provisioning profiles": "Hồ sơ cấp phép",
+    "App groups": "Nhóm ứng dụng",
+    "Devices": "Thiết bị",
+    "Search by name or identifier": "Tìm theo tên hoặc mã định danh",
+    "Apple refused this list: %@": "Apple đã từ chối danh sách này: %@",
+    "Delete all": "Xóa tất cả",
+    "Each app signed for your team has one, by its bundle ID.":
+        "Mỗi ứng dụng được ký cho nhóm của bạn có một App ID, theo bundle id của nó.",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "Apple ID miễn phí có 10 App ID trong 7 ngày, và mỗi cái hết hạn sau 7 ngày.",
+    "%d left now.": "Hiện còn %d.",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "Thứ cho phép ứng dụng chạy trên các thiết bị của nhóm bạn. SideInstaller lấy hồ sơ mà ứng dụng cần khi cài đặt hoặc gia hạn.",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "Các ứng dụng trong cùng một nhóm chia sẻ tệp. Ứng dụng được dùng nhóm nào thì đặt trên App ID của nó.",
+    "Apps signed for your team run on these.":
+        "Ứng dụng được ký cho nhóm của bạn chạy trên các thiết bị này.",
+    "Register an App ID": "Đăng ký App ID",
+    "Add an app group": "Thêm nhóm ứng dụng",
+    "Register a device": "Đăng ký thiết bị",
+    "Nothing here yet.": "Chưa có gì ở đây.",
+    "Save the file": "Lưu tệp",
+    "Copy the identifier": "Sao chép mã định danh",
+    "Disabled": "Đã tắt",
+    "Copy the UDID": "Sao chép UDID",
+    "Options": "Tùy chọn",
+    "Delete this App ID?": "Xóa App ID này?",
+    "Delete this profile?": "Xóa hồ sơ này?",
+    "Delete all %d profiles?": "Xóa cả %d hồ sơ?",
+    "Delete this app group?": "Xóa nhóm ứng dụng này?",
+    "Remove this device?": "Gỡ thiết bị này?",
+    "Its provisioning profiles go with it.": "Các hồ sơ cấp phép của nó cũng bị xóa.",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "Việc này không trả lại một trong 10 lượt của bạn: “%@” vẫn bị chiếm đến %@, và đến lúc đó ứng dụng dùng nó không thể gia hạn.",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "“%@” sẽ biến mất khỏi cổng của Apple. Ứng dụng đã cài vẫn mở được cho đến khi hết hạn.",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "Kể cả những hồ sơ tạo thủ công. Ứng dụng đã cài vẫn mở được cho đến khi hết hạn, và Apple sẽ tạo hồ sơ mới ở lần cài đặt hoặc gia hạn tiếp theo.",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "Các ứng dụng chia sẻ tệp qua “%@” sẽ không chia sẻ được nữa khi được ký lại.",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "Các hồ sơ tạo cho “%@” không còn hiệu lực với nó. Apple có thể vẫn giữ nó trong danh sách ở trạng thái đã tắt, và với nhóm trả phí, nó vẫn chiếm chỗ trong năm thành viên này.",
+    "Kind": "Loại",
+    "iPhone, iPad or Apple Watch": "iPhone, iPad hoặc Apple Watch",
+    "The bundle ID the app is signed with.": "Bundle id dùng để ký ứng dụng.",
+    "The identifier apps use for the group. It starts with “group.”.":
+        "Mã định danh mà ứng dụng dùng cho nhóm. Nó bắt đầu bằng “group.”.",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "UDID của thiết bị, như máy tính hiển thị trong Finder hoặc iTunes.",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "Bundle id có dạng com.example.app: chữ cái, chữ số, dấu chấm và dấu gạch nối.",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "Mã định danh của nhóm ứng dụng bắt đầu bằng “group.”, như group.com.example.app.",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "Đó không phải là UDID: cần 40 chữ cái và chữ số, hoặc 8, một dấu gạch nối và 16.",
+    "Bundle ID": "Bundle id",
+    "Expires": "Hết hạn",
+    "Save profile": "Lưu hồ sơ",
+    "None on.": "Chưa bật khả năng nào.",
+    "Add capabilities": "Thêm khả năng",
+    "It has app groups on. Apple tells which only in its profile.":
+        "App ID này đã bật nhóm ứng dụng. Apple chỉ cho biết là nhóm nào trong hồ sơ của nó.",
+    "Read its app groups": "Đọc các nhóm ứng dụng của nó",
+    "Your team's app groups aren't loaded.": "Chưa tải các nhóm ứng dụng của nhóm bạn.",
+    "Your team has no app groups yet. Add one under App groups.":
+        "Nhóm của bạn chưa có nhóm ứng dụng nào. Hãy thêm trong Nhóm ứng dụng.",
+    "Saving puts these in place of the ones it has.":
+        "Khi lưu, các nhóm này thay cho những nhóm nó đang có.",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "Bạn đã đặt cấu hình máy khách thủ công, và Apple có thể không chấp nhận. Hãy đặt lại trong Cài đặt › Máy chủ Anisette › Cấu hình máy khách.",
+    "Refresh every day": "Gia hạn hàng ngày",
+    "In the Shortcuts app, make a new shortcut.": "Trong ứng dụng Phím tắt, tạo một phím tắt mới.",
+    "Add “Set VPN”, and have it connect to Loopback.": "Thêm “Đặt VPN” và cho nó kết nối với Loopback.",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "Thêm “Refresh All Apps” của SideInstaller, rồi thêm “Hiển thị thông báo” với kết quả của nó.",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "Trong Tự động hóa, thêm “Thời gian trong ngày”: Hàng ngày và Chạy ngay lập tức. Sau đó chọn phím tắt.",
+    "Open Shortcuts": "Mở Phím tắt",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer không còn %@, hoặc đã ẩn hay khóa nó. Hãy tải lại danh sách ứng dụng.",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ không có trên iPhone này, hoặc không được ký theo cách cho phép trình gỡ lỗi kết nối.",
+    "%@ quit before JIT was on.": "%@ đã thoát trước khi JIT được bật.",
+    "JIT is on for %@ already. Quit it, then try again.":
+        "JIT đã bật cho %@ rồi. Hãy thoát ứng dụng rồi thử lại.",
+    "JIT is being turned on for another app. Try again when it's done.":
+        "Đang bật JIT cho một ứng dụng khác. Hãy thử lại khi xong.",
+    "In LiveContainer": "Trong LiveContainer",
+    "LiveContainer's apps couldn't be read: %@": "Không đọc được các ứng dụng của LiveContainer: %@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "Không có ứng dụng nào để hiển thị. Ứng dụng bị ẩn hoặc khóa, và ứng dụng LiveContainer chia sẻ với các bản sao của nó, không xuất hiện.",
+    "Each opens straight in LiveContainer, with JIT on.":
+        "Mỗi ứng dụng mở thẳng trong LiveContainer, với JIT đã bật.",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "Gia hạn hàng ngày bằng Phím tắt",
+    "Set by hand": "Đã đặt thủ công",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "Đây là bản dựng trước khi phát hành nên có thể không ổn định. Nó được cài đè lên bản trên iPhone này và giữ nguyên dữ liệu.",
+    "Beta builds": "Bản dựng beta",
+    "Builds from before a release. They may be unstable.":
+        "Bản dựng trước khi phát hành. Có thể không ổn định.",
+    "Screenshots": "Ảnh chụp màn hình",
 ]

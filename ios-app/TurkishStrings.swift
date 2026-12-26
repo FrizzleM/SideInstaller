@@ -119,9 +119,9 @@ let turkishStrings: [String: String] = [
     "View on GitHub": "GitHub'da görüntüle",
     "Open on GitHub": "GitHub'da aç",
     "Couldn't load the release notes. Check your connection and try again.":
-        "Sürüm notları yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+        "Sürüm notları yüklenemedi. Bağlantını kontrol edip tekrar dene.",
     "GitHub is limiting requests from this network. Try again in a few minutes.":
-        "GitHub bu ağdan gelen istekleri sınırlıyor. Birkaç dakika sonra tekrar deneyin.",
+        "GitHub bu ağdan gelen istekleri sınırlıyor. Birkaç dakika sonra tekrar dene.",
 
     "From the website": "Web sitesinden",
     "Sign it with your Apple ID": "Apple kimliğinle imzala",
@@ -470,10 +470,10 @@ let turkishStrings: [String: String] = [
         "%@ sertifikanla yeniden imzalanıp bu cihazdaki kopyanın üzerine yüklenecek. Verileri korunur.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d uygulama sertifikanla yeniden imzalanıp bu cihazdaki kopyaların üzerine yüklenecek. Verileri korunur.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "%d uygulama, bu iPhone'da zaten bulunan bir IPA'dan yeniden imzalanabilir.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "%d uygulama, bu iPhone'da zaten bulunan IPA'lardan yeniden imzalanabilir.",
+    "%d app can be refreshed from this page.":
+        "%d uygulama bu sayfadan yenilenebilir.",
+    "%d apps can be refreshed from this page.":
+        "%d uygulama bu sayfadan yenilenebilir.",
     "Reload": "Yeniden yükle",
     "Waiting": "Bekliyor",
     "In progress": "Devam ediyor",
@@ -666,6 +666,8 @@ let turkishStrings: [String: String] = [
     "Delete": "Sil",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@” (%@) kaldırılacak. Yükle sekmesinden istediğin zaman yeniden indirebilirsin.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@” (%@) kaldırılacak. SideInstaller bu dosyadan yüklenen bir uygulamayı yeni bir sağlama profiliyle yenilemeye devam edebilir, ama bu dosya olmadan onu yeniden imzalayamaz.",
     "Couldn't delete %@: %@": "%@ silinemedi: %@",
     "Server": "Sunucu",
     "Custom…": "Özel…",
@@ -1261,6 +1263,8 @@ let turkishStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "%@ yenilenemiyor: SideInstaller'da onu yeniden imzalayacak IPA yok. Onu yükleyen uygulamada yenile ya da önce .ipa dosyasını SideInstaller'a aktar.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "%@ bu kez yeniden imzalanmalı, ama SideInstaller'da onun yüklendiği IPA yok. Yükle sekmesinden o IPA'yla ya da daha yeni bir IPA'yla yeniden yükle. Verileri korunur.",
     "%@ is installed.":
         "%@ yüklendi.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":
@@ -1305,7 +1309,7 @@ let turkishStrings: [String: String] = [
     "Update":
         "Güncelle",
     "Your sources":
-        "Kaynaklarınız",
+        "Kaynakların",
     "Check for updates":
         "Güncellemeleri denetle",
     "Copy link":
@@ -1458,7 +1462,7 @@ let turkishStrings: [String: String] = [
     "Apps SideInstaller installs show up here, with how long they have left.":
         "SideInstaller'ın yüklediği uygulamalar kalan süreleriyle birlikte burada görünür.",
     "Its IPA is gone. Install it again to refresh it.":
-        "IPA'sı artık yok. Yenilemek için yeniden yükleyin.",
+        "IPA'sı artık yok. Yenilemek için yeniden yükle.",
 
     // MARK: - Connecting: this iPhone by itself, and the backup connection for when that fails
     "iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Backup connection, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.":
@@ -1553,6 +1557,8 @@ let turkishStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "Yalnızca SideInstaller bu iPhone'a kendi başına bağlanamadığında başlatılır.",
     "Needs Wi-Fi on their iPhone": "Onların iPhone'unda Wi-Fi gerekir",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "App Store'dan WireGuard'ı indir ve sideinstaller.net/loopback'ten Loopback'i ekle: SideInstaller onun üzerinden bağlanır.",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "Onların iPhone'unu Wi-Fi'da tut: SideInstaller onun üzerinden çalışır.",
 
@@ -1855,4 +1861,167 @@ let turkishStrings: [String: String] = [
         "Buraya dön ve Devam et'e dokun. Yükleme zamanı geldiğinde SideInstaller yeniden Loopback'i ister.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "Kendi VPN'ini aç, sonra SideInstaller'ı açıp Devam et'e dokun.",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "Bu bir anisette istemci yapılandırması değil. SideStore, siboot ve SideInstaller bunu .json dosyası olarak dışa aktarır.",
+    "no anisette servers configured": "yapılandırılmış anisette sunucusu yok",
+    "The anisette server didn't say: %@": "Anisette sunucusu söylemedi: %@",
+    "Client": "İstemci",
+    "Client info": "İstemci bilgisi",
+    "User agent": "User agent",
+    "Device ID": "Cihaz kimliği",
+    "Made by SideInstaller": "SideInstaller oluşturur",
+    "Local user ID": "Yerel kullanıcı kimliği",
+    "Serial number": "Seri numarası",
+    "Not sent": "Gönderilmez",
+    "The server's": "Sunucununki",
+    "Routing info": "Yönlendirme bilgisi",
+    "Locale and Xcode": "Dil ve Xcode",
+    "Locale": "Dil",
+    "Time zone": "Saat dilimi",
+    "Xcode version": "Xcode sürümü",
+    "Client config": "İstemci yapılandırması",
+    "Reset the client config?": "İstemci yapılandırması sıfırlansın mı?",
+    "SideInstaller goes back to its own values.": "SideInstaller kendi değerlerine döner.",
+    "Use the server's": "Sunucununkini kullan",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "SideInstaller'ın giriş yaptığı cihaz hakkında Apple'a söyledikleri. Boş alanda SideInstaller'ın kendi değeri kullanılır; başka değerlerle Apple girişi reddedebilir. Dosya, SideStore ve siboot'un kullandığı dosyadır.",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.":
+        "Apple “<macOS;…>” değerini reddediyor. “<Mac OS X;…>” yaz.",
+    "Discard changes": "Değişiklikleri at",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "Bir uygulama yüklenirken veya yenilenirken istemci yapılandırması değiştirilemez.",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@ bu olamaz: tek satırda yalnızca düz harfler, rakamlar ve işaretler.",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "Kaydedildi. Apple bunu başka bir cihaz sayar, bu yüzden SideInstaller yeniden giriş yapar ve senden kod isteyebilir.",
+    "Saved.": "Kaydedildi.",
+    "That's what %@ says. Save to use it.": "%@ böyle söylüyor. Kullanmak için kaydet.",
+    "Read %@. Save to use it.": "%@ okundu. Kullanmak için kaydet.",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "Siliniyor: %d / %d",
+    "Apple kept %d of %d: %@": "Apple %d / %d tanesini tuttu: %@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "Kaydedildi. %@, yeniden imzalanıp yüklendiğinde uygulama gruplarını alacak.",
+    "Apple sent no provisioning profile.": "Apple sağlama profili göndermedi.",
+    "Developer portal": "Geliştirici portalı",
+    "Load": "Yükle",
+    "Refused": "Reddedildi",
+    "App IDs": "App ID'ler",
+    "Provisioning profiles": "Sağlama profilleri",
+    "App groups": "Uygulama grupları",
+    "Devices": "Cihazlar",
+    "Search by name or identifier": "Ada veya tanımlayıcıya göre ara",
+    "Apple refused this list: %@": "Apple bu listeyi reddetti: %@",
+    "Delete all": "Tümünü sil",
+    "Each app signed for your team has one, by its bundle ID.":
+        "Ekibin için imzalanan her uygulamanın, paket kimliğine göre bir tane App ID'si vardır.",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "Ücretsiz bir Apple kimliği 7 günde 10 tane alır ve her birinin süresi 7 gün sonra dolar.",
+    "%d left now.": "Şu anda %d tane kaldı.",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "Bir uygulamanın ekibinin cihazlarında çalışmasını sağlar. SideInstaller, bir uygulamanın ihtiyaç duyduğu profili onu yüklerken veya yenilerken alır.",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "Aynı gruptaki uygulamalar dosya paylaşır. Bir uygulamanın hangilerini kullanabileceği App ID'sinde ayarlanır.",
+    "Apps signed for your team run on these.": "Ekibin için imzalanan uygulamalar bunlarda çalışır.",
+    "Register an App ID": "App ID kaydet",
+    "Add an app group": "Uygulama grubu ekle",
+    "Register a device": "Cihaz kaydet",
+    "Nothing here yet.": "Burada henüz bir şey yok.",
+    "Save the file": "Dosyayı kaydet",
+    "Copy the identifier": "Tanımlayıcıyı kopyala",
+    "Disabled": "Devre dışı",
+    "Copy the UDID": "UDID'yi kopyala",
+    "Options": "Seçenekler",
+    "Delete this App ID?": "Bu App ID silinsin mi?",
+    "Delete this profile?": "Bu profil silinsin mi?",
+    "Delete all %d profiles?": "%d profilin tümü silinsin mi?",
+    "Delete this app group?": "Bu uygulama grubu silinsin mi?",
+    "Remove this device?": "Bu cihaz kaldırılsın mı?",
+    "Its provisioning profiles go with it.": "Sağlama profilleri de onunla birlikte silinir.",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "10 hakkından birini geri vermez: “%@”, %@ tarihine kadar dolu kalır ve onu kullanan bir uygulama o zamana kadar yenilenemez.",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "“%@” Apple'ın portalından kalkar. Yüklü uygulamalar süreleri dolana kadar açılmaya devam eder.",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "Elle yapılanlar da dahil. Yüklü uygulamalar süreleri dolana kadar açılmaya devam eder ve Apple bir sonraki yükleme veya yenilemede yeni bir profil oluşturur.",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "“%@” üzerinden dosya paylaşan uygulamalar yeniden imzalandıklarında bunu yapamaz.",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "“%@” için yapılan profiller artık onun için geçerli olmaz. Apple onu listede devre dışı olarak tutabilir ve ücretli bir ekipte bu üyelik yılı boyunca yerini kaplamaya devam eder.",
+    "Kind": "Tür",
+    "iPhone, iPad or Apple Watch": "iPhone, iPad veya Apple Watch",
+    "The bundle ID the app is signed with.": "Uygulamanın imzalandığı paket kimliği.",
+    "The identifier apps use for the group. It starts with “group.”.":
+        "Uygulamaların grup için kullandığı tanımlayıcı. “group.” ile başlar.",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "Bilgisayarın Finder'da veya iTunes'da gösterdiği cihaz UDID'si.",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "Paket kimliği com.example.app gibi görünür: harfler, rakamlar, noktalar ve kısa çizgiler.",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "Uygulama grubu tanımlayıcısı, group.com.example.app gibi “group.” ile başlar.",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "Bu bir UDID değil: 40 harf ve rakam ya da 8, bir kısa çizgi ve 16 olmalı.",
+    "Bundle ID": "Paket kimliği",
+    "Expires": "Sona erme",
+    "Save profile": "Profili kaydet",
+    "None on.": "Açık olan yok.",
+    "Add capabilities": "Yetenek ekle",
+    "It has app groups on. Apple tells which only in its profile.":
+        "Uygulama grupları açık. Apple hangileri olduğunu yalnızca profilinde söyler.",
+    "Read its app groups": "Uygulama gruplarını oku",
+    "Your team's app groups aren't loaded.": "Ekibinin uygulama grupları yüklü değil.",
+    "Your team has no app groups yet. Add one under App groups.":
+        "Ekibinin henüz uygulama grubu yok. Uygulama grupları bölümünden bir tane ekle.",
+    "Saving puts these in place of the ones it has.": "Kaydettiğinde bunlar elindekilerin yerini alır.",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "İstemci yapılandırmasını elle ayarladın ve Apple bunu kabul etmeyebilir. Ayarlar › Anisette sunucusu › İstemci yapılandırması bölümünden sıfırla.",
+    "Refresh every day": "Her gün yenile",
+    "In the Shortcuts app, make a new shortcut.": "Kestirmeler uygulamasında yeni bir kestirme oluştur.",
+    "Add “Set VPN”, and have it connect to Loopback.":
+        "“VPN’i Ayarla” ekle ve Loopback'e bağlanmasını sağla.",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "SideInstaller'ın “Refresh All Apps” eylemini, ardından sonucuyla “Bildirimi Göster” eylemini ekle.",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "Otomasyon bölümünde “Günün belirli bir saati” ekle: Her gün ve Hemen Çalıştır. Sonra kestirmeyi seç.",
+    "Open Shortcuts": "Kestirmeler'i aç",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "%@ artık LiveContainer'da yok ya da gizli veya kilitli. Uygulamaları yeniden yükle.",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ bu iPhone'da yok ya da hata ayıklayıcının bağlanabileceği şekilde imzalanmamış.",
+    "%@ quit before JIT was on.": "%@, JIT açılmadan kapandı.",
+    "JIT is on for %@ already. Quit it, then try again.":
+        "%@ için JIT zaten açık. Uygulamayı kapat, sonra yeniden dene.",
+    "JIT is being turned on for another app. Try again when it's done.":
+        "JIT başka bir uygulama için açılıyor. Bitince yeniden dene.",
+    "In LiveContainer": "LiveContainer'da",
+    "LiveContainer's apps couldn't be read: %@": "LiveContainer'ın uygulamaları okunamadı: %@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "Listelenecek uygulama yok. Gizli ve kilitli uygulamalar ile LiveContainer'ın kopyalarıyla paylaştığı uygulamalar gösterilmez.",
+    "Each opens straight in LiveContainer, with JIT on.":
+        "Her biri JIT açık olarak doğrudan LiveContainer'da açılır.",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "Kestirmeler ile her gün yenile",
+    "Set by hand": "Elle ayarlandı",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "Bu, sürümden önceki bir derlemedir, bu yüzden kararsız olabilir. Bu iPhone'daki kopyanın üzerine yüklenir ve onun verileri korunur.",
+    "Beta builds": "Beta derlemeleri",
+    "Builds from before a release. They may be unstable.":
+        "Sürümden önceki derlemeler. Kararsız olabilirler.",
+    "Screenshots": "Ekran görüntüleri",
 ]

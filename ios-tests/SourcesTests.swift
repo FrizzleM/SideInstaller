@@ -248,6 +248,82 @@ struct SourcesTests {
         #expect(!hasUpdate(tooNew, from: "1.0"))
     }
 
+    @Test("Release channels: stable stands in for missing versions, the others are beta tracks")
+    func betaTracks() throws {
+        let apps = try source("""
+        {"name": "Test", "apps": [
+          {"bundleIdentifier": "com.example.lc", "name": "LC",
+           "versions": [{"version": "3.7", "downloadURL": "https://example.com/3.7.ipa"},
+                        {"version": "3.6", "downloadURL": "https://example.com/3.6.ipa"}],
+           "releaseChannels": [
+             {"track": "Nightly", "releases": [
+               {"version": "4.1", "downloadURL": "https://example.com/n2.ipa", "minOSVersion": "99.0"},
+               {"version": "4.0", "date": "2026-12-14T02:54:46Z", "downloadURL": "https://example.com/n1.ipa", "size": 5}]},
+             {"track": "nightly", "releases": [{"version": "9.9", "downloadURL": "https://example.com/again.ipa"}]},
+             {"track": "stable", "releases": [{"version": "3.7", "downloadURL": "https://example.com/3.7.ipa"}]},
+             {"track": "broken", "releases": [{"version": "1.0"}]},
+             {"track": "empty", "releases": []}, "not a track"]},
+          {"bundleIdentifier": "com.example.channels", "name": "Channels only",
+           "releaseChannels": [{"track": "stable", "releases": [{"version": "1.0", "downloadURL": "https://example.com/1.ipa"}]}]},
+          {"bundleIdentifier": "com.example.nightly", "name": "Nightly only",
+           "releaseChannels": [{"track": "nightly", "releases": [{"version": "2.0", "downloadURL": "https://example.com/2.ipa"}]}]}
+        ]}
+        """).apps
+        #expect(apps.count == 3)
+        let app = apps[0]
+        #expect(app.latest?.version == "3.7")
+        #expect(app.betaTracks.map(\.name) == ["nightly"])
+        // As with the versions, the newest build this iPhone's iOS takes.
+        #expect(app.betaTracks.first?.latest.version == "4.0")
+        #expect(app.history.map(\.version.version) == ["3.6", "4.1"])
+        #expect(app.history.map(\.track) == [nil, "nightly"])
+        #expect(apps[1].latest?.version == "1.0")
+        #expect(apps[1].betaTracks.isEmpty)
+        // An app with nothing but nightly builds is listed, with no version to
+        // offer at the top and no update to announce.
+        #expect(apps[2].latest == nil)
+        #expect(apps[2].betaTracks.first?.latest.version == "2.0")
+        #expect(!SourceListing(app: apps[2], sourceURL: sourceURL, sourceName: "Test", installedVersion: "1.0").hasUpdate)
+    }
+
+    @Test("Screenshots in each of the ways sources give them")
+    func screenshots() throws {
+        let one = #""https://example.com/1.png""#
+        func shots(_ fields: String) throws -> [String] {
+            let app = try source("""
+            {"name": "Test", "apps": [{"bundleIdentifier": "a.b", "name": "A", \(fields)
+              "versions": [{"version": "1.0", "downloadURL": "https://example.com/1.ipa"}]}]}
+            """).apps.first
+            return try #require(app).screenshots.map(\.lastPathComponent)
+        }
+        #expect(try shots("").isEmpty)
+        #expect(try shots(#""screenshots": [\#(one), "ftp://example.com/no.png"],"#) == ["1.png"])
+        #expect(try shots(#""screenshots": [{"imageURL": \#(one), "width": 1, "height": 2}, \#(one)],"#) == ["1.png", "1.png"])
+        #expect(try shots(#""screenshots": {"iphone": [\#(one)], "ipad": [{"imageURL": "https://example.com/2.png"}]},"#)
+                == ["1.png", "2.png"])
+        #expect(try shots(#""screenshotURLs": [\#(one)],"#) == ["1.png"])
+        #expect(try shots(#""screenshotURLs": [\#(Array(repeating: one, count: 9).joined(separator: ","))],"#).count == 6)
+    }
+
+    @Test("A source that can't be reached keeps the apps it had")
+    func keptCopy() throws {
+        let url = URL(string: "https://example.com/\(UUID().uuidString).json")!
+        #expect(SourcesManager.kept(of: url) == nil)
+        let json = #"{"name": "Kept", "apps": [{"bundleIdentifier": "a.b", "name": "A", "version": "1.0", "downloadURL": "https://example.com/1.ipa"}]}"#
+        SourcesManager.keep(Data(json.utf8), of: url)
+        #expect(SourcesManager.kept(of: url)?.apps.map(\.name) == ["A"])
+        #expect(SourcesManager.kept(of: URL(string: "https://example.com/other.json")!) == nil)
+    }
+
+    @Test("Asked again after a dropped connection or a server error, not after a refusal")
+    func retries() {
+        #expect(SourcesManager.isPassing(SourcesManager.FetchError.status(503)))
+        #expect(SourcesManager.isPassing(URLError(.networkConnectionLost)))
+        #expect(!SourcesManager.isPassing(SourcesManager.FetchError.status(404)))
+        #expect(!SourcesManager.isPassing(SourcesManager.FetchError.notASource))
+        #expect(!SourcesManager.isPassing(URLError(.timedOut)))
+    }
+
     @Test("Builds of one app listed side by side keep apart")
     func listingIDs() throws {
         let apps = try source("""

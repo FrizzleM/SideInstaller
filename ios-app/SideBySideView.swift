@@ -57,7 +57,9 @@ enum SideBySideApp: String, CaseIterable, Identifiable {
     }
 
     /// What their iPhone needs for it. SideInstaller connects over Wi-Fi by
-    /// itself; the other builds work through a loopback VPN of their own.
+    /// itself, but for an iOS 27 pairing (`sideInstallerNeedsLoopback`, said
+    /// once it's known); the other builds work through a loopback VPN of their
+    /// own.
     var requirement: String {
         switch self {
         case .sideInstaller: L("Needs Wi-Fi on their iPhone")
@@ -318,6 +320,10 @@ final class SideBySideManager: ObservableObject {
     /// with as a lockdown record only: it pairs as its Remote AltServer is set
     /// up instead.
     @Published private(set) var altStorePairsItself = false
+    /// True when SideInstaller got a pairing that only a loopback VPN carries,
+    /// as iOS 27 gives from its Settings: no lockdown record, which is what
+    /// it connects with over Wi-Fi by itself.
+    @Published private(set) var sideInstallerNeedsLoopback = false
     /// Why the run stopped, or couldn't start.
     @Published private(set) var lastError: String?
     /// True while a pair record with someone else's iPhone is saved here.
@@ -743,6 +749,7 @@ final class SideBySideManager: ObservableObject {
         setTrustWait(false)
         pairingLeftOutOn = nil
         altStorePairsItself = false
+        sideInstallerNeedsLoopback = false
         targetSummary = nil
         targetOSVersion = nil
         installedAppName = nil
@@ -1767,6 +1774,8 @@ final class SideBySideManager: ObservableObject {
             engine.log("Not handing SideInstaller the pairing: their iPhone runs iOS \(version), where lockdownd hangs up on a lockdown record that comes through LocalDevVPN.")
             return
         }
+        // They have a paired iPhone from here on: `canSelfPair` is for one with none.
+        sideInstallerNeedsLoopback = !Engine.opensDirectly(PairingFileKind.of(path: record), canSelfPair: true)
         let udid = targetUDID
         try await onDeviceQueue {
             try self.reconnectIfNeeded(ip: ip, record: record)
@@ -3035,7 +3044,9 @@ struct SideBySideView: View {
         case nil, .custom?:
             steps.append(L("Open %@.", manager.installedAppName ?? manager.runName))
         case .sideInstaller?:
-            steps.append(L("Keep their iPhone on Wi-Fi: SideInstaller works over it."))
+            steps.append(manager.sideInstallerNeedsLoopback
+                         ? L("Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.")
+                         : L("Keep their iPhone on Wi-Fi: SideInstaller works over it."))
             steps.append(manager.pairingLeftOutOn == nil
                          ? L("Open SideInstaller. Its pairing file is already in place.")
                          : L("Open SideInstaller and import a pairing file made on a computer."))
