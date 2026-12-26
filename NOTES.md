@@ -2201,8 +2201,8 @@ Mac where both say.
 - Lost on purpose: a newer IPA that was only imported, or that shares nothing but the bundle ID with
   an app from before the record, no longer updates the app. That is what replaced the fork.
 - Rejected: IPAs that can't be deleted while their app is installed (the user's other idea). They
-  take hundreds of megabytes, the Files app deletes them anyway, and it wouldn't have helped here:
-  the wrong IPA was picked with both in storage.
+  can take hundreds of megabytes, the Files app deletes them anyway, and the wrong one could still
+  be picked with both in storage.
 - Left as it is: importing an app's IPA still replaces an earlier import with the same bundle ID
   (#192), so importing LiveContainer drops a fork's IPA. The fork then gets profiles only.
 - siboot has neither fault: it keeps the path of each app's own IPA, and asks for a profile first.
