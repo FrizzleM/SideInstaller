@@ -1872,11 +1872,30 @@ breakpoint and the debugger prepares the region by writing a byte to each
 debugger stays attached answering, in the ways StikDebug's scripts do, here in
 Swift rather than JavaScriptCore (`JITProtocol`): universal (`brk #0xf00d`,
 `x16` 0 detach, 1 prepare at `x0` or allocate with `_M<size>,rx`, address
-back in `x0`; `#0x69` answered 0xE0000069 as universal.js does), legacy
+back in `x0`; `#0x69` prepared when it names a region, else answered
+0xE0000069 as universal.js does), legacy
 (`brk #0x69` regions, then detach: 1 for UTM/DolphiniOS/Flycast/ARMSX2, 3 for
 maciOS) and Geode (`#0x69`, `#0x70` copy ≤ 4 MB, `#0x71`). Auto picks by app
-name from StikDebug's list (`JITApps`), the universal calls for any other app
-on TXM; the menu under an app overrides it (`jitModes` in UserDefaults).
+name from StikDebug's list (`JITApps`), then by the requests in the app's own
+code, the universal calls for any other app on TXM; the menu under an app
+overrides it (`jitModes` in UserDefaults).
+
+**The app's own code** (2026-12-26, from siboot). `JITCodeScan` streams the
+first slice's `__TEXT` out of the IPA the app was signed from and looks for
+`brk #0xf00d` and `brk #0x69`. Legacy only when the legacy call is there alone;
+LiveContainer is always universal, whatever its code has, since the apps it
+opens decide. An app with no IPA in the library stays universal.
+
+**In LiveContainer** (2026-12-26, from siboot). `LiveContainerApps.swift` reads
+LiveContainer's apps over house_arrest, as its own `LCAppInfo.m` does, without
+the hidden and locked ones and those in the app group. Opening one launches
+LiveContainer suspended with `-selected <folder>`, which is what LiveContainer's
+own JIT launch passes, so it opens the app without showing itself. An app it
+never ran gets its data container first, as LiveContainer would make it: with
+none, the launch goes to LiveContainer's own screen. Its Multitask windows are
+separate `LiveProcess` processes, so a second DVT session lists processes every
+0.25 s and each new window gets a debugserver connection of its own (one is kept
+ready, since the window waits for nobody).
 Differences from the scripts: a stop that isn't a known request passes its
 signal on with `vCont;S<sig>:<tid>` and takes that reply as the next stop
 (universal.js sends another `c` after it, dropping the stop), SIGINT/SIGSTOP
@@ -2438,3 +2457,32 @@ stopped), so it can take over a minute; stopping between identities needs a canc
 
 The same change in siboot signed in with a real account on a Mac (2026-12-25, its owner's report).
 SideInstaller's own sign-in was tried with made-up accounts only, and not yet on an iPhone.
+
+## Parity with siboot (2026-12-26)
+
+Every feature only one of the two apps had was looked at, and ported where the platform allows it.
+siboot's side is in its `ashell/README.md`. What came here:
+
+- **Developer portal** (`portal.rs`, `si_portal`, `DeveloperPortal*.swift`). One FFI call that takes
+  and returns JSON, rather than one per request: there are 17. It runs over the Certificates page's
+  sign-in (`CertManager.askPortal`), so opening it doesn't sign in twice. Apple replaces an App ID's
+  groups with the ones sent, and its lists don't say which it has, so they're read from its profile
+  before they can be changed.
+- **Client config** (`client_config.rs`, `AnisetteClientConfig*.swift`, isideload change 23). The
+  fields and the file are SideStore's. An identity belongs to the device it was provisioned as
+  (-22410 otherwise), so another client info, device ID, local user ID or serial number gets one of
+  its own and the saved sign-ins are dropped; the rest changes nothing about the identity.
+- **JIT** in LiveContainer, by the app's code, and from Shortcuts: see "JIT" above.
+- **Sources**: `releaseChannels`, screenshots, two more tries, and the last answer kept in Caches.
+  A beta track is never offered as an update: its versions don't compare with the stable ones.
+- **My apps › Refresh them every day with Shortcuts**, the steps for an automation.
+
+Rejected: a **Stable** channel for SideStore and LiveContainer + SideStore, which siboot has. It was
+taken out here in 2.6.0 on purpose.
+
+Verified: unit tests (`DeveloperPortalTests`, `AnisetteClientConfigTests`, `JITTests`,
+`SourcesTests`; in Rust `portal.rs`, `client_config.rs` and isideload's anisette tests), and each new
+page in the iOS 27.3 simulator with staged data from a scratch copy; Sources with SideStore's and
+LiveContainer's real sources. Not verified: nothing was sent to Apple, so no portal request and no
+sign-in with a client config; and nothing ran on an iPhone, so no launch into LiveContainer, no
+window and no container made for a first run.

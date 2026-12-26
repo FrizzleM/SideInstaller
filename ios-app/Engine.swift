@@ -770,8 +770,27 @@ final class Engine {
     private(set) var teamQuestion: TeamQuestion?
     private let teamRequests = TeamRequests(markingCancelled: { $0.markTeamQuestionCancelled() })
 
+    /// What sign-in tells Apple about the device, where it's set by hand
+    /// (Settings › Anisette Server › Client config).
+    private(set) var clientConfig = AnisetteClientConfig.saved
+
+    /// Saves `config` for every sign-in from now on, and drops the ones open,
+    /// which reported something else. Returns whether SideInstaller is another
+    /// device to Apple with it: the next sign-in then starts anew, where it
+    /// otherwise goes on with the saved token.
+    @MainActor
+    func setClientConfig(_ config: AnisetteClientConfig) -> Bool {
+        let isAnother = config.isAnotherDevice(than: clientConfig)
+        AnisetteClientConfig.saved = config
+        clientConfig = AnisetteClientConfig.saved
+        clientConfig.use()
+        AccountStore.shared.dropSignIns()
+        return isAnother
+    }
+
     private init() {
         installLogging()
+        clientConfig.use()
         // Which build and iOS a log someone sends came from.
         log("SideInstaller \(ProblemReport.appVersion) ready, on \(ProblemReport.deviceModel) with iOS \(ProblemReport.osVersion).")
         // Self-test of the Rust tracing -> FFI callback -> console path.
@@ -842,6 +861,14 @@ final class Engine {
 
     private func setGuide(_ guide: Guide?) {
         setMain { self.guide = guide }
+    }
+
+    /// Puts up a guide a page offers, such as `Guides.refreshDaily`. Not over a
+    /// run, which puts up its own.
+    @MainActor
+    func showGuide(_ guide: Guide) {
+        guard !isRunning else { return }
+        self.guide = guide
     }
 
     private func resetRun() {
@@ -2206,6 +2233,14 @@ final class Engine {
     /// What the user sees when Apple's sign-in server refuses the request itself.
     static var appleServiceRefusalMessage: String {
         L("Apple's sign-in server refused the request (HTTP 503). It isn't your password or the anisette server, so trying more servers won't help. Try again later, or update SideInstaller.")
+            + clientConfigHint
+    }
+
+    /// Added to what says Apple refused the device: with values set by hand,
+    /// they're the likeliest reason. "" with none.
+    static var clientConfigHint: String {
+        AnisetteClientConfig.saved.isEmpty ? ""
+            : " " + L("You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.")
     }
 
     /// Detects an HTTP 503 from gsa.apple.com. Apple rejects the request before
@@ -2248,6 +2283,7 @@ final class Engine {
 
     static var appleEnvironmentMismatchMessage: String {
         L("Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.")
+            + clientConfigHint
     }
 
     /// The -29004 message for a sign-in that failed on every server it tried.
@@ -4534,6 +4570,12 @@ final class Engine {
             ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
     }
 
+    /// The bundle ID of the LiveContainer SideInstaller runs in; nil outside
+    /// LiveContainer.
+    static var liveContainerBundleID: String? {
+        runsInLiveContainer ? liveContainerBundle()?.bundleIdentifier : nil
+    }
+
     /// LiveContainer's own bundle, from the `+[NSUserDefaults lcMainBundle]`
     /// it adds for the guest app.
     private static func liveContainerBundle() -> Bundle? {
@@ -5302,6 +5344,13 @@ final class Engine {
         return try await onDeviceQueue { try self.connection.installedAppPlists() }
     }
 
+    /// The apps inside LiveContainer, whose bundle ID on the device is `host`,
+    /// over the link `installedAppPlists` has just opened.
+    @MainActor
+    func liveContainerApps(in host: String) async throws -> [LiveContainerApp] {
+        try await onDeviceQueue { try self.connection.liveContainerApps(in: host) }
+    }
+
     // MARK: - Crash logs (Report a problem)
 
     /// The crash logs this iPhone kept for SideStore, LiveContainer and
@@ -5715,6 +5764,21 @@ final class Engine {
 
 /// Computed so text is localized when read and follows language changes.
 enum Guides {
+    /// From My apps: the shortcut that refreshes every app on a schedule, with
+    /// SideInstaller's own action (`RefreshAllAppsIntent`). The loopback is a
+    /// step of it only where the pairing file needs one.
+    static func refreshDaily(needsLoopback: Bool) -> Guide {
+        Guide(
+            title: L("Refresh every day"),
+            systemImage: "clock.arrow.circlepath",
+            steps: [L("In the Shortcuts app, make a new shortcut.")]
+                + (needsLoopback ? [L("Add “Set VPN”, and have it connect to Loopback.")] : [])
+                + [L("Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result."),
+                   L("Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.")],
+            actionLabel: L("Open Shortcuts"),
+            actionURLString: "shortcuts://")
+    }
+
     /// Shown while there's no network to connect to this iPhone over. Personal
     /// Hotspot does only where the pairing file connects directly
     /// (`Engine.pairingOpensDirectly`).

@@ -225,6 +225,7 @@ impl AppleAccount {
                 let fallback = AnisetteClientInfo {
                     client_info: WINDOWS_CLIENT_INFO.to_string(),
                     user_agent: "akd/1.0 CFNetwork/808.1.4".to_string(),
+                    xcode_version: None,
                 };
                 if let Err(apple) = GrandSlam::new(fallback, debug).await {
                     return Err(apple
@@ -1651,6 +1652,7 @@ mod refused_identity_tests {
         AnisetteClientInfo {
             client_info: "<Mac> <Mac OS X;26.6;x> <y>".into(),
             user_agent: "test".into(),
+            xcode_version: None,
         }
     }
 

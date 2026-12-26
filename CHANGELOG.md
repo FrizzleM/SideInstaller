@@ -6,6 +6,29 @@ All notable changes to SideInstaller are documented here.
 
 Not released yet.
 
+### Added
+Most of these come from siboot, which had them first.
+
+- **Tools › Developer portal shows what Apple has for your team, and changes it**: the App IDs with
+  when each expires and how many you can still register, the provisioning profiles, the app groups
+  and the devices. Register, rename or delete them, save a profile as a file, and choose which app
+  groups an App ID may use. Deleting asks first and says what goes with it.
+- **JIT opens the apps inside LiveContainer.** Tools › JIT lists them under **In LiveContainer**, and
+  **Enable JIT** opens one straight away, with no LiveContainer screen in between. Apps LiveContainer
+  opens in windows of their own (Multitask) get JIT too.
+- **Auto picks an app's JIT mode from the app's own code** when no list names it. SideInstaller reads
+  how the app asks for JIT from the IPA it signed it from.
+- **JIT shows how much of the developer disk image has arrived**, with a way to stop it. The
+  17 MB came down with nothing on screen, below iOS 26.4.
+- **A Shortcuts action, Open App with JIT**, also for the apps inside LiveContainer.
+- **Sources offers an app's beta builds** (`releaseChannels`, as LiveContainer's own source has for
+  its nightlies) in a card of their own. They never count as an update.
+- **Sources shows an app's screenshots, and keeps a source's apps when it can't be reached**, also
+  after SideInstaller was closed. A source that doesn't answer at once is asked twice more.
+- **Settings › Anisette Server › Client config** sets what SideInstaller tells Apple about the device
+  it signs in from, as SideStore's anisette client config does. It reads and writes SideStore's file.
+- **My apps shows how to refresh every day** with the Refresh All Apps action and an automation.
+
 ### Changed
 - **A refresh renews an app with a new provisioning profile, without signing it again**, the way
   siboot, SideStore and AltStore do, so it takes seconds and almost no free space. That was
@@ -18,11 +41,20 @@ Not released yet.
 - **"Refresh all apps?" says what will happen**, by whether profiles are enough.
 
 ### Fixed
+- **An app opens again after Customize takes two injected libraries out of it**, or adds a tweak that
+  links both Substrate and libhooker. SideInstaller left the app naming the same library twice,
+  which iOS refuses in an app built with a recent SDK.
 - **An install is no longer cancelled while it waits for the 2FA code.** On iOS 26 and later, iOS
   can end the install's background task while SideInstaller waits for you, and SideInstaller took
   that for a tap on the stop button if a system alert covered it or you had left to read the code.
   The install now waits, and goes on once you're back. The same goes for anything else it needs
   from you, such as the App IDs prompt or Loopback.
+- **Location spoofing reads more CSV files.** A file with an empty cell in a row lost its place, one
+  with decimal commas (`48,8584;2,2945`) wasn't read, and one with accents that Excel saved in
+  Windows' own encoding could be refused with "no track, route or places in it".
+- **Side by Side says when SideInstaller needs Loopback on their iPhone.** With iOS 27 it pairs from
+  its own Settings, and SideInstaller connects with such a pairing through Loopback only. The last
+  page said Wi-Fi was enough.
 - **A problem report no longer names a pairing file that couldn't be imported.** After a failed
   import, the report's Error line quoted the message on screen, file name included, and so did the
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and

@@ -2236,6 +2236,30 @@ extension IPALibrary {
         return contents(of: file.entry, handle, maxSize: 1 << 30)
     }
 
+    /// Hands a file's uncompressed bytes to `take` a piece at a time, so a large
+    /// one is never in memory whole, until `take` returns false. False when
+    /// they can't be read that far.
+    static func read(_ file: ArchiveFile, in url: URL, _ take: (Data) -> Bool) -> Bool {
+        let entry = file.entry
+        guard entry.compressedSize > 0, let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let start = dataOffset(of: entry, handle),
+              (try? handle.seek(toOffset: UInt64(start))) != nil else { return false }
+        var stopped = false
+        let pass = { (piece: Data) -> Bool in
+            if !take(piece) { stopped = true }
+            return !stopped
+        }
+        switch entry.method {
+        case 0:
+            return copy(entry.compressedSize, from: handle, to: pass) != nil || stopped
+        case 8:
+            return inflate(entry.compressedSize, from: handle, to: pass) == entry.uncompressedSize || stopped
+        default:
+            return false
+        }
+    }
+
     /// Up to the first `maxBytes` uncompressed bytes of a file, without
     /// inflating the rest: enough to read a large executable's load commands.
     /// Nil when they can't be read.
@@ -2426,12 +2450,17 @@ extension IPALibrary {
     /// Copies the next `count` bytes of `input` to `output`, a megabyte at a
     /// time. Returns how many it wrote, or nil when a read or write fails.
     private static func copy(_ count: Int, from input: FileHandle, to output: FileHandle) -> Int? {
+        copy(count, from: input) { (try? output.write(contentsOf: $0)) != nil }
+    }
+
+    /// The same, each piece handed to `take`, which ends it by returning false.
+    private static func copy(_ count: Int, from input: FileHandle, to take: (Data) -> Bool) -> Int? {
         var left = count
         while left > 0 {
             // Each chunk is released before the next is read.
             let copied: Int? = autoreleasepool {
                 guard let chunk = try? input.read(upToCount: min(left, 1 << 20)), !chunk.isEmpty,
-                      (try? output.write(contentsOf: chunk)) != nil else { return nil }
+                      take(chunk) else { return nil }
                 return chunk.count
             }
             guard let copied else { return nil }
@@ -2444,6 +2473,12 @@ extension IPALibrary {
     /// a megabyte at a time. Returns how many bytes it wrote, or nil when the
     /// data is damaged or cut short, or a read or write fails.
     private static func inflate(_ count: Int, from input: FileHandle, to output: FileHandle) -> Int? {
+        inflate(count, from: input) { (try? output.write(contentsOf: $0)) != nil }
+    }
+
+    /// The same, each piece handed to `take`, which ends it by returning false.
+    /// A piece is only good until `take` returns.
+    private static func inflate(_ count: Int, from input: FileHandle, to take: (Data) -> Bool) -> Int? {
         let chunkSize = 1 << 20
         let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
         defer { stream.deallocate() }
@@ -2472,7 +2507,7 @@ extension IPALibrary {
                         let produced = chunkSize - stream.pointee.dst_size
                         if produced > 0 {
                             let out = Data(bytesNoCopy: buffer, count: produced, deallocator: .none)
-                            guard (try? output.write(contentsOf: out)) != nil else { return nil }
+                            guard take(out) else { return nil }
                             written += produced
                         }
                         switch status {

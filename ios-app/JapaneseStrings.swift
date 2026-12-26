@@ -1601,6 +1601,8 @@ let japaneseStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "SideInstaller が自力でこの iPhone に接続できないときだけ開始します。",
     "Needs Wi-Fi on their iPhone": "相手の iPhone に Wi-Fi が必要",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "App Store から WireGuard を入手し、sideinstaller.net/loopback から Loopback を追加します。SideInstaller はそれを通じて接続します。",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "相手の iPhone は Wi-Fi に接続したままにしてください。SideInstaller は Wi-Fi を通じて動作します。",
 
@@ -1894,4 +1896,159 @@ let japaneseStrings: [String: String] = [
         "ここに戻って「続ける」をタップしてください。インストールの段階になると、SideInstaller がもう一度 Loopback を求めます。",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "ご自身の VPN をオンにしてから、SideInstaller を開いて「続ける」をタップしてください。",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "これは anisette クライアント設定ではありません。SideStore、siboot、SideInstaller は .json ファイルとして書き出します。",
+    "no anisette servers configured": "anisette サーバーが設定されていません",
+    "The anisette server didn't say: %@": "anisette サーバーから回答がありませんでした：%@",
+    "Client": "クライアント",
+    "Client info": "クライアント情報",
+    "User agent": "User agent",
+    "Device ID": "デバイス ID",
+    "Made by SideInstaller": "SideInstaller が作成",
+    "Local user ID": "ローカルユーザー ID",
+    "Serial number": "シリアル番号",
+    "Not sent": "送信しない",
+    "The server's": "サーバーの値",
+    "Routing info": "ルーティング情報",
+    "Locale and Xcode": "言語・地域と Xcode",
+    "Locale": "言語・地域",
+    "Time zone": "時間帯",
+    "Xcode version": "Xcode のバージョン",
+    "Client config": "クライアント設定",
+    "Reset the client config?": "クライアント設定をリセットしますか？",
+    "SideInstaller goes back to its own values.": "SideInstaller は独自の値に戻ります。",
+    "Use the server's": "サーバーの設定を使う",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "サインイン元のデバイスについて SideInstaller が Apple に伝える内容です。空欄は SideInstaller 独自の値になります。ほかの値では、Apple がサインインを拒否することがあります。ファイルは SideStore と siboot が使うものと同じです。",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.": "Apple は「<macOS;…>」を拒否します。「<Mac OS X;…>」と書いてください。",
+    "Discard changes": "変更を破棄",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "App のインストール中や更新中は、クライアント設定を変更できません。",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@ には設定できません：使えるのは 1 行の通常の英字、数字、記号だけです。",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "保存しました。Apple には別のデバイスと見なされるため、SideInstaller はサインインし直し、コードを求めることがあります。",
+    "Saved.": "保存しました。",
+    "That's what %@ says. Save to use it.": "%@ の値です。使うには保存してください。",
+    "Read %@. Save to use it.": "%@ を読み込みました。使うには保存してください。",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "%d/%d を削除中",
+    "Apple kept %d of %d: %@": "Apple が %d/%d 個を残しました：%@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "保存しました。%@ は、署名してインストールし直すとアプリグループを使えます。",
+    "Apple sent no provisioning profile.": "Apple からプロビジョニングプロファイルが届きませんでした。",
+    "Developer portal": "デベロッパポータル",
+    "Load": "読み込む",
+    "Refused": "拒否",
+    "App IDs": "App ID",
+    "Provisioning profiles": "プロビジョニングプロファイル",
+    "App groups": "アプリグループ",
+    "Devices": "デバイス",
+    "Search by name or identifier": "名前または識別子で検索",
+    "Apple refused this list: %@": "Apple がこのリストを拒否しました：%@",
+    "Delete all": "すべて削除",
+    "Each app signed for your team has one, by its bundle ID.": "チーム用に署名されたアプリごとに、バンドル ID で 1 つずつあります。",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "無料の Apple ID では 7 日間に 10 個まで登録でき、それぞれ 7 日で期限が切れます。",
+    "%d left now.": "残り %d 個です。",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "アプリをチームのデバイスで動かすためのものです。SideInstaller は、インストールや更新のときに必要なものを取得します。",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "同じグループのアプリはファイルを共有します。アプリが使えるグループは、その App ID で設定します。",
+    "Apps signed for your team run on these.": "チーム用に署名されたアプリは、これらのデバイスで動きます。",
+    "Register an App ID": "App ID を登録",
+    "Add an app group": "アプリグループを追加",
+    "Register a device": "デバイスを登録",
+    "Nothing here yet.": "まだ何もありません。",
+    "Save the file": "ファイルを保存",
+    "Copy the identifier": "識別子をコピー",
+    "Disabled": "無効",
+    "Copy the UDID": "UDID をコピー",
+    "Options": "オプション",
+    "Delete this App ID?": "この App ID を削除しますか？",
+    "Delete this profile?": "このプロファイルを削除しますか？",
+    "Delete all %d profiles?": "%d 個のプロファイルをすべて削除しますか？",
+    "Delete this app group?": "このアプリグループを削除しますか？",
+    "Remove this device?": "このデバイスを削除しますか？",
+    "Its provisioning profiles go with it.": "プロビジョニングプロファイルも一緒に削除されます。",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "10 個の枠は戻りません。「%@」は %@ まで使用中のままで、それまではこれを使うアプリを更新できません。",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "「%@」は Apple のポータルから消えます。インストール済みのアプリは期限が切れるまで開けます。",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "手動で作成したものも含まれます。インストール済みのアプリは期限が切れるまで開け、次のインストールか更新のときに Apple が新しいプロファイルを作ります。",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "「%@」でファイルを共有しているアプリは、署名し直すと共有できなくなります。",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "「%@」用に作られたプロファイルは、このデバイスでは無効になります。Apple がリストに無効として残すことがあり、有料チームでは今のメンバーシップ年度の枠を使ったままになります。",
+    "Kind": "種類",
+    "iPhone, iPad or Apple Watch": "iPhone、iPad、または Apple Watch",
+    "The bundle ID the app is signed with.": "アプリの署名に使うバンドル ID です。",
+    "The identifier apps use for the group. It starts with “group.”.": "アプリがグループに使う識別子です。「group.」で始まります。",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "コンピュータの Finder または iTunes に表示されるデバイスの UDID です。",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "バンドル ID は com.example.app のような形です：英字、数字、ピリオド、ハイフンが使えます。",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "アプリグループの識別子は、group.com.example.app のように「group.」で始まります。",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "これは UDID ではありません：40 文字の英数字、または 8 文字、ハイフン、16 文字です。",
+    "Bundle ID": "バンドル ID",
+    "Expires": "有効期限",
+    "Save profile": "プロファイルを保存",
+    "None on.": "有効なものはありません。",
+    "Add capabilities": "機能を追加",
+    "It has app groups on. Apple tells which only in its profile.":
+        "アプリグループが有効です。どのグループかは、Apple がプロファイルの中でだけ示します。",
+    "Read its app groups": "アプリグループを読み込む",
+    "Your team's app groups aren't loaded.": "チームのアプリグループが読み込まれていません。",
+    "Your team has no app groups yet. Add one under App groups.": "チームにはまだアプリグループがありません。「アプリグループ」で追加してください。",
+    "Saving puts these in place of the ones it has.": "保存すると、今のグループがこれらに置き換わります。",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "クライアント設定を手動で変更しているため、Apple が受け付けないことがあります。「設定 › Anisette サーバー › クライアント設定」でリセットしてください。",
+    "Refresh every day": "毎日更新する",
+    "In the Shortcuts app, make a new shortcut.": "「ショートカット」アプリで、新規ショートカットを作ります。",
+    "Add “Set VPN”, and have it connect to Loopback.": "「VPNを設定」を追加し、Loopback に接続するようにします。",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "SideInstaller の「Refresh All Apps」を追加し、続けて「通知を表示」を追加してその結果を使います。",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "「オートメーション」で「時刻」を追加し、「毎日」と「すぐに実行」を選びます。そのあと、このショートカットを選びます。",
+    "Open Shortcuts": "「ショートカット」を開く",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer に %@ がないか、非表示またはロックされています。もう一度アプリを読み込んでください。",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ はこの iPhone にないか、デバッガが接続できる形で署名されていません。",
+    "%@ quit before JIT was on.": "JIT が有効になる前に %@ が終了しました。",
+    "JIT is on for %@ already. Quit it, then try again.": "%@ の JIT はすでに有効です。終了してから、もう一度お試しください。",
+    "JIT is being turned on for another app. Try again when it's done.":
+        "別のアプリの JIT を有効にしています。終わってから、もう一度お試しください。",
+    "In LiveContainer": "LiveContainer 内",
+    "LiveContainer's apps couldn't be read: %@": "LiveContainer のアプリを読み込めませんでした：%@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "表示できるアプリがありません。非表示やロック中のアプリ、LiveContainer がコピーと共有しているアプリは表示されません。",
+    "Each opens straight in LiveContainer, with JIT on.": "それぞれ JIT を有効にして、LiveContainer で直接開きます。",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "ショートカットで毎日更新する",
+    "Set by hand": "手動で設定",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "リリース前のビルドなので、不安定な場合があります。この iPhone にあるコピーに上書きでインストールされ、データは残ります。",
+    "Beta builds": "ベータ版ビルド",
+    "Builds from before a release. They may be unstable.": "リリース前のビルドです。不安定な場合があります。",
+    "Screenshots": "スクリーンショット",
 ]

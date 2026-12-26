@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 // MARK: - Source format
@@ -47,9 +48,14 @@ struct SourceApp: Decodable, Equatable {
     let subtitle: String?
     let localizedDescription: String?
     let iconURL: URL?
-    /// Newest first. Built from the app's top-level `version` and
-    /// `downloadURL` for a source that has no `versions` list.
+    /// Newest first. Built from the `stable` one of its `releaseChannels`, or
+    /// from the app's top-level `version` and `downloadURL`, for a source that
+    /// has no `versions` list.
     let versions: [SourceVersion]
+    /// Its other release channels, such as nightly builds.
+    let betaTracks: [SourceTrack]
+    /// Pictures of the app, a few at most.
+    let screenshots: [URL]
 
     /// The newest version this iPhone's iOS takes; the newest of all when it
     /// takes none of them.
@@ -58,10 +64,17 @@ struct SourceApp: Decodable, Equatable {
     /// The versions but `latest`, newest first.
     var otherVersions: [SourceVersion] { versions.filter { $0.id != latest?.id } }
 
+    /// Every release the page doesn't offer at its top, with the beta track
+    /// it's from: the versions first, then each track's.
+    var history: [(version: SourceVersion, track: String?)] {
+        otherVersions.map { ($0, nil) }
+            + betaTracks.flatMap { track in track.otherVersions.map { ($0, track.name) } }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case bundleIdentifier, name, developerName, subtitle, localizedDescription,
              iconURL, versions, version, versionDate, versionDescription, downloadURL, size,
-             minOSVersion, maxOSVersion, patreon
+             minOSVersion, maxOSVersion, patreon, releaseChannels, screenshots, screenshotURLs
     }
 
     init(from decoder: Decoder) throws {
@@ -80,7 +93,18 @@ struct SourceApp: Decodable, Equatable {
         localizedDescription = try? c.decode(String.self, forKey: .localizedDescription)
         iconURL = Self.url(try? c.decode(String.self, forKey: .iconURL))
 
+        var tracks: [SourceTrack] = []
+        for track in ((try? c.decode([LenientTrack].self, forKey: .releaseChannels)) ?? []).compactMap(\.value)
+        where !tracks.contains(where: { $0.name == track.name }) {
+            tracks.append(track)
+        }
+        betaTracks = tracks.filter { !$0.isStable }
+        screenshots = Self.screenshots(in: c)
+
         var versions = ((try? c.decode([Lenient].self, forKey: .versions)) ?? []).compactMap(\.value)
+        if versions.isEmpty {
+            versions = tracks.first(where: \.isStable)?.versions ?? []
+        }
         if versions.isEmpty,
            let version = try? c.decode(String.self, forKey: .version),
            let link = Self.url(try? c.decode(String.self, forKey: .downloadURL)) {
@@ -93,7 +117,7 @@ struct SourceApp: Decodable, Equatable {
                 minimumOS: try? c.decode(String.self, forKey: .minOSVersion),
                 maximumOS: try? c.decode(String.self, forKey: .maxOSVersion))]
         }
-        guard !versions.isEmpty else {
+        guard !versions.isEmpty || !betaTracks.isEmpty else {
             throw DecodingError.dataCorruptedError(forKey: .versions, in: c,
                                                    debugDescription: "no version to install")
         }
@@ -106,6 +130,68 @@ struct SourceApp: Decodable, Equatable {
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http"
         else { return nil }
         return url
+    }
+
+    /// The screenshots as sources give them: links, or objects with an
+    /// `imageURL`, for every device or under `iphone` and `ipad`; or the older
+    /// `screenshotURLs`.
+    private static func screenshots(in c: KeyedDecodingContainer<CodingKeys>) -> [URL] {
+        var links = (try? c.decode([Screenshot].self, forKey: .screenshots)) ?? []
+        if links.isEmpty, let devices = try? c.decode([String: [Screenshot]].self, forKey: .screenshots) {
+            links = (devices["iphone"] ?? []) + (devices["ipad"] ?? [])
+        }
+        if links.isEmpty { links = (try? c.decode([Screenshot].self, forKey: .screenshotURLs)) ?? [] }
+        return Array(links.compactMap(\.url).prefix(6))
+    }
+
+    private struct Screenshot: Decodable {
+        let url: URL?
+        private enum CodingKeys: String, CodingKey { case imageURL }
+        init(from decoder: Decoder) throws {
+            let text = (try? decoder.singleValueContainer().decode(String.self))
+                ?? (try? decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .imageURL))
+            url = SourceApp.url(text)
+        }
+    }
+
+    private struct Lenient: Decodable {
+        let value: SourceVersion?
+        init(from decoder: Decoder) throws { value = try? SourceVersion(from: decoder) }
+    }
+
+    private struct LenientTrack: Decodable {
+        let value: SourceTrack?
+        init(from decoder: Decoder) throws { value = try? SourceTrack(from: decoder) }
+    }
+}
+
+/// One of an app's release channels, in SideStore's format: nightly builds,
+/// say, next to the versions everyone gets.
+struct SourceTrack: Decodable, Equatable, Identifiable {
+    /// As the source calls it, in lowercase, e.g. "nightly".
+    let name: String
+    /// Newest first, never empty.
+    let versions: [SourceVersion]
+
+    var id: String { name }
+    var isStable: Bool { name == "stable" }
+
+    /// The newest build this iPhone's iOS takes; the newest of all when it
+    /// takes none of them.
+    var latest: SourceVersion { versions.first(where: \.runsHere) ?? versions[0] }
+    var otherVersions: [SourceVersion] { versions.filter { $0.id != latest.id } }
+
+    private enum CodingKeys: String, CodingKey { case track, releases }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .track)
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        versions = try c.decode([Lenient].self, forKey: .releases).compactMap(\.value)
+        guard !name.isEmpty, !versions.isEmpty else {
+            throw DecodingError.dataCorruptedError(forKey: .releases, in: c,
+                                                   debugDescription: "no release to install")
+        }
     }
 
     private struct Lenient: Decodable {
@@ -392,7 +478,8 @@ final class SourcesManager: ObservableObject {
         isAdding = true
         defer { isAdding = false }
         do {
-            let source = try await Self.fetch(url)
+            let (source, data) = try await Self.fetch(url)
+            Self.keep(data, of: url)
             urls.append(url)
             states[url] = .loaded(source)
             save()
@@ -410,6 +497,7 @@ final class SourcesManager: ObservableObject {
         urls.removeAll { $0 == url }
         states[url] = nil
         refreshErrors[url] = nil
+        try? FileManager.default.removeItem(at: Self.keptFile(of: url))
         save()
         Engine.shared.log("Sources: removed \(url.absoluteString).")
     }
@@ -443,12 +531,20 @@ final class SourcesManager: ObservableObject {
     private func fetchAll() async {
         let all = urls
         guard !all.isEmpty else { return }
-        for url in all where !isLoaded(url) { states[url] = .loading }
+        for url in all where !isLoaded(url) {
+            // What it had last time shows until it answers, and if it doesn't.
+            states[url] = Self.kept(of: url).map(SourceState.loaded) ?? .loading
+        }
         await withTaskGroup(of: (URL, SourceState).self) { group in
             for url in all {
                 group.addTask {
-                    do { return (url, .loaded(try await Self.fetch(url))) }
-                    catch { return (url, .failed(await Self.describe(error))) }
+                    do {
+                        let (source, data) = try await Self.fetch(url, retrying: true)
+                        Self.keep(data, of: url)
+                        return (url, .loaded(source))
+                    } catch {
+                        return (url, .failed(await Self.describe(error)))
+                    }
                 }
             }
             for await (url, state) in group where urls.contains(url) {
@@ -487,7 +583,59 @@ final class SourcesManager: ObservableObject {
         case notASource
     }
 
-    nonisolated static func fetch(_ url: URL) async throws -> AppSource {
+    /// Fetches a source: what it offers, and its JSON as it came. `retrying`
+    /// asks again after 1 s, then 3 s, when nothing answered or the server
+    /// failed: a connection can get lost just after the app comes back, and a
+    /// server that failed at once often answers a moment later. One that took
+    /// too long isn't asked again.
+    nonisolated static func fetch(_ url: URL, retrying: Bool = false) async throws -> (AppSource, Data) {
+        for wait in retrying ? [1.0, 3.0] : [] {
+            do {
+                return try await fetchOnce(url)
+            } catch let error where isPassing(error) {
+                try await Task.sleep(for: .seconds(wait))
+            }
+        }
+        return try await fetchOnce(url)
+    }
+
+    /// Whether asking again a moment later may go better.
+    nonisolated static func isPassing(_ error: Error) -> Bool {
+        switch error {
+        case FetchError.status(let code):
+            return code >= 500
+        case let error as URLError:
+            return [.networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+                    .secureConnectionFailed, .notConnectedToInternet].contains(error.code)
+        default:
+            return false
+        }
+    }
+
+    // MARK: The copy kept
+
+    /// The last JSON each source answered with, so its apps still show while
+    /// it can't be reached. In Caches: iOS may clear it, and it comes back with
+    /// the next fetch.
+    private nonisolated static func keptFile(of url: URL) -> URL {
+        let name = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Sources", isDirectory: true)
+            .appendingPathComponent(name + ".json")
+    }
+
+    nonisolated static func keep(_ data: Data, of url: URL) {
+        let file = keptFile(of: url)
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    nonisolated static func kept(of url: URL) -> AppSource? {
+        (try? Data(contentsOf: keptFile(of: url))).flatMap { try? JSONDecoder().decode(AppSource.self, from: $0) }
+    }
+
+    private nonisolated static func fetchOnce(_ url: URL) async throws -> (AppSource, Data) {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
@@ -500,7 +648,7 @@ final class SourcesManager: ObservableObject {
               !source.apps.isEmpty || !source.name.isEmpty else {
             throw FetchError.notASource
         }
-        return source
+        return (source, data)
     }
 
     static func describe(_ error: Error) -> String {
@@ -989,6 +1137,8 @@ struct SourceAppView: View {
 
     @State private var showSettings = false
     @State private var confirm: SourceVersion?
+    /// The beta track `confirm` is from, when it's from one.
+    @State private var confirmTrack: String?
 
     private var app: SourceApp { listing.app }
 
@@ -997,8 +1147,14 @@ struct SourceAppView: View {
             VStack(spacing: 16) {
                 header.cascadeItem(0)
                 installButton.cascadeItem(1)
+                if !app.screenshots.isEmpty {
+                    screenshots.cascadeItem(2)
+                }
                 if let latest = app.latest {
                     whatsNew(latest).cascadeItem(2)
+                }
+                if !app.betaTracks.isEmpty {
+                    betaTracks.cascadeItem(3)
                 }
                 if let description = app.localizedDescription, !description.isEmpty {
                     PanelCard {
@@ -1009,7 +1165,7 @@ struct SourceAppView: View {
                     }
                     .cascadeItem(3)
                 }
-                if !app.otherVersions.isEmpty {
+                if !app.history.isEmpty {
                     history.cascadeItem(4)
                 }
             }
@@ -1029,6 +1185,8 @@ struct SourceAppView: View {
         } message: {
             if let confirm, listing.isDowngrade(to: confirm), let installed = listing.installedVersion {
                 Text(L("This version is older than the one on this iPhone (%@). Installed over it, it may not open data the newer version saved.", installed))
+            } else if confirmTrack != nil {
+                Text(L("This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data."))
             } else {
                 Text(L("This version is older than the newest one. It's installed over the copy on this iPhone, which may not open data a newer version saved."))
             }
@@ -1077,7 +1235,7 @@ struct SourceAppView: View {
                 Button {
                     // Asks first when the iPhone's copy is newer than the source's.
                     if listing.isDowngrade(to: latest) {
-                        confirm = latest
+                        ask(latest)
                     } else {
                         manager.install(latest, of: app)
                     }
@@ -1133,32 +1291,92 @@ struct SourceAppView: View {
         }
     }
 
+    /// The newest build of each beta track, such as nightly.
+    private var betaTracks: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    cardTitle(L("Beta builds"))
+                    Text(L("Builds from before a release. They may be unstable."))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(app.betaTracks) { track in
+                    Divider().overlay(Theme.hairline)
+                    row(track.latest, track: track.name)
+                }
+            }
+        }
+    }
+
     private var history: some View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 cardTitle(L("Version history"))
-                ForEach(Array(app.otherVersions.enumerated()), id: \.element.id) { index, version in
+                ForEach(Array(app.history.enumerated()), id: \.offset) { index, entry in
                     if index > 0 { Divider().overlay(Theme.hairline) }
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(version.version)
-                                .font(.subheadline.weight(.semibold))
-                            Text(versionMeta(version))
-                                .font(.caption)
-                                .foregroundStyle(Theme.muted)
-                            Spacer()
-                            Button(L("Install")) { confirm = version }
-                                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                                .controlSize(.small)
-                                .disabled(!version.runsHere)
-                        }
-                        if let notes = version.notes, !notes.isEmpty {
-                            ReleaseNotesText(text: notes)
+                    row(entry.version, track: entry.track)
+                }
+            }
+        }
+    }
+
+    /// One version, with its release notes and a button to install it.
+    private func row(_ version: SourceVersion, track: String?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(version.version)
+                    .font(.subheadline.weight(.semibold))
+                Text(([track?.capitalized, versionMeta(version)] as [String?])
+                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                Spacer()
+                Button(L("Install")) { ask(version, track: track) }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .controlSize(.small)
+                    .disabled(!version.runsHere)
+            }
+            if let notes = version.notes, !notes.isEmpty {
+                ReleaseNotesText(text: notes)
+            }
+        }
+    }
+
+    private func ask(_ version: SourceVersion, track: String? = nil) {
+        confirmTrack = track
+        confirm = version
+    }
+
+    /// The source's pictures of the app, side by side.
+    private var screenshots: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(Array(app.screenshots.enumerated()), id: \.offset) { _, url in
+                    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    AsyncImage(url: url) { phase in
+                        // One that can't be loaded takes no room.
+                        if phase.error == nil {
+                            Group {
+                                if let image = phase.image {
+                                    image.resizable().scaledToFit()
+                                } else {
+                                    Rectangle().fill(Theme.raised).aspectRatio(9 / 19.5, contentMode: .fit)
+                                }
+                            }
+                            .frame(height: 360)
+                            .clipShape(shape)
+                            .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
                         }
                     }
                 }
             }
+            .padding(.horizontal, 20)
         }
+        // Edge to edge, past the page's own margins.
+        .padding(.horizontal, -20)
+        .accessibilityLabel(L("Screenshots"))
     }
 
     private func cardTitle(_ text: String) -> some View {

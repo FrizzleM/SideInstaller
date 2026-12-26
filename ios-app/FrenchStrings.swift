@@ -417,7 +417,7 @@ let frenchStrings: [String: String] = [
         "Emprunte les rues et chemins à une allure de marche.",
     "Start where the device is": "Partir de la position de l'appareil",
     "Move the map so the pin is on a place, then tap Add stop. Add as many as you like: the route goes to each in order.":
-        "Déplace la carte pour placer l'épingle sur un lieu, puis touche Ajouter une étape. Ajoutes-en autant que tu veux : l'itinéraire passe par chacune dans l'ordre.",
+        "Déplacez la carte pour placer l'épingle sur un lieu, puis touchez Ajouter une étape. Ajoutez-en autant que vous voulez : l'itinéraire passe par chacune dans l'ordre.",
     "The device's location": "Position de l'appareil",
     "Stop %d": "Étape %d",
     "Clear stops": "Effacer les étapes",
@@ -1200,9 +1200,9 @@ let frenchStrings: [String: String] = [
     "Opens a GitHub issue with this app's details, its log and crash logs.":
         "Ouvre un ticket GitHub avec les infos de l'app, son journal et les rapports de plantage.",
     "What happened?": "Que s'est-il passé ?",
-    "What were you doing, and what went wrong?": "Que faisais-tu, et qu'est-ce qui n'a pas marché ?",
+    "What were you doing, and what went wrong?": "Que faisiez-vous, et qu'est-ce qui n'a pas marché ?",
     "Say what you tapped, what you expected and what happened instead. English is best, but any language is fine.":
-        "Dis ce que tu as touché, ce que tu attendais et ce qui s'est passé à la place. L'anglais est préférable, mais toute langue convient.",
+        "Dites ce que vous avez touché, ce que vous attendiez et ce qui s'est passé à la place. L'anglais est préférable, mais toute langue convient.",
     "Included": "Inclus",
     "Device": "Appareil",
     "App": "App",
@@ -1235,7 +1235,7 @@ let frenchStrings: [String: String] = [
     "Preview the report": "Aperçu du rapport",
     "Report": "Rapport",
     "The issue opens filled in. When the log is too long for that, SideInstaller copies it for you to paste at the end of the issue. The whole report is also saved in %@.":
-        "Le ticket s'ouvre déjà rempli. Si le journal est trop long pour ça, SideInstaller le copie pour que tu le colles à la fin du ticket. Le rapport complet est aussi enregistré dans %@.",
+        "Le ticket s'ouvre déjà rempli. Si le journal est trop long pour ça, SideInstaller le copie pour que vous le colliez à la fin du ticket. Le rapport complet est aussi enregistré dans %@.",
     "Files › On My iPhone": "Fichiers › Sur mon iPhone",
     "Copy the full log": "Copier le journal complet",
     "Paste the log into the issue": "Colle le journal dans le ticket",
@@ -1643,6 +1643,8 @@ let frenchStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "Lancé seulement quand SideInstaller ne peut pas se connecter tout seul à cet iPhone.",
     "Needs Wi-Fi on their iPhone": "Nécessite le Wi-Fi sur leur iPhone",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "Installez WireGuard depuis l'App Store et ajoutez Loopback depuis sideinstaller.net/loopback : SideInstaller se connecte par lui.",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "Gardez leur iPhone en Wi-Fi : c'est par là que SideInstaller fonctionne.",
 
@@ -1738,7 +1740,7 @@ let frenchStrings: [String: String] = [
     "%d of %d": "%d sur %d",
     "%d system libraries aren't shown.": "%d bibliothèques système ne sont pas affichées.",
     "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
-        "Un nouvel identifiant installe une copie distincte de l'app, avec ses propres données, et utilise l'un des App ID de ton Apple ID.",
+        "Un nouvel identifiant installe une copie distincte de l'app, avec ses propres données, et utilise l'un des App ID de votre Apple ID.",
     "A new name is written over the app's translated names as well, which the Home Screen shows first.":
         "Le nouveau nom remplace aussi les noms traduits de l'app, que l'écran d'accueil affiche en priorité.",
     "Alternate icons": "Icônes alternatives",
@@ -1787,9 +1789,9 @@ let frenchStrings: [String: String] = [
         "SideInstaller ne peut pas lire l'app de cet IPA, il n'y a donc rien à modifier. Il peut quand même essayer de l'installer tel quel.",
     "Signing": "Signature",
     "Signing adds your team ID to the end, as with every app SideInstaller installs.":
-        "La signature ajoute ton ID d'équipe à la fin, comme pour toutes les apps qu'installe SideInstaller.",
+        "La signature ajoute votre ID d'équipe à la fin, comme pour toutes les apps qu'installe SideInstaller.",
     "Signing adds your team ID, so it installs as %@.":
-        "La signature ajoute ton ID d'équipe, elle s'installe donc sous %@.",
+        "La signature ajoute votre ID d'équipe, elle s'installe donc sous %@.",
     "The app has no Info.plist to change.": "L'app n'a pas d'Info.plist à modifier.",
     "The app loads nothing of its own.": "L'app ne charge rien qui lui soit propre.",
     "This app has no frameworks or extensions.": "Cette app n'a ni frameworks ni extensions.",
@@ -1948,4 +1950,168 @@ let frenchStrings: [String: String] = [
         "Revenez ici et touchez Continuer. SideInstaller redemande Loopback au moment d'installer.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "Activez votre propre VPN, puis ouvrez SideInstaller et touchez Continuer.",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "Ce n'est pas une configuration client anisette. SideStore, siboot et SideInstaller en exportent une au format .json.",
+    "no anisette servers configured": "aucun serveur anisette configuré",
+    "The anisette server didn't say: %@": "Le serveur anisette ne l'a pas indiqué : %@",
+    "Client": "Client",
+    "Client info": "Infos du client",
+    "User agent": "User agent",
+    "Device ID": "ID de l'appareil",
+    "Made by SideInstaller": "Créé par SideInstaller",
+    "Local user ID": "ID d'utilisateur local",
+    "Serial number": "Numéro de série",
+    "Not sent": "Non envoyé",
+    "The server's": "Celui du serveur",
+    "Routing info": "Infos de routage",
+    "Locale and Xcode": "Langue et Xcode",
+    "Locale": "Langue",
+    "Time zone": "Fuseau horaire",
+    "Xcode version": "Version de Xcode",
+    "Client config": "Configuration client",
+    "Reset the client config?": "Réinitialiser la configuration client ?",
+    "SideInstaller goes back to its own values.": "SideInstaller revient à ses propres valeurs.",
+    "Use the server's": "Utiliser celle du serveur",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "Ce que SideInstaller dit à Apple de l'appareil d'où il se connecte. Un champ vide prend la valeur de SideInstaller ; avec d'autres, Apple peut refuser la connexion. Le fichier est celui qu'utilisent SideStore et siboot.",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.":
+        "Apple refuse « <macOS;…> ». Écrivez « <Mac OS X;…> ».",
+    "Discard changes": "Annuler les modifications",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "La configuration client ne peut pas être modifiée pendant qu'une app est installée ou renouvelée.",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@ ne peut pas valoir cela : uniquement des lettres simples, des chiffres et des signes, sur une ligne.",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "Enregistré. Pour Apple, c'est un autre appareil : SideInstaller se reconnecte et peut vous demander un code.",
+    "Saved.": "Enregistré.",
+    "That's what %@ says. Save to use it.": "C'est ce qu'indique %@. Enregistrez pour l'utiliser.",
+    "Read %@. Save to use it.": "%@ a été lu. Enregistrez pour l'utiliser.",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "Suppression de %d sur %d",
+    "Apple kept %d of %d: %@": "Apple en a gardé %d sur %d : %@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "Enregistré. %@ aura ses groupes d'apps une fois signée et installée à nouveau.",
+    "Apple sent no provisioning profile.": "Apple n'a envoyé aucun profil de provisionnement.",
+    "Developer portal": "Portail développeur",
+    "Load": "Charger",
+    "Refused": "Refusé",
+    "App IDs": "App ID",
+    "Provisioning profiles": "Profils de provisionnement",
+    "App groups": "Groupes d'apps",
+    "Devices": "Appareils",
+    "Search by name or identifier": "Rechercher par nom ou identifiant",
+    "Apple refused this list: %@": "Apple a refusé cette liste : %@",
+    "Delete all": "Tout supprimer",
+    "Each app signed for your team has one, by its bundle ID.":
+        "Chaque app signée pour votre équipe en a un, d'après son bundle ID.",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "Un Apple ID gratuit en a 10 par période de 7 jours, et chacun expire après 7 jours.",
+    "%d left now.": "Il en reste %d.",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "Ce qui permet à une app de fonctionner sur les appareils de votre équipe. SideInstaller obtient celui dont une app a besoin en l'installant ou en la renouvelant.",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "Les apps d'un même groupe partagent des fichiers. Ceux qu'une app peut utiliser se règlent sur son App ID.",
+    "Apps signed for your team run on these.":
+        "Les apps signées pour votre équipe fonctionnent sur ceux-ci.",
+    "Register an App ID": "Enregistrer un App ID",
+    "Add an app group": "Ajouter un groupe d'apps",
+    "Register a device": "Enregistrer un appareil",
+    "Nothing here yet.": "Rien ici pour l'instant.",
+    "Save the file": "Enregistrer le fichier",
+    "Copy the identifier": "Copier l'identifiant",
+    "Disabled": "Désactivé",
+    "Copy the UDID": "Copier l'UDID",
+    "Options": "Options",
+    "Delete this App ID?": "Supprimer cet App ID ?",
+    "Delete this profile?": "Supprimer ce profil ?",
+    "Delete all %d profiles?": "Supprimer les %d profils ?",
+    "Delete this app group?": "Supprimer ce groupe d'apps ?",
+    "Remove this device?": "Retirer cet appareil ?",
+    "Its provisioning profiles go with it.": "Ses profils de provisionnement disparaissent avec lui.",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "Cela ne vous rend pas l'un de vos 10 : « %@ » reste pris jusqu'au %@, et d'ici là une app qui l'utilise ne peut pas être renouvelée.",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "« %@ » disparaît du portail d'Apple. Les apps installées continuent de s'ouvrir jusqu'à leur expiration.",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "Y compris ceux créés à la main. Les apps installées continuent de s'ouvrir jusqu'à leur expiration, et Apple crée un nouveau profil à la prochaine installation ou au prochain renouvellement.",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "Les apps qui partagent des fichiers via « %@ » ne le pourront plus une fois signées à nouveau.",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "Les profils créés pour « %@ » ne valent plus pour lui. Apple peut le garder dans la liste comme désactivé et, dans une équipe payante, il occupe encore sa place pour cette année d'adhésion.",
+    "Kind": "Type",
+    "iPhone, iPad or Apple Watch": "iPhone, iPad ou Apple Watch",
+    "The bundle ID the app is signed with.": "Le bundle ID avec lequel l'app est signée.",
+    "The identifier apps use for the group. It starts with “group.”.":
+        "L'identifiant que les apps utilisent pour le groupe. Il commence par « group. ».",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "L'UDID de l'appareil, tel qu'un ordinateur l'affiche dans le Finder ou iTunes.",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "Un bundle ID ressemble à com.example.app : lettres, chiffres, points et traits d'union.",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "L'identifiant d'un groupe d'apps commence par « group. », comme group.com.example.app.",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "Ce n'est pas un UDID : 40 lettres et chiffres, ou 8, un trait d'union et 16.",
+    "Bundle ID": "Bundle ID",
+    "Expires": "Expire",
+    "Save profile": "Enregistrer le profil",
+    "None on.": "Aucune activée.",
+    "Add capabilities": "Ajouter des fonctionnalités",
+    "It has app groups on. Apple tells which only in its profile.":
+        "Ses groupes d'apps sont activés. Apple n'indique lesquels que dans son profil.",
+    "Read its app groups": "Lire ses groupes d'apps",
+    "Your team's app groups aren't loaded.": "Les groupes d'apps de votre équipe ne sont pas chargés.",
+    "Your team has no app groups yet. Add one under App groups.":
+        "Votre équipe n'a pas encore de groupe d'apps. Ajoutez-en un dans Groupes d'apps.",
+    "Saving puts these in place of the ones it has.": "En enregistrant, ceux-ci remplacent ceux qu'il a.",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "Vous avez réglé la configuration client à la main, et Apple peut ne pas l'accepter. Réinitialisez-la dans Réglages › Serveur Anisette › Configuration client.",
+    "Refresh every day": "Renouveler chaque jour",
+    "In the Shortcuts app, make a new shortcut.": "Dans l'app Raccourcis, créez un nouveau raccourci.",
+    "Add “Set VPN”, and have it connect to Loopback.":
+        "Ajoutez « Définir un VPN » et faites-le se connecter à Loopback.",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "Ajoutez « Refresh All Apps » de SideInstaller, puis « Afficher la notification » avec son résultat.",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "Dans Automatisation, ajoutez « Heure de la journée » : Chaque jour et Exécuter immédiatement. Choisissez ensuite le raccourci.",
+    "Open Shortcuts": "Ouvrir Raccourcis",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer n'a plus %@, ou la masque ou la verrouille. Rechargez les apps.",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ n'est pas sur cet iPhone, ou n'est pas signée de façon qu'un débogueur puisse s'y attacher.",
+    "%@ quit before JIT was on.": "%@ s'est fermée avant que le JIT soit actif.",
+    "JIT is on for %@ already. Quit it, then try again.":
+        "Le JIT est déjà actif pour %@. Fermez-la, puis réessayez.",
+    "JIT is being turned on for another app. Try again when it's done.":
+        "Le JIT est en cours d'activation pour une autre app. Réessayez quand ce sera terminé.",
+    "In LiveContainer": "Dans LiveContainer",
+    "LiveContainer's apps couldn't be read: %@": "Impossible de lire les apps de LiveContainer : %@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "Aucune app à afficher. Les apps masquées ou verrouillées, et celles que LiveContainer partage avec ses copies, n'apparaissent pas.",
+    "Each opens straight in LiveContainer, with JIT on.":
+        "Chacune s'ouvre directement dans LiveContainer, avec le JIT actif.",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "Les renouveler chaque jour avec Raccourcis",
+    "Set by hand": "Réglée à la main",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "C'est une build antérieure à une version, elle peut donc être instable. Elle s'installe par-dessus la copie de cet iPhone, qui garde ses données.",
+    "Beta builds": "Builds bêta",
+    "Builds from before a release. They may be unstable.":
+        "Des builds antérieures à une version. Elles peuvent être instables.",
+    "Screenshots": "Captures d'écran",
 ]

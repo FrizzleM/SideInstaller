@@ -288,7 +288,13 @@ impl GrandSlam {
             "User-Agent",
             HeaderValue::from_str(&client_info.user_agent)?,
         );
-        headers.insert("X-Xcode-Version", HeaderValue::from_static("14.2 (14C18)"));
+        headers.insert(
+            "X-Xcode-Version",
+            match &client_info.xcode_version {
+                Some(by_hand) => HeaderValue::from_str(by_hand)?,
+                None => HeaderValue::from_static("14.2 (14C18)"),
+            },
+        );
         headers.insert(
             "X-Apple-App-Info",
             HeaderValue::from_static("com.apple.gs.xcode.auth"),
@@ -374,6 +380,7 @@ mod client_info_tests {
             client_info: AnisetteClientInfo {
                 client_info: WINDOWS.into(),
                 user_agent: "akd/1.0 CFNetwork/808.1.4".into(),
+                xcode_version: None,
             },
             url_bag: Dictionary::new(),
         }
@@ -396,6 +403,18 @@ mod client_info_tests {
         assert_eq!(page(false, false), WINDOWS);
         assert_eq!(page(true, true), MAC_CLIENT_INFO);
         assert_eq!(page(false, true), MAC_CLIENT_INFO);
+    }
+
+    #[test]
+    fn the_xcode_version_is_the_crates_own_unless_set_by_hand() {
+        let mut grandslam = windows();
+        let said = |grandslam: &GrandSlam| {
+            let request = grandslam.post("https://gsa.apple.com").unwrap().build().unwrap();
+            request.headers()["X-Xcode-Version"].to_str().unwrap().to_string()
+        };
+        assert_eq!(said(&grandslam), "14.2 (14C18)");
+        grandslam.client_info.xcode_version = Some("26.0 (26A242)".into());
+        assert_eq!(said(&grandslam), "26.0 (26A242)");
     }
 
     #[test]
@@ -491,6 +510,7 @@ mod retry_429_tests {
             client_info: AnisetteClientInfo {
                 client_info: "<test>".into(),
                 user_agent: "test".into(),
+                xcode_version: None,
             },
             url_bag: Dictionary::new(),
         };

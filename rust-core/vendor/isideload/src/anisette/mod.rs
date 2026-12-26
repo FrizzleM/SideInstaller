@@ -1,4 +1,7 @@
+mod client_config;
 pub mod remote_v3;
+
+pub use client_config::ClientConfig;
 
 use crate::auth::grandslam::GrandSlam;
 use plist::Dictionary;
@@ -14,6 +17,9 @@ use tracing::warn;
 pub struct AnisetteClientInfo {
     pub client_info: String,
     pub user_agent: String,
+    /// `X-Xcode-Version`, when it's set by hand (`ClientConfig`).
+    #[serde(skip)]
+    pub xcode_version: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -24,6 +30,8 @@ pub struct AnisetteData {
     _device_description: String,
     device_unique_identifier: String,
     _local_user_id: String,
+    /// What's set by hand of the device reported (`ClientConfig`).
+    config: ClientConfig,
     generated_at: SystemTime,
 }
 
@@ -32,7 +40,7 @@ impl AnisetteData {
     pub fn get_headers(&self) -> HashMap<String, String> {
         //let dt: DateTime<Utc> = Utc::now().round_subsecs(0);
 
-        HashMap::from_iter([
+        let mut headers = HashMap::from_iter([
             // (
             //     "X-Apple-I-Client-Time".to_string(),
             //     dt.format("%+").to_string().replace("+00:00", "Z"),
@@ -52,7 +60,11 @@ impl AnisetteData {
             //     "X-Mme-Client-Info".to_string(),
             //     self.device_description.clone(),
             // ),
-        ])
+        ]);
+        for (header, value) in self.config.extra_headers() {
+            headers.insert(header.to_string(), value.to_string());
+        }
+        headers
     }
 
     pub fn get_header_map(&self) -> Result<HeaderMap, Report> {
@@ -71,11 +83,15 @@ impl AnisetteData {
 
     pub fn get_client_provided_data(&self) -> Dictionary {
         let headers = self.get_headers();
+        let locale = match self.config.locale.as_str() {
+            "" => "en_US",
+            by_hand => by_hand,
+        };
 
         let mut cpd = plist!(dict {
             "bootstrap": "true",
             "icscrec": "true",
-            "loc": "en_US",
+            "loc": locale,
             "pbe": "false",
             "prkgen": "true",
             "svct": "iCloud"
@@ -104,6 +120,7 @@ impl AnisetteData {
             _device_description: "<test>".into(),
             device_unique_identifier: device_id.into(),
             _local_user_id: "local-user".into(),
+            config: ClientConfig::default(),
             generated_at: SystemTime::now(),
         }
     }

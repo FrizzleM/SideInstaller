@@ -1602,6 +1602,8 @@ let koreanStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "SideInstaller가 스스로 이 iPhone에 연결하지 못할 때만 시작됩니다.",
     "Needs Wi-Fi on their iPhone": "상대방 iPhone에 Wi-Fi 필요",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "App Store에서 WireGuard를 받고 sideinstaller.net/loopback에서 Loopback을 추가하세요. SideInstaller는 이를 통해 연결합니다.",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "상대방 iPhone을 Wi-Fi에 연결해 두세요. SideInstaller는 Wi-Fi를 통해 작동합니다.",
 
@@ -1894,4 +1896,158 @@ let koreanStrings: [String: String] = [
         "여기로 돌아와 계속을 탭하세요. 설치할 차례가 되면 SideInstaller가 Loopback을 다시 요청합니다.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "사용자의 VPN을 켠 다음 SideInstaller를 열고 계속을 탭하세요.",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "anisette 클라이언트 구성이 아닙니다. SideStore, siboot, SideInstaller는 .json 파일로 내보냅니다.",
+    "no anisette servers configured": "설정된 anisette 서버가 없습니다",
+    "The anisette server didn't say: %@": "anisette 서버가 알려 주지 않았습니다: %@",
+    "Client": "클라이언트",
+    "Client info": "클라이언트 정보",
+    "User agent": "User agent",
+    "Device ID": "기기 ID",
+    "Made by SideInstaller": "SideInstaller가 만듦",
+    "Local user ID": "로컬 사용자 ID",
+    "Serial number": "일련번호",
+    "Not sent": "보내지 않음",
+    "The server's": "서버의 값",
+    "Routing info": "라우팅 정보",
+    "Locale and Xcode": "언어 및 지역과 Xcode",
+    "Locale": "언어 및 지역",
+    "Time zone": "시간대",
+    "Xcode version": "Xcode 버전",
+    "Client config": "클라이언트 구성",
+    "Reset the client config?": "클라이언트 구성을 재설정할까요?",
+    "SideInstaller goes back to its own values.": "SideInstaller가 자체 값으로 돌아갑니다.",
+    "Use the server's": "서버의 구성 사용",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "SideInstaller가 로그인하는 기기에 대해 Apple에 알리는 내용입니다. 빈칸에는 SideInstaller의 값이 쓰이며, 다른 값이면 Apple이 로그인을 거부할 수 있습니다. 파일은 SideStore와 siboot가 쓰는 것과 같습니다.",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.": "Apple은 “<macOS;…>”를 거부합니다. “<Mac OS X;…>”로 쓰세요.",
+    "Discard changes": "변경 사항 버리기",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "앱을 설치하거나 갱신하는 동안에는 클라이언트 구성을 바꿀 수 없습니다.",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@에는 쓸 수 없는 값입니다. 한 줄로 된 일반 영문자, 숫자, 기호만 쓸 수 있습니다.",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "저장했습니다. Apple은 이를 다른 기기로 보므로 SideInstaller가 다시 로그인하며 코드를 요청할 수 있습니다.",
+    "Saved.": "저장했습니다.",
+    "That's what %@ says. Save to use it.": "%@의 구성입니다. 쓰려면 저장하세요.",
+    "Read %@. Save to use it.": "%@ 파일을 읽었습니다. 쓰려면 저장하세요.",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "%d/%d 삭제 중",
+    "Apple kept %d of %d: %@": "Apple이 %d/%d개를 남겨 두었습니다: %@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "저장했습니다. %@ 앱은 다시 서명하고 설치하면 앱 그룹을 갖게 됩니다.",
+    "Apple sent no provisioning profile.": "Apple이 프로비저닝 프로파일을 보내지 않았습니다.",
+    "Developer portal": "개발자 포털",
+    "Load": "불러오기",
+    "Refused": "거부됨",
+    "App IDs": "App ID",
+    "Provisioning profiles": "프로비저닝 프로파일",
+    "App groups": "앱 그룹",
+    "Devices": "기기",
+    "Search by name or identifier": "이름 또는 식별자로 검색",
+    "Apple refused this list: %@": "Apple이 이 목록을 거부했습니다: %@",
+    "Delete all": "모두 삭제",
+    "Each app signed for your team has one, by its bundle ID.": "팀용으로 서명한 앱마다 번들 ID별로 하나씩 있습니다.",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "무료 Apple ID는 7일에 10개까지 등록할 수 있고, 각각 7일 후 만료됩니다.",
+    "%d left now.": "지금 %d개 남았습니다.",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "앱이 팀의 기기에서 실행되게 해 주는 파일입니다. SideInstaller는 앱을 설치하거나 갱신할 때 필요한 것을 받습니다.",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "같은 그룹의 앱은 파일을 공유합니다. 앱이 어떤 그룹을 쓸 수 있는지는 App ID에서 정합니다.",
+    "Apps signed for your team run on these.": "팀용으로 서명한 앱은 이 기기들에서 실행됩니다.",
+    "Register an App ID": "App ID 등록",
+    "Add an app group": "앱 그룹 추가",
+    "Register a device": "기기 등록",
+    "Nothing here yet.": "아직 아무것도 없습니다.",
+    "Save the file": "파일 저장",
+    "Copy the identifier": "식별자 복사",
+    "Disabled": "비활성화됨",
+    "Copy the UDID": "UDID 복사",
+    "Options": "옵션",
+    "Delete this App ID?": "이 App ID를 삭제할까요?",
+    "Delete this profile?": "이 프로파일을 삭제할까요?",
+    "Delete all %d profiles?": "프로파일 %d개를 모두 삭제할까요?",
+    "Delete this app group?": "이 앱 그룹을 삭제할까요?",
+    "Remove this device?": "이 기기를 제거할까요?",
+    "Its provisioning profiles go with it.": "프로비저닝 프로파일도 함께 삭제됩니다.",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "10개 중 하나를 돌려받지는 않습니다. “%@”은(는) %@까지 계속 사용 중으로 남으며, 그때까지 이를 쓰는 앱은 갱신할 수 없습니다.",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "“%@”이(가) Apple 포털에서 사라집니다. 설치된 앱은 만료될 때까지 계속 열립니다.",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "직접 만든 것도 포함됩니다. 설치된 앱은 만료될 때까지 계속 열리며, 다음 설치나 갱신 때 Apple이 새 프로파일을 만듭니다.",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "“%@”을(를) 통해 파일을 공유하는 앱은 다시 서명하면 더 이상 공유할 수 없습니다.",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "“%@”용으로 만든 프로파일은 더 이상 이 기기에 유효하지 않습니다. Apple이 목록에 비활성 상태로 남겨 둘 수 있으며, 유료 팀에서는 이번 멤버십 연도 동안 자리를 계속 차지합니다.",
+    "Kind": "종류",
+    "iPhone, iPad or Apple Watch": "iPhone, iPad 또는 Apple Watch",
+    "The bundle ID the app is signed with.": "앱을 서명할 때 쓰는 번들 ID입니다.",
+    "The identifier apps use for the group. It starts with “group.”.": "앱이 그룹에 쓰는 식별자입니다. “group.”으로 시작합니다.",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "컴퓨터의 Finder나 iTunes에 표시되는 기기의 UDID입니다.",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "번들 ID는 com.example.app 같은 형식입니다: 영문자, 숫자, 마침표, 하이픈.",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "앱 그룹의 식별자는 group.com.example.app처럼 “group.”으로 시작합니다.",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "UDID가 아닙니다: 영문자와 숫자 40자, 또는 8자, 하이픈, 16자여야 합니다.",
+    "Bundle ID": "번들 ID",
+    "Expires": "만료",
+    "Save profile": "프로파일 저장",
+    "None on.": "켜진 것이 없습니다.",
+    "Add capabilities": "기능 추가",
+    "It has app groups on. Apple tells which only in its profile.":
+        "앱 그룹이 켜져 있습니다. 어떤 그룹인지는 Apple이 프로파일에서만 알려 줍니다.",
+    "Read its app groups": "앱 그룹 읽기",
+    "Your team's app groups aren't loaded.": "팀의 앱 그룹을 불러오지 않았습니다.",
+    "Your team has no app groups yet. Add one under App groups.": "팀에 아직 앱 그룹이 없습니다. 앱 그룹에서 추가하세요.",
+    "Saving puts these in place of the ones it has.": "저장하면 지금 있는 그룹 대신 이 그룹이 들어갑니다.",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "클라이언트 구성을 직접 설정했기 때문에 Apple이 받아들이지 않을 수 있습니다. 설정 › Anisette 서버 › 클라이언트 구성에서 재설정하세요.",
+    "Refresh every day": "매일 갱신하기",
+    "In the Shortcuts app, make a new shortcut.": "단축어 앱에서 새로운 단축어를 만드세요.",
+    "Add “Set VPN”, and have it connect to Loopback.": "“VPN 설정”을 추가하고 Loopback에 연결하도록 하세요.",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "SideInstaller의 “Refresh All Apps”를 추가한 다음, “시스템 알림 보기”를 추가해 그 결과를 쓰세요.",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "자동화에서 “특정 시간”을 추가하고 매일과 즉시 실행을 선택하세요. 그런 다음 이 단축어를 고르세요.",
+    "Open Shortcuts": "단축어 열기",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer에 %@ 앱이 더 이상 없거나, 가려지거나 잠겨 있습니다. 앱을 다시 불러오세요.",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ 앱이 이 iPhone에 없거나, 디버거가 연결할 수 있도록 서명되지 않았습니다.",
+    "%@ quit before JIT was on.": "JIT가 켜지기 전에 %@ 앱이 종료되었습니다.",
+    "JIT is on for %@ already. Quit it, then try again.": "%@ 앱의 JIT가 이미 켜져 있습니다. 앱을 종료한 뒤 다시 시도하세요.",
+    "JIT is being turned on for another app. Try again when it's done.": "다른 앱의 JIT를 켜는 중입니다. 끝나면 다시 시도하세요.",
+    "In LiveContainer": "LiveContainer 안",
+    "LiveContainer's apps couldn't be read: %@": "LiveContainer의 앱을 읽지 못했습니다: %@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "표시할 앱이 없습니다. 가려지거나 잠긴 앱과 LiveContainer가 복사본과 공유하는 앱은 표시되지 않습니다.",
+    "Each opens straight in LiveContainer, with JIT on.": "각 앱은 JIT가 켜진 채 LiveContainer에서 바로 열립니다.",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "단축어로 매일 갱신하기",
+    "Set by hand": "직접 설정함",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "출시 전 빌드라 불안정할 수 있습니다. 이 iPhone에 있는 앱 위에 설치되며 데이터는 유지됩니다.",
+    "Beta builds": "베타 빌드",
+    "Builds from before a release. They may be unstable.": "출시 전 빌드입니다. 불안정할 수 있습니다.",
+    "Screenshots": "스크린샷",
 ]

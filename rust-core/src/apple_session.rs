@@ -28,6 +28,7 @@ use rootcause::Report;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::client_config;
 use crate::error_text::report_text;
 use tokio::sync::RwLock;
 
@@ -44,10 +45,14 @@ struct SavedSession {
     expiry: u64,
     /// Unix seconds.
     saved_at: u64,
+    /// What was set by hand of the device it signed in as
+    /// (`ClientConfig::device`); "" for SideInstaller's own.
+    #[serde(default)]
+    device: String,
 }
 
 impl SavedSession {
-    fn new(apple_id: &str, adsid: &str, token: &AppToken, now: u64) -> Self {
+    fn new(apple_id: &str, adsid: &str, token: &AppToken, now: u64, device: String) -> Self {
         SavedSession {
             apple_id: apple_id.to_string(),
             adsid: adsid.to_string(),
@@ -55,6 +60,7 @@ impl SavedSession {
             duration: token.duration,
             expiry: token.expiry,
             saved_at: now,
+            device,
         }
     }
 
@@ -67,8 +73,11 @@ impl SavedSession {
         })
     }
 
-    fn usable_for(&self, apple_id: &str, now: u64) -> bool {
+    /// `device` is the one reported now: a token belongs to the device it was
+    /// issued to, so with another set by hand it takes a new sign-in.
+    fn usable_for(&self, apple_id: &str, now: u64, device: &str) -> bool {
         normalize_id(&self.apple_id) == normalize_id(apple_id)
+            && self.device == device
             && self
                 .expires_at()
                 .is_none_or(|expires| now.saturating_add(EXPIRY_MARGIN_SECS) < expires)
@@ -235,12 +244,13 @@ where
     Fut: Future<Output = Result<TwoFactorCallbackResponse, Report>> + Send,
 {
     let now = unix_now();
+    let device = client_config::current().device();
     let saved = if remember { load(storage_dir, apple_id) } else { None };
 
     // Reusing a saved session only talks to the developer portal, which needs no
     // GrandSlam URL bag, so that's tried first without fetching one. If anything
     // goes wrong there, the path below checks the session again as it always has.
-    if let Some(saved) = saved.as_ref().filter(|s| s.usable_for(apple_id, now)) {
+    if let Some(saved) = saved.as_ref().filter(|s| s.usable_for(apple_id, now, &device)) {
         match reuse_without_url_bag(saved, anisette_url, storage_dir).await {
             Ok(opened) => {
                 tracing::info!(
@@ -263,7 +273,8 @@ where
         Box::new(FsStorage::new(storage_dir.to_path_buf())),
         "0".to_string(),
     )
-    .map_err(|e| format!("anisette provider: {}", report_text(&e)))?;
+    .map_err(|e| format!("anisette provider: {}", report_text(&e)))?
+    .set_client_config(client_config::current());
 
     // Only fetches client info and the URL bag; doesn't sign in.
     let mut account = AppleAccount::builder(apple_id)
@@ -273,7 +284,7 @@ where
         .map_err(|e| format!("login failed: {}", report_text(&e)))?;
 
     if let Some(saved) = saved {
-        if saved.usable_for(apple_id, now) {
+        if saved.usable_for(apple_id, now, &device) {
             let mut dev = DeveloperSession::new(
                 saved.app_token(),
                 saved.adsid.clone(),
@@ -301,7 +312,10 @@ where
                 }
             }
         } else {
-            tracing::info!("{label}: the saved developer session has expired; signing in again");
+            tracing::info!(
+                "{label}: the saved developer session {}; signing in again",
+                if saved.device == device { "has expired" } else { "is another device's (client config)" }
+            );
             forget(storage_dir, apple_id);
         }
     }
@@ -340,7 +354,7 @@ where
         .to_string();
 
     if remember {
-        let saved = SavedSession::new(apple_id, &adsid, &token, now);
+        let saved = SavedSession::new(apple_id, &adsid, &token, now, device);
         match store(storage_dir, &saved) {
             Ok(()) => tracing::info!(
                 "{label}: saved the developer session for later sign-ins{}",
@@ -379,7 +393,8 @@ async fn reuse_without_url_bag(
         Box::new(FsStorage::new(storage_dir.to_path_buf())),
         "0".to_string(),
     )
-    .map_err(|e| format!("anisette provider: {}", report_text(&e)))?;
+    .map_err(|e| format!("anisette provider: {}", report_text(&e)))?
+    .set_client_config(client_config::current());
     let client_info = anisette
         .get_client_info()
         .await
@@ -408,6 +423,7 @@ mod tests {
             duration,
             expiry,
             saved_at,
+            device: String::new(),
         }
     }
 
@@ -431,16 +447,30 @@ mod tests {
     fn falls_back_to_duration_then_to_trying_the_token() {
         assert_eq!(saved(0, 3_600, NOW).expires_at(), Some(NOW + 3_600));
         assert_eq!(saved(0, 0, NOW).expires_at(), None);
-        assert!(saved(0, 0, NOW).usable_for("someone@example.com", NOW));
+        assert!(saved(0, 0, NOW).usable_for("someone@example.com", NOW, ""));
+    }
+
+    #[test]
+    fn a_token_is_only_used_as_the_device_it_was_issued_to() {
+        let own = saved(NOW + 86_400, 0, NOW);
+        let mine = SavedSession { device: "\nX-Mme-Device-Id: MINE".into(), ..own.clone() };
+        assert!(own.usable_for("someone@example.com", NOW, ""));
+        assert!(!own.usable_for("someone@example.com", NOW, &mine.device));
+        assert!(mine.usable_for("someone@example.com", NOW, &mine.device));
+        assert!(!mine.usable_for("someone@example.com", NOW, ""));
+        // One saved before the device was kept is SideInstaller's own.
+        let mut json = serde_json::to_value(&own).unwrap();
+        json.as_object_mut().unwrap().remove("device");
+        assert_eq!(serde_json::from_value::<SavedSession>(json).unwrap(), own);
     }
 
     #[test]
     fn signs_in_again_ahead_of_expiry_and_only_for_the_same_apple_id() {
         let session = saved(NOW + EXPIRY_MARGIN_SECS + 60, 0, NOW);
-        assert!(session.usable_for("someone@example.com", NOW));
-        assert!(!session.usable_for("someone@example.com", NOW + 120));
-        assert!(!session.usable_for("someone.else@example.com", NOW));
-        assert!(!saved(NOW - 1, 0, NOW - 100).usable_for("someone@example.com", NOW));
+        assert!(session.usable_for("someone@example.com", NOW, ""));
+        assert!(!session.usable_for("someone@example.com", NOW + 120, ""));
+        assert!(!session.usable_for("someone.else@example.com", NOW, ""));
+        assert!(!saved(NOW - 1, 0, NOW - 100).usable_for("someone@example.com", NOW, ""));
     }
 
     #[test]
@@ -481,7 +511,7 @@ mod tests {
         assert!(!account_dir(&dir, "Someone@Example.com").exists());
         assert_eq!(std::fs::read(account_dir(&dir, "someone@example.com").join("key")).unwrap(), b"KEY");
         let moved = load(&dir, "someone@example.com").unwrap();
-        assert!(moved.usable_for("someone@example.com", NOW));
+        assert!(moved.usable_for("someone@example.com", NOW, ""));
         // Already lower case: nothing moves, and a folder there is never overwritten.
         assert_eq!(normalized(&dir, "someone@example.com"), "someone@example.com");
         std::fs::create_dir_all(account_dir(&dir, "Someone@Example.com")).unwrap();

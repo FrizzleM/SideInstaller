@@ -1640,6 +1640,8 @@ let spanishStrings: [String: String] = [
     "Started only when SideInstaller can't connect to this iPhone by itself.":
         "Se inicia solo cuando SideInstaller no puede conectarse por sí solo a este iPhone.",
     "Needs Wi-Fi on their iPhone": "Necesita Wi-Fi en su iPhone",
+    "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback: SideInstaller connects through it.":
+        "Descarga WireGuard desde la App Store y añade Loopback desde sideinstaller.net/loopback: SideInstaller se conecta a través de él.",
     "Keep their iPhone on Wi-Fi: SideInstaller works over it.":
         "Deja su iPhone conectado al Wi-Fi: SideInstaller funciona así.",
 
@@ -1942,4 +1944,166 @@ let spanishStrings: [String: String] = [
         "Vuelve aquí y toca Continuar. SideInstaller vuelve a pedir Loopback cuando toque instalar.",
     "Turn on your own VPN, then open SideInstaller and tap Continue.":
         "Activa tu propia VPN, luego abre SideInstaller y toca Continuar.",
+
+    // MARK: - Settings › Anisette Server › Client config
+
+    "That isn't an anisette client config. SideStore, siboot and SideInstaller export one as a .json file.":
+        "Eso no es una configuración de cliente anisette. SideStore, siboot y SideInstaller exportan una como archivo .json.",
+    "no anisette servers configured": "no hay ningún servidor anisette configurado",
+    "The anisette server didn't say: %@": "El servidor anisette no lo ha dicho: %@",
+    "Client": "Cliente",
+    "Client info": "Información del cliente",
+    "User agent": "User agent",
+    "Device ID": "ID del dispositivo",
+    "Made by SideInstaller": "Creado por SideInstaller",
+    "Local user ID": "ID de usuario local",
+    "Serial number": "Número de serie",
+    "Not sent": "No se envía",
+    "The server's": "El del servidor",
+    "Routing info": "Información de enrutamiento",
+    "Locale and Xcode": "Idioma y Xcode",
+    "Locale": "Idioma",
+    "Time zone": "Zona horaria",
+    "Xcode version": "Versión de Xcode",
+    "Client config": "Configuración de cliente",
+    "Reset the client config?": "¿Restablecer la configuración de cliente?",
+    "SideInstaller goes back to its own values.": "SideInstaller vuelve a sus propios valores.",
+    "Use the server's": "Usar la del servidor",
+    "What SideInstaller tells Apple about the device it signs in from. An empty field is SideInstaller's own value; with others, Apple may refuse the sign-in. The file is the one SideStore and siboot use.":
+        "Lo que SideInstaller le dice a Apple sobre el dispositivo desde el que inicia sesión. Un campo vacío es el valor de SideInstaller; con otros, Apple puede rechazar el inicio de sesión. El archivo es el que usan SideStore y siboot.",
+    "Apple refuses “<macOS;…>”. Write “<Mac OS X;…>”.": "Apple rechaza “<macOS;…>”. Escribe “<Mac OS X;…>”.",
+    "Discard changes": "Descartar los cambios",
+    "The client config can't be changed while an app is being installed or refreshed.":
+        "La configuración de cliente no se puede cambiar mientras se instala o se renueva una app.",
+    "%@ can't be that: only plain letters, digits and signs, on one line.":
+        "%@ no puede ser eso: solo letras simples, cifras y signos, en una línea.",
+    "Saved. Apple takes this for another device, so SideInstaller signs in again and may ask you for a code.":
+        "Guardado. Para Apple esto es otro dispositivo, así que SideInstaller vuelve a iniciar sesión y puede pedirte un código.",
+    "Saved.": "Guardado.",
+    "That's what %@ says. Save to use it.": "Eso es lo que dice %@. Guarda para usarla.",
+    "Read %@. Save to use it.": "Se ha leído %@. Guarda para usarla.",
+
+    // MARK: - Developer portal
+
+    "Deleting %d of %d": "Eliminando %d de %d",
+    "Apple kept %d of %d: %@": "Apple ha conservado %d de %d: %@",
+    "Saved. %@ gets its app groups once it's signed and installed again.":
+        "Guardado. %@ tendrá sus grupos de apps cuando se firme y se instale de nuevo.",
+    "Apple sent no provisioning profile.": "Apple no ha enviado ningún perfil de aprovisionamiento.",
+    "Developer portal": "Portal de desarrolladores",
+    "Load": "Cargar",
+    "Refused": "Rechazado",
+    "App IDs": "App ID",
+    "Provisioning profiles": "Perfiles de aprovisionamiento",
+    "App groups": "Grupos de apps",
+    "Devices": "Dispositivos",
+    "Search by name or identifier": "Buscar por nombre o identificador",
+    "Apple refused this list: %@": "Apple ha rechazado esta lista: %@",
+    "Delete all": "Eliminar todos",
+    "Each app signed for your team has one, by its bundle ID.":
+        "Cada app firmada para tu equipo tiene uno, según su bundle ID.",
+    "A free Apple ID gets 10 in 7 days, and each expires after 7 days.":
+        "Un Apple ID gratuito tiene 10 cada 7 días, y cada uno caduca a los 7 días.",
+    "%d left now.": "Quedan %d.",
+    "What lets an app run on your team's devices. SideInstaller gets the one an app needs as it installs or refreshes it.":
+        "Lo que permite que una app funcione en los dispositivos de tu equipo. SideInstaller obtiene el que necesita una app al instalarla o renovarla.",
+    "Apps in the same group share files. Which ones an app may use is set on its App ID.":
+        "Las apps del mismo grupo comparten archivos. Cuáles puede usar una app se define en su App ID.",
+    "Apps signed for your team run on these.": "Las apps firmadas para tu equipo funcionan en estos.",
+    "Register an App ID": "Registrar un App ID",
+    "Add an app group": "Añadir un grupo de apps",
+    "Register a device": "Registrar un dispositivo",
+    "Nothing here yet.": "Aún no hay nada aquí.",
+    "Save the file": "Guardar el archivo",
+    "Copy the identifier": "Copiar el identificador",
+    "Disabled": "Desactivado",
+    "Copy the UDID": "Copiar el UDID",
+    "Options": "Opciones",
+    "Delete this App ID?": "¿Eliminar este App ID?",
+    "Delete this profile?": "¿Eliminar este perfil?",
+    "Delete all %d profiles?": "¿Eliminar los %d perfiles?",
+    "Delete this app group?": "¿Eliminar este grupo de apps?",
+    "Remove this device?": "¿Quitar este dispositivo?",
+    "Its provisioning profiles go with it.": "Sus perfiles de aprovisionamiento se eliminan con él.",
+    "It doesn't give back one of your 10: “%@” stays taken until %@, and an app that uses it can't be refreshed until then.":
+        "No te devuelve uno de tus 10: “%@” sigue ocupado hasta el %@, y hasta entonces una app que lo use no se puede renovar.",
+    "“%@” goes from Apple's portal. Installed apps keep opening until they expire.":
+        "“%@” desaparece del portal de Apple. Las apps instaladas siguen abriéndose hasta que caducan.",
+    "Those made by hand too. Installed apps keep opening until they expire, and Apple makes a new profile at the next install or refresh.":
+        "También los creados a mano. Las apps instaladas siguen abriéndose hasta que caducan, y Apple crea un perfil nuevo en la próxima instalación o renovación.",
+    "Apps that share files through “%@” can't once they're signed again.":
+        "Las apps que comparten archivos mediante “%@” no podrán hacerlo cuando se firmen de nuevo.",
+    "Profiles made for “%@” stop counting for it. Apple may keep it in the list as disabled, and on a paid team it still takes its place this membership year.":
+        "Los perfiles creados para “%@” dejan de valer para él. Apple puede dejarlo en la lista como desactivado y, en un equipo de pago, sigue ocupando su plaza este año de suscripción.",
+    "Kind": "Tipo",
+    "iPhone, iPad or Apple Watch": "iPhone, iPad o Apple Watch",
+    "The bundle ID the app is signed with.": "El bundle ID con el que se firma la app.",
+    "The identifier apps use for the group. It starts with “group.”.":
+        "El identificador que las apps usan para el grupo. Empieza por “group.”.",
+    "The device's UDID, as a computer shows it in Finder or iTunes.":
+        "El UDID del dispositivo, tal como lo muestra un ordenador en el Finder o iTunes.",
+    "A bundle ID looks like com.example.app: letters, digits, dots and hyphens.":
+        "Un bundle ID es como com.example.app: letras, cifras, puntos y guiones.",
+    "An app group's identifier starts with “group.”, like group.com.example.app.":
+        "El identificador de un grupo de apps empieza por “group.”, como group.com.example.app.",
+    "That isn't a UDID: 40 letters and digits, or 8, a hyphen and 16.":
+        "Eso no es un UDID: 40 letras y cifras, o 8, un guion y 16.",
+    "Bundle ID": "Bundle ID",
+    "Expires": "Caduca",
+    "Save profile": "Guardar perfil",
+    "None on.": "Ninguna activada.",
+    "Add capabilities": "Añadir capacidades",
+    "It has app groups on. Apple tells which only in its profile.":
+        "Tiene los grupos de apps activados. Apple solo dice cuáles en su perfil.",
+    "Read its app groups": "Leer sus grupos de apps",
+    "Your team's app groups aren't loaded.": "Los grupos de apps de tu equipo no están cargados.",
+    "Your team has no app groups yet. Add one under App groups.":
+        "Tu equipo aún no tiene grupos de apps. Añade uno en Grupos de apps.",
+    "Saving puts these in place of the ones it has.": "Al guardar, estos sustituyen a los que tiene.",
+
+    // MARK: - Client config and the daily refresh
+
+    "You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.":
+        "Has definido la configuración de cliente a mano, y puede que Apple no la acepte. Restablécela en Ajustes › Servidor Anisette › Configuración de cliente.",
+    "Refresh every day": "Renovar cada día",
+    "In the Shortcuts app, make a new shortcut.": "En la app Atajos, crea un atajo nuevo.",
+    "Add “Set VPN”, and have it connect to Loopback.":
+        "Añade “Ajustar VPN” y haz que se conecte a Loopback.",
+    "Add SideInstaller's “Refresh All Apps”, then “Show Notification” with its result.":
+        "Añade “Refresh All Apps” de SideInstaller y después “Mostrar notificación” con su resultado.",
+    "Under Automation, add “Time of Day”: Daily and Run Immediately. Then pick the shortcut.":
+        "En Automatización, añade “Momento del día”: Diariamente y Ejecutar inmediatamente. Después elige el atajo.",
+    "Open Shortcuts": "Abrir Atajos",
+
+    // MARK: - JIT in LiveContainer, and from Shortcuts
+
+    "LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.":
+        "LiveContainer ya no tiene %@, o la oculta o la bloquea. Vuelve a cargar las apps.",
+    "%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.":
+        "%@ no está en este iPhone, o no está firmada de forma que un depurador pueda conectarse a ella.",
+    "%@ quit before JIT was on.": "%@ se cerró antes de que JIT estuviera activo.",
+    "JIT is on for %@ already. Quit it, then try again.":
+        "JIT ya está activo para %@. Ciérrala e inténtalo de nuevo.",
+    "JIT is being turned on for another app. Try again when it's done.":
+        "JIT se está activando para otra app. Inténtalo de nuevo cuando termine.",
+    "In LiveContainer": "En LiveContainer",
+    "LiveContainer's apps couldn't be read: %@": "No se han podido leer las apps de LiveContainer: %@",
+    "No apps to list. Hidden and locked apps, and those LiveContainer shares with its copies, aren't shown.":
+        "No hay apps que mostrar. Las apps ocultas y bloqueadas, y las que LiveContainer comparte con sus copias, no aparecen.",
+    "Each opens straight in LiveContainer, with JIT on.":
+        "Cada una se abre directamente en LiveContainer, con JIT activo.",
+
+    // MARK: - My apps and Settings
+
+    "Refresh them every day with Shortcuts": "Renuévalas cada día con Atajos",
+    "Set by hand": "Definida a mano",
+
+    // MARK: - Sources: beta builds and screenshots
+
+    "This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data.":
+        "Es una compilación anterior a una versión, así que puede ser inestable. Se instala sobre la copia de este iPhone, que conserva sus datos.",
+    "Beta builds": "Versiones beta",
+    "Builds from before a release. They may be unstable.":
+        "Compilaciones anteriores a una versión. Pueden ser inestables.",
+    "Screenshots": "Capturas de pantalla",
 ]

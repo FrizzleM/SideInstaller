@@ -1088,6 +1088,29 @@ the folder itself to reach it. Tested by
 `keeps_relative_links_that_stay_inside`. Upstream `main` (`aa13fec`, 2026-12-14)
 calls zip's `extract`, which makes links with any target.
 
+**23. `src/anisette/client_config.rs` (new), `anisette/mod.rs`,
+`anisette/remote_v3/mod.rs`, `src/auth/grandslam.rs`, `apple_account.rs`,
+`src/dev/developer_session.rs` — report the device the user set by hand.**
+
+SideStore's anisette client config, which siboot has too: client info, user
+agent, device ID, local user ID, serial number, routing info, locale, time zone
+and Xcode version. `ClientConfig` has SideStore's names for them, and
+`RemoteV3AnisetteProvider::set_client_config` puts the ones that aren't empty in
+place of this crate's own values, in the sign-in, in provisioning and in the
+developer services requests.
+
+An identity signs in only as the device it was provisioned as (-22410
+otherwise), so `Slots::fits` compares the whole of what makes another device:
+the client info, and the lines `ClientConfig::device` adds after it for the
+device ID, the local user ID and the serial number. One made with something set
+by hand fits only that very device, and an identity made without fits none of
+those. `advertised_client_info` (public) asks a server for what it names itself.
+
+Not in the fork's branch yet: this folder has it alone, so `vendor-forks.sh
+check isideload` reports these files until it's committed there as `isideload
+change 23`. Tests: `cargo test -p isideload --lib anisette::`. Not tried
+against Apple.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),

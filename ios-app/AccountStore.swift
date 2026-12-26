@@ -111,6 +111,10 @@ final class AccountStore: ObservableObject {
         volatilePasswords[account.id] ?? Self.keychainRead(account.id) ?? ""
     }
 
+    /// Drops the sign-ins kept for the active account: what sign-in reports of
+    /// this device has changed (`Engine.setClientConfig`).
+    func dropSignIns() { revision += 1 }
+
     // MARK: - The team that signs
 
     /// The team `appleID` signs with, when one was picked: asked the first time

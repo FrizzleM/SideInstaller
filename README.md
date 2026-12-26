@@ -213,7 +213,9 @@ button or Siri can run them:
   OpenStreetMap, walked, cycled, or driven at each road's speed limit), Stop Route, Save Place and
   Delete Saved Place.
 - **Sideloaded apps:** Get Sideloaded Apps (each with the day it expires and the days left),
-  Refresh All Apps and Refresh App.
+  Refresh All Apps and Refresh App. **My apps › Refresh them every day with Shortcuts** has the steps
+  for an automation.
+- **JIT:** Open App with JIT, also for an app inside LiveContainer.
 - **Install:** Install App (SideStore, LiveContainer + SideStore, Madeira or AltStore, stable or
   nightly), Install IPA and Install IPA from URL. These open SideInstaller, since an install can
   stop to ask something there.
@@ -236,9 +238,25 @@ The actions' names are in English; what they say when they run is in SideInstall
 SideInstaller sign them, the way StikDebug does. Tap **Load apps**, then
 **Enable JIT** under the app: SideInstaller opens it under the debugger. It needs Developer Mode.
 
-For an app inside LiveContainer, enable JIT for **LiveContainer** itself, then open the app in
-LiveContainer. SideInstaller follows LiveContainer when it relaunches itself to open the app
-(2.6.0 or later on an iPhone with TXM). Keep SideInstaller in the background while the app runs.
+The apps inside LiveContainer are listed under **In LiveContainer**, but for the ones it hides, locks
+or shares with its copies. **Enable JIT** opens one straight in LiveContainer. With **LiveContainer**
+itself on, an app you open there gets JIT too, also in a window of its own (Multitask). Keep
+SideInstaller in the background while the app runs.
+
+**Auto** goes by StikDebug's lists of apps, then by how the app's own code asks for JIT, and the menu
+under an app's name overrides it.
+
+### Developer portal
+
+**Tools › Developer portal** shows what Apple has for your team, with the sign-in SideInstaller keeps:
+
+- **App IDs**, with when each expires and how many you can still register: register one, save its
+  provisioning profile, choose its app groups, or delete it.
+- **Provisioning profiles**: save one as a file, delete one or all.
+- **App groups** and **Devices**: add, rename, delete.
+
+Nothing changes until you tap, and deleting asks first. On a free Apple account a deleted App ID
+doesn't give back one of the 10, and its bundle ID stays taken until it expires.
 
 
 ## Compatibility

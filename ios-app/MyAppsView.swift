@@ -181,6 +181,14 @@ struct MyAppsView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if !manager.isRefreshing, manager.hasLoaded, !refreshable.isEmpty {
+                Button(L("Refresh them every day with Shortcuts")) {
+                    engine.showGuide(Guides.refreshDaily(needsLoopback: !engine.pairingOpensDirectly))
+                }
+                .font(.footnote.weight(.medium))
+                .tint(Theme.accent)
+                .padding(.top, 4)
+            }
         }
     }
 

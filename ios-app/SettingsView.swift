@@ -448,6 +448,11 @@ struct SettingsView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            NavigationLink {
+                AnisetteClientConfigView()
+            } label: {
+                LabeledContent(L("Client config"), value: engine.clientConfig.isEmpty ? "" : L("Set by hand"))
+            }
         } header: {
             Text(L("Anisette Server"))
         } footer: {

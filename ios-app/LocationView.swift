@@ -104,6 +104,23 @@ enum DeveloperDiskImage {
         try await downloadMissing(preferred, progress: progress)
     }
 
+    /// The same as a task a page can cancel, telling it how far it has got: a
+    /// percent at a time, as the whole page redraws with it.
+    @MainActor
+    static func download(shown: @escaping @MainActor (Double) -> Void) -> Task<Void, Error> {
+        var last = 0.0
+        shown(0)
+        return Task {
+            try await downloadMissing { fraction in
+                Task { @MainActor in
+                    guard fraction == 1 || abs(fraction - last) >= 0.01 else { return }
+                    last = fraction
+                    shown(fraction)
+                }
+            }
+        }
+    }
+
     /// Fetch whichever of `variant`'s files are missing. `progress` follows the
     /// image alone (0…1, on an arbitrary queue): it's nearly all of the set,
     /// and the rest arrive in an instant.
@@ -163,6 +180,32 @@ enum DeveloperDiskImage {
             }
         }
         throw firstError ?? EngineError.message(L("Couldn't build the download URL for %@.", name))
+    }
+}
+
+/// First use only: how far the disk image's download has got, and a way out of
+/// it. On the Location and JIT pages.
+struct DiskImageDownloadRow: View {
+    let progress: Double
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ProgressView(value: progress)
+                .tint(Theme.accent)
+            HStack(spacing: 8) {
+                Text(L("Downloading the developer disk image… %d%%", Int(progress * 100)))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(L("Cancel"), action: cancel)
+                    .font(.caption.weight(.medium))
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .controlSize(.small)
+            }
+        }
+        .transition(.opacity)
     }
 }
 
@@ -314,12 +357,7 @@ enum RouteFile {
             }
             return JSONCoordinates.points(in: object)
         case .text:
-            guard let text = String(data: data, encoding: .utf8)
-                    ?? String(data: data, encoding: .utf16)
-                    ?? String(data: data, encoding: .windowsCP1252) else {
-                throw EngineError.message(unreadable(fileName))
-            }
-            return TextCoordinates.points(in: text)
+            return TextCoordinates.points(in: text(of: data))
         }
     }
 
@@ -328,13 +366,20 @@ enum RouteFile {
     /// XML starts with `<`, JSON with `{` or `[`; anything else is read as
     /// lines of coordinates.
     private static func kind(of data: Data) -> Kind {
-        let start = String(decoding: data.prefix(256), as: UTF8.self)
-            .drop(while: { $0.isWhitespace || $0 == "\u{FEFF}" })
-        switch start.first {
+        switch text(of: data.prefix(256)).drop(while: \.isWhitespace).first {
         case "<"?: return .xml
         case "{"?, "["?: return .json
         default: return .text
         }
+    }
+
+    /// UTF-16 only where its byte order mark says so: nearly any other text of
+    /// an even length passes for it, and turns into something else. Read as
+    /// UTF-8, text in an older encoding loses its accents and keeps its numbers.
+    private static func text(of data: Data) -> String {
+        let marked = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        let text = (marked ? String(data: data, encoding: .utf16) : nil) ?? String(decoding: data, as: UTF8.self)
+        return text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
     }
 
     private static func unreadable(_ fileName: String) -> String {
@@ -579,14 +624,15 @@ enum JSONCoordinates {
 /// Coordinates out of CSV or plain text, one point a line: from the columns
 /// a header line names (`lat` or `latitude`, `lon`, `lng`, `long` or
 /// `longitude`), or else the first two numbers on the line, latitude first,
-/// as maps copy them. StikDebug reads text the same way.
+/// as maps copy them. StikDebug reads text the same way. Between semicolons or
+/// tabs a number may have a decimal comma, as spreadsheets write it in half of
+/// Europe.
 enum TextCoordinates {
     static func points(in text: String) -> [RoutePoint] {
         var columns: (latitude: Int, longitude: Int)?
         var points: [RoutePoint] = []
         for line in text.split(whereSeparator: \.isNewline) {
-            let fields = line.split { $0 == "," || $0 == ";" || $0 == "\t" }
-                .map { $0.trimmingCharacters(in: .whitespaces) }
+            let fields = fields(of: line)
             if columns == nil, let header = headerColumns(fields) {
                 columns = header
                 continue
@@ -597,7 +643,7 @@ enum TextCoordinates {
                 if let point = RoutePoint(latitude: latitude, longitude: longitude) { points.append(point) }
                 continue
             }
-            let values = numbers(in: String(line))
+            let values = numbers(in: fields.joined(separator: " "))
             if values.count >= 2, let point = RoutePoint(values[0], values[1], longitudeFirst: false) {
                 points.append(point)
             }
@@ -605,8 +651,18 @@ enum TextCoordinates {
         return points
     }
 
+    /// A line's cells, the empty ones too: each has its column.
+    private static func fields(of line: Substring) -> [String] {
+        let separator = [";", "\t"].first(where: line.contains) ?? ","
+        return line.split(separator: separator, omittingEmptySubsequences: false).map {
+            let field = $0.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\"'")))
+            return separator != "," && field.wholeMatch(of: decimalComma) != nil
+                ? field.replacing(",", with: ".") : field
+        }
+    }
+
     private static func headerColumns(_ fields: [String]) -> (latitude: Int, longitude: Int)? {
-        let names = fields.map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) }
+        let names = fields.map { $0.lowercased() }
         guard let latitude = names.firstIndex(where: { $0 == "lat" || $0 == "latitude" }),
               let longitude = names.firstIndex(where: { ["lon", "lng", "long", "longitude"].contains($0) })
         else { return nil }
@@ -614,6 +670,7 @@ enum TextCoordinates {
     }
 
     private static let number = #/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/#
+    private static let decimalComma = #/[-+]?\d+,\d+/#
 
     private static func numbers(in text: String) -> [Double] {
         text.matches(of: number).compactMap { Double($0.output) }
@@ -972,17 +1029,7 @@ final class LocationManager: ObservableObject {
     /// Downloads the disk image, showing how far it has got. A task of its
     /// own, so `cancelDownload` stops it whichever step is waiting for it.
     private func downloadDiskImage() async throws {
-        downloadProgress = 0
-        let download = Task {
-            try await DeveloperDiskImage.downloadMissing { fraction in
-                Task { @MainActor in
-                    // A percent at a time, as the whole page redraws with it.
-                    guard let shown = self.downloadProgress,
-                          fraction == 1 || abs(fraction - shown) >= 0.01 else { return }
-                    self.downloadProgress = fraction
-                }
-            }
-        }
+        let download = DeveloperDiskImage.download { self.downloadProgress = $0 }
         downloadTask = download
         defer {
             downloadTask = nil
@@ -1805,7 +1852,7 @@ struct LocationView: View {
                 .disabled(!canSetLocation)
 
                 if let progress = manager.downloadProgress {
-                    diskImageDownload(progress)
+                    DiskImageDownloadRow(progress: progress) { manager.cancelDownload() }
                 }
 
                 if manager.isSimulating {
@@ -1820,27 +1867,6 @@ struct LocationView: View {
                 }
             }
         }
-    }
-
-    /// First use only: how far the disk image's download has got, and a way
-    /// out of it.
-    private func diskImageDownload(_ progress: Double) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ProgressView(value: progress)
-                .tint(Theme.accent)
-            HStack(spacing: 8) {
-                Text(L("Downloading the developer disk image… %d%%", Int(progress * 100)))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button(L("Cancel")) { manager.cancelDownload() }
-                    .font(.caption.weight(.medium))
-                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                    .controlSize(.small)
-            }
-        }
-        .transition(.opacity)
     }
 
     /// The crosshair's coordinate, with Add stop and Save for it.

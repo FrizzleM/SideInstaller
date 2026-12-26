@@ -17,7 +17,9 @@ use tracing::{debug, info, warn};
 
 use crate::SideloadError;
 use crate::anisette::remote_v3::state::AnisetteState;
-use crate::anisette::{AnisetteClientInfo, AnisetteData, AnisetteProvider, is_not_provisioned};
+use crate::anisette::{
+    AnisetteClientInfo, AnisetteData, AnisetteProvider, ClientConfig, is_not_provisioned,
+};
 use crate::auth::grandslam::GrandSlam;
 use crate::util::plist::PlistDataExtract;
 use crate::util::storage::{SideloadingStorage, new_storage};
@@ -81,7 +83,7 @@ const AKD_USER_AGENT: &str = "akd/1.0 CFNetwork/808.1.4";
 /// and signed in (iLoader #1203, #1205, #1304; SideStore #1745).
 pub const CURRENT_MAC_CLIENT_INFO: &str =
     "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
-const CURRENT_MAC_USER_AGENT: &str = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)";
+pub const CURRENT_MAC_USER_AGENT: &str = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)";
 
 /// Device and OS of the stock client info of anisette-v3-server and of
 /// AltServer/omnisette. Servers hand these out whatever library they run, and
@@ -113,19 +115,45 @@ pub fn client_info_to_use(advertised: &AnisetteClientInfo) -> AnisetteClientInfo
         return AnisetteClientInfo {
             client_info: WINDOWS_CLIENT_INFO.to_string(),
             user_agent: AKD_USER_AGENT.to_string(),
+            xcode_version: None,
         };
     }
     if client.contains("<macOS;") || mac_version(client).is_some_and(|version| version < (10, 13)) {
         return AnisetteClientInfo {
             client_info: CURRENT_MAC_CLIENT_INFO.to_string(),
             user_agent: CURRENT_MAC_USER_AGENT.to_string(),
+            xcode_version: None,
         };
     }
     let user_agent = advertised.user_agent.trim();
     AnisetteClientInfo {
         client_info: client.to_string(),
         user_agent: if user_agent.is_empty() { AKD_USER_AGENT } else { user_agent }.to_string(),
+        xcode_version: None,
     }
+}
+
+/// `info` with what's set by hand in its place. A client info set by hand goes
+/// with the current Mac's user agent when none is.
+fn with_config(info: AnisetteClientInfo, config: &ClientConfig) -> AnisetteClientInfo {
+    let mut info = info;
+    if !config.client_info.is_empty() {
+        info.client_info = config.client_info.clone();
+        info.user_agent = CURRENT_MAC_USER_AGENT.to_string();
+    }
+    if !config.user_agent.is_empty() {
+        info.user_agent = config.user_agent.clone();
+    }
+    if !config.xcode_version.is_empty() {
+        info.xcode_version = Some(config.xcode_version.clone());
+    }
+    info
+}
+
+/// Whether `device`, what an identity was provisioned as, has anything set by
+/// hand in it (`ClientConfig::device`, which goes on lines of its own).
+fn by_hand(device: &str) -> bool {
+    device.contains('\n')
 }
 
 /// Whether a server that hands out `advertised` makes its anisette data with
@@ -178,8 +206,9 @@ struct Slots {
     /// Identity key → Unix seconds it last worked.
     #[serde(default)]
     used: BTreeMap<String, u64>,
-    /// Identity key → the client info provisioning reported. Identities made
-    /// before SideInstaller 1.6.1 have none.
+    /// Identity key → the client info provisioning reported, then what was set
+    /// by hand of the device (`ClientConfig::device`). Identities made before
+    /// SideInstaller 1.6.1 have none.
     #[serde(default)]
     provisioned_as: BTreeMap<String, String>,
     /// Keys of identities Apple has refused at a full sign-in (-29004, see
@@ -252,13 +281,20 @@ impl Slots {
     /// 2.1.1's Catalina) is left for its saved token, and the sign-in
     /// provisions a new one, as SideStore's "Reset adi.pb" does once the
     /// client info has changed.
+    /// `client` is the whole device reported: with anything set by hand in it
+    /// (`by_hand`), only an identity made as that very device fits, and such an
+    /// identity fits no other.
     fn fits(&self, key: &str, client: &str, full: bool) -> bool {
         if !full {
             return true;
         }
+        let made_as = self.provisioned_as.get(key).map(|c| c.trim());
         !self.refused.contains(key)
-            && (!is_current_mac(client)
-                || self.provisioned_as.get(key).is_some_and(|c| c.trim() == client.trim()))
+            && if is_current_mac(client) || by_hand(client) {
+                made_as == Some(client.trim())
+            } else {
+                !made_as.is_some_and(by_hand)
+            }
     }
 
     /// Forgets `key` altogether.
@@ -268,6 +304,29 @@ impl Slots {
         self.provisioned_as.remove(key);
         self.refused.remove(key);
     }
+}
+
+/// What the anisette server at `url` says it is (`/v3/client_info`), as it
+/// says it: `client_info_to_use` tells what Apple is told instead.
+pub async fn advertised_client_info(url: &str) -> Result<AnisetteClientInfo, Report> {
+    let client = reqwest::ClientBuilder::new()
+        .build()
+        .context("Failed to build HTTP client")?;
+    ask_client_info(&client, url).await
+}
+
+async fn ask_client_info(client: &reqwest::Client, url: &str) -> Result<AnisetteClientInfo, Report> {
+    Ok(client
+        .get(format!("{url}/v3/client_info"))
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await
+        .context("Failed to ask the anisette server for its client info")?
+        .error_for_status()
+        .context("The anisette server answered /v3/client_info with an error")?
+        .json::<AnisetteClientInfo>()
+        .await
+        .context("Failed to read the anisette server's client info")?)
 }
 
 fn server_key(url: &str) -> String {
@@ -293,7 +352,10 @@ pub struct RemoteV3AnisetteProvider {
     storage: Box<dyn SideloadingStorage>,
     serial_number: String,
     client: reqwest::Client,
-    /// `client_info_to_use` of what the server hands out, once asked.
+    /// What's set by hand of the device reported.
+    config: ClientConfig,
+    /// `client_info_to_use` of what the server hands out, once asked, with
+    /// `config` over it.
     client_info: Mutex<Option<AnisetteClientInfo>>,
     /// `android_adi` of what the server hands out, once asked.
     android_adi: Mutex<Option<bool>>,
@@ -326,6 +388,7 @@ impl RemoteV3AnisetteProvider {
             client: reqwest::ClientBuilder::new()
                 .build()
                 .context("Failed to build HTTP client")?,
+            config: ClientConfig::default(),
             client_info: Mutex::new(None),
             android_adi: Mutex::new(None),
             full_sign_in: false,
@@ -358,6 +421,13 @@ impl RemoteV3AnisetteProvider {
         self
     }
 
+    /// Reports `config`'s fields in place of this crate's own values.
+    pub fn set_client_config(mut self, config: ClientConfig) -> RemoteV3AnisetteProvider {
+        self.config = config;
+        self.client_info = Mutex::new(None);
+        self
+    }
+
     /// Storage key of the identity in use, once one is.
     pub fn state_key(&self) -> Option<&str> {
         self.state_key.as_deref()
@@ -374,25 +444,17 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
         self.fetch_headers(Some(sim)).await
     }
 
-    /// The server's `/v3/client_info` through `client_info_to_use`, asked once.
+    /// The server's `/v3/client_info` through `client_info_to_use`, asked once,
+    /// with what's set by hand in its place.
     async fn get_client_info(&self) -> Result<AnisetteClientInfo, Report> {
         if let Some(info) = self.cached_client_info() {
             return Ok(info);
         }
-        let advertised = self
-            .client
-            .get(format!("{}/v3/client_info", self.url))
-            .timeout(Duration::from_secs(30))
-            .send()
-            .await
-            .context("Failed to ask the anisette server for its client info")?
-            .error_for_status()
-            .context("The anisette server answered /v3/client_info with an error")?
-            .json::<AnisetteClientInfo>()
-            .await
-            .context("Failed to read the anisette server's client info")?;
-        let info = client_info_to_use(&advertised);
-        if info.client_info == advertised.client_info.trim() {
+        let advertised = ask_client_info(&self.client, &self.url).await?;
+        let info = with_config(client_info_to_use(&advertised), &self.config);
+        if !self.config.client_info.is_empty() {
+            info!("Client info: {}, set by hand", info.client_info);
+        } else if info.client_info == advertised.client_info.trim() {
             info!("Client info: {}, as the anisette server suggests", info.client_info);
         } else {
             info!(
@@ -470,7 +532,7 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
     /// identities that `Slots::fits` the client this server reports are
     /// picked.
     async fn provision(&mut self, gs: Arc<GrandSlam>, rejected: bool) -> Result<(), Report> {
-        let client = self.get_client_info().await?.client_info;
+        let client = self.get_client_info().await?.client_info + &self.config.device();
         let mut slots = Slots::load(self.storage.as_ref());
         let server = server_key(&self.url);
         let mut skip = Vec::new();
@@ -528,7 +590,7 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
         let key = slots.new_key(|k| self.load_state(k).is_some());
         info!("Provisioning a new anisette identity ({key}) with this server");
         let mut state = AnisetteState::new();
-        Self::provision_state(&mut state, gs, &self.url)
+        self.provision_state(&mut state, gs)
             .await
             .context("Failed to provision")?;
         // Checked before it's kept, so a server that can't use what it
@@ -623,8 +685,8 @@ impl RemoteV3AnisetteProvider {
         });
         if let Some(sim) = sim {
             body["sim"] = serde_json::Value::String(sim.to_string());
-            body["device_id"] = serde_json::Value::String(state.get_device_id());
-            body["md_lu"] = serde_json::Value::String(hex::encode(state.get_md_lu()));
+            body["device_id"] = serde_json::Value::String(self.device_id(state));
+            body["md_lu"] = serde_json::Value::String(self.local_user_id(state));
         }
 
         // Answered in under a second when a server is well. On 2026-10-23
@@ -665,10 +727,14 @@ impl RemoteV3AnisetteProvider {
                 let data = AnisetteData {
                     machine_id,
                     one_time_password,
-                    routing_info,
+                    routing_info: match self.config.routing_info.as_str() {
+                        "" => routing_info,
+                        by_hand => by_hand.to_string(),
+                    },
                     _device_description: client_info.client_info.clone(),
-                    device_unique_identifier: state.get_device_id(),
-                    _local_user_id: hex::encode(state.get_md_lu()),
+                    device_unique_identifier: self.device_id(state),
+                    _local_user_id: self.local_user_id(state),
+                    config: self.config.clone(),
                     generated_at: SystemTime::now(),
                 };
 
@@ -693,12 +759,25 @@ impl RemoteV3AnisetteProvider {
         }
     }
 
-    async fn provisioning_headers(state: &AnisetteState) -> Result<HeaderMap, Report> {
+    /// The device ID `state` signs in with, unless one is set by hand.
+    fn device_id(&self, state: &AnisetteState) -> String {
+        match self.config.device_id.as_str() {
+            "" => state.get_device_id(),
+            by_hand => by_hand.to_string(),
+        }
+    }
+
+    /// Its local user ID, in the same way.
+    fn local_user_id(&self, state: &AnisetteState) -> String {
+        match self.config.local_user_id.as_str() {
+            "" => hex::encode(state.get_md_lu()),
+            by_hand => by_hand.to_string(),
+        }
+    }
+
+    fn provisioning_headers(&self, state: &AnisetteState) -> Result<HeaderMap, Report> {
         let mut headers = HeaderMap::new();
-        headers.insert(
-            "X-Apple-I-MD-LU",
-            HeaderValue::from_str(&hex::encode(state.get_md_lu()))?,
-        );
+        headers.insert("X-Apple-I-MD-LU", HeaderValue::from_str(&self.local_user_id(state))?);
         // headers.insert(
         //     "X-Apple-I-Client-Time",
         //     HeaderValue::from_str(
@@ -711,22 +790,22 @@ impl RemoteV3AnisetteProvider {
         // );
         // headers.insert("X-Apple-I-TimeZone", HeaderValue::from_static("UTC"));
         // headers.insert("X-Apple-Locale", HeaderValue::from_static("en_US"));
-        headers.insert(
-            "X-Mme-Device-Id",
-            HeaderValue::from_str(&state.get_device_id())?,
-        );
+        headers.insert("X-Mme-Device-Id", HeaderValue::from_str(&self.device_id(state))?);
+        for (header, value) in self.config.extra_headers() {
+            headers.insert(header, HeaderValue::from_str(value)?);
+        }
 
         Ok(headers)
     }
     async fn provision_state(
+        &self,
         state: &mut AnisetteState,
         gs: Arc<GrandSlam>,
-        url: &str,
     ) -> Result<(), Report> {
         let start_provisioning = gs.get_url("midStartProvisioning")?;
         let end_provisioning = gs.get_url("midFinishProvisioning")?;
 
-        let websocket_url = format!("{}/v3/provisioning_session", url)
+        let websocket_url = format!("{}/v3/provisioning_session", self.url)
             .replace("https://", "wss://")
             .replace("http://", "ws://");
 
@@ -783,7 +862,7 @@ impl RemoteV3AnisetteProvider {
                         .plist_request(
                             &start_provisioning,
                             &body,
-                            Some(Self::provisioning_headers(state).await?),
+                            Some(self.provisioning_headers(state)?),
                             false,
                         )
                         .await
@@ -816,7 +895,7 @@ impl RemoteV3AnisetteProvider {
                         .plist_request(
                             &end_provisioning,
                             &body,
-                            Some(Self::provisioning_headers(state).await?),
+                            Some(self.provisioning_headers(state)?),
                             false,
                         )
                         .await
@@ -913,6 +992,7 @@ mod tests {
         AnisetteClientInfo {
             client_info: client_info.into(),
             user_agent: user_agent.into(),
+            xcode_version: None,
         }
     }
 
@@ -1038,6 +1118,95 @@ mod tests {
         assert!(slots.fits("catalina", CATALINA_MAC, true));
         // Made before 1.6.1, so with nothing recorded.
         assert!(!slots.fits(LEGACY_STATE_KEY, CURRENT_MAC_CLIENT_INFO, true));
+    }
+
+    #[test]
+    fn an_identity_belongs_to_the_device_set_by_hand() {
+        let config = ClientConfig { device_id: "MINE".into(), ..Default::default() };
+        let mine = CURRENT_MAC_CLIENT_INFO.to_string() + &config.device();
+        let pc = WINDOWS_CLIENT_INFO.to_string() + &config.device();
+        let mut slots = Slots::default();
+        slots.provisioned_as.insert("own".into(), CURRENT_MAC_CLIENT_INFO.into());
+        slots.provisioned_as.insert("mine".into(), mine.clone());
+        slots.provisioned_as.insert("pc".into(), pc.clone());
+        assert!(slots.fits("mine", &mine, true));
+        assert!(slots.fits("pc", &pc, true));
+        for key in ["own", "pc", LEGACY_STATE_KEY] {
+            assert!(!slots.fits(key, &mine, true), "{key}");
+        }
+        // Nor does it fit this crate's own values, a Mac's or a PC's.
+        assert!(!slots.fits("mine", CURRENT_MAC_CLIENT_INFO, true));
+        assert!(!slots.fits("mine", WINDOWS_CLIENT_INFO, true));
+        assert!(slots.fits("own", CURRENT_MAC_CLIENT_INFO, true));
+        assert!(slots.fits(LEGACY_STATE_KEY, WINDOWS_CLIENT_INFO, true));
+    }
+
+    #[test]
+    fn what_is_set_by_hand_is_what_apple_is_told() {
+        let storage = Shared(Arc::new(InMemoryStorage::new()));
+        store_identity(&storage, LEGACY_STATE_KEY, MAC);
+        let server = serve(MAC, SIERRA_MAC);
+        let mine = "<iMac20,1> <Mac OS X;15.1;24B83> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+        let config = ClientConfig {
+            client_info: mine.into(),
+            device_id: "MINE".into(),
+            local_user_id: "LU".into(),
+            routing_info: "50660608".into(),
+            locale: "it_IT".into(),
+            xcode_version: "26.0 (26A242)".into(),
+            ..Default::default()
+        };
+        run(async {
+            let mut provider =
+                RemoteV3AnisetteProvider::new(&server.url, Box::new(storage.clone()), "0".into())
+                    .unwrap()
+                    .set_client_config(config);
+            let client = provider.get_client_info().await.unwrap();
+            assert_eq!(client.client_info, mine);
+            assert_eq!(client.user_agent, CURRENT_MAC_USER_AGENT);
+            assert_eq!(client.xcode_version.as_deref(), Some("26.0 (26A242)"));
+
+            provider.provision(no_bag(), false).await.unwrap();
+            let data = provider.get_anisette_data().await.unwrap();
+            assert_eq!(data.routing_info, "50660608");
+            let cpd = data.get_client_provided_data();
+            let said = |key: &str| cpd.get(key).and_then(|v| v.as_string()).unwrap_or("-").to_string();
+            assert_eq!(said("loc"), "it_IT");
+            assert_eq!(said("X-Mme-Device-Id"), "MINE");
+            assert_eq!(said("X-Apple-I-MD-LU"), "LU");
+            assert_eq!(said("X-Apple-I-MD-RINFO"), "50660608");
+            assert_eq!(said("X-Apple-Locale"), "it_IT");
+            // Never sent unless it's set.
+            assert_eq!(said("X-Apple-I-SRL-NO"), "-");
+
+            let state = provider.state.clone().unwrap();
+            let provisioning = provider.provisioning_headers(&state).unwrap();
+            assert_eq!(provisioning["X-Mme-Device-Id"], "MINE");
+            assert_eq!(provisioning["X-Apple-I-MD-LU"], "LU");
+            assert_eq!(provisioning["X-Apple-Locale"], "it_IT");
+        });
+    }
+
+    #[test]
+    fn with_nothing_set_by_hand_the_requests_are_as_they_were() {
+        let data = AnisetteData::for_tests();
+        let cpd = data.get_client_provided_data();
+        let mut keys: Vec<&String> = cpd.keys().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            [
+                "X-Apple-I-MD", "X-Apple-I-MD-M", "X-Mme-Device-Id", "bootstrap", "icscrec", "loc",
+                "pbe", "prkgen", "svct"
+            ]
+        );
+        assert_eq!(cpd.get("loc").and_then(|v| v.as_string()), Some("en_US"));
+        let own = with_config(info(SIERRA_MAC, "akd/1.0"), &ClientConfig::default());
+        assert_eq!((own.client_info.as_str(), own.user_agent.as_str()), (SIERRA_MAC, "akd/1.0"));
+        // A user agent alone goes with the client info the server calls for.
+        let config = ClientConfig { user_agent: "mine/1.0".into(), ..Default::default() };
+        let own = with_config(info(SIERRA_MAC, "akd/1.0"), &config);
+        assert_eq!((own.client_info.as_str(), own.user_agent.as_str()), (SIERRA_MAC, "mine/1.0"));
     }
 
     #[test]
