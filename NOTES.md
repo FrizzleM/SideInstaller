@@ -2438,3 +2438,24 @@ stopped), so it can take over a minute; stopping between identities needs a canc
 
 The same change in siboot signed in with a real account on a Mac (2026-12-25, its owner's report).
 SideInstaller's own sign-in was tried with made-up accounts only, and not yet on an iPhone.
+
+## Source updates by build and marketing version (2026-12-26, #266)
+
+`SourceListing.update` compares `version` with the installed `CFBundleShortVersionString` first, as
+before. Only when the two are the same text does it go on to `buildVersion`, against the installed
+`CFBundleVersion`, and then to `marketingVersion`. AltStore's source format lets the marketing
+version be anything (faq.altstore.io/developers/make-a-source, read on 2026-12-26) and it isn't in
+the IPA, so it is compared with that of the release that was installed. `SourceReleaseLedger` notes
+the release of each IPA downloaded from the Sources page, by the file's fingerprint as
+`DownloadLedger` does, and once it is installed, by bundle ID.
+
+- With no record, no marketing version on one side, or a record from another source, the marketing
+  version makes no update. Rejected: comparing it with the installed version instead. A source may
+  number the two differently, and apps installed until now would show updates that aren't.
+- The release recorded as installed is never an update. Otherwise a source whose `buildVersion`
+  isn't its IPA's, or an app whose version Customize changed, would be offered the same one forever.
+- Only dotted numbers are compared: "1.3 (4)" or a name has no order here.
+- An install from any other IPA clears the record. One by another tool can't be seen: if it leaves
+  version and build the same, the update stays until the app is installed from Sources.
+
+Not yet run on an iPhone.
