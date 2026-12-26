@@ -16,6 +16,12 @@ Not released yet.
   an entitlement was turned on since, or when the new profile can't replace the old one.
 - **An app that updated itself isn't taken back to the older IPA** by such a refresh.
 - **"Refresh all apps?" says what will happen**, by whether profiles are enough.
+- **Sources offers an update when only the build or the marketing version is newer** (#266). Until
+  now only `version` counted. With the same `version`, a higher `buildVersion` than the installed
+  app's is an update, and so is a higher `marketingVersion` than that of the release it was
+  installed from. The app itself doesn't carry a marketing version, so SideInstaller notes it when
+  it installs from Sources: an app installed before this version has to be installed from there
+  once more first. Sources that give neither work as before.
 
 ### Fixed
 - **An install is no longer cancelled while it waits for the 2FA code.** On iOS 26 and later, iOS

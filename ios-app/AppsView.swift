@@ -125,6 +125,8 @@ struct SideloadedApp: Identifiable, Equatable {
     let bundleID: String
     let name: String
     let version: String?
+    /// `CFBundleVersion`, the build number.
+    let build: String?
     /// `TEAMID.bundle.id` from the app's signed entitlements. When missing,
     /// profile matching falls back to the bundle ID.
     let applicationIdentifier: String?
@@ -145,6 +147,7 @@ struct SideloadedApp: Identifiable, Equatable {
         let bundleName = plist["CFBundleName"] as? String
         self.name = display?.isEmpty == false ? display! : (bundleName?.isEmpty == false ? bundleName! : bundleID)
         self.version = plist["CFBundleShortVersionString"] as? String
+        self.build = plist["CFBundleVersion"] as? String
         self.applicationIdentifier = entitlements?["application-identifier"] as? String
     }
 
@@ -490,7 +493,10 @@ final class SideloadedAppsManager: ObservableObject {
         unmatched = matched.unmatched
         // What SideInstaller installed and is gone is forgotten.
         let onDevice = Set(inventory.apps.compactMap { $0["CFBundleIdentifier"] as? String })
-        if !onDevice.isEmpty { InstalledAppsLedger.keep(onDevice) }
+        if !onDevice.isEmpty {
+            InstalledAppsLedger.keep(onDevice)
+            SourceReleaseLedger.keep(onDevice)
+        }
         recorded = InstalledAppsLedger.installed()
         await rebuildRefreshable()
         hasLoaded = true
@@ -610,7 +616,7 @@ final class SideloadedAppsManager: ObservableObject {
                     refreshStatus = L("Refreshing %@", job.name)
                     do {
                         try await engine.refreshInstalledApp(
-                            named: job.name, ipaPath: job.ipa.path,
+                            named: job.name, bundleID: job.bundleID, ipaPath: job.ipa.path,
                             installed: entries.first { $0.app.bundleID == job.bundleID })
                         jobs[index].state = .done
                         refreshed += 1
