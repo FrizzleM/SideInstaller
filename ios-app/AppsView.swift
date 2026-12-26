@@ -125,6 +125,8 @@ struct SideloadedApp: Identifiable, Equatable {
     let bundleID: String
     let name: String
     let version: String?
+    /// `CFBundleVersion`, the build number.
+    let build: String?
     /// `TEAMID.bundle.id` from the app's signed entitlements. When missing,
     /// profile matching falls back to the bundle ID.
     let applicationIdentifier: String?
@@ -145,6 +147,7 @@ struct SideloadedApp: Identifiable, Equatable {
         let bundleName = plist["CFBundleName"] as? String
         self.name = display?.isEmpty == false ? display! : (bundleName?.isEmpty == false ? bundleName! : bundleID)
         self.version = plist["CFBundleShortVersionString"] as? String
+        self.build = plist["CFBundleVersion"] as? String
         self.applicationIdentifier = entitlements?["application-identifier"] as? String
     }
 
@@ -490,7 +493,10 @@ final class SideloadedAppsManager: ObservableObject {
         unmatched = matched.unmatched
         // What SideInstaller installed and is gone is forgotten.
         let onDevice = Set(inventory.apps.compactMap { $0["CFBundleIdentifier"] as? String })
-        if !onDevice.isEmpty { InstalledAppsLedger.keep(onDevice) }
+        if !onDevice.isEmpty {
+            InstalledAppsLedger.keep(onDevice)
+            SourceReleaseLedger.keep(onDevice)
+        }
         recorded = InstalledAppsLedger.installed()
         await rebuildRefreshable()
         hasLoaded = true
@@ -559,11 +565,21 @@ final class SideloadedAppsManager: ObservableObject {
         load(quiet: true)
     }
 
-    /// Refreshes `selected` in the background, as the page lists them. A run
-    /// that can't start says why in a popup when `showsFailure` is set.
+    /// `jobs` with the one for `own`, the bundle ID of the app running them,
+    /// moved to the end. When SideInstaller signs and installs its own copy
+    /// again, iOS ends this process as it replaces the app (#194), and the
+    /// jobs after it would never run.
+    nonisolated static func ownCopyLast(_ jobs: [RefreshJob], own: String?) -> [RefreshJob] {
+        guard let own else { return jobs }
+        return jobs.filter { $0.bundleID != own } + jobs.filter { $0.bundleID == own }
+    }
+
+    /// Refreshes `selected` in the background, as the page lists them, with
+    /// SideInstaller's own copy last (`ownCopyLast`). A run that can't start
+    /// says why in a popup when `showsFailure` is set.
     @discardableResult
     private func startRefresh(_ selected: [RefreshJob], showsFailure: Bool) -> Task<RefreshOutcome, Never> {
-        jobs = selected
+        jobs = Self.ownCopyLast(selected, own: Bundle.main.bundleIdentifier)
         isRefreshing = true
         lastError = nil
         refreshSummary = nil
@@ -610,7 +626,7 @@ final class SideloadedAppsManager: ObservableObject {
                     refreshStatus = L("Refreshing %@", job.name)
                     do {
                         try await engine.refreshInstalledApp(
-                            named: job.name, ipaPath: job.ipa.path,
+                            named: job.name, bundleID: job.bundleID, ipaPath: job.ipa.path,
                             installed: entries.first { $0.app.bundleID == job.bundleID })
                         jobs[index].state = .done
                         refreshed += 1

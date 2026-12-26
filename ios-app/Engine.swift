@@ -703,6 +703,9 @@ final class Engine {
     private(set) var importProgress: SideStoreDownloader.LinkProgress?
     /// The link import's download, for `cancelLinkImport`.
     @ObservationIgnored private var linkDownload: Task<URL, Error>?
+    /// The release last picked on the Sources page, and its IPA's address,
+    /// which tells its download from any other link's.
+    @ObservationIgnored var sourceDownload: (link: URL, release: SourceRelease)?
     /// The App ID cost a custom IPA's run is waiting on the go-ahead for.
     private(set) var appIDCost: AppIDCost?
     /// Resumed with the answer to `appIDCost`: true to sign and install.
@@ -2690,6 +2693,10 @@ final class Engine {
             // The download lives in its own staging directory; remove all of it.
             defer { try? FileManager.default.removeItem(at: downloaded.deletingLastPathComponent()) }
             let dest = try await Self.copyImport(from: downloaded)
+            if let picked = sourceDownload, picked.link.absoluteString == url.absoluteString {
+                SourceReleaseLedger.recordDownload(dest, of: picked.release)
+                sourceDownload = nil
+            }
             showCustomImport(dest)
             // Clear the cached path so the next run uses the new file.
             if downloadedSource == .custom { downloadedIPAPath = nil }
@@ -3205,8 +3212,10 @@ final class Engine {
         // replaces the app, before anything after the install runs (#194).
         let installed = signedAppBundleID()
         let replacesItself = installed != nil && installed == Bundle.main.bundleIdentifier
+        let ipa = downloadedIPAPath.map { URL(fileURLWithPath: $0) }
         if replacesItself, let installed {
             InstalledAppsLedger.record(installed, flush: true)
+            SourceReleaseLedger.recordInstall(installed, from: ipa, flush: true)
         }
         do {
             // iOS drops the idle tunnel during sign-in and signing, and
@@ -3230,6 +3239,7 @@ final class Engine {
         installProgress = 1
         if !replacesItself, let installed {
             InstalledAppsLedger.record(installed)
+            SourceReleaseLedger.recordInstall(installed, from: ipa)
         }
         setStep(.install, .done)
     }
@@ -5008,7 +5018,7 @@ final class Engine {
     /// installs it over the existing copy. Bundle ID, team and certificate are
     /// unchanged, so installd treats it as an upgrade and app data is kept.
     @MainActor
-    func refreshInstalledApp(named name: String, ipaPath: String,
+    func refreshInstalledApp(named name: String, bundleID: String, ipaPath: String,
                              installed: SideloadedAppStatus? = nil) async throws {
         let identity = refreshIdentity
         guard identity != nil || hasAppleSession else { throw EngineError.message(L("Not signed in.")) }
@@ -5054,6 +5064,8 @@ final class Engine {
             guard self.connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }
             try self.connection.installSignedApp(bundlePath: signed)
         }
+        // The IPA may be a newer download than the copy it replaced.
+        SourceReleaseLedger.recordInstall(bundleID, from: URL(fileURLWithPath: ipaPath))
         installProgress = 1
         if let identity {
             log("\(name) refreshed with your certificate, good until \(identity.info.expires.formatted(.iso8601.year().month().day())).")

@@ -79,9 +79,9 @@ struct SourcesTests {
                                         "CFBundleShortVersionString": version]
             return SideloadedAppStatus(app: try #require(SideloadedApp(plist: plist)), profiles: [])
         }
-        #expect(SourcesManager.installedVersion(of: app, in: [
-            try installed("com.SideStore.SideStore.X53M69UJ7U", "0.6.4")]) == "0.6.4")
-        #expect(SourcesManager.installedVersion(of: app, in: [
+        #expect(SourcesManager.installedApp(of: app, in: [
+            try installed("com.SideStore.SideStore.X53M69UJ7U", "0.6.4")])?.version == "0.6.4")
+        #expect(SourcesManager.installedApp(of: app, in: [
             try installed("com.SideStore.SideStore.Widget", "0.6.4")]) == nil)
 
         func listing(_ version: String?) -> SourceListing {
@@ -97,6 +97,124 @@ struct SourcesTests {
         #expect(!listing("0.6.2").isDowngrade(to: newest))
         #expect(listing("0.6.2").isDowngrade(to: older))
         #expect(!listing(nil).isDowngrade(to: older))
+    }
+
+    /// An app whose only version is 1.0.1, with `fields` beside it.
+    private func offered(_ fields: String) throws -> SourceApp {
+        try #require(try source("""
+        {"name": "Test", "apps": [{"bundleIdentifier": "com.example.app", "name": "App",
+          "versions": [{"version": "1.0.1", \(fields) "downloadURL": "https://example.com/app.ipa"}]}]}
+        """).apps.first)
+    }
+
+    /// That version as it's noted when it's installed.
+    private func noted(_ fields: String, from other: URL? = nil) throws -> SourceRelease {
+        let version = try #require(try offered(fields).latest)
+        return SourceRelease(version, source: other ?? sourceURL)
+    }
+
+    private func onDevice(_ app: SourceApp, version: String = "1.0.1", build: String? = "2",
+                          release: SourceRelease? = nil) -> SourceListing {
+        SourceListing(app: app, sourceURL: sourceURL, sourceName: "Test", installedVersion: version,
+                      installedBuild: build, installedRelease: release)
+    }
+
+    @Test("The build and marketing versions are read, listed or at the top level")
+    func buildAndMarketingVersions() throws {
+        let apps = try source("""
+        {"name": "Test", "apps": [
+          {"bundleIdentifier": "com.example.listed", "name": "Listed", "versions": [
+             {"version": "1.0.1", "buildVersion": "2", "marketingVersion": "1.0.2",
+              "downloadURL": "https://example.com/1.ipa"},
+             {"version": "1.0", "downloadURL": "https://example.com/0.ipa"}]},
+          {"bundleIdentifier": "com.example.flat", "name": "Flat", "version": "1.0.1", "buildVersion": "3",
+           "marketingVersion": "1.0.3", "downloadURL": "https://example.com/flat.ipa"}
+        ]}
+        """).apps
+        let listed = apps[0], flat = apps[1]
+        #expect(listed.versions.map(\.buildVersion) == ["2", nil])
+        #expect(listed.versions.map(\.marketingVersion) == ["1.0.2", nil])
+        #expect(flat.latest?.buildVersion == "3")
+        #expect(flat.latest?.marketingVersion == "1.0.3")
+    }
+
+    @Test("A newer marketing version of the same version and build is an update (#266)")
+    func marketingUpdates() throws {
+        let oldFields = #""buildVersion": "2", "marketingVersion": "1.0.1","#
+        let newFields = #""buildVersion": "2", "marketingVersion": "1.0.2","#
+        let unnamedFields = #""buildVersion": "2","#
+        let old = try offered(oldFields), new = try offered(newFields), unnamed = try offered(unnamedFields)
+        let named = try offered(#""buildVersion": "2", "marketingVersion": "Spring 2","#)
+        let oldNoted = try noted(oldFields), newNoted = try noted(newFields)
+        let unnamedNoted = try noted(unnamedFields)
+        let elsewhere = try noted(oldFields, from: URL(string: "https://example.org/source.json"))
+
+        let update = onDevice(new, release: oldNoted).update
+        #expect(update?.from == "1.0.1")
+        #expect(update?.to == "1.0.2")
+        // Once it's installed, or when the source goes back to the older one.
+        #expect(!onDevice(new, release: newNoted).hasUpdate)
+        #expect(!onDevice(old, release: newNoted).hasUpdate)
+        // Nothing to compare with: no record, one without a marketing version,
+        // or another source's.
+        #expect(!onDevice(new).hasUpdate)
+        #expect(!onDevice(new, release: unnamedNoted).hasUpdate)
+        #expect(!onDevice(new, release: elsewhere).hasUpdate)
+        // The source has none any more, or a name.
+        #expect(!onDevice(unnamed, release: oldNoted).hasUpdate)
+        #expect(!onDevice(named, release: oldNoted).hasUpdate)
+        // Another tool has installed a newer version or build since.
+        #expect(!onDevice(new, version: "1.0.3", release: oldNoted).hasUpdate)
+        #expect(!onDevice(new, build: "3", release: oldNoted).hasUpdate)
+    }
+
+    @Test("A newer build of the same version is an update")
+    func buildUpdates() throws {
+        let fields = #""buildVersion": "10","#
+        let app = try offered(fields), release = try noted(fields)
+        let update = onDevice(app, build: "9").update
+        #expect(update?.from == "1.0.1 (9)")
+        #expect(update?.to == "1.0.1 (10)")
+        #expect(!onDevice(app, build: "10").hasUpdate)
+        #expect(!onDevice(app, build: "11").hasUpdate)
+        #expect(!onDevice(app, build: "1A23").hasUpdate)
+        #expect(!onDevice(app, build: nil).hasUpdate)
+        // Installed from that release, whose IPA has another build number.
+        #expect(!onDevice(app, build: "9", release: release).hasUpdate)
+    }
+
+    @Test("An install is noted as the source release its IPA was downloaded as")
+    func releaseLedger() throws {
+        let suite = "SourcesTests"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ipa = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SourcesTests-\(UUID().uuidString).ipa")
+        defer { try? FileManager.default.removeItem(at: ipa) }
+        try Data("one".utf8).write(to: ipa)
+        let release = try noted(#""buildVersion": "2", "marketingVersion": "1.0.1","#)
+        let id = "com.example.app.ABCDE12345"
+
+        SourceReleaseLedger.recordInstall(id, from: ipa, defaults: defaults)
+        #expect(SourceReleaseLedger.installed(defaults).isEmpty)
+        SourceReleaseLedger.recordDownload(ipa, of: release, defaults: defaults)
+        SourceReleaseLedger.recordInstall(id, from: ipa, defaults: defaults)
+        #expect(SourceReleaseLedger.installed(defaults) == [id: release])
+
+        // It goes with the app.
+        SourceReleaseLedger.keep([id], defaults: defaults)
+        #expect(SourceReleaseLedger.installed(defaults) == [id: release])
+        SourceReleaseLedger.keep(["com.example.other"], defaults: defaults)
+        #expect(SourceReleaseLedger.installed(defaults).isEmpty)
+
+        // Another file under the same name isn't that release, and installing
+        // it clears the record.
+        SourceReleaseLedger.recordInstall(id, from: ipa, defaults: defaults)
+        #expect(SourceReleaseLedger.installed(defaults) == [id: release])
+        try Data("another".utf8).write(to: ipa)
+        SourceReleaseLedger.recordInstall(id, from: ipa, defaults: defaults)
+        #expect(SourceReleaseLedger.installed(defaults).isEmpty)
     }
 
     @Test("The version offered is the newest this iPhone's iOS takes")

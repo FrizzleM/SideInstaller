@@ -39,6 +39,12 @@ Most of these come from siboot, which had them first.
   an entitlement was turned on since, or when the new profile can't replace the old one.
 - **An app that updated itself isn't taken back to the older IPA** by such a refresh.
 - **"Refresh all apps?" says what will happen**, by whether profiles are enough.
+- **Sources offers an update when only the build or the marketing version is newer** (#266). Until
+  now only `version` counted. With the same `version`, a higher `buildVersion` than the installed
+  app's is an update, and so is a higher `marketingVersion` than that of the release it was
+  installed from. The app itself doesn't carry a marketing version, so SideInstaller notes it when
+  it installs from Sources: an app installed before this version has to be installed from there
+  once more first. Sources that give neither work as before.
 
 ### Fixed
 - **An app opens again after Customize takes two injected libraries out of it**, or adds a tweak that
@@ -55,6 +61,12 @@ Most of these come from siboot, which had them first.
 - **Side by Side says when SideInstaller needs Loopback on their iPhone.** With iOS 27 it pairs from
   its own Settings, and SideInstaller connects with such a pairing through Loopback only. The last
   page said Wi-Fi was enough.
+- **Refresh all does SideInstaller's own copy last** (#268). When SideInstaller has to sign and
+  install itself again, iOS closes it as it replaces the app, so the apps listed after it were never
+  refreshed, and the Refresh All Apps shortcut ended with "SideInstaller unexpectedly quit". Every
+  other app is done first now. With a profile-only refresh, the default from this version,
+  SideInstaller isn't replaced and stays open. The shortcut can still end with an error after a
+  refresh that worked: that is being looked into.
 - **A problem report no longer names a pairing file that couldn't be imported.** After a failed
   import, the report's Error line quoted the message on screen, file name included, and so did the
   log line of a failed Import Pairing File shortcut. People name these files after themselves, and

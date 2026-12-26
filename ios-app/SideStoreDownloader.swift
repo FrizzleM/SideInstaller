@@ -2785,7 +2785,7 @@ enum DownloadLedger {
 
     /// Size and modification time, so a file replaced under the same name stops
     /// matching. Assumes nothing downstream rewrites the IPA in place.
-    private static func fingerprint(_ url: URL) -> String? {
+    static func fingerprint(_ url: URL) -> String? {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
         let size = (attrs[.size] as? Int) ?? 0
         let modified = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
@@ -2794,7 +2794,7 @@ enum DownloadLedger {
 
     /// Ledger key: the path relative to Documents (the container path changes on
     /// app updates, and an import can share a filename with a download).
-    private static func key(_ url: URL) -> String {
+    static func key(_ url: URL) -> String {
         let docs = IPALibrary.documentsDir.standardizedFileURL.path
         let path = url.standardizedFileURL.path
         guard path.hasPrefix(docs + "/") else { return url.lastPathComponent }

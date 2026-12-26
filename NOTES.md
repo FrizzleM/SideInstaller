@@ -2169,6 +2169,30 @@ entitlements, the app's bundle folder is the same as before, and SideStore opens
 app opening once its old profile has run out, an App ID registered again, and a refresh that falls
 back to signing.
 
+## Refresh all: SideInstaller's own copy goes last (2026-12-26, #268)
+
+A daily automation running the Refresh All Apps shortcut on 2.7.1 ended every time with
+"SideInstaller unexpectedly quit", though the refresh had worked. `startRefresh` ran the jobs in
+the page's order and treated SideInstaller's own copy like any app. A full refresh of it installs
+over the running app, and iOS ends the process as it replaces the app (what `Engine.install`
+already notes for #194), so the shortcut never gets its result, and any job after it never runs.
+
+- `SideloadedAppsManager.ownCopyLast` moves the job whose bundle ID is `Bundle.main`'s to the end.
+  It's in `startRefresh`, so the page, My apps and both shortcuts get it.
+- With a profile-only refresh (the default from 2.7.2) the app isn't replaced, so this matters
+  only when the full refresh is needed: a newer IPA, another certificate, an imported one.
+- Not done: answering Shortcuts before the app replaces itself. The result would have to be given
+  before the last job has run. In that case the shortcut still reports that the app quit.
+- Not seen on a device. The reporter's SideInstaller was last in the list already, so no app of
+  theirs was skipped.
+- The reporter then turned on profile-only refresh in 2.7.1: SideInstaller stayed open and 3 of 3
+  apps were refreshed (LiveContainer signed again, the other two by profile), yet the shortcut
+  still ended with "unknown error". So the app closing is one cause and not the only one. Not
+  established: whether the action runs out of the time iOS gives one in the background. The
+  refresh actions run there, kept alive by the silent audio, while the install actions open the
+  app (`openAppWhenRun`). The iOS 27 SDK has `IntentCancellationReason.timeout` and
+  `LongRunningIntent.performBackgroundTask`, which nothing here uses.
+
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
 `performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing
@@ -2486,3 +2510,24 @@ page in the iOS 27.3 simulator with staged data from a scratch copy; Sources wit
 LiveContainer's real sources. Not verified: nothing was sent to Apple, so no portal request and no
 sign-in with a client config; and nothing ran on an iPhone, so no launch into LiveContainer, no
 window and no container made for a first run.
+
+## Source updates by build and marketing version (2026-12-26, #266)
+
+`SourceListing.update` compares `version` with the installed `CFBundleShortVersionString` first, as
+before. Only when the two are the same text does it go on to `buildVersion`, against the installed
+`CFBundleVersion`, and then to `marketingVersion`. AltStore's source format lets the marketing
+version be anything (faq.altstore.io/developers/make-a-source, read on 2026-12-26) and it isn't in
+the IPA, so it is compared with that of the release that was installed. `SourceReleaseLedger` notes
+the release of each IPA downloaded from the Sources page, by the file's fingerprint as
+`DownloadLedger` does, and once it is installed, by bundle ID.
+
+- With no record, no marketing version on one side, or a record from another source, the marketing
+  version makes no update. Rejected: comparing it with the installed version instead. A source may
+  number the two differently, and apps installed until now would show updates that aren't.
+- The release recorded as installed is never an update. Otherwise a source whose `buildVersion`
+  isn't its IPA's, or an app whose version Customize changed, would be offered the same one forever.
+- Only dotted numbers are compared: "1.3 (4)" or a name has no order here.
+- An install from any other IPA clears the record. One by another tool can't be seen: if it leaves
+  version and build the same, the update stays until the app is installed from Sources.
+
+Not yet run on an iPhone.
