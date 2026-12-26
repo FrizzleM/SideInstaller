@@ -36,7 +36,7 @@ struct SideloadedAppEntity: AppEntity {
     @Property(title: "Days Left")
     var daysLeft: Int?
 
-    /// True when SideInstaller has the app's IPA to sign it again from.
+    /// True when SideInstaller installed the app or has its IPA.
     @Property(title: "Can Be Refreshed")
     var canBeRefreshed: Bool
 
@@ -129,7 +129,7 @@ struct GetSideloadedAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Refresh All Apps"
     static let description = IntentDescription(
-        "Renews every sideloaded app SideInstaller has the IPA of with your Apple ID, so its seven days start over, as Refresh all does. The apps keep their data. Needs Wi-Fi, with Loopback on unless your pairing file connects without it.",
+        "Renews every sideloaded app SideInstaller installed, or has the IPA of, with your Apple ID, so its seven days start over, as Refresh all does. The apps keep their data. Needs Wi-Fi, with Loopback on unless your pairing file connects without it.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["refresh", "resign", "renew", "expire", "seven days"])
 
@@ -149,7 +149,7 @@ struct RefreshAllAppsIntent: AppIntent, ForegroundContinuableIntent {
 struct RefreshAppIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "Refresh App"
     static let description = IntentDescription(
-        "Renews one sideloaded app with your Apple ID, so its seven days start over. SideInstaller needs the app's IPA for that. Needs Wi-Fi, with Loopback on unless your pairing file connects without it.",
+        "Renews one sideloaded app with your Apple ID, so its seven days start over. For an app something else installed, SideInstaller needs its IPA. Needs Wi-Fi, with Loopback on unless your pairing file connects without it.",
         categoryName: "Sideloaded Apps",
         searchKeywords: ["refresh", "resign", "renew", "expire"])
 

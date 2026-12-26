@@ -494,10 +494,10 @@ let koreanStrings: [String: String] = [
         "%@ 앱을 내 인증서로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지됩니다.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "앱 %d개를 내 인증서로 다시 서명해 이 기기에 있는 앱 위에 설치합니다. 데이터는 그대로 유지됩니다.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "앱 %d개를 이 iPhone에 이미 있는 IPA로 다시 서명할 수 있습니다.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "앱 %d개를 이 iPhone에 이미 있는 IPA로 다시 서명할 수 있습니다.",
+    "%d app can be refreshed from this page.":
+        "이 화면에서 앱 %d개를 갱신할 수 있습니다.",
+    "%d apps can be refreshed from this page.":
+        "이 화면에서 앱 %d개를 갱신할 수 있습니다.",
     "Reload": "다시 불러오기",
     "Waiting": "대기 중",
     "In progress": "진행 중",
@@ -622,6 +622,8 @@ let koreanStrings: [String: String] = [
     "Delete": "삭제",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@”(%@) 파일이 삭제됩니다. 설치 탭에서 언제든 다시 다운로드할 수 있습니다.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@”(%@) 파일이 삭제됩니다. 이 파일로 설치한 앱은 새 프로비저닝 프로파일로 계속 갱신할 수 있지만, 이 파일이 없으면 다시 서명할 수 없습니다.",
     "Couldn't delete %@: %@": "%@ 파일을 삭제하지 못했습니다: %@",
     "Server": "서버",
     "Custom…": "직접 입력…",
@@ -1313,6 +1315,8 @@ let koreanStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "%@을(를) 갱신할 수 없습니다. SideInstaller에 다시 서명할 IPA가 없습니다. 설치한 도구에서 갱신하거나, 먼저 해당 .ipa를 SideInstaller로 가져오세요.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "%@ 앱은 이번에 다시 서명해야 하는데, SideInstaller에 설치할 때 쓴 IPA가 없습니다. 설치 탭에서 그 IPA나 더 새로운 IPA로 다시 설치하세요. 데이터는 그대로 유지됩니다.",
     "%@ is installed.":
         "%@ 앱이 설치되었습니다.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":

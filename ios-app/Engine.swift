@@ -3177,9 +3177,11 @@ final class Engine {
         let installed = signedAppBundleID()
         let replacesItself = installed != nil && installed == Bundle.main.bundleIdentifier
         let ipa = downloadedIPAPath.map { URL(fileURLWithPath: $0) }
+        let build = await Self.installedBuild(signedAt: bundle, from: ipa)
         if replacesItself, let installed {
             InstalledAppsLedger.record(installed, flush: true)
             SourceReleaseLedger.recordInstall(installed, from: ipa, flush: true)
+            InstalledBuildLedger.record(installed, build, flush: true)
         }
         do {
             // iOS drops the idle tunnel during sign-in and signing, and
@@ -3204,8 +3206,19 @@ final class Engine {
         if !replacesItself, let installed {
             InstalledAppsLedger.record(installed)
             SourceReleaseLedger.recordInstall(installed, from: ipa)
+            InstalledBuildLedger.record(installed, build)
         }
         setStep(.install, .done)
+    }
+
+    /// Which build the signed app at `bundle` is, for `InstalledBuildLedger`.
+    /// `ipa` is what it was signed from. Read off the main thread.
+    private static func installedBuild(signedAt bundle: String, from ipa: URL?) async -> InstalledBuild {
+        await Task.detached(priority: .userInitiated) {
+            InstalledBuild(ipa: ipa.flatMap { IPALibrary.contentID(of: $0) },
+                           line: ipa.flatMap { IPALibrary.line(of: $0) },
+                           facts: BuildFacts(plist: bundlePlist(at: bundle) ?? [:]))
+        }.value
     }
 
     /// Starts copying the files signing won't change from the downloaded IPA
@@ -3624,7 +3637,7 @@ final class Engine {
     }
 
     private func sideStoreExecutable(inBundle bundlePath: String) -> String? {
-        guard let plist = bundlePlist(at: bundlePath),
+        guard let plist = Self.bundlePlist(at: bundlePath),
               let id = plist["CFBundleIdentifier"] as? String,
               id.hasPrefix("com.SideStore.SideStore"),
               let name = plist["CFBundleExecutable"] as? String
@@ -4195,12 +4208,12 @@ final class Engine {
 
     private func signedAppPlist() -> [String: Any]? {
         guard let app = signedAppPath else { return nil }
-        return bundlePlist(at: app)
+        return Self.bundlePlist(at: app)
     }
 
     /// Read the Info.plist of any bundle directory, not just the signed .app —
     /// LiveContainer carries SideStore as a nested framework with its own.
-    private func bundlePlist(at bundlePath: String) -> [String: Any]? {
+    private nonisolated static func bundlePlist(at bundlePath: String) -> [String: Any]? {
         let plistPath = (bundlePath as NSString).appendingPathComponent("Info.plist")
         guard let data = FileManager.default.contents(atPath: plistPath),
               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
@@ -4975,27 +4988,42 @@ final class Engine {
     /// Otherwise re-signs `ipaPath` (issuing a new provisioning profile) and
     /// installs it over the existing copy. Bundle ID, team and certificate are
     /// unchanged, so installd treats it as an upgrade and app data is kept.
+    ///
+    /// With no `ipaPath`, no IPA here is known to be the app's, and another
+    /// build with its bundle ID would replace it: a new profile is all it gets,
+    /// whatever the setting.
     @MainActor
-    func refreshInstalledApp(named name: String, bundleID: String, ipaPath: String,
+    func refreshInstalledApp(named name: String, bundleID: String, ipaPath: String?,
                              installed: SideloadedAppStatus? = nil) async throws {
         let identity = refreshIdentity
         guard identity != nil || hasAppleSession else { throw EngineError.message(L("Not signed in.")) }
         let udid = deviceUDID ?? ""
         let device = deviceName ?? ""
-        log("=== Refreshing \(name) from \((ipaPath as NSString).lastPathComponent) ===")
+        log("=== Refreshing \(name) \(ipaPath.map { "from " + ($0 as NSString).lastPathComponent } ?? "without its IPA") ===")
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         // The app before this one may have needed Airplane Mode again.
         if identity == nil { try await MobileDataMode.shared.requireInternet(.signing) }
-        if identity == nil, profileOnlyRefresh, let installed {
+        if identity == nil, profileOnlyRefresh || ipaPath == nil, let installed {
             switch try await refreshProfileOnly(installed, named: name, ipaPath: ipaPath, udid: udid,
                                                 pairingFilePath: path) {
             case .refreshed:
                 return
-            case .fullRefresh(let reason, let usedDeviceLink):
+            case .fullRefresh(let reason, let usedDeviceLink, let error):
+                guard ipaPath != nil else {
+                    log("\(name) can't be refreshed with a profile only (\(reason)), and no IPA here is known to be its own.")
+                    // What failed may work the next time; installing the app
+                    // again is for when it can't.
+                    if let error { throw error }
+                    break
+                }
                 log("\(name) can't be refreshed with a profile only (\(reason)): signing and installing it again.")
                 // The device link may have needed Airplane Mode.
                 if usedDeviceLink { try await MobileDataMode.shared.requireInternet(.signing) }
             }
+        }
+        guard let ipaPath else {
+            throw EngineError.message(L("%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.",
+                                        name))
         }
         let signed: String
         do {
@@ -5015,6 +5043,13 @@ final class Engine {
         }
         defer { Self.discardUnpackedApp(at: signed) }
         installProgress = 0
+        let ipa = URL(fileURLWithPath: ipaPath)
+        let build = await Self.installedBuild(signedAt: signed, from: ipa)
+        // As in `install`: nothing after it runs once it replaces itself.
+        if bundleID == Bundle.main.bundleIdentifier {
+            SourceReleaseLedger.recordInstall(bundleID, from: ipa, flush: true)
+            InstalledBuildLedger.record(bundleID, build, flush: true)
+        }
         // iOS may drop the tunnel during signing and `isConnected` doesn't
         // detect it, so reconnect first (same as install).
         try await openDeviceLink { ip in try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
@@ -5023,7 +5058,8 @@ final class Engine {
             try self.connection.installSignedApp(bundlePath: signed)
         }
         // The IPA may be a newer download than the copy it replaced.
-        SourceReleaseLedger.recordInstall(bundleID, from: URL(fileURLWithPath: ipaPath))
+        SourceReleaseLedger.recordInstall(bundleID, from: ipa)
+        InstalledBuildLedger.record(bundleID, build)
         installProgress = 1
         if let identity {
             log("\(name) refreshed with your certificate, good until \(identity.info.expires.formatted(.iso8601.year().month().day())).")
@@ -5046,24 +5082,27 @@ final class Engine {
     private enum ProfileRefreshOutcome {
         case refreshed
         /// The app is to be signed and installed again, and why, for the log.
-        /// `usedDeviceLink` is set once the device link was opened for it.
-        case fullRefresh(reason: String, usedDeviceLink: Bool)
+        /// `usedDeviceLink` is set once the device link was opened for it, and
+        /// `error` when something went wrong rather than being ruled out.
+        case fullRefresh(reason: String, usedDeviceLink: Bool, error: Error? = nil)
     }
 
     /// Refreshes `installed` by installing a new provisioning profile for it,
     /// leaving the app itself as it is. Throws only when the user stops it.
     @MainActor
-    private func refreshProfileOnly(_ installed: SideloadedAppStatus, named name: String, ipaPath: String,
+    private func refreshProfileOnly(_ installed: SideloadedAppStatus, named name: String, ipaPath: String?,
                                     udid: String,
                                     pairingFilePath path: String) async throws -> ProfileRefreshOutcome {
-        let ipa = URL(fileURLWithPath: ipaPath)
         // The IPA is read off the main thread.
-        let (ipaVersion, isCustomized) = await Task.detached(priority: .userInitiated) {
-            (IPALibrary.appInfo(at: ipa)?.version,
-             IPACustomizationStore.forInstall(of: ipa).applicable(to: ipa) != nil)
+        let ipa = await Task.detached(priority: .userInitiated) {
+            ipaPath.map { path -> ProfileRefresh.IPAState in
+                let ipa = URL(fileURLWithPath: path)
+                return ProfileRefresh.IPAState(
+                    version: IPALibrary.appInfo(at: ipa)?.version,
+                    isCustomized: IPACustomizationStore.forInstall(of: ipa).applicable(to: ipa) != nil)
+            }
         }.value
-        if let reason = ProfileRefresh.fullRefreshReason(for: installed, ipaVersion: ipaVersion,
-                                                         isCustomized: isCustomized) {
+        if let reason = ProfileRefresh.fullRefreshReason(for: installed, ipa: ipa) {
             return .fullRefresh(reason: reason, usedDeviceLink: false)
         }
         guard let old = installed.current else {
@@ -5079,7 +5118,8 @@ final class Engine {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            return .fullRefresh(reason: "no new profile: \(Self.logText(for: error))", usedDeviceLink: false)
+            return .fullRefresh(reason: "no new profile: \(Self.logText(for: error))", usedDeviceLink: false,
+                                error: error)
         }
         guard let new = ProvisioningProfile(data: fetched) else {
             return .fullRefresh(reason: "the new profile couldn't be read", usedDeviceLink: false)
@@ -5093,7 +5133,7 @@ final class Engine {
             // iOS may drop the tunnel meanwhile, as during signing.
             try await openDeviceLink { ip in try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
             onDevice = try await onDeviceQueue { () -> [Data] in
-                guard self.connection.isConnected else { throw EngineError.message("the device link dropped") }
+                guard self.connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }
                 try self.connection.installProvisioningProfile(fetched)
                 return try self.connection.provisioningProfiles()
             }
@@ -5101,7 +5141,7 @@ final class Engine {
             throw CancellationError()
         } catch {
             return .fullRefresh(reason: "the profile couldn't be installed: \(Self.logText(for: error))",
-                                usedDeviceLink: true)
+                                usedDeviceLink: true, error: error)
         }
         guard onDevice.compactMap({ ProvisioningProfile(data: $0) }).contains(where: { $0.uuid == new.uuid }) else {
             return .fullRefresh(reason: "the device doesn't list the new profile", usedDeviceLink: true)

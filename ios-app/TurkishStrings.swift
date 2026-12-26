@@ -470,10 +470,10 @@ let turkishStrings: [String: String] = [
         "%@ sertifikanla yeniden imzalanıp bu cihazdaki kopyanın üzerine yüklenecek. Verileri korunur.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
         "%d uygulama sertifikanla yeniden imzalanıp bu cihazdaki kopyaların üzerine yüklenecek. Verileri korunur.",
-    "%d app can be signed again from an IPA already on this iPhone.":
-        "%d uygulama, bu iPhone'da zaten bulunan bir IPA'dan yeniden imzalanabilir.",
-    "%d apps can be signed again from IPAs already on this iPhone.":
-        "%d uygulama, bu iPhone'da zaten bulunan IPA'lardan yeniden imzalanabilir.",
+    "%d app can be refreshed from this page.":
+        "%d uygulama bu sayfadan yenilenebilir.",
+    "%d apps can be refreshed from this page.":
+        "%d uygulama bu sayfadan yenilenebilir.",
     "Reload": "Yeniden yükle",
     "Waiting": "Bekliyor",
     "In progress": "Devam ediyor",
@@ -666,6 +666,8 @@ let turkishStrings: [String: String] = [
     "Delete": "Sil",
     "“%@” (%@) will be removed. You can download it again any time from the Install tab.":
         "“%@” (%@) kaldırılacak. Yükle sekmesinden istediğin zaman yeniden indirebilirsin.",
+    "“%@” (%@) will be removed. SideInstaller can still refresh an app installed from it with a new provisioning profile, but can't sign the app again without this file.":
+        "“%@” (%@) kaldırılacak. SideInstaller bu dosyadan yüklenen bir uygulamayı yeni bir sağlama profiliyle yenilemeye devam edebilir, ama bu dosya olmadan onu yeniden imzalayamaz.",
     "Couldn't delete %@: %@": "%@ silinemedi: %@",
     "Server": "Sunucu",
     "Custom…": "Özel…",
@@ -1261,6 +1263,8 @@ let turkishStrings: [String: String] = [
     // Shortcuts actions (ShortcutsSupport.swift and the *Shortcuts.swift files).
     "%@ can't be refreshed: SideInstaller has no IPA to sign it again from. Refresh it in whatever installed it, or import its .ipa into SideInstaller first.":
         "%@ yenilenemiyor: SideInstaller'da onu yeniden imzalayacak IPA yok. Onu yükleyen uygulamada yenile ya da önce .ipa dosyasını SideInstaller'a aktar.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Install it again from the Install tab, with that IPA or a newer one. It keeps its data.":
+        "%@ bu kez yeniden imzalanmalı, ama SideInstaller'da onun yüklendiği IPA yok. Yükle sekmesinden o IPA'yla ya da daha yeni bir IPA'yla yeniden yükle. Verileri korunur.",
     "%@ is installed.":
         "%@ yüklendi.",
     "Apple is asking you to finish signing in. Continue in SideInstaller to answer it.":
