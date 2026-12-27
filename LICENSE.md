@@ -1,6 +1,6 @@
 # SideInstaller License
 
-Copyright (c) 2026 FrizzleM
+Copyright (c) 2026 FrizzleM & Cyberfilo
 
 ## 1. Definitions
 
@@ -28,7 +28,7 @@ Authorization requests may be directed to the copyright holder via the official 
 
 ## 4. Attribution
 
-Projects that incorporate the Software must credit "SideInstaller by FrizzleM" and link to the official repository in their documentation or about section.
+Projects that incorporate the Software must credit "SideInstaller by FrizzleM & Cyberfilo" and link to the official repository in their documentation or about section.
 
 ## 5. Termination
 
