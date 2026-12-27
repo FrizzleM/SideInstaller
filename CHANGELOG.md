@@ -2,9 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## 2.7.2 (work in progress)
-
-Not released yet.
+## 2.7.2
 
 ### Added
 Most of these come from siboot, which had them first.
