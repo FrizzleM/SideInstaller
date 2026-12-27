@@ -347,6 +347,6 @@ form requires written permission.
 
 <div align="center">
 
-**SideInstaller by [FrizzleM](https://github.com/FrizzleM)**
+**SideInstaller by [FrizzleM](https://github.com/FrizzleM) & [Cyberfilo](https://github.com/Cyberfilo)**
 
 </div>

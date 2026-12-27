@@ -18,7 +18,7 @@ let spanishStrings: [String: String] = [
     "Cancelling": "Cancelando",
     "Installed": "Instalado",
     "Something went wrong": "Algo ha ido mal",
-    "an app by Frizzle": "una app de Frizzle",
+    "an app by Frizzle & Cyberfilo": "una app de Frizzle & Cyberfilo",
     "device": "dispositivo",
 
     // MARK: - Welcome

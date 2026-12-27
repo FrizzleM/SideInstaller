@@ -39,7 +39,7 @@ struct AboutView: View {
 
     private var header: some View {
         BrandHeader(icon: "info.circle", image: "AppLogo", title: "SideInstaller",
-                    subtitle: L("an app by Frizzle")) {
+                    subtitle: L("an app by Frizzle & Cyberfilo")) {
             Text(versionText)
                 .font(.footnote.monospaced())
                 .foregroundStyle(Theme.muted)

@@ -16,7 +16,7 @@ let italianStrings: [String: String] = [
     "Cancelling": "Annullamento in corso",
     "Installed": "Installato",
     "Something went wrong": "Qualcosa è andato storto",
-    "an app by Frizzle": "un'app di Frizzle",
+    "an app by Frizzle & Cyberfilo": "un'app di Frizzle & Cyberfilo",
     "device": "dispositivo",
 
     // MARK: - Welcome
