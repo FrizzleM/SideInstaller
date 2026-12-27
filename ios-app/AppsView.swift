@@ -360,7 +360,7 @@ struct RefreshJob: Identifiable, Equatable {
     let bundleID: String
     let name: String
     /// Nil when none here is known to be the build that's installed
-    /// (`RefreshIPA`): only a new provisioning profile can refresh it then.
+    /// (`OwnIPA`): only a new provisioning profile can refresh it then.
     let ipa: URL?
     /// Team ID the app is currently signed under (from its current profile).
     let teamID: String?
@@ -778,16 +778,10 @@ final class SideloadedAppsManager: ObservableObject {
         with library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)]
     ) -> [RefreshJob] {
         installed.compactMap { app in
-            let candidates = library.filter {
-                ProfileMatcher.installed(app.bundleID, isBuiltFrom: $0.info.bundleID,
-                                         teamID: app.teamID)
-            }.map {
-                RefreshIPA.Candidate(url: $0.entry.url, content: IPALibrary.contentID(of: $0.entry.url),
-                                     line: $0.entry.line, facts: $0.info.facts)
-            }
+            let candidates = OwnIPA.candidates(for: app.bundleID, teamID: app.teamID, in: library)
             guard app.isRecorded || !candidates.isEmpty else { return nil }
             return RefreshJob(bundleID: app.bundleID, name: app.name,
-                              ipa: RefreshIPA.pick(for: app.facts, installedAs: app.build, from: candidates),
+                              ipa: OwnIPA.pick(for: app.facts, installedAs: app.build, from: candidates)?.url,
                               teamID: app.teamID)
         }
     }

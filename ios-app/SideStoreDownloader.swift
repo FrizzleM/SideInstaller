@@ -2156,7 +2156,7 @@ extension IPALibrary {
 
     /// IPAs on disk with their app info, newest first. Two can have the same
     /// bundle ID and be different apps, as a fork and the original are:
-    /// `RefreshIPA.pick` tells which one an installed app came from.
+    /// `OwnIPA.pick` tells which one an installed app came from.
     static func installable() -> [(entry: Entry, info: AppInfo)] {
         scan().compactMap { entry in
             // As the Customize sheet's saved choices install it.
