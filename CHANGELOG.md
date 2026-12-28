@@ -2,6 +2,15 @@
 
 All notable changes to SideInstaller are documented here.
 
+## 2.7.4
+
+### Fixed
+- **A very large source no longer hangs Sources** (#280). With a source of some 11,000 apps the page
+  built a row for every app at once and decoded every icon at full size on the main thread, so iOS
+  closed SideInstaller after a few seconds, each time the page was opened, and the source couldn't
+  be removed. The list now builds only the rows on screen, icons are decoded at the size they are
+  drawn, off the main thread, and the list of apps is sorted once per change, not on every redraw.
+
 ## 2.7.3
 
 ### Fixed

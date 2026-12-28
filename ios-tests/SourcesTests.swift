@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import SideInstaller
 
 /// Reading AltStore-format sources, and what the Sources page makes of them.
@@ -356,5 +357,21 @@ struct SourcesTests {
         #expect(ReleaseNotesText.opensLink(URL(string: "HTTP://example.com")!))
         #expect(!ReleaseNotesText.opensLink(URL(string: "sidestore://pairing?urlname=x")!))
         #expect(!ReleaseNotesText.opensLink(URL(string: "sideinstaller://install?url=https://example.com/a.ipa")!))
+    }
+
+    @Test("An icon is decoded at the size it is drawn, whatever its own")
+    func iconThumbnail() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let large = UIGraphicsImageRenderer(size: CGSize(width: 1024, height: 512), format: format).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1024, height: 512))
+        }
+        let png = try #require(large.pngData())
+        let small = try #require(IconThumbnails.thumbnail(of: png, pixels: 96)?.cgImage)
+        #expect(small.width == 96)
+        #expect(small.height == 48)
+        #expect(IconThumbnails.thumbnail(of: Data("not a picture".utf8), pixels: 96) == nil)
+        #expect(IconThumbnails.thumbnail(of: png, pixels: 0) == nil)
     }
 }
