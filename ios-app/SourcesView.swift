@@ -1,4 +1,5 @@
 import CryptoKit
+import ImageIO
 import SwiftUI
 
 // MARK: - Source format
@@ -464,8 +465,15 @@ final class SourcesManager: ObservableObject {
     }
 
     /// The sources, in the order they were added.
-    @Published private(set) var urls: [URL] = []
-    @Published private(set) var states: [URL: SourceState] = [:]
+    @Published private(set) var urls: [URL] = [] {
+        didSet { sortedApps = nil }
+    }
+    @Published private(set) var states: [URL: SourceState] = [:] {
+        didSet { sortedApps = nil }
+    }
+    /// Every app of every loaded source, by name. Kept until a source
+    /// changes: a big source has thousands, and the page asks on every redraw.
+    private var sortedApps: [OfferedApp]?
     /// Why fetching a loaded source again failed. It keeps the apps it had,
     /// and its row says so.
     @Published private(set) var refreshErrors: [URL: String] = [:]
@@ -531,17 +539,33 @@ final class SourcesManager: ObservableObject {
     /// both offer is listed under each.
     func listings(installed apps: [SideloadedAppStatus]) -> [SourceListing] {
         let releases = SourceReleaseLedger.installed()
-        return urls.flatMap { url -> [SourceListing] in
+        return offeredApps().map { offered -> SourceListing in
+            let installed = Self.installedApp(of: offered.app, in: apps)
+            return SourceListing(app: offered.app, sourceURL: offered.sourceURL,
+                                 sourceName: offered.sourceName,
+                                 installedVersion: installed?.version,
+                                 installedBuild: installed?.build,
+                                 installedRelease: installed.flatMap { releases[$0.bundleID] })
+        }
+    }
+
+    /// An app with the source that offers it.
+    private struct OfferedApp {
+        let app: SourceApp
+        let sourceURL: URL
+        let sourceName: String
+    }
+
+    private func offeredApps() -> [OfferedApp] {
+        if let sortedApps { return sortedApps }
+        let sorted = urls.flatMap { url -> [OfferedApp] in
             guard case .loaded(let source)? = states[url] else { return [] }
-            return source.apps.map { app -> SourceListing in
-                let installed = Self.installedApp(of: app, in: apps)
-                return SourceListing(app: app, sourceURL: url, sourceName: Self.name(of: source, at: url),
-                                     installedVersion: installed?.version,
-                                     installedBuild: installed?.build,
-                                     installedRelease: installed.flatMap { releases[$0.bundleID] })
-            }
+            let name = Self.name(of: source, at: url)
+            return source.apps.map { OfferedApp(app: $0, sourceURL: url, sourceName: name) }
         }
         .sorted { $0.app.name.localizedCaseInsensitiveCompare($1.app.name) == .orderedAscending }
+        sortedApps = sorted
+        return sorted
     }
 
     /// The copy of `app` on this iPhone, from what the Sideloaded apps page
@@ -555,7 +579,8 @@ final class SourcesManager: ObservableObject {
 
     /// How many apps on this iPhone a source has a newer version of.
     func updateCount(installed apps: [SideloadedAppStatus]) -> Int {
-        listings(installed: apps).filter(\.hasUpdate).count
+        guard !apps.isEmpty else { return 0 }
+        return listings(installed: apps).filter(\.hasUpdate).count
     }
 
     /// The GitHub account a source is published from, read from where it is
@@ -1040,7 +1065,9 @@ struct SourcesView: View {
 
     private func section(title: String, listings: [SourceListing]) -> some View {
         PanelCard {
-            VStack(alignment: .leading, spacing: 4) {
+            // Lazy, so only the rows on screen are built and only their icons
+            // are fetched: one source can list thousands of apps.
+            LazyVStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -1233,6 +1260,58 @@ private struct Tag: View {
     }
 }
 
+/// Pictures read from a link at the size they are drawn. A source's icons are
+/// often full-size PNGs; decoded whole on the main thread, a few hundred of
+/// them hang the page. These are decoded small, off it, and kept while the
+/// app is open.
+enum IconThumbnails {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 500
+        return cache
+    }()
+
+    private static func key(_ url: URL, _ pixels: Int) -> NSString {
+        "\(pixels)|\(url.absoluteString)" as NSString
+    }
+
+    /// The picture, when it was read before.
+    static func kept(_ url: URL, pixels: Int) -> UIImage? {
+        cache.object(forKey: key(url, pixels))
+    }
+
+    /// Fetches and decodes the picture; nil when it can't be fetched or isn't
+    /// a picture.
+    static func load(_ url: URL, pixels: Int) async -> UIImage? {
+        if let image = kept(url, pixels: pixels) { return image }
+        guard let fetched = try? await URLSession.shared.data(from: url), !Task.isCancelled else {
+            return nil
+        }
+        let data = fetched.0
+        let image = await Task.detached(priority: .utility) {
+            Self.thumbnail(of: data, pixels: pixels)
+        }.value
+        if let image { cache.setObject(image, forKey: key(url, pixels)) }
+        return image
+    }
+
+    /// `data` as a picture no larger than `pixels` on its longer side, already
+    /// decoded. Nil when `data` isn't a picture.
+    static func thumbnail(of data: Data, pixels: Int) -> UIImage? {
+        let unread: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard pixels > 0,
+              let source = CGImageSourceCreateWithData(data as CFData, unread as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+}
+
 /// An app's icon from its source, or a plain tile while it loads or when it
 /// has none. With `fallback`, that picture is tried when `url` fails (a
 /// developer with no GitHub picture shows their app's icon). `round` draws a
@@ -1243,13 +1322,18 @@ struct AppIconView: View {
     let side: CGFloat
     var round = false
 
+    @Environment(\.displayScale) private var displayScale
+    /// The picture once it is read, with the link it was read for.
+    @State private var loaded: (url: URL, image: UIImage)?
+
+    /// The side in pixels: pictures are decoded at this size, not at their own.
+    private var pixels: Int { Int((side * displayScale).rounded(.up)) }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: round ? side / 2 : side * 0.225, style: .continuous)
-        AsyncImage(url: url) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
-            } else if case .failure = phase, let fallback {
-                AppIconView(url: fallback, side: side, round: round)
+        Group {
+            if let image = shownImage {
+                Image(uiImage: image).resizable().scaledToFill()
             } else {
                 placeholder
             }
@@ -1257,6 +1341,22 @@ struct AppIconView: View {
         .frame(width: side, height: side)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
+        .task(id: url) {
+            guard let url, shownImage == nil else { return }
+            var image = await IconThumbnails.load(url, pixels: pixels)
+            if image == nil, let fallback {
+                image = await IconThumbnails.load(fallback, pixels: pixels)
+            }
+            if let image, !Task.isCancelled { loaded = (url, image) }
+        }
+    }
+
+    /// A row scrolled back into view has its picture at once, from the ones
+    /// already read.
+    private var shownImage: UIImage? {
+        guard let url else { return nil }
+        if let loaded, loaded.url == url { return loaded.image }
+        return IconThumbnails.kept(url, pixels: pixels)
     }
 
     private var placeholder: some View {
