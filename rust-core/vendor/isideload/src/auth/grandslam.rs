@@ -100,12 +100,14 @@ impl GrandSlam {
         })
     }
 
-    /// A client whose GsService2 is at `gs_service`, for tests against a local
-    /// server.
+    /// A client whose GsService2 and provisioning are at `url`, for tests against
+    /// a local server.
     #[cfg(test)]
-    pub(crate) fn for_tests(client_info: AnisetteClientInfo, gs_service: &str) -> Self {
+    pub(crate) fn for_tests(client_info: AnisetteClientInfo, url: &str) -> Self {
         let mut url_bag = Dictionary::new();
-        url_bag.insert("gsService".into(), gs_service.into());
+        for key in ["gsService", "midStartProvisioning", "midFinishProvisioning"] {
+            url_bag.insert(key.into(), url.into());
+        }
         Self {
             client: Self::build_reqwest_client(false).unwrap(),
             client_info,

@@ -324,11 +324,12 @@ extension AnisetteServer {
     /// servers share the identity Apple turned down. The loop stops when every
     /// server left is ruled out.
     ///
-    /// -29004 is a refusal of one anisette identity, and Apple refuses most
-    /// new ones (eleven in twelve on 2026-12-25), so isideload has offered it
-    /// twenty before the error gets here. After a second server's twenty it's
-    /// hardly luck any more: going on would only make dozens of identities on
-    /// servers people run for free.
+    /// -29004 is a refusal of one anisette identity. Since December 2026 Apple
+    /// refuses most made without a serial number, so isideload makes them with
+    /// one, and it has offered twenty (the first two with, the rest without)
+    /// before the error gets here. After a second server's twenty it's hardly
+    /// luck any more: going on would only make dozens of identities on servers
+    /// people run for free.
     ///
     /// With a client info set by hand, every server reports that one device.
     struct AppleRefusals {

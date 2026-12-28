@@ -32,7 +32,9 @@ struct AnisetteClientConfig: Equatable {
         }
 
         /// SideInstaller's own value, where it has one for every server on
-        /// Apple's macOS library (isideload's).
+        /// Apple's macOS library (isideload's). The serial number isn't one:
+        /// only identities made after 2.7.2 have SideInstaller's, and the same
+        /// one typed by hand before then has to stay, or that sign-in is lost.
         var ownValue: String? {
             switch self {
             case .clientInfo:         SideStoreAnisetteHandoff.clientInfo

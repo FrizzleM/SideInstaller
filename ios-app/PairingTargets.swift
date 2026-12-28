@@ -837,6 +837,11 @@ enum SideStoreAnisetteHandoff {
     /// `defaultUserAgent`.
     static let clientInfo = "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
     static let userAgent = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)"
+    /// The serial number SideInstaller makes its anisette identities with
+    /// (isideload's `PROVISIONING_SERIAL`). Since December 2026 Apple refuses
+    /// most of those SideStore makes with none saved (-29004), and its users
+    /// get past that by saving this one (SideStore #1862).
+    static let serialNumber = "C02000000000"
 
     /// Sets SideStore's settings (`prefs`, its preferences plist) to sign in
     /// that way, and returns what changed, for the log. A macOS-ADI server
@@ -844,10 +849,12 @@ enum SideStoreAnisetteHandoff {
     /// is client info saved for a Mac that `keepsClientInfo`.
     /// Anything else (none saved, so SideStore's default; a Windows PC or an
     /// Android phone, as guides for -80045 had people save; a Mac spelled
-    /// `macOS`, or older than macOS 10.13) becomes `clientInfo`. What's set by
-    /// hand in SideInstaller (`config`) goes over it: the anisette identity
+    /// `macOS`, or older than macOS 10.13) becomes `clientInfo`. With no serial
+    /// number saved it may get one (`serialToSave`). `accountConfig` is the
+    /// `Account.sideconf` SideStore is given, nil for none. What's set by hand
+    /// in SideInstaller (`config`) goes over it all: the anisette identity
     /// SideStore gets was made with it, and it has the same fields.
-    static func applySettings(to prefs: inout [String: Any],
+    static func applySettings(to prefs: inout [String: Any], accountConfig: String? = nil,
                               config: AnisetteClientConfig = .saved) -> [String] {
         var changes: [String] = []
         if prefs["useOnDeviceAnisette"] as? Bool != false {
@@ -870,6 +877,11 @@ enum SideStoreAnisetteHandoff {
             prefs["customAnisetteUserAgent"] = userAgent
             if config.isEmpty { changes.append("client info macOS 26.6, spelled “Mac OS X”") }
         }
+        if (prefs["customAnisetteSerialNumber"] as? String ?? "").isEmpty,
+           let serial = serialToSave(in: prefs, accountConfig: accountConfig) {
+            prefs["customAnisetteSerialNumber"] = serial
+            changes.append("serial number \(serial)")
+        }
         if !config.isEmpty {
             for field in AnisetteClientConfig.Field.allCases where !config[field].isEmpty {
                 prefs[field.sideStoreKey] = config[field]
@@ -877,6 +889,20 @@ enum SideStoreAnisetteHandoff {
             changes.append("SideInstaller's client config")
         }
         return changes
+    }
+
+    /// The serial number to save in SideStore, nil to leave it with none, so
+    /// that it signs in with the one its anisette identity was made with.
+    ///
+    /// An identity handed over in `accountConfig` says which that is; one from
+    /// SideInstaller 2.7.2 or older has none. With nothing handed over SideStore
+    /// makes its own, and needs `serialNumber` for it. One opened before
+    /// (`firstLaunch`) may already be signed in with an identity made without,
+    /// so it's left alone; a new one signs out when it first starts.
+    private static func serialToSave(in prefs: [String: Any], accountConfig: String?) -> String? {
+        guard let accountConfig else { return prefs["firstLaunch"] == nil ? serialNumber : nil }
+        let fields = (try? JSONSerialization.jsonObject(with: Data(accountConfig.utf8))) as? [String: Any]
+        return fields?["anisetteSerialNumber"] as? String
     }
 
     /// Whether client info SideStore has saved signs in as it is: a Mac

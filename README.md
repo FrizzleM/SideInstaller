@@ -120,14 +120,20 @@ How SideInstaller (2.7.0 or later) connects depends on the pairing file:
 
 "Auth error -29004", "possible environment mismatch", is Apple turning down the made-up Mac the
 sign-in comes from (the anisette identity) before it looks at your Apple account or password. Your
-account is fine. Since about 20 December 2026 Apple refuses many new identities, roughly half at
-first and eleven in twelve on 25 December, and never takes one it has refused.
+account is fine. Since about 20 December 2026 Apple refuses most new identities made without a serial
+number, and never takes one it has refused.
 
+Versions after 2.7.2 give each new identity a serial number, and Apple takes the first one. **With 2.7.2
+you can do that by hand**: go to Settings › Anisette Server › Client config, enter `C02000000000` (C02 and
+nine zeros) as the serial number, save, and sign in again. Apple asks for a verification code once more.
+
+Without it, 2.7.1 and 2.7.2 make up to 20 identities on each of two servers, which can take minutes and
+still fail. Leave Settings › Anisette Server on Auto, which goes on to the second server.
 SideInstaller 2.6.0 and older keep the refused identity, so trying again gives the same error.
-From 2.7.0 on, SideInstaller makes another and tries again by itself, and Apple asks for a
-verification code once more. A first sign-in with 2.7.1 can take up to two and a half minutes, since it
-may have to make many identities. Leave Settings › Anisette Server on Auto, which goes on to a second
-server when one keeps being refused.
+
+**SideStore's own sign-in** can stop there too. In its Settings › User Customizations, enter the same
+serial number under Client Configuration and tap Save Overrides, then use Reset adi.pb with “Keep header
+customizations” on, and sign in.
 
 Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", is fixed in 2.7.1. If 2.7.1
 still shows it, check the address for a typo.
@@ -141,9 +147,7 @@ A version that can't sign in can't sign its own update either. Get 2.7.1 or late
   [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy
   there, so it needs the pairing file and the sign-in again.
 
-A sideloader on a computer can install `SideInstaller.ipa` too, but one that signs in through an
-anisette server gets the same refusal from Apple: iLoader's users have reported -29004 since
-22 December 2026 as well.
+A sideloader on a computer can install `SideInstaller.ipa` too. iLoader gets past -29004 from 2.4.7 on.
 
 ### Loopback
 

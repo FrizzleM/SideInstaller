@@ -1710,7 +1710,8 @@ final class SideBySideManager: ObservableObject {
                                                         remoteRelativePath: rel, data: pairing)
             self.engine.log("Pairing file written into \(appName) on their iPhone and read back VERIFIED (\(written) bytes).")
             self.handOffSplitPairing(pairing, bundleID: bundleID, appName: appName, home: home, udid: udid)
-            self.handOffAnisette(bundleID: bundleID, appName: appName, home: home)
+            self.handOffAnisette(bundleID: bundleID, appName: appName, home: home,
+                                 accountConfig: certificate)
             if let certificate {
                 self.handOffCertificate(certificate, bundleID: bundleID, appName: appName, home: home)
             }
@@ -1860,20 +1861,22 @@ final class SideBySideManager: ObservableObject {
     /// Sets SideStore up to sign in the way its users got past Apple's -80046
     /// and HTTP 503s, as `Engine.handOffSideStoreAnisette` does. Runs on
     /// `deviceQueue`; failures only log.
-    private func handOffAnisette(bundleID: String, appName: String, home: SideStoreHome) {
+    private func handOffAnisette(bundleID: String, appName: String, home: SideStoreHome,
+                                 accountConfig: String?) {
         let prefsPath = home.preferencesPath(hostBundleID: bundleID)
         do {
             var changes: [String] = []
             try connection.updatePlist(inBundleID: bundleID, containerPath: prefsPath) { prefs in
-                changes = SideStoreAnisetteHandoff.applySettings(to: &prefs)
+                changes = SideStoreAnisetteHandoff.applySettings(to: &prefs, accountConfig: accountConfig)
             }
             guard !changes.isEmpty else { return }
-            engine.log("Set \(appName)'s anisette the way SideStore's users get past Apple's -80046 and HTTP 503s: \(changes.joined(separator: ", ")) (/\(prefsPath)).")
-            // -22410 after a change of client info, until the identity is made
-            // again; unticking would put back the default, which gets 503s.
-            engine.log("If \(appName)'s own sign-in still fails (-22410, -45061), use its Settings › User Customizations › Reset adi.pb, with “Keep header customizations” ticked, then sign in again.")
+            engine.log("Set \(appName)'s anisette the way SideStore's users get past Apple's -80046, -29004 and HTTP 503s: \(changes.joined(separator: ", ")) (/\(prefsPath)).")
+            // -22410 after a change of client info, and -29004 with an identity
+            // Apple has refused, until it's made again; unticking would put
+            // back the default, which gets 503s.
+            engine.log("If \(appName)'s own sign-in still fails (-22410, -29004, -45061), open its Settings › User Customizations: save \(SideStoreAnisetteHandoff.serialNumber) as the serial number under Client Configuration if there's none, use Reset adi.pb with “Keep header customizations” ticked, then sign in again.")
         } catch {
-            engine.log("⚠️ Couldn't set \(appName)'s anisette settings (\(short(error))). If its sign-in fails with -80046 or HTTP 503, turn off On-device Anisette and Auto Rotation in its settings, pick “SideStore (New)”, and set its client info to say “Mac OS X” where it says “macOS”.")
+            engine.log("⚠️ Couldn't set \(appName)'s anisette settings (\(short(error))). If its sign-in fails with -80046 or HTTP 503, turn off On-device Anisette and Auto Rotation in its settings, pick “SideStore (New)”, and set its client info to say “Mac OS X” where it says “macOS”. If it fails with -29004, save \(SideStoreAnisetteHandoff.serialNumber) as its serial number and reset adi.pb.")
         }
     }
 

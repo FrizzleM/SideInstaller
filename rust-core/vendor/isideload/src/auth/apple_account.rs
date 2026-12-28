@@ -40,9 +40,11 @@ pub const PHONE_CODE_REFUSED: &str =
 pub const DEVICE_CODE_UNCONFIRMED: &str = "Apple didn't confirm sending a code to your Apple devices. If one arrived, enter it; if not, try another way.";
 
 /// How many anisette identities a sign-in offers Apple through one server
-/// before it gives up on -29004. Apple took 27 of 326 new ones on 2026-12-25
-/// (every second one the day before), so twenty on each of the two servers the
-/// app tries all fail about once in 30 sign-ins. Each takes 3 to 4 seconds.
+/// before it gives up on -29004. Made with a serial number, the first is taken
+/// (`remote_v3`'s `PROVISIONING_SERIAL`). The rest are for the day Apple stops
+/// taking that one: without it Apple took 27 of 326 new ones on 2026-12-25, so
+/// twenty on each of the two servers the app tries all fail about once in 30
+/// sign-ins. Each takes 3 to 4 seconds.
 const MAX_IDENTITIES: usize = 20;
 
 /// The app the password exchange (`init`, `complete`) says it comes from.
@@ -947,9 +949,9 @@ impl AppleAccount {
             })
         };
 
-        // Apple refuses most new anisette identities here, before it looks at
-        // the account (-29004), and never changes its mind about
-        // one: another identity is the only way on (see
+        // Apple refuses some anisette identities here, before it looks at the
+        // account (-29004), and never changes its mind about one: another
+        // identity is the only way on (see
         // `RemoteV3AnisetteProvider::refuse_identity`).
         let mut identities = 1;
         let (response, cpd) = loop {

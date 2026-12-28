@@ -157,7 +157,8 @@ struct AnisetteServerTests {
     func sideStoreServer() {
         var prefs: [String: Any] = ["useOnDeviceAnisette": false, "disableAnisetteRotation": true,
                                     "menuAnisetteURL": jkcoxsonMac,
-                                    "customAnisetteClientInfo": SideStoreAnisetteHandoff.clientInfo]
+                                    "customAnisetteClientInfo": SideStoreAnisetteHandoff.clientInfo,
+                                    "customAnisetteSerialNumber": SideStoreAnisetteHandoff.serialNumber]
         #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).isEmpty)
         #expect(prefs["menuAnisetteURL"] as? String == jkcoxsonMac)
         for replaced in [android, lillq] {
@@ -182,7 +183,8 @@ struct AnisetteServerTests {
         ]
         for saved in replaced {
             var prefs: [String: Any] = ["useOnDeviceAnisette": false, "disableAnisetteRotation": true,
-                                        "menuAnisetteURL": sideStoreNew]
+                                        "menuAnisetteURL": sideStoreNew,
+                                        "customAnisetteSerialNumber": handoff.serialNumber]
             if let saved { prefs["customAnisetteClientInfo"] = saved }
             #expect(handoff.applySettings(to: &prefs).count == 1, "\(saved ?? "none")")
             #expect(prefs["customAnisetteClientInfo"] as? String == handoff.clientInfo)
@@ -195,12 +197,49 @@ struct AnisetteServerTests {
             var prefs: [String: Any] = ["useOnDeviceAnisette": false, "disableAnisetteRotation": true,
                                         "menuAnisetteURL": sideStoreNew,
                                         "customAnisetteClientInfo": kept,
-                                        "customAnisetteUserAgent": "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0"]
+                                        "customAnisetteUserAgent": "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0",
+                                        "customAnisetteSerialNumber": handoff.serialNumber]
             #expect(handoff.applySettings(to: &prefs).isEmpty, "\(kept)")
             #expect(prefs["customAnisetteClientInfo"] as? String == kept)
             #expect(prefs["customAnisetteUserAgent"] as? String == "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0")
         }
         #expect(!handoff.keepsClientInfo("<Mac15,7> <Mac OS X;10;x> <y>"))
         #expect(handoff.keepsClientInfo("<Mac15,7> <Mac OS X;27.2.1;26B131> <y>"))
+    }
+
+    @Test("SideStore signs in with the serial number its anisette identity was made with")
+    func sideStoreSerialNumber() {
+        let handoff = SideStoreAnisetteHandoff.self
+        let key = "customAnisetteSerialNumber"
+        #expect(key == AnisetteClientConfig.Field.customSerialNumber.sideStoreKey)
+        // No real Mac's: the fourth of twelve characters is always a letter.
+        #expect(handoff.serialNumber.count == 12 && handoff.serialNumber.dropFirst(3).first == "0")
+
+        /// What SideStore has saved afterwards, with nothing else to change.
+        func after(saved: String? = nil, openedBefore: Bool = false, given accountConfig: String? = nil) -> String? {
+            var prefs: [String: Any] = ["useOnDeviceAnisette": false, "disableAnisetteRotation": true,
+                                        "menuAnisetteURL": sideStoreNew,
+                                        "customAnisetteClientInfo": handoff.clientInfo]
+            prefs[key] = saved
+            if openedBefore { prefs["firstLaunch"] = Date() }
+            let changes = handoff.applySettings(to: &prefs, accountConfig: accountConfig)
+            let now = prefs[key] as? String
+            #expect(changes == (now == saved ? [] : ["serial number \(now ?? "none")"]))
+            return now
+        }
+        // SideInstaller's identity: made with one, or by 2.7.2 or older without.
+        let with = #"{"version": "2.0", "anisetteSerialNumber": "MADE"}"#
+        let without = [#"{"version": "2.0", "anisetteSerialNumber": null}"#, #"{"version": "2.0"}"#]
+        for openedBefore in [false, true] {
+            #expect(after(openedBefore: openedBefore, given: with) == "MADE")
+            for config in without { #expect(after(openedBefore: openedBefore, given: config) == nil) }
+        }
+        // None given: a new SideStore makes its own, and one already in use may
+        // be signed in with one made without.
+        #expect(after() == handoff.serialNumber)
+        #expect(after(saved: "") == handoff.serialNumber)
+        #expect(after(openedBefore: true) == nil)
+        // One saved in SideStore stays.
+        for config in [nil, with] + without { #expect(after(saved: "MINE", given: config) == "MINE") }
     }
 }

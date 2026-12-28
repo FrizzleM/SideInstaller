@@ -2571,3 +2571,34 @@ the release of each IPA downloaded from the Sources page, by the file's fingerpr
   version and build the same, the update stays until the app is installed from Sources.
 
 Not yet run on an iPhone.
+
+## New anisette identities have a serial number (2026-12-28)
+
+SideStore's users got past -29004 by saving the serial number `C02000000000` and making a new identity
+(SideStore #1862), and iLoader 2.4.7 sends it too. Measured here with made-up accounts: Apple took 30 of 30
+identities made with it and 4 of 105 made without. What counts is the two provisioning requests; sent at
+sign-in only, it changes nothing. The measurements are in `rust-core/vendor/isideload/README.md`, change 2.
+
+Decided: new identities are made with it, and each signs in with the one it was made with, which it keeps
+(`AnisetteState::serial_number`). The ones from before have none and go on without, so the update asks
+nobody for a new code. After two refusals in a sign-in, of an identity or of the provisioning itself, the
+rest are made without: every sideloader sends the same number, so Apple can stop taking it.
+`MAX_IDENTITIES` stays at 20 for that day.
+
+SideStore signs in with SideInstaller's identity where `Account.sideconf` is handed over, and its serial
+number is set to that one's. Newer builds get no such file and make their own, so a SideStore that has
+never been opened gets `C02000000000`. One opened before may be signed in with an identity made without,
+so it's left alone, and the README has the steps for it.
+
+Rejected: a different made-up number for each identity. It could be a real person's Mac; this one can't,
+as the fourth character of a 12-character one is always a letter. Rejected: leaving it out at sign-in, as
+Sidelight does. Apple's first answer is the same, but the sign-ins with real accounts we know of (iLoader,
+SideStore) sent it in both, and Apple can refuse an identity that signs in as another device than it was
+made as (-22410). Rejected: making it the client config's own value (`Field.ownValue`). Whoever typed it in
+2.7.2 would be signed out.
+
+What to keep in mind: the serial number is in the client config's lines for the device (`ClientConfig::device`)
+only when it's set by hand. Typing `C02000000000` there still counts as another device and makes a new identity.
+
+Not verified: a real account with an identity made this way (a made-up one gets as far as the first answer),
+SideStore after a hand-over, Madeira, which gets the identity without its serial number, and an iPhone.

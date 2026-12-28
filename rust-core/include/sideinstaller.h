@@ -380,6 +380,8 @@ int32_t si_signing_account(SignSession *session,
 // Build the Account.sideconf payload SideStore imports on launch (Apple ID,
 // signing certificate as an encrypted p12, and the anisette identity). BLOCKS.
 // On success *out_json is that JSON, to be written into SideStore's Documents.
+// Its anisetteSerialNumber is for the caller: the serial number the identity was
+// made with, to set in SideStore's own settings, or null for none.
 // The Apple ID password is deliberately omitted. Never mints a certificate (so
 // it can never revoke one): fails if this Apple ID has no SideInstaller
 // certificate yet, or if anisette hasn't been provisioned. Returns 0 on

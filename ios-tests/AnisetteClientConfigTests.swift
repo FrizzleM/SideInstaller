@@ -78,12 +78,17 @@ struct AnisetteClientConfigTests {
                                     "menuAnisetteURL": SideStoreAnisetteHandoff.server,
                                     "customAnisetteClientInfo": SideStoreAnisetteHandoff.clientInfo]
         let mine = config([.clientInfo: Self.mac, .customDeviceID: Self.deviceID, .customLocale: "it_IT"])
-        #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs, config: mine) == ["SideInstaller's client config"])
+        #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs, config: mine)
+                == ["serial number C02000000000", "SideInstaller's client config"])
         #expect(prefs["customAnisetteClientInfo"] as? String == Self.mac)
         #expect(prefs["customAnisetteUserAgent"] as? String == SideStoreAnisetteHandoff.userAgent)
         #expect(prefs["customAnisetteDeviceID"] as? String == Self.deviceID)
         #expect(prefs["customAnisetteLocale"] as? String == "it_IT")
-        #expect(prefs["customAnisetteSerialNumber"] == nil)
+        // One set by hand goes over the one a new SideStore gets.
+        #expect(prefs["customAnisetteSerialNumber"] as? String == "C02000000000")
+        let serial = config([.customSerialNumber: "MINE"])
+        #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs, config: serial) == ["SideInstaller's client config"])
+        #expect(prefs["customAnisetteSerialNumber"] as? String == "MINE")
     }
 
     @Test("A client info set by hand is one device through every server")

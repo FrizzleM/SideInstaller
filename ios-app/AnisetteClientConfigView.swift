@@ -34,7 +34,7 @@ struct AnisetteClientConfigView: View {
             Section(L("Device")) {
                 field(.customDeviceID, L("Device ID"), empty: L("Made by SideInstaller"))
                 field(.customLocalUserID, L("Local user ID"), empty: L("Made by SideInstaller"))
-                field(.customSerialNumber, L("Serial number"), empty: L("Not sent"))
+                field(.customSerialNumber, L("Serial number"), empty: SideStoreAnisetteHandoff.serialNumber)
                 field(.customRoutingInfo, L("Routing info"), empty: L("The server's"))
             }
             Section(L("Locale and Xcode")) {

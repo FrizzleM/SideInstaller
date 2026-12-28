@@ -559,6 +559,43 @@ goes on to a second server. With a real account siboot, which names its app in
 the same two requests, signed in as far as the token the same day (its owner's
 report). **Not verified:** this crate itself with a real account.
 
+What was behind those -29004s: the identities were made without a serial number.
+iLoader 2.4.7 (isideload `629759e2`, 1.0.1) and SideStore's users (#1862) send
+`X-Apple-I-SRL-NO: C02000000000`. Measured 2026-12-28 with made-up accounts,
+`init` only, through ani.iloader.app, ani2/ani3.stikstore.app and jkcoxson's two:
+
+- Apple took 30 of 30 identities made with it (both provisioning requests), and
+  4 of 105 made without.
+- At `init` it changes nothing: 46 identities, 9 made with it and 37 without, got
+  the same answer whether `cpd` had it or not. The URL bag doesn't need it.
+- With it in `cpd` an empty address still gets -80002, so the account is looked at.
+
+It isn't a real Mac's: the fourth character of a 12-character serial number is
+always a letter.
+
+- `PROVISIONING_SERIAL` goes into both provisioning requests, unless a serial
+  number is set by hand (change 23).
+- `AnisetteState::serial_number` keeps it with the identity, and `config_for`
+  puts it into everything that identity sends from then on, as a serial number
+  set by hand is. An identity stored without the key was made without, and
+  nothing changes for it. Older versions of this crate ignore the key.
+- `refuse_identity` counts the refused ones made with it, and after
+  `SERIAL_TRIES` (2) the next are made without. An identity Apple won't provision
+  with it is made without straight away and counts as one of the two. That's an
+  error number, now checked for in both answers, or an HTTP error, which is how
+  its edge blocks a client, but also what a passing fault looks like.
+
+Tests: `cargo test --lib` (86; new: `an_identity_signs_in_with_the_serial_number_it_was_made_with`,
+`new_identities_are_made_without_a_serial_number_once_apple_refuses_two_with` and
+`an_identity_apple_wont_set_up_with_a_serial_number_is_made_without`, against
+stand-ins for an anisette server, its websocket included, and for Apple). A
+throwaway test ran the app's `apple_session::open` with made-up accounts through
+the five servers. Sixteen sign-ins on empty storage directories got to -20970 with
+their first identity, in 4 to 8 seconds; before this change three of four gave up
+with -29004 after 20 identities, in over 70. On those directories this one got
+through with its first identity, and where the fourth had got one accepted, made
+without, it signed in with that one, unchanged. **Not verified:** a real account.
+
 **3. `src/auth/apple_account.rs`, `builder.rs`, `grandslam.rs` — let the user
 choose how the 2FA code arrives.**
 
@@ -1108,8 +1145,8 @@ those. `advertised_client_info` (public) asks a server for what it names itself.
 
 Not in the fork's branch yet: this folder has it alone, so `vendor-forks.sh
 check isideload` reports these files until it's committed there as `isideload
-change 23`. Tests: `cargo test -p isideload --lib anisette::`. Not tried
-against Apple.
+change 23`. Tests: `cargo test -p isideload --lib anisette::`. Tried against
+Apple with a serial number only, and made-up accounts (2026-12-28, change 2).
 
 ## Moving to a newer upstream
 
@@ -1157,6 +1194,11 @@ needs `--features tokio-mt,fs-storage`.
 Change 2 is upstream on the `apple-codesign-quick` branch at `f6a4d5d` (what
 iLoader 2.3.3 pins) but was not on `main` (`b6d1113`) as of 2026-09-13. A
 rebase onto `main` that drops change 2 would bring the 503 back.
+
+Upstream has change 2's serial number from 1.0.1 on (`629759e2`), but in
+`base_headers`, so in every GrandSlam request whatever the identity was made with,
+with a new state key to leave the old identities behind. A rebase that takes that
+over change 2's makes everyone sign in again, with a new code.
 
 Changes 19, 20 and 21 are local; upstream `main` (`326e562`) has neither 19 nor
 20, and `aa13fec` (2026-12-14) still unpacks into `<temp>/<file name>_extracted`.

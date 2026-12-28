@@ -2277,9 +2277,10 @@ final class Engine {
     /// Detects GrandSlam -29004, "This action could not be completed due to
     /// possible environment mismatch": Apple turning down the first sign-in
     /// request, before the password is checked (#223). It says nothing about
-    /// the account: Apple refuses most new anisette identities since
-    /// December 2026. isideload replaces a refused one by itself, so
-    /// this is what's left after several (`AnisetteServer.AppleRefusals`).
+    /// the account: since December 2026 Apple refuses most new anisette
+    /// identities made without a serial number. isideload makes them with one
+    /// and replaces a refused one by itself, so this is what's left after
+    /// several (`AnisetteServer.AppleRefusals`).
     static func isAppleEnvironmentMismatch(_ raw: String) -> Bool {
         raw.contains("-29004") || raw.lowercased().contains("environment mismatch")
     }
@@ -3473,7 +3474,8 @@ final class Engine {
         if let home = source.sideStoreHome ?? (signedSideStore ? .standalone : nil) {
             handOffSplitPairing(placementPath: placement, bundleID: bundleID,
                                 appName: appName, home: home, udid: udid)
-            handOffSideStoreAnisette(bundleID: bundleID, appName: appName, home: home)
+            handOffSideStoreAnisette(bundleID: bundleID, appName: appName, home: home,
+                                     accountConfig: accountConfig)
         }
 
         // Give SideStore the signing certificate so its first sign-in reuses it
@@ -4950,20 +4952,22 @@ final class Engine {
     /// Sets SideStore up to sign in the way its users got past Apple's -80046
     /// and HTTP 503s (`SideStoreAnisetteHandoff`). After the install, as
     /// `handOffSplitPairing`; failures only log. Runs on `deviceQueue`.
-    private func handOffSideStoreAnisette(bundleID: String, appName: String, home: SideStoreHome) {
+    private func handOffSideStoreAnisette(bundleID: String, appName: String, home: SideStoreHome,
+                                          accountConfig: String?) {
         let prefsPath = home.preferencesPath(hostBundleID: bundleID)
         do {
             var changes: [String] = []
             try connection.updatePlist(inBundleID: bundleID, containerPath: prefsPath) { prefs in
-                changes = SideStoreAnisetteHandoff.applySettings(to: &prefs)
+                changes = SideStoreAnisetteHandoff.applySettings(to: &prefs, accountConfig: accountConfig)
             }
             guard !changes.isEmpty else { return }
-            log("Set \(appName)'s anisette the way SideStore's users get past Apple's -80046 and HTTP 503s: \(changes.joined(separator: ", ")) (/\(prefsPath)).")
-            // -22410 after a change of client info, until the identity is made
-            // again; unticking would put back the default, which gets 503s.
-            log("If \(appName)'s own sign-in still fails (-22410, -45061), use its Settings › User Customizations › Reset adi.pb, with “Keep header customizations” ticked, then sign in again.")
+            log("Set \(appName)'s anisette the way SideStore's users get past Apple's -80046, -29004 and HTTP 503s: \(changes.joined(separator: ", ")) (/\(prefsPath)).")
+            // -22410 after a change of client info, and -29004 with an identity
+            // Apple has refused, until it's made again; unticking would put
+            // back the default, which gets 503s.
+            log("If \(appName)'s own sign-in still fails (-22410, -29004, -45061), open its Settings › User Customizations: save \(SideStoreAnisetteHandoff.serialNumber) as the serial number under Client Configuration if there's none, use Reset adi.pb with “Keep header customizations” ticked, then sign in again.")
         } catch {
-            log("⚠️ Couldn't set \(appName)'s anisette settings (\(short(error))). If its sign-in fails with -80046 or HTTP 503, turn off On-device Anisette and Auto Rotation in its settings, pick “SideStore (New)”, and set its client info to say “Mac OS X” where it says “macOS”.")
+            log("⚠️ Couldn't set \(appName)'s anisette settings (\(short(error))). If its sign-in fails with -80046 or HTTP 503, turn off On-device Anisette and Auto Rotation in its settings, pick “SideStore (New)”, and set its client info to say “Mac OS X” where it says “macOS”. If it fails with -29004, save \(SideStoreAnisetteHandoff.serialNumber) as its serial number and reset adi.pb.")
         }
     }
 

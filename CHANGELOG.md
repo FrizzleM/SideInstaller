@@ -2,6 +2,18 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Fixed
+- **Sign-in gets past error -29004 at the first try**, in seconds instead of minutes. Apple turns down
+  most new anisette identities made without a serial number, so SideInstaller now makes them with
+  `C02000000000`, as iLoader and SideStore's users do. Tested with made-up accounts on 28 December:
+  Apple took 30 of 30 made with it, and 4 of 105 made without. If Apple stops taking it, SideInstaller
+  makes them without again after two refusals. Whoever is signed in stays signed in, with no new code.
+- **A new SideStore gets past -29004 too.** SideInstaller sets the same serial number in it when it
+  installs it. A SideStore you've already opened is left as it is: if its sign-in stops there, see
+  README.md ("Sign-in stops at error -29004").
+
 ## 2.7.2
 
 ### Added
