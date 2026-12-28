@@ -7,7 +7,7 @@
 **Install SideStore and LiveContainer directly on your iPhone. No PC required.**
 
 [![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.7.2-2669ed?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.3-2669ed?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
 [![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
 
@@ -123,7 +123,7 @@ sign-in comes from (the anisette identity) before it looks at your Apple account
 account is fine. Since about 20 December 2026 Apple refuses most new identities made without a serial
 number, and never takes one it has refused.
 
-Versions after 2.7.2 give each new identity a serial number, and Apple takes the first one. **With 2.7.2
+SideInstaller 2.7.3 gives each new identity a serial number, and Apple takes the first one. **With 2.7.2
 you can do that by hand**: go to Settings › Anisette Server › Client config, enter `C02000000000` (C02 and
 nine zeros) as the serial number, save, and sign in again. Apple asks for a verification code once more.
 
@@ -138,10 +138,10 @@ customizations” on, and sign in.
 Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", is fixed in 2.7.1. If 2.7.1
 still shows it, check the address for a typo.
 
-A version that can't sign in can't sign its own update either. Get 2.7.1 or later another way:
+A version that can't sign in can't sign its own update either. Get 2.7.3 or later another way:
 
 - **With an enterprise certificate**, under [Legacy](#legacy-enterprise-certificates) on the
-  install page, once the version that page shows is 2.7.1 or later. Those builds are already
+  install page, once the version that page shows is 2.7.3 or later. Those builds are already
   signed, so nothing has to sign in. siboot, the page's other way, has a sign-in of its own.
 - **In LiveContainer**, if it's on the iPhone: open `SideInstaller.ipa` from the
   [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy

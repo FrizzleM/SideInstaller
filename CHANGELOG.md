@@ -2,7 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.3
 
 ### Fixed
 - **Sign-in gets past error -29004 at the first try**, in seconds instead of minutes. Apple turns down
