@@ -1887,6 +1887,7 @@ let koreanStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "파일을 열 수 없었습니다. 암호가 틀렸거나 .p12 인증서가 아닙니다. 변경된 것은 없습니다.",
     "Choose File": "파일 선택",
+    "Check for loopback even without a VPN": "VPN 없이도 루프백 사용 가능 여부 확인",
     "Pause to switch VPNs":
         "VPN 전환을 위해 일시 정지",
     "Switch to your VPN":

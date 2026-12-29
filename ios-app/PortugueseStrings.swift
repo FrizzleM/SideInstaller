@@ -1923,6 +1923,7 @@ let portugueseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Esse arquivo não pôde ser aberto: a senha está errada ou ele não é um certificado .p12. Nada foi alterado.",
     "Choose File": "Escolher arquivo",
+    "Check for loopback even without a VPN": "Verificar se o loopback funciona mesmo sem VPN",
     "Pause to switch VPNs":
         "Pausar para trocar de VPN",
     "Switch to your VPN":

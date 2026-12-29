@@ -1941,6 +1941,7 @@ let frenchStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Ce fichier n'a pas pu être ouvert : le mot de passe est incorrect, ou ce n'est pas un certificat .p12. Rien n'a été modifié.",
     "Choose File": "Choisir un fichier",
+    "Check for loopback even without a VPN": "Vérifier si le bouclage fonctionne même sans VPN",
     "Pause to switch VPNs":
         "Pause pour changer de VPN",
     "Switch to your VPN":

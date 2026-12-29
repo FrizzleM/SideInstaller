@@ -84,7 +84,7 @@ struct ProblemReport {
         details += [
             Detail(label: "Connection", value: englishStatus(engine.reach),
                    shown: ConnectionHelp.status(engine.reach, opensDirectly: engine.pairingOpensDirectly)),
-            connection("Backup connection", engine.vpnConnected),
+            connection("Backup connection", engine.backupConnected),
             Detail(label: "Backup app", value: engine.loopbackApp?.name ?? "–"),
             connection("Wi-Fi", engine.wifiConnected),
             connection("Mobile data", NetworkStatus.links().mobileData),

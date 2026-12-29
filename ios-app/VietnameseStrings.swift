@@ -1931,6 +1931,7 @@ let vietnameseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Không mở được tệp đó: mật khẩu sai, hoặc đó không phải chứng chỉ .p12. Không có gì bị thay đổi.",
     "Choose File": "Chọn tệp",
+    "Check for loopback even without a VPN": "Kiểm tra xem loopback có hoạt động khi không dùng VPN",
     "Pause to switch VPNs":
         "Tạm dừng để đổi VPN",
     "Switch to your VPN":
