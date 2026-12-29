@@ -4182,6 +4182,8 @@ final class Engine {
     /// nothing is started or asked for.
     @MainActor
     private func loopbackWorks() async -> Bool {
+        // A failed dial can contradict a cached LAN success. Reuse any probe in flight.
+        if lanLoopbackConnected, lanProbe?.finished != nil { lanProbe?.finished = .distantPast }
         await settleNetworkStatus()
         guard backupWorksHere, !NetworkStatus.isOwnAddress(deviceHost) else { return false }
         return await wireGuardProblem() == nil
@@ -4192,6 +4194,12 @@ final class Engine {
     /// waits for the tunnel once SideInstaller is back. Returns whether it's up.
     @MainActor
     func tunnelUp() async -> Bool {
+        var handingOver: Bool { lastVPNStartAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false }
+        // The router may have recovered without a route change. Check before starting LocalDevVPN.
+        let checkingLAN = !lanLoopbackConnected && lanProbe != nil
+        if checkingLAN, lanProbe?.finished != nil, !handingOver, startsVPNWhenNeeded {
+            lanProbe?.finished = .distantPast
+        }
         // A full-tunnel VPN that loops Device IP back is already the tunnel, so
         // its probe answers before LocalDevVPN is opened over it.
         await settleNetworkStatus()
@@ -4203,8 +4211,8 @@ final class Engine {
         guard startsVPNWhenNeeded else { return false }
         // A handover a moment ago is still under way: wait for it, don't
         // open LocalDevVPN again.
-        let handingOver = lastVPNStartAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false
         if !handingOver {
+            if checkingLAN && Task.isCancelled { return false }
             guard await startLocalDevVPN() else { return false }
         }
         // Only time back in SideInstaller counts, so a while spent in
