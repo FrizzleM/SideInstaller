@@ -5512,11 +5512,10 @@ final class Engine {
         do {
             try await ensurePairingConnection()
         } catch {
-            // No VPN, no pairing file, a Device IP lockdownd can't be reached
-            // on either, or an iOS (26.4+) whose lockdownd hangs up on the
-            // loopback: nothing else to try.
+            // A classic record can reach lockdownd over either loopback path
+            // on iOS versions before 26.4.
             let path = pairingFilePath ?? PairingController.pairingFilePath()
-            guard vpnConnected, PairingFileKind.of(path: path).hasLockdown,
+            guard backupConnected, PairingFileKind.of(path: path).hasLockdown,
                   !NetworkStatus.isOwnAddress(deviceHost),
                   Self.lockdownWorksOverLoopback else { throw error }
             log("Developer Mode: the tunnel didn't open (\(short(error))). Asking lockdownd directly …")
