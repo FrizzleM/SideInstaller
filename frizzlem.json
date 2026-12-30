@@ -32,18 +32,18 @@
       "iconURL": "https://raw.githubusercontent.com/FrizzleM/Nightflix/main/NightFlix/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
       "subtitle": "An iOS movie and series streaming app",
       "localizedDescription": "New here? Read the wiki",
-      "version": "3.0.1",
-      "versionDate": "2026-11-27T10:15:25Z",
-      "versionDescription": "- Fixes player buttons (fullscreen, settings, skip) that often did not respond to taps. Ad scripts on the player page were swallowing every tap; they can no longer block the player's controls.\n- Note: when the player's controls have hidden themselves, the first tap only brings them back, as in Safari.",
-      "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.1/Nightflix.ipa",
-      "size": 6318722,
+      "version": "3.0.2",
+      "versionDate": "2026-12-29T20:33:58Z",
+      "versionDescription": "- Fixes the season and episode at the top of the player, which didn't change when the next episode started.\n- Fixes the progress bar and episode in Continue Watching, which stopped updating. Tapping a title there resumes where you left off again.",
+      "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.2/Nightflix.ipa",
+      "size": 6306028,
       "versions": [
         {
-          "version": "3.0.1",
-          "date": "2026-11-27T10:15:25Z",
-          "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.1/Nightflix.ipa",
-          "localizedDescription": "- Fixes player buttons (fullscreen, settings, skip) that often did not respond to taps. Ad scripts on the player page were swallowing every tap; they can no longer block the player's controls.\n- Note: when the player's controls have hidden themselves, the first tap only brings them back, as in Safari.",
-          "size": 6318722
+          "version": "3.0.2",
+          "date": "2026-12-29T20:33:58Z",
+          "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.2/Nightflix.ipa",
+          "localizedDescription": "- Fixes the season and episode at the top of the player, which didn't change when the next episode started.\n- Fixes the progress bar and episode in Continue Watching, which stopped updating. Tapping a title there resumes where you left off again.",
+          "size": 6306028
         }
       ],
       "screenshotURLs": [
