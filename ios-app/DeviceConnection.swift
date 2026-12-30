@@ -371,7 +371,7 @@ final class DeviceConnection {
                  allowLockdownMinting: Bool = true) throws {
         // Remember the restriction before trying the direct route. Turning the
         // switch off mid-dial mustn't turn this attempt into an unrestricted one.
-        let savedLAN = allowLockdownMinting ? Engine.savedLANNetwork : nil
+        var savedLAN = allowLockdownMinting ? Engine.savedLANNetwork : nil
 
         // Mobile Data Mode keeps the tunnel open while it answers: a new one
         // would be refused on mobile data alone. Only this iPhone's own, never
@@ -397,12 +397,10 @@ final class DeviceConnection {
         // unless the record itself was refused and there's no other.
         let backupOn = NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP)
         let goesDirect = allowLockdownMinting && kind.hasLockdown && DirectLockdownTransport.isAvailable
-        // Read after the direct dial, which can take 10 s: a VPN may be on by then.
-        lazy var vpnSource = savedLAN == nil ? nil : NetworkStatus.tunnelSource(to: deviceIP)
         // Probe only if the backup is needed. One lost SYN mustn't fail the
         // connection: it's sent again after 1 s, so wait longer than the poll.
-        lazy var lanTarget: NetworkStatus.LANLoopbackTarget? = {
-            guard let savedLAN, vpnSource == nil, !backupOn,
+        lazy var probedLAN: NetworkStatus.LANLoopbackTarget? = {
+            guard let savedLAN, !backupOn,
                   let target = Engine.allowedLANLoopbackTarget(deviceIP: deviceIP),
                   target.network == savedLAN,
                   si_loopback_check(deviceIP, 1500) == 0,
@@ -410,7 +408,8 @@ final class DeviceConnection {
             return target
         }()
         let backupFirst = goesDirect && Self.triesBackupFirst(
-            directFailed: DirectLockdownTransport.failedHere(), backupOn: backupOn || lanTarget != nil,
+            directFailed: DirectLockdownTransport.failedHere(),
+            backupOn: backupOn || (savedLAN != nil && probedLAN != nil),
             hasRemotePairing: kind.hasRemotePairing, lockdownWorks: Engine.lockdownWorksOverLoopback)
         if backupFirst {
             Engine.shared.log("The direct route didn't open on this network before, and the backup connection is on: using that first.")
@@ -419,10 +418,15 @@ final class DeviceConnection {
             if !kind.hasRemotePairing, Self.recordWasRefused(failure) { throw recordRefused(failure, deviceIP: deviceIP) }
         }
 
-        // A retry must still use the route we checked. A newly connected VPN
-        // can't stand in for a verified LAN route, or vice versa.
+        // A direct dial can take 10 s. Pick up a new restriction or VPN now,
+        // then keep the same route for every retry.
+        if allowLockdownMinting, savedLAN == nil { savedLAN = Engine.savedLANNetwork }
+        let vpnSource = savedLAN == nil ? nil : NetworkStatus.tunnelSource(to: deviceIP)
+        let lanTarget = vpnSource == nil ? probedLAN : nil
+
         func checkRoute() throws {
-            guard savedLAN != nil else { return }
+            guard allowLockdownMinting else { return }
+            if savedLAN == nil, Engine.savedLANNetwork == nil { return }
             if let vpnSource, NetworkStatus.tunnelSource(to: deviceIP) == vpnSource { return }
             if let lanTarget, Engine.allowedLANLoopbackTarget(deviceIP: deviceIP) == lanTarget { return }
             throw TunnelError(kind: TunnelFailureRsdUnreachable,
@@ -437,7 +441,8 @@ final class DeviceConnection {
                 disconnect()
                 throw error
             }
-            route = lanTarget != nil ? .lanLoopback : (backupOn ? .backup : .direct)
+            let viaVPN = savedLAN == nil ? backupOn : vpnSource != nil
+            route = lanTarget != nil ? .lanLoopback : (viaVPN ? .backup : .direct)
         }
 
         // Prefer RPPairing where lockdownd hangs up on the loopback (iOS 26.4
@@ -460,6 +465,7 @@ final class DeviceConnection {
         for (index, useRemotePairing) in routes.enumerated() {
             do {
                 if allowLockdownMinting, savedLAN == nil {
+                    try checkRoute()
                     try requireInReach(deviceIP, port: useRemotePairing ? Self.rsdPort : Self.lockdownPort,
                                        opensDirectly: kind.hasLockdown)
                 }
@@ -503,6 +509,7 @@ final class DeviceConnection {
         if canMintLockdownRecord {
             do {
                 if savedLAN == nil {
+                    try checkRoute()
                     try requireInReach(deviceIP, port: Self.lockdownPort, opensDirectly: false)
                 }
                 try connectByMintingLockdownRecord(deviceIP: deviceIP, hostname: hostname, checkRoute: checkRoute)

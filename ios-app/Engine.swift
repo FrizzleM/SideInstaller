@@ -197,8 +197,9 @@ final class Engine {
     static var savedLANNetwork: String? { UserDefaults.standard.string(forKey: lanNetworkKey) }
     private var selectedLAN = Engine.savedLANNetwork
     private(set) var currentLAN: String?
+    private var vpnCarriesDeviceIP = false
     var checkLANLoopback: Bool {
-        get { selectedLAN != nil && (currentLAN == nil || currentLAN == selectedLAN) }
+        get { selectedLAN != nil && (vpnCarriesDeviceIP || currentLAN == selectedLAN) }
         set {
             if newValue {
                 guard let currentLAN, NetworkStatus.lanLoopbackTarget(deviceIP: deviceHost)?.network == currentLAN
@@ -3854,6 +3855,8 @@ final class Engine {
     /// disabling the setting discards both cached and in-flight LAN answers.
     @discardableResult
     private func updateLANProbe(for scan: NetworkStatus.Scan) -> Task<Void, Never>? {
+        let throughVPN = scan.route != .other
+        if vpnCarriesDeviceIP != throughVPN { vpnCarriesDeviceIP = throughVPN }
         if currentLAN != scan.lanTarget?.network { currentLAN = scan.lanTarget?.network }
         let target = checkLANLoopback ? scan.lanTarget : nil
         if lanProbe?.target != target {
