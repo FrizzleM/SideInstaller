@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 struct IsTunnelConnectedIntent: AppIntent {
     static let title: LocalizedStringResource = "Is Backup Connection On"
     static let description = IntentDescription(
-        "True while SideInstaller's Loopback is up: in WireGuard, or LocalDevVPN. The actions that talk to this iPhone (location spoofing, refreshing, installing) need it, unless your pairing file connects without it.",
+        "True when SideInstaller detects a loopback connection through a VPN or a local router. The actions that talk to this iPhone (location spoofing, refreshing, installing) need it, unless your pairing file connects without it.",
         categoryName: "Backup connection",
         searchKeywords: ["loopback", "vpn", "tunnel", "status", "connected"])
 
@@ -22,7 +22,7 @@ struct IsTunnelConnectedIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
         let engine = Engine.shared
         await engine.settleNetworkStatus()
-        return .result(value: engine.vpnConnected)
+        return .result(value: engine.backupConnected)
     }
 }
 

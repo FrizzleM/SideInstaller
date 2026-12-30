@@ -1935,6 +1935,7 @@ let spanishStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Ese archivo no se pudo abrir: la contraseña es incorrecta o no es un certificado .p12. No se ha cambiado nada.",
     "Choose File": "Elegir archivo",
+    "Check for loopback even without a VPN": "Comprobar si el loopback funciona incluso sin VPN",
     "Pause to switch VPNs":
         "Pausar para cambiar de VPN",
     "Switch to your VPN":

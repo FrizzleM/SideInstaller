@@ -601,6 +601,7 @@ private struct BackupConnectionView: View {
         Form {
             Section {
                 LabeledContent(L("Backup connection"), value: status)
+                Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
             } footer: {
                 if engine.wireGuardTaken {
                     Text(Loopback.wireGuardTakenMessage)
@@ -658,7 +659,7 @@ private struct BackupConnectionView: View {
 
     /// Off, on, or on through the app that carries it.
     private var status: String {
-        guard engine.vpnConnected else { return L("Off") }
+        guard engine.backupConnected else { return L("Off") }
         guard let app = engine.loopbackApp else { return L("On") }
         return L("On · %@", app.name)
     }

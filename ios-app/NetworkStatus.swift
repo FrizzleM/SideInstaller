@@ -90,18 +90,29 @@ enum NetworkStatus {
         }
     }
 
-    /// A full-tunnel VPN that only a probe can judge, and where to probe.
+    /// An outgoing route that needs a probe.
     struct ProbeTarget: Equatable {
         /// Device IP, as dialled.
         let deviceIP: String
-        /// The tunnel interface, e.g. `utun4`.
+        /// Outgoing interface.
         let interface: String
-        /// The tunnel's own address, which changes with the VPN.
+        /// Local address used by the route.
         let source: String
 
         /// What a cached answer is kept under: a new Device IP or another VPN
         /// makes it stale.
         var key: String { "\(deviceIP) via \(source)" }
+    }
+
+    static let lanLoopbackTimeoutMS: Int32 = 500
+
+    static func lanLoopbackTarget(deviceIP: String) -> ProbeTarget? {
+        guard let source = routeSource(to: deviceIP) else { return nil }
+        let ifs = interfaces()
+        guard let iface = ifs.first(where: { $0.ipv4 == source }),
+              isLAN(name: iface.name, ipv4: source),
+              !ifs.contains(where: { $0.ipv4 == deviceIP }) else { return nil }
+        return ProbeTarget(deviceIP: deviceIP, interface: iface.name, source: source)
     }
 
     /// One look at the interfaces and the routes.

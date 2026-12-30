@@ -1887,6 +1887,7 @@ let japaneseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "このファイルを開けませんでした。パスワードが間違っているか、.p12 証明書ではありません。何も変更されていません。",
     "Choose File": "ファイルを選択",
+    "Check for loopback even without a VPN": "VPN がなくてもループバックが使えるか確認",
     "Pause to switch VPNs":
         "VPN を切り替えるために一時停止",
     "Switch to your VPN":

@@ -43,6 +43,8 @@ final class DeviceConnection {
         case direct
         /// Through the loopback VPN, the backup connection.
         case backup
+        /// A LAN router supplies loopback, with no VPN to switch.
+        case lanLoopback
     }
 
     /// The route of the last tunnel `connect` opened to this iPhone.
@@ -336,9 +338,9 @@ final class DeviceConnection {
     /// route: only once the direct route failed from the addresses this iPhone
     /// has now, with the backup on and a pairing file that opens it on this
     /// iOS. Dialling the direct route again first could take its 10 s each time.
-    static func triesBackupFirst(directFailed: Bool, backupOn: Bool, hasRemotePairing: Bool,
+    static func triesBackupFirst(directFailed: Bool, backupOn: @autoclosure () -> Bool, hasRemotePairing: Bool,
                                  lockdownWorks: Bool) -> Bool {
-        directFailed && backupOn && (hasRemotePairing || lockdownWorks)
+        directFailed && (hasRemotePairing || lockdownWorks) && backupOn()
     }
 
     /// Opens the tunnel and RSD handshake to this iPhone: over the direct route
@@ -391,8 +393,16 @@ final class DeviceConnection {
         // unless the record itself was refused and there's no other.
         let backupOn = NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP)
         let goesDirect = allowLockdownMinting && kind.hasLockdown && DirectLockdownTransport.isAvailable
+        // Verify once on the device queue, only when the backup is needed.
+        lazy var lanLoopback: Bool = {
+            guard allowLockdownMinting, !backupOn, Engine.lanLoopbackEnabled,
+                  let target = NetworkStatus.lanLoopbackTarget(deviceIP: deviceIP),
+                  si_loopback_check(deviceIP, NetworkStatus.lanLoopbackTimeoutMS) == 0,
+                  Engine.lanLoopbackEnabled else { return false }
+            return NetworkStatus.lanLoopbackTarget(deviceIP: deviceIP) == target
+        }()
         let backupFirst = goesDirect && Self.triesBackupFirst(
-            directFailed: DirectLockdownTransport.failedHere(), backupOn: backupOn,
+            directFailed: DirectLockdownTransport.failedHere(), backupOn: backupOn || lanLoopback,
             hasRemotePairing: kind.hasRemotePairing, lockdownWorks: Engine.lockdownWorksOverLoopback)
         if backupFirst {
             Engine.shared.log("The direct route didn't open on this network before, and the backup connection is on: using that first.")
@@ -400,6 +410,8 @@ final class DeviceConnection {
             guard let failure = dialDirectly(pairingFilePath: pairingFilePath, hostname: hostname) else { return }
             if !kind.hasRemotePairing, Self.recordWasRefused(failure) { throw recordRefused(failure, deviceIP: deviceIP) }
         }
+
+        let fallbackRoute: Route = lanLoopback ? .lanLoopback : (backupOn ? .backup : .direct)
 
         // Prefer RPPairing where lockdownd hangs up on the loopback (iOS 26.4
         // and later, so every iOS that pairs itself), lockdown otherwise. With
@@ -420,7 +432,7 @@ final class DeviceConnection {
         let lockdownClosedHere = allowLockdownMinting && !Engine.lockdownWorksOverLoopback
         for (index, useRemotePairing) in routes.enumerated() {
             do {
-                if allowLockdownMinting {
+                if allowLockdownMinting && !lanLoopback {
                     try requireInReach(deviceIP, port: useRemotePairing ? Self.rsdPort : Self.lockdownPort,
                                        opensDirectly: kind.hasLockdown)
                 }
@@ -438,9 +450,9 @@ final class DeviceConnection {
                                                hostname: hostname)
                 }
                 if allowLockdownMinting {
-                    route = backupOn ? .backup : .direct
+                    route = fallbackRoute
                     // Reached with no VPN on all the same, so none is needed here.
-                    if !backupOn { DirectLockdownTransport.dialEnded(opened: true) }
+                    if fallbackRoute == .direct { DirectLockdownTransport.dialEnded(opened: true) }
                 }
                 return
             } catch {
@@ -462,9 +474,11 @@ final class DeviceConnection {
         // which lockdownd can create directly on its own port (before iOS 26.4).
         if canMintLockdownRecord {
             do {
-                try requireInReach(deviceIP, port: Self.lockdownPort, opensDirectly: false)
+                if !lanLoopback {
+                    try requireInReach(deviceIP, port: Self.lockdownPort, opensDirectly: false)
+                }
                 try connectByMintingLockdownRecord(deviceIP: deviceIP, hostname: hostname)
-                route = backupOn ? .backup : .direct
+                route = fallbackRoute
                 return
             } catch {
                 Engine.shared.log("Pairing with lockdown didn't open a tunnel either (\(error)).")
