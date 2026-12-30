@@ -1942,6 +1942,7 @@ let frenchStrings: [String: String] = [
         "Ce fichier n'a pas pu être ouvert : le mot de passe est incorrect, ou ce n'est pas un certificat .p12. Rien n'a été modifié.",
     "Choose File": "Choisir un fichier",
     "Check for loopback even without a VPN": "Vérifier si le bouclage fonctionne même sans VPN",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "Le trafic passe par votre réseau local. N’activez cette option que sur un réseau que vous contrôlez. Les réseaux qui utilisent la même interface et le même sous-réseau partagent ce réglage.",
     "Pause to switch VPNs":
         "Pause pour changer de VPN",
     "Switch to your VPN":

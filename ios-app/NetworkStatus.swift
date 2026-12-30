@@ -106,13 +106,30 @@ enum NetworkStatus {
 
     static let lanLoopbackTimeoutMS: Int32 = 500
 
-    static func lanLoopbackTarget(deviceIP: String) -> ProbeTarget? {
-        guard let source = routeSource(to: deviceIP) else { return nil }
-        let ifs = interfaces()
-        guard let iface = ifs.first(where: { $0.ipv4 == source }),
-              isLAN(name: iface.name, ipv4: source),
-              !ifs.contains(where: { $0.ipv4 == deviceIP }) else { return nil }
-        return ProbeTarget(deviceIP: deviceIP, interface: iface.name, source: source)
+    struct LANLoopbackTarget: Equatable {
+        let deviceIP: String
+        let source: String
+        /// Remember the interface and subnet across DHCP renewals. The probe
+        /// also depends on the exact source and destination addresses.
+        let network: String
+    }
+
+    static func lanLoopbackTarget(deviceIP: String) -> LANLoopbackTarget? {
+        lanLoopbackTarget(deviceIP: deviceIP, source: routeSource(to: deviceIP), in: interfaces())
+    }
+
+    static func lanLoopbackTarget(deviceIP: String, source: String?, in ifs: [Interface]) -> LANLoopbackTarget? {
+        guard let source, let address = ipv4Value(source), !source.hasPrefix("169.254."),
+              let target = ipv4Value(deviceIP), !ifs.contains(where: { ipv4Value($0.ipv4) == target })
+        else { return nil }
+        // Don't guess an interface or prefix when deciding which network was allowed.
+        let matches = ifs.filter { $0.ipv4 == source }
+        guard matches.count == 1, let iface = matches.first, isLAN(name: iface.name, ipv4: source),
+              let mask = iface.netmask.flatMap(ipv4Value), mask != 0,
+              (~mask).leadingZeroBitCount == mask.nonzeroBitCount
+        else { return nil }
+        return LANLoopbackTarget(deviceIP: deviceIP, source: source,
+                                 network: "\(iface.name):\(address & mask)/\(mask.nonzeroBitCount)")
     }
 
     /// One look at the interfaces and the routes.
@@ -127,12 +144,13 @@ enum NetworkStatus {
         /// Set only in case (c) when the fallback test failed: the one case a
         /// probe decides.
         let probeTarget: ProbeTarget?
+        let lanTarget: LANLoopbackTarget?
     }
 
     static func scan(deviceIP: String) -> Scan {
         let ifs = interfaces()
         let wifiIPv6 = wifiIPv6Addresses()
-        let (route, fallbackMatch) = tunnelRoute(in: ifs, deviceIP: deviceIP)
+        let (route, fallbackMatch, source) = tunnelRoute(in: ifs, deviceIP: deviceIP)
         var probeTarget: ProbeTarget?
         if case .fullTunnel(let interface, let source) = route, !fallbackMatch {
             probeTarget = ProbeTarget(deviceIP: deviceIP, interface: interface, source: source)
@@ -141,7 +159,9 @@ enum NetworkStatus {
                     fallbackMatch: fallbackMatch,
                     wifi: wifiIsJoined(ipv4: ifs, wifiIPv6: wifiIPv6),
                     detail: detail(ipv4: ifs, wifiIPv6: wifiIPv6),
-                    probeTarget: probeTarget)
+                    probeTarget: probeTarget,
+                    lanTarget: route == .other && !fallbackMatch
+                        ? lanLoopbackTarget(deviceIP: deviceIP, source: source, in: ifs) : nil)
     }
 
     // MARK: Wi-Fi
@@ -217,23 +237,24 @@ enum NetworkStatus {
     /// full-tunnel VPN counts only when its subnet holds `deviceIP`. Never
     /// equality: `deviceIP` is the peer, which no interface holds.
     static func loopbackTunnelUp(deviceIP: String) -> Bool {
-        let (route, fallbackMatch) = tunnelRoute(in: interfaces(), deviceIP: deviceIP)
+        let (route, fallbackMatch, _) = tunnelRoute(in: interfaces(), deviceIP: deviceIP)
         return tunnelIsUp(route: route, fallbackMatch: fallbackMatch, probe: nil)
     }
 
     private static func tunnelRoute(in ifs: [Interface],
-                                    deviceIP: String) -> (route: TunnelRoute, fallbackMatch: Bool) {
+                                    deviceIP: String) -> (route: TunnelRoute, fallbackMatch: Bool, source: String?) {
         guard let target = ipv4Value(deviceIP) else {
             // Unparseable target IP — fall back to the broad tunnel-name check.
-            return (.other, ifs.contains { isTunnelInterface($0.name) })
+            return (.other, ifs.contains { isTunnelInterface($0.name) }, nil)
         }
         // The routing table is the authority; ask it first.
-        let route = tunnelRoute(to: deviceIP, in: ifs)
+        let source = routeSource(to: deviceIP)
+        let route = tunnelRoute(source: source, in: ifs)
         // Fall back to a subnet check on tunnel interfaces only: iOS keeps system
         // `utun`s up without a VPN, and a home LAN can overlap the tunnel's range.
         let fallbackMatch = route != .dedicated
             && ifs.contains { isTunnelInterface($0.name) && subnet($0, contains: target) }
-        return (route, fallbackMatch)
+        return (route, fallbackMatch, source)
     }
 
     /// Which kind of route carries traffic to `deviceIP` (see `TunnelRoute`).
@@ -241,8 +262,8 @@ enum NetworkStatus {
     /// More reliable than a subnet check: point-to-point tunnels (e.g.
     /// LocalDevVPN's `10.7.1.1/32` with peer `10.7.0.1/32`) reach the peer over a
     /// host route, so no interface's subnet contains it.
-    private static func tunnelRoute(to deviceIP: String, in ifs: [Interface]) -> TunnelRoute {
-        guard let source = routeSource(to: deviceIP),
+    private static func tunnelRoute(source: String?, in ifs: [Interface]) -> TunnelRoute {
+        guard let source,
               let iface = ifs.first(where: { $0.ipv4 == source })
         else { return .other }
         guard isTunnelInterface(iface.name) else { return .other }

@@ -7,8 +7,52 @@ import Testing
 @Suite("Network status")
 struct NetworkStatusTests {
 
-    private func iface(_ name: String, _ ipv4: String) -> NetworkStatus.Interface {
-        NetworkStatus.Interface(name: name, ipv4: ipv4, netmask: nil)
+    private func iface(_ name: String, _ ipv4: String, _ mask: String? = nil) -> NetworkStatus.Interface {
+        NetworkStatus.Interface(name: name, ipv4: ipv4, netmask: mask)
+    }
+
+    @Test("LAN loopback follows the route to Device IP and never targets this iPhone's own address")
+    func lanRoute() {
+        let ip = "10.7.0.1"
+        let wifi = iface("en0", "192.168.1.2", "255.255.255.0")
+        let tunnel = iface("utun4", "10.7.1.1", "255.255.255.255")
+        let ifs = [tunnel, wifi]
+        #expect(NetworkStatus.lanLoopbackTarget(deviceIP: ip, source: wifi.ipv4, in: ifs) != nil)
+        for source in [nil, tunnel.ipv4, "192.168.1.3"] {
+            #expect(NetworkStatus.lanLoopbackTarget(deviceIP: ip, source: source, in: ifs) == nil)
+        }
+        for own in [wifi.ipv4, tunnel.ipv4] {
+            #expect(NetworkStatus.lanLoopbackTarget(deviceIP: own, source: wifi.ipv4, in: ifs) == nil)
+        }
+        let ambiguous = ifs + [iface("en2", wifi.ipv4, wifi.netmask)]
+        #expect(NetworkStatus.lanLoopbackTarget(deviceIP: ip, source: wifi.ipv4, in: ambiguous) == nil)
+    }
+
+    @Test("LAN loopback needs a LAN address and a known subnet")
+    func lanSubnet() {
+        let mask = "255.255.255.0"
+        let ip = "192.168.1.2"
+        for link in [iface("en0", ip), iface("en0", ip, "0.0.0.0"), iface("en0", ip, "255.0.255.0"),
+                     iface("en0", ip, "invalid"), iface("pdp_ip0", ip, mask), iface("en0", "169.254.1.2", mask)] {
+            #expect(NetworkStatus.lanLoopbackTarget(deviceIP: "10.7.0.1", source: link.ipv4, in: [link]) == nil)
+        }
+    }
+
+    @Test("A DHCP renewal can keep the setting but must invalidate the probe")
+    func lanScope() throws {
+        func target(_ name: String, _ ip: String, _ mask: String = "255.255.254.0") throws -> NetworkStatus.LANLoopbackTarget {
+            try #require(NetworkStatus.lanLoopbackTarget(deviceIP: "10.7.0.1", source: ip, in: [iface(name, ip, mask)]))
+        }
+        let original = try target("en0", "192.168.2.3")
+        let renewed = try target("en0", "192.168.3.4")
+        #expect(original.network == renewed.network)
+        #expect(original != renewed)
+        let otherInterface = try target("en2", original.source)
+        let otherSubnet = try target("en0", "192.168.4.3")
+        let otherPrefix = try target("en0", original.source, "255.255.255.0")
+        for other in [otherInterface, otherSubnet, otherPrefix] {
+            #expect(original.network != other.network)
+        }
     }
 
     @Test("en0 counts as Wi-Fi, as it always did")

@@ -1888,6 +1888,7 @@ let japaneseStrings: [String: String] = [
         "このファイルを開けませんでした。パスワードが間違っているか、.p12 証明書ではありません。何も変更されていません。",
     "Choose File": "ファイルを選択",
     "Check for loopback even without a VPN": "VPN がなくてもループバックが使えるか確認",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "通信はローカルネットワークを経由します。自分で管理しているネットワークでのみ有効にしてください。インターフェイスとサブネットが同じネットワークには同じ設定が適用されます。",
     "Pause to switch VPNs":
         "VPN を切り替えるために一時停止",
     "Switch to your VPN":

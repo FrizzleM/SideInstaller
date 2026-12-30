@@ -171,6 +171,10 @@ SideStore's em_proxy does. That means:
   still installed it works in Loopback's place, and it's the one
   [Mobile Data Mode](CHANGELOG.md#230) needs, since WireGuard stops in Airplane Mode.
 
+If a router you control sends connections to Device IP back to this iPhone, you can turn on
+**Check for loopback even without a VPN** under **Settings › Backup connection** for that
+interface and IPv4 subnet.
+
 ### Legacy: enterprise certificates
 
 Before iOS 27, or if siboot doesn't work for you, install SideInstaller with one of the enterprise

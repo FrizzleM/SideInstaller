@@ -601,11 +601,16 @@ private struct BackupConnectionView: View {
         Form {
             Section {
                 LabeledContent(L("Backup connection"), value: status)
-                Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
             } footer: {
                 if engine.wireGuardTaken {
                     Text(Loopback.wireGuardTakenMessage)
                 }
+            }
+            Section {
+                Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
+                    .disabled(engine.currentLAN == nil)
+            } footer: {
+                Text(L("Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting."))
             }
             Section {
                 LoopbackSetup()
