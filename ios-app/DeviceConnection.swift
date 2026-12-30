@@ -400,9 +400,10 @@ final class DeviceConnection {
         // Probe only if the backup is needed. One lost SYN mustn't fail the
         // connection: it's sent again after 1 s, so wait longer than the poll.
         lazy var probedLAN: NetworkStatus.LANLoopbackTarget? = {
-            guard let savedLAN, !backupOn,
+            guard let savedLAN,
                   let target = Engine.allowedLANLoopbackTarget(deviceIP: deviceIP),
                   target.network == savedLAN,
+                  !backupOn || !NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP),
                   si_loopback_check(deviceIP, 1500) == 0,
                   Engine.allowedLANLoopbackTarget(deviceIP: deviceIP) == target else { return nil }
             return target
