@@ -55,6 +55,15 @@ struct NetworkStatusTests {
         }
     }
 
+    @Test("With LAN checks enabled, a Wi-Fi route overrides a matching VPN subnet")
+    func overlappingTunnelSubnet() {
+        let wifi = iface("en0", "192.168.1.2", "255.255.255.0")
+        let tunnel = iface("utun3", "10.7.0.10", "255.255.255.0")
+        let target = NetworkStatus.lanLoopbackTarget(deviceIP: "10.7.0.1", source: wifi.ipv4, in: [tunnel, wifi])
+        #expect(!NetworkStatus.tunnelIsUp(route: .other, fallbackMatch: true, probe: nil, viaLAN: target != nil))
+        #expect(NetworkStatus.tunnelIsUp(route: .other, fallbackMatch: true, probe: nil, viaLAN: false))
+    }
+
     @Test("en0 counts as Wi-Fi, as it always did")
     func en0() {
         #expect(NetworkStatus.isLAN(name: "en0", ipv4: "192.168.1.20"))

@@ -395,7 +395,7 @@ final class DeviceConnection {
         // the one caller that can't mint). A failure here just falls through to
         // the backup's routes below, so it isn't the error the user is shown,
         // unless the record itself was refused and there's no other.
-        let backupOn = NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP)
+        let backupOn = NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP, checkLAN: savedLAN != nil)
         let goesDirect = allowLockdownMinting && kind.hasLockdown && DirectLockdownTransport.isAvailable
         // Probe only if the backup is needed. One lost SYN mustn't fail the
         // connection: it's sent again after 1 s, so wait longer than the poll.
@@ -403,7 +403,6 @@ final class DeviceConnection {
             guard let savedLAN,
                   let target = Engine.allowedLANLoopbackTarget(deviceIP: deviceIP),
                   target.network == savedLAN,
-                  !backupOn || !NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP),
                   si_loopback_check(deviceIP, 1500) == 0,
                   Engine.allowedLANLoopbackTarget(deviceIP: deviceIP) == target else { return nil }
             return target

@@ -3913,8 +3913,8 @@ final class Engine {
     private func reading(of scan: NetworkStatus.Scan) -> NetworkReading {
         let probe = scan.probeTarget.flatMap { fullTunnelAnswer(for: $0) }
         let vpn = NetworkStatus.tunnelIsUp(route: scan.route,
-                                           fallbackMatch: scan.fallbackMatch,
-                                           probe: probe)
+                                           fallbackMatch: scan.fallbackMatch, probe: probe,
+                                           viaLAN: selectedLAN != nil && scan.lanTarget != nil)
         return (vpn, scan.wifi, scan.detail)
     }
 

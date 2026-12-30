@@ -160,7 +160,7 @@ enum NetworkStatus {
                     wifi: wifiIsJoined(ipv4: ifs, wifiIPv6: wifiIPv6),
                     detail: detail(ipv4: ifs, wifiIPv6: wifiIPv6),
                     probeTarget: probeTarget,
-                    lanTarget: route == .other && !fallbackMatch
+                    lanTarget: route == .other
                         ? lanLoopbackTarget(deviceIP: deviceIP, source: source, in: ifs) : nil)
     }
 
@@ -225,10 +225,13 @@ enum NetworkStatus {
     /// Whether the loopback tunnel counts as up, from the route to Device IP,
     /// the subnet fallback, and, for a full-tunnel VPN, a probe (nil while
     /// none has answered). Pure, so the rules are easy to test.
-    static func tunnelIsUp(route: TunnelRoute, fallbackMatch: Bool, probe: ProbeResult?) -> Bool {
+    static func tunnelIsUp(route: TunnelRoute, fallbackMatch: Bool, probe: ProbeResult?,
+                           viaLAN: Bool) -> Bool {
         switch route {
         case .dedicated: return true
-        case .other: return fallbackMatch
+        // With LAN checks enabled, a known LAN route takes precedence over
+        // a subnet match on an unrelated tunnel.
+        case .other: return fallbackMatch && !viaLAN
         case .fullTunnel: return fallbackMatch || probe?.answered == true
         }
     }
@@ -236,9 +239,12 @@ enum NetworkStatus {
     /// True when a tunnel carries traffic to `deviceIP`, without probing: a
     /// full-tunnel VPN counts only when its subnet holds `deviceIP`. Never
     /// equality: `deviceIP` is the peer, which no interface holds.
-    static func loopbackTunnelUp(deviceIP: String) -> Bool {
-        let (route, fallbackMatch, _) = tunnelRoute(in: interfaces(), deviceIP: deviceIP)
-        return tunnelIsUp(route: route, fallbackMatch: fallbackMatch, probe: nil)
+    static func loopbackTunnelUp(deviceIP: String, checkLAN: Bool = false) -> Bool {
+        let ifs = interfaces()
+        let (route, fallbackMatch, source) = tunnelRoute(in: ifs, deviceIP: deviceIP)
+        let viaLAN = checkLAN && route == .other && fallbackMatch
+            && lanLoopbackTarget(deviceIP: deviceIP, source: source, in: ifs) != nil
+        return tunnelIsUp(route: route, fallbackMatch: fallbackMatch, probe: nil, viaLAN: viaLAN)
     }
 
     private static func tunnelRoute(in ifs: [Interface],
