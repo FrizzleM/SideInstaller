@@ -608,7 +608,7 @@ private struct BackupConnectionView: View {
             }
             Section {
                 Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
-                    .disabled(engine.currentLAN == nil)
+                    .disabled(engine.currentLAN == nil && !engine.checkLANLoopback)
             } footer: {
                 Text(L("Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting."))
             }

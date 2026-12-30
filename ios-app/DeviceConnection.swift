@@ -397,13 +397,15 @@ final class DeviceConnection {
         // unless the record itself was refused and there's no other.
         let backupOn = NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP)
         let goesDirect = allowLockdownMinting && kind.hasLockdown && DirectLockdownTransport.isAvailable
-        let vpnSource = savedLAN == nil ? nil : NetworkStatus.tunnelSource(to: deviceIP)
-        // Probe only if the backup is needed.
+        // Read after the direct dial, which can take 10 s: a VPN may be on by then.
+        lazy var vpnSource = savedLAN == nil ? nil : NetworkStatus.tunnelSource(to: deviceIP)
+        // Probe only if the backup is needed. One lost SYN mustn't fail the
+        // connection: it's sent again after 1 s, so wait longer than the poll.
         lazy var lanTarget: NetworkStatus.LANLoopbackTarget? = {
             guard let savedLAN, vpnSource == nil, !backupOn,
                   let target = Engine.allowedLANLoopbackTarget(deviceIP: deviceIP),
                   target.network == savedLAN,
-                  si_loopback_check(deviceIP, NetworkStatus.lanLoopbackTimeoutMS) == 0,
+                  si_loopback_check(deviceIP, 1500) == 0,
                   Engine.allowedLANLoopbackTarget(deviceIP: deviceIP) == target else { return nil }
             return target
         }()
@@ -420,8 +422,7 @@ final class DeviceConnection {
         // A retry must still use the route we checked. A newly connected VPN
         // can't stand in for a verified LAN route, or vice versa.
         func checkRoute() throws {
-            guard allowLockdownMinting else { return }
-            if savedLAN == nil, Engine.savedLANNetwork == nil { return }
+            guard savedLAN != nil else { return }
             if let vpnSource, NetworkStatus.tunnelSource(to: deviceIP) == vpnSource { return }
             if let lanTarget, Engine.allowedLANLoopbackTarget(deviceIP: deviceIP) == lanTarget { return }
             throw TunnelError(kind: TunnelFailureRsdUnreachable,

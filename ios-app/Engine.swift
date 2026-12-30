@@ -198,7 +198,7 @@ final class Engine {
     private var selectedLAN = Engine.savedLANNetwork
     private(set) var currentLAN: String?
     var checkLANLoopback: Bool {
-        get { currentLAN != nil && currentLAN == selectedLAN }
+        get { selectedLAN != nil && (currentLAN == nil || currentLAN == selectedLAN) }
         set {
             if newValue {
                 guard let currentLAN, NetworkStatus.lanLoopbackTarget(deviceIP: deviceHost)?.network == currentLAN

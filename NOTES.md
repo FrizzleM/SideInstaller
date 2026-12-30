@@ -2621,8 +2621,9 @@ port and waits up to 500 ms for the connection to come back from Device IP. The 
 shares an in-flight probe and caches either answer for 5 s. A change of source address,
 network or Device IP invalidates it. A successful LAN check never marks a VPN as on.
 
-The device queue remembers the restriction before trying the direct route, but only probes
-when it needs the LAN backup. It rechecks the route before pairing retries and before keeping
-the tunnel. Switching off during a dial can't relax the restriction for that attempt. While
-a network is saved, an open port alone can't authorize a backup connection on another LAN.
-Clearing the setting restores the usual port check for subsequent connections.
+The device queue remembers the restriction before trying the direct route, but only probes when
+it needs the LAN backup, waiting up to 1.5 s so one lost packet doesn't fail it. It rechecks
+the route before pairing retries and before keeping the tunnel. Switching off during a dial
+can't relax the restriction for that attempt. While a network is saved, an open port alone
+can't authorize a backup connection on another LAN. Clearing the setting restores the usual
+port check for subsequent connections.
