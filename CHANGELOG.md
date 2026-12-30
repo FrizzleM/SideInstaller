@@ -2,6 +2,13 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Added
+- **Loopback through your own router**. If your router sends connections to Device IP back
+  to this iPhone, you can turn on **Check for loopback even without a VPN** under **Settings ›
+  Backup connection**. SideInstaller remembers the network by its interface and IPv4 subnet.
+
 ## 2.7.4
 
 ### Fixed

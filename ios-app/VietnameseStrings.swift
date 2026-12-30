@@ -1932,6 +1932,7 @@ let vietnameseStrings: [String: String] = [
         "Không mở được tệp đó: mật khẩu sai, hoặc đó không phải chứng chỉ .p12. Không có gì bị thay đổi.",
     "Choose File": "Chọn tệp",
     "Check for loopback even without a VPN": "Kiểm tra xem loopback có hoạt động khi không dùng VPN",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "Lưu lượng đi qua mạng cục bộ của bạn. Chỉ bật tùy chọn này trên mạng do bạn quản lý. Các mạng có cùng giao diện và mạng con sẽ dùng chung cài đặt này.",
     "Pause to switch VPNs":
         "Tạm dừng để đổi VPN",
     "Switch to your VPN":

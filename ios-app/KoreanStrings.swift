@@ -1888,6 +1888,7 @@ let koreanStrings: [String: String] = [
         "파일을 열 수 없었습니다. 암호가 틀렸거나 .p12 인증서가 아닙니다. 변경된 것은 없습니다.",
     "Choose File": "파일 선택",
     "Check for loopback even without a VPN": "VPN 없이도 루프백 사용 가능 여부 확인",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "트래픽이 로컬 네트워크를 거칩니다. 직접 관리하는 네트워크에서만 켜세요. 인터페이스와 서브넷이 같은 네트워크에는 동일한 설정이 적용됩니다.",
     "Pause to switch VPNs":
         "VPN 전환을 위해 일시 정지",
     "Switch to your VPN":

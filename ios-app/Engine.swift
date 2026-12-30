@@ -191,15 +191,31 @@ final class Engine {
     /// carries over.
     static let autoStartVPNKey = "autoStartLocalDevVPN"
 
-    /// Off by default. The device queue reads the saved value directly.
-    static let checkLANLoopbackKey = "checkLANLoopback"
-    static var lanLoopbackEnabled: Bool { UserDefaults.standard.bool(forKey: checkLANLoopbackKey) }
-    var checkLANLoopback = Engine.lanLoopbackEnabled {
-        didSet {
-            guard checkLANLoopback != oldValue else { return }
-            UserDefaults.standard.set(checkLANLoopback, forKey: Self.checkLANLoopbackKey)
+    /// Never carry the old global switch over to whichever network is joined
+    /// when the app first launches after an update.
+    private static let lanNetworkKey = "lanLoopbackNetwork"
+    static var savedLANNetwork: String? { UserDefaults.standard.string(forKey: lanNetworkKey) }
+    private var selectedLAN = Engine.savedLANNetwork
+    private(set) var currentLAN: String?
+    private var vpnCarriesDeviceIP = false
+    var checkLANLoopback: Bool {
+        get { selectedLAN != nil && (vpnCarriesDeviceIP || currentLAN == selectedLAN) }
+        set {
+            if newValue {
+                guard let currentLAN, NetworkStatus.lanLoopbackTarget(deviceIP: deviceHost)?.network == currentLAN
+                else { refreshNetworkStatus(); return }
+            }
+            selectedLAN = newValue ? currentLAN : nil
+            UserDefaults.standard.set(selectedLAN, forKey: Self.lanNetworkKey)
             refreshNetworkStatus()
         }
+    }
+
+    /// The device queue reads the saved network and checks the live route.
+    static func allowedLANLoopbackTarget(deviceIP: String) -> NetworkStatus.LANLoopbackTarget? {
+        guard let savedLANNetwork, let target = NetworkStatus.lanLoopbackTarget(deviceIP: deviceIP),
+              target.network == savedLANNetwork else { return nil }
+        return target
     }
 
     /// Settings › Backup connection › "Pause to switch VPNs": for where Apple is
@@ -266,6 +282,7 @@ final class Engine {
             } else {
                 UserDefaults.standard.set(typed, forKey: Engine.deviceIPKey)
             }
+            if lanProbe != nil, Self.dialHost(oldValue) != deviceHost { refreshNetworkStatus() }
         }
     }
     /// Device IP's default: the far end of the loopback's tunnel, in
@@ -3832,14 +3849,16 @@ final class Engine {
 
     // MARK: Optional LAN loopback
 
-    @ObservationIgnored private var lanProbe: (target: NetworkStatus.ProbeTarget, task: Task<Void, Never>, finished: Date?)?
+    @ObservationIgnored private var lanProbe: (target: NetworkStatus.LANLoopbackTarget, task: Task<Void, Never>, finished: Date?)?
 
     /// Keep VPN detection and its cache independent. A change of route or
     /// disabling the setting discards both cached and in-flight LAN answers.
     @discardableResult
     private func updateLANProbe(for scan: NetworkStatus.Scan) -> Task<Void, Never>? {
-        let target = checkLANLoopback && scan.route == .other && !scan.fallbackMatch
-            ? NetworkStatus.lanLoopbackTarget(deviceIP: deviceHost) : nil
+        let throughVPN = scan.route != .other
+        if vpnCarriesDeviceIP != throughVPN { vpnCarriesDeviceIP = throughVPN }
+        if currentLAN != scan.lanTarget?.network { currentLAN = scan.lanTarget?.network }
+        let target = checkLANLoopback ? scan.lanTarget : nil
         if lanProbe?.target != target {
             lanProbe?.task.cancel()
             lanProbe = nil
@@ -3851,9 +3870,17 @@ final class Engine {
             if Date().timeIntervalSince(finished) < Self.fullTunnelProbeLifetime { return nil }
         }
         let task = Task { @MainActor [weak self] in
-            guard !Task.isCancelled else { return }
-            let returned = await Loopback.loopsBack(target.deviceIP, wait: NetworkStatus.lanLoopbackTimeoutMS)
             guard let self, !Task.isCancelled else { return }
+            let allowed = Self.allowedLANLoopbackTarget(deviceIP: self.deviceHost) == target
+            let returned = allowed
+                ? await Loopback.loopsBack(target.deviceIP, wait: NetworkStatus.lanLoopbackTimeoutMS) : false
+            guard !Task.isCancelled else { return }
+            guard allowed, Self.allowedLANLoopbackTarget(deviceIP: self.deviceHost) == target else {
+                self.selectedLAN = Self.savedLANNetwork
+                self.lanProbe?.finished = .distantPast
+                self.refreshNetworkStatus()
+                return
+            }
             self.lanProbe?.finished = Date()
             if self.lanLoopbackConnected != returned {
                 self.lanLoopbackConnected = returned
@@ -3886,8 +3913,8 @@ final class Engine {
     private func reading(of scan: NetworkStatus.Scan) -> NetworkReading {
         let probe = scan.probeTarget.flatMap { fullTunnelAnswer(for: $0) }
         let vpn = NetworkStatus.tunnelIsUp(route: scan.route,
-                                           fallbackMatch: scan.fallbackMatch,
-                                           probe: probe)
+                                           fallbackMatch: scan.fallbackMatch, probe: probe,
+                                           viaLAN: selectedLAN != nil && scan.lanTarget != nil)
         return (vpn, scan.wifi, scan.detail)
     }
 
@@ -3895,7 +3922,7 @@ final class Engine {
     /// while waiting. Otherwise the new probe could still be pending at handover.
     @MainActor
     private func readNetworkSettled() async -> NetworkReading {
-        let passes = checkLANLoopback ? 2 : 1
+        let passes = selectedLAN != nil ? 2 : 1
         for _ in 0..<passes {
             let scan = NetworkStatus.scan(deviceIP: deviceHost)
             if let task = updateLANProbe(for: scan) {
@@ -5528,8 +5555,14 @@ final class Engine {
                   Self.lockdownWorksOverLoopback else { throw error }
             log("Developer Mode: the tunnel didn't open (\(short(error))). Asking lockdownd directly …")
             let ip = deviceHost
+            let lanTarget = lanLoopbackConnected ? lanProbe?.target : nil
             do {
                 try await onDeviceQueue {
+                    if let lanTarget {
+                        guard Self.allowedLANLoopbackTarget(deviceIP: ip) == lanTarget else { throw error }
+                    } else if Self.savedLANNetwork != nil, NetworkStatus.tunnelSource(to: ip) == nil {
+                        throw error
+                    }
                     try self.connection.requestDeveloperModeOverLockdown(request, deviceIP: ip,
                                                                          pairingFilePath: path)
                 }
