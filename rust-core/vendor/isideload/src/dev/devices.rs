@@ -49,11 +49,15 @@ pub trait DevicesApi {
         udid: &str,
         device_type: impl Into<Option<DeveloperDeviceType>> + Send,
     ) -> Result<DeveloperDevice, Report> {
-        let body = plist!(dict {
+        let device_type = device_type.into();
+        let mut body = plist!(dict {
             "teamId": &team.team_id,
             "name": name,
             "deviceNumber": udid,
         });
+        if let Some(device_type) = device_type {
+            device_type.add_platform(&mut body);
+        }
 
         let device: DeveloperDevice = self
             .developer_session()
@@ -74,7 +78,7 @@ pub trait DevicesApi {
         device_type: impl Into<Option<DeveloperDeviceType>> + Send,
     ) -> Result<(), Report> {
         let device_type = device_type.into();
-        let devices = self.list_devices(team, device_type.clone()).await?;
+        let devices = self.list_devices(team, device_type).await?;
 
         if devices.iter().any(|d| d.device_number == udid) {
             info!("Device is a development device");

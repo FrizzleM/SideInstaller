@@ -18,12 +18,14 @@ use isideload::{
     auth::apple_account::{TwoFactorCallbackParams, TwoFactorCallbackResponse},
     dev::{
         app_groups::AppGroupsApi,
-        app_ids::{AppIdsApi, ListAppIdsResponse},
+        app_ids::{AppId, AppIdsApi, ListAppIdsResponse},
+        device_type::DeveloperDeviceType,
     },
     sideload::{
         builder::MaxCertsBehavior,
         cert_identity::CertificateIdentity,
         sideloader::{MemoryLimit, Sideloader},
+        sign_as::{SignAs, SignedApp},
         SideloaderBuilder, TeamSelection,
     },
     util::{fs_storage::FsStorage, storage::SideloadingStorage},
@@ -373,7 +375,55 @@ fn sign_failure_text(report: &Report) -> String {
     }
 }
 
-/// Sign the IPA at `ipa_path`, setting `*out_signed_path` to the `.app` bundle.
+/// What `sign_ipa` answers with: where the signed app is, and what it was
+/// signed as, which a refresh has to sign it as again.
+#[derive(Serialize)]
+struct Signed {
+    /// The `.app` bundle, the caller's to delete.
+    path: String,
+    bundle_id: String,
+    /// The identifiers of its extensions and Watch apps with an App ID of
+    /// their own, by their folders in the app.
+    own_ids: std::collections::BTreeMap<String, String>,
+    /// How many extensions were signed with the app's profile: iOS may refuse
+    /// those, and take them with an App ID each.
+    sharing: usize,
+    app_groups: Vec<String>,
+    /// Unix seconds when the first of its profiles runs out.
+    expires: Option<u64>,
+}
+
+impl From<SignedApp> for Signed {
+    fn from(app: SignedApp) -> Self {
+        Signed {
+            path: app.bundle_dir.to_string_lossy().to_string(),
+            bundle_id: app.bundle_id,
+            own_ids: app.own_ids,
+            sharing: app.sharing,
+            app_groups: app.app_groups,
+            expires: app.expires.and_then(unix_seconds),
+        }
+    }
+}
+
+fn unix_seconds(time: SystemTime) -> Option<u64> {
+    time.duration_since(UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
+/// What the JSON at `options` says an app is signed as; the usual for none.
+fn sign_as(options: &str) -> Result<SignAs, String> {
+    if options.trim().is_empty() {
+        return Ok(SignAs::default());
+    }
+    let mut chosen: SignAs = serde_json::from_str(options)
+        .map_err(|e| format!("couldn't read how the app is signed: {e}"))?;
+    chosen.app_id = chosen.app_id.filter(|id| !id.trim().is_empty());
+    chosen.app_groups.retain(|group| !group.trim().is_empty());
+    Ok(chosen)
+}
+
+/// Sign the IPA at `ipa_path`, setting `*out_json` to where the `.app` bundle is
+/// and what it was signed as ([`Signed`]).
 ///
 /// `udid` is registered with the team before the profile is requested, or Apple
 /// rejects it with error 8220. A failure there contains `device registration
@@ -387,6 +437,9 @@ fn sign_failure_text(report: &Report) -> String {
 /// `entitlements_path` is a plist of entitlements the user picked, signed in
 /// on top of the profile's (isideload change 18). Empty or NULL adds none.
 ///
+/// `options` is what the app is signed as where that isn't the usual, a
+/// [`SignAs`] in JSON (isideload change 24). Empty or NULL for the usual.
+///
 /// # Safety
 /// `session` must be a valid pointer from `apple_signin`; out pointers valid.
 #[allow(clippy::too_many_arguments)]
@@ -399,7 +452,8 @@ pub unsafe fn sign_ipa(
     memory_limit: MemoryLimit,
     app_group: bool,
     entitlements_path: *const c_char,
-    out_signed_path: *mut *mut c_char,
+    options: *const c_char,
+    out_json: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
     if session.is_null() {
@@ -428,12 +482,20 @@ pub unsafe fn sign_ipa(
         }
     };
 
+    let sign_as = match sign_as(&opt(options, "")) {
+        Ok(chosen) => chosen,
+        Err(e) => {
+            *out_error = cstr(e);
+            return 1;
+        }
+    };
+
     let result = catch_unwind(AssertUnwindSafe(|| {
         session.rt.block_on(async {
             // The provisioning profile needs a registered device; `sign_app`
             // registers it alongside its other requests to Apple.
             let name = if device_name.is_empty() {
-                "iPhone"
+                if sign_as.tv { "Apple TV" } else { "iPhone" }
             } else {
                 device_name.as_str()
             };
@@ -449,7 +511,7 @@ pub unsafe fn sign_ipa(
             };
 
             tracing::info!("Signing IPA at {ipa_path}");
-            let (signed, _special) = session
+            let signed = session
                 .sideloader
                 .sign_app(
                     PathBuf::from(&ipa_path),
@@ -459,17 +521,19 @@ pub unsafe fn sign_ipa(
                     device,
                     pairing_file.as_deref(),
                     extra_entitlements.as_ref(),
+                    &sign_as,
                 )
                 .await
                 .map_err(|e| sign_failure_text(&e))?;
-            Ok::<_, String>(signed.to_string_lossy().to_string())
+            let signed = Signed::from(signed);
+            tracing::info!("Signed bundle at {}", signed.path);
+            serde_json::to_string(&signed).map_err(|e| format!("serialize the signed app: {e}"))
         })
     }));
 
     match result {
-        Ok(Ok(path)) => {
-            tracing::info!("Signed bundle at {path}");
-            *out_signed_path = cstr(path);
+        Ok(Ok(json)) => {
+            *out_json = cstr(json);
             0
         }
         Ok(Err(e)) => {
@@ -700,11 +764,12 @@ pub unsafe fn signing_account(
     }
 }
 
-/// What signing an app would cost in App IDs, for the confirmation before it.
+/// What signing an app would cost in App IDs, for the confirmation before it,
+/// and the App IDs the team has, for one to be used again.
 #[derive(Serialize, Debug, PartialEq)]
 struct AppIdQuota {
-    /// The identifiers `sign_app` would register: the main app's, unless the
-    /// team has it already. Extensions don't get one.
+    /// The identifiers `sign_app` would register: the main app's, and those of
+    /// the extensions that get their own, without the ones the team has already.
     new_ids: Vec<String>,
     /// How many more Apple says the team can register now. None when Apple
     /// doesn't say or reports a negative number (`register_app_ids` skips its
@@ -715,43 +780,76 @@ struct AppIdQuota {
     /// Unix seconds when the soonest of the team's App IDs expires, freeing
     /// its slot.
     next_expiry: Option<u64>,
+    team_id: String,
+    /// The team's App IDs, as Apple lists them.
+    app_ids: Vec<ListedAppId>,
 }
 
-/// The quota for signing an app whose main bundle ID is `bundle_id` (as the
-/// IPA has it) against the team's App IDs as listed. `sign_app` registers one
-/// App ID, the bundle ID suffixed by the team ID (`Application::update_bundle_id`);
-/// extensions are signed with the main app's profile and get none.
-fn app_id_quota(bundle_id: &str, team_id: &str, listing: &ListAppIdsResponse) -> AppIdQuota {
-    let main_id = format!("{bundle_id}.{team_id}");
-    let new_ids = if listing.app_ids.iter().any(|a| a.identifier == main_id) {
-        Vec::new()
-    } else {
-        vec![main_id]
-    };
-    let next_expiry = listing
-        .app_ids
-        .iter()
-        .filter_map(|a| a.expiration_date)
-        .filter_map(|d| SystemTime::from(d).duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
-        .min();
+/// One of the team's App IDs.
+#[derive(Serialize, Debug, PartialEq)]
+struct ListedAppId {
+    identifier: String,
+    name: String,
+    /// Unix seconds; None when Apple gives no date, as for a paid team.
+    expires: Option<u64>,
+}
+
+impl From<&AppId> for ListedAppId {
+    fn from(app_id: &AppId) -> Self {
+        ListedAppId {
+            identifier: app_id.identifier.clone(),
+            name: app_id.name.clone(),
+            expires: app_id.expiration_date.and_then(|d| unix_seconds(d.into())),
+        }
+    }
+}
+
+/// The quota for signing an app against the team's App IDs as listed.
+/// `bundle_ids` are the IPA's own: the app's, then those of the extensions that
+/// get an App ID each. `sign_app` registers the app's suffixed by the team ID
+/// (`Application::update_bundle_id`), or uses `app_id`, one of another app's,
+/// when it's told to; the extensions' go under it.
+fn app_id_quota(
+    bundle_ids: &[&str],
+    app_id: Option<&str>,
+    team_id: &str,
+    listing: &ListAppIdsResponse,
+) -> AppIdQuota {
+    let main = bundle_ids.first().copied().unwrap_or_default();
+    let main_id = app_id.map(str::to_string).unwrap_or_else(|| format!("{main}.{team_id}"));
+    let extensions = bundle_ids.iter().skip(1).map(|id| {
+        let rest = id.strip_prefix(main).filter(|rest| rest.starts_with('.'));
+        match rest {
+            Some(rest) => format!("{main_id}{rest}"),
+            None => format!("{main_id}.{}", id.rsplit('.').next().unwrap_or_default()),
+        }
+    });
+    let new_ids = std::iter::once(main_id.clone())
+        .chain(extensions)
+        .filter(|id| !listing.app_ids.iter().any(|a| &a.identifier == id))
+        .collect();
+    let app_ids: Vec<_> = listing.app_ids.iter().map(ListedAppId::from).collect();
     AppIdQuota {
         new_ids,
         available: listing.available_quantity.and_then(|n| u64::try_from(n).ok()),
         max: listing.max_quantity,
-        next_expiry,
+        next_expiry: app_ids.iter().filter_map(|a| a.expires).min(),
+        team_id: team_id.to_string(),
+        app_ids,
     }
 }
 
-/// Set `*out_json` to the [`AppIdQuota`] for signing an app whose main bundle
-/// ID is `bundle_id`. Lists the team's App IDs, as signing does first;
-/// registers nothing.
+/// Set `*out_json` to the [`AppIdQuota`] for signing an app whose bundle ID is
+/// the first of `bundle_ids`, separated by commas, under the App ID `app_id`
+/// or, when that's empty, its own. Lists the team's App IDs, as signing does
+/// first; registers nothing.
 ///
 /// # Safety
 /// `session` must be a valid pointer from `apple_signin`; out pointers valid.
 pub unsafe fn appid_quota(
     session: *mut SignSession,
-    bundle_id: *const c_char,
+    bundle_ids: *const c_char,
+    app_id: *const c_char,
     out_json: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
@@ -760,11 +858,14 @@ pub unsafe fn appid_quota(
         return 2;
     }
     let session = &mut *session;
-    let bundle_id = opt(bundle_id, "").trim().to_string();
-    if bundle_id.is_empty() {
+    let bundle_ids = opt(bundle_ids, "");
+    let bundle_ids: Vec<&str> = comma_separated(&bundle_ids);
+    if bundle_ids.is_empty() {
         *out_error = cstr("no bundle ID");
         return 2;
     }
+    let app_id = opt(app_id, "").trim().to_string();
+    let app_id = Some(app_id.as_str()).filter(|id| !id.is_empty());
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         session.rt.block_on(async {
@@ -779,7 +880,7 @@ pub unsafe fn appid_quota(
                 .list_app_ids(&team, None)
                 .await
                 .map_err(|e| format!("list app IDs failed: {}", report_text(&e)))?;
-            let quota = app_id_quota(&bundle_id, &team.team_id, &listing);
+            let quota = app_id_quota(&bundle_ids, app_id, &team.team_id, &listing);
             tracing::info!(
                 "App IDs: {} new for this app, {:?} of {:?} available",
                 quota.new_ids.len(),
@@ -806,32 +907,35 @@ pub unsafe fn appid_quota(
     }
 }
 
-/// Whether `app_id`, an installed app's bundle ID, is one `sign_app` registers
-/// for the team `team_id`: the app's own bundle ID suffixed by the team ID.
+/// The items of a list Swift sends with commas between them.
+fn comma_separated(list: &str) -> Vec<&str> {
+    list.split(',').map(str::trim).filter(|item| !item.is_empty()).collect()
+}
+
+/// Whether `app_id`, the bundle ID of an installed app or of one of its
+/// extensions, is one `sign_app` registers for the team `team_id`: the app's
+/// own bundle ID suffixed by the team ID, or one under that.
 fn is_team_app_id(app_id: &str, team_id: &str) -> bool {
     !team_id.is_empty()
-        && app_id
-            .strip_suffix(team_id)
-            .and_then(|rest| rest.strip_suffix('.'))
-            .is_some_and(|bundle_id| !bundle_id.is_empty())
+        && !app_id.starts_with('.')
+        && app_id.split('.').skip(1).any(|part| part == team_id)
+        && !app_id.ends_with('.')
 }
 
 /// The team's App ID whose identifier is `app_id`, if it's listed still.
-fn listed_app_id(
-    listing: &ListAppIdsResponse,
-    app_id: &str,
-) -> Option<isideload::dev::app_ids::AppId> {
+fn listed_app_id(listing: &ListAppIdsResponse, app_id: &str) -> Option<AppId> {
     listing.app_ids.iter().find(|a| a.identifier == app_id).cloned()
 }
 
 /// Set `*out_profile` to a new provisioning profile, base64-encoded, for the
-/// installed app whose bundle ID is `app_id` (team suffix included), so that
-/// it can be refreshed without being signed again.
+/// installed app whose bundle ID is `app_id` (team suffix included), or for an
+/// extension of one with an App ID of its own, so that it can be refreshed
+/// without being signed again. `tv` asks for one of tvOS's.
 ///
 /// An App ID the team still has is used as it is, which leaves what the
 /// profile grants as it was. One Apple has expired is registered again and
-/// given what the app's profile granted before: the app group `app_group`,
-/// when there is one, and Increased Memory Limit when `memory_limit` is set.
+/// given what the app's profile granted before: the app groups `app_groups`,
+/// separated by commas, and Increased Memory Limit when `memory_limit` is set.
 /// The caller compares the two profiles, so what Apple refuses here ends in
 /// the app being signed again. Never asks for a certificate, so it can't
 /// revoke one.
@@ -839,12 +943,14 @@ fn listed_app_id(
 /// # Safety
 /// `session` must be a valid pointer from `apple_signin`; string pointers null
 /// or valid C strings; out pointers valid.
+#[allow(clippy::too_many_arguments)]
 pub unsafe fn fetch_profile(
     session: *mut SignSession,
     app_id: *const c_char,
     app_name: *const c_char,
-    app_group: *const c_char,
+    app_groups: *const c_char,
     memory_limit: bool,
+    tv: bool,
     out_profile: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
@@ -859,7 +965,8 @@ pub unsafe fn fetch_profile(
         return 2;
     }
     let app_name = opt(app_name, "");
-    let app_group = opt(app_group, "").trim().to_string();
+    let app_groups = opt(app_groups, "");
+    let app_groups: Vec<String> = comma_separated(&app_groups).into_iter().map(str::to_string).collect();
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         session.rt.block_on(async {
@@ -893,18 +1000,18 @@ pub unsafe fn fetch_profile(
                         .map_err(|e| format!("list app IDs failed: {}", report_text(&e)))?;
                     let mut added = listed_app_id(&listing, &app_id)
                         .ok_or_else(|| format!("App ID {app_id} not found after registering it"))?;
-                    if !app_group.is_empty() {
-                        let group = dev
-                            .ensure_app_group(&team, &app_name, &app_group, None)
+                    if !app_groups.is_empty() {
+                        let groups = dev
+                            .ensure_app_groups(&team, &app_name, &app_groups, None)
                             .await
-                            .map_err(|e| format!("app group failed: {}", report_text(&e)))?;
+                            .map_err(|e| format!("app groups failed: {}", report_text(&e)))?;
                         added
                             .ensure_group_feature(dev, &team)
                             .await
                             .map_err(|e| format!("app group feature failed: {}", report_text(&e)))?;
-                        dev.assign_app_group(&team, &group, &added, None)
+                        dev.assign_app_groups(&team, &groups, &added, None)
                             .await
-                            .map_err(|e| format!("assign app group failed: {}", report_text(&e)))?;
+                            .map_err(|e| format!("assign app groups failed: {}", report_text(&e)))?;
                     }
                     if memory_limit {
                         dev.add_increased_memory_limit(&team, &added)
@@ -917,8 +1024,9 @@ pub unsafe fn fetch_profile(
                 }
             };
 
+            let platform = tv.then_some(DeveloperDeviceType::Tvos);
             let profile = dev
-                .download_team_provisioning_profile(&team, &target, None)
+                .download_team_provisioning_profile(&team, &target, platform)
                 .await
                 .map_err(|e| format!("download profile failed: {}", report_text(&e)))?;
             tracing::info!("Acquired provisioning profile for {app_id}");
@@ -1319,7 +1427,8 @@ mod app_id_quota_tests {
     #[test]
     fn only_the_main_app_needs_an_app_id() {
         let quota = app_id_quota(
-            "com.example.App",
+            &["com.example.App"],
+            None,
             "TEAM123456",
             &listing(vec![app_id("com.other.Thing.TEAM123456", Some(1_800_000_100))], Some(8)),
         );
@@ -1330,14 +1439,49 @@ mod app_id_quota_tests {
                 available: Some(8),
                 max: Some(10),
                 next_expiry: Some(1_800_000_100),
+                team_id: "TEAM123456".into(),
+                app_ids: vec![ListedAppId {
+                    identifier: "com.other.Thing.TEAM123456".into(),
+                    name: "com.other.Thing.TEAM123456".into(),
+                    expires: Some(1_800_000_100),
+                }],
             }
         );
     }
 
     #[test]
+    fn extensions_with_app_ids_of_their_own_cost_one_each() {
+        let quota = app_id_quota(
+            &["com.example.App", "com.example.App.widget", "com.example.App.share", "org.else.ext"],
+            None,
+            "T",
+            &listing(vec![app_id("com.example.App.T.share", None)], Some(8)),
+        );
+        assert_eq!(
+            quota.new_ids,
+            ids(&["com.example.App.T", "com.example.App.T.widget", "com.example.App.T.ext"])
+        );
+    }
+
+    /// One that takes another app's App ID registers nothing for itself.
+    #[test]
+    fn an_app_id_used_again_costs_nothing() {
+        let taken = Some("com.gone.App.T");
+        let listed = listing(vec![app_id("com.gone.App.T", Some(1_800_000_100))], Some(0));
+        let quota = app_id_quota(&["com.example.App"], taken, "T", &listed);
+        assert!(quota.new_ids.is_empty());
+        let quota = app_id_quota(&["com.example.App", "com.example.App.widget"], taken, "T", &listed);
+        assert_eq!(quota.new_ids, ids(&["com.gone.App.T.widget"]));
+        // One that has expired since is registered again, under the same name.
+        let quota = app_id_quota(&["com.example.App"], taken, "T", &listing(vec![], Some(9)));
+        assert_eq!(quota.new_ids, ids(&["com.gone.App.T"]));
+    }
+
+    #[test]
     fn an_app_id_the_team_has_costs_nothing() {
         let quota = app_id_quota(
-            "com.example.App",
+            &["com.example.App"],
+            None,
             "TEAM123456",
             &listing(
                 vec![
@@ -1354,7 +1498,7 @@ mod app_id_quota_tests {
 
     #[test]
     fn a_negative_quota_is_unknown() {
-        let quota = app_id_quota("a.b", "T", &listing(vec![], Some(-2)));
+        let quota = app_id_quota(&["a.b"], None, "T", &listing(vec![], Some(-2)));
         assert_eq!(quota.available, None);
         assert_eq!(quota.new_ids, ids(&["a.b.T"]));
         assert_eq!(quota.next_expiry, None);
@@ -1383,6 +1527,9 @@ mod fetch_profile_tests {
     #[test]
     fn an_app_id_carries_its_teams_suffix() {
         assert!(is_team_app_id("com.example.App.TEAM123456", "TEAM123456"));
+        // An extension's, or a Watch app's, is under the app's.
+        assert!(is_team_app_id("com.example.App.TEAM123456.widget", "TEAM123456"));
+        assert!(!is_team_app_id("com.example.App.TEAM1234567.widget", "TEAM123456"));
         assert!(!is_team_app_id("com.example.App.OTHER00000", "TEAM123456"));
         assert!(!is_team_app_id("com.example.App", "TEAM123456"));
         assert!(!is_team_app_id("com.example.AppTEAM123456", "TEAM123456"));
@@ -1404,5 +1551,60 @@ mod fetch_profile_tests {
         );
         assert!(listed_app_id(&listing, "com.example.App").is_none());
         assert!(listed_app_id(&listing, "com.example.app.TEAM123456").is_none());
+    }
+}
+
+#[cfg(test)]
+mod sign_as_tests {
+    use super::*;
+
+    #[test]
+    fn nothing_said_is_the_usual() {
+        for options in ["", "  ", "{}"] {
+            let usual = sign_as(options).unwrap();
+            assert_eq!(usual.app_id, None);
+            assert!(!usual.extension_ids && !usual.tv && usual.watches.is_empty());
+        }
+        assert!(sign_as("not JSON").is_err());
+    }
+
+    /// As Swift's `SigningOptions` writes it.
+    #[test]
+    fn reads_what_swift_sends() {
+        let chosen = sign_as(
+            r#"{"app_id":"com.gone.App.T","extension_ids":true,"known_ids":{"PlugIns/W.appex":"com.gone.App.T.w"},
+                "app_groups":["group.com.kdt.livecontainer.T"],"watches":["00008310-AA"],"tv":false}"#,
+        )
+        .unwrap();
+        assert_eq!(chosen.app_id.as_deref(), Some("com.gone.App.T"));
+        assert!(chosen.extension_ids);
+        assert_eq!(chosen.known_ids["PlugIns/W.appex"], "com.gone.App.T.w");
+        assert_eq!(chosen.app_groups, ["group.com.kdt.livecontainer.T"]);
+        assert_eq!(chosen.watches, ["00008310-AA"]);
+    }
+
+    /// As Swift's `SignedApp` reads it.
+    #[test]
+    fn answers_with_what_the_app_was_signed_as() {
+        let signed = Signed::from(SignedApp {
+            bundle_dir: PathBuf::from("/tmp/X.app"),
+            special: None,
+            bundle_id: "com.example.App.T".into(),
+            own_ids: [("PlugIns/W.appex".to_string(), "com.example.App.T.w".to_string())].into(),
+            sharing: 2,
+            app_groups: vec!["group.com.example.App.T".into()],
+            expires: Some(UNIX_EPOCH + std::time::Duration::from_secs(1_800_000_000)),
+        });
+        assert_eq!(
+            serde_json::to_value(&signed).unwrap(),
+            serde_json::json!({
+                "path": "/tmp/X.app",
+                "bundle_id": "com.example.App.T",
+                "own_ids": {"PlugIns/W.appex": "com.example.App.T.w"},
+                "sharing": 2,
+                "app_groups": ["group.com.example.App.T"],
+                "expires": 1_800_000_000u64,
+            })
+        );
     }
 }

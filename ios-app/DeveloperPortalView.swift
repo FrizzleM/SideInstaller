@@ -31,7 +31,7 @@ struct DeveloperPortalView: View {
     }
 
     private var header: some View {
-        BrandHeader(icon: "person.text.rectangle", title: L("Developer portal")) {
+        BrandHeader(icon: "person.text.rectangle", image: "PortalLogo", title: L("Developer portal")) {
             if let team = certManager.teamSummary {
                 StatusDot(text: team, color: Theme.positive)
                     .transition(.opacity)
@@ -127,7 +127,7 @@ private struct PortalRow: View {
                     .font(.subheadline)
                     .foregroundStyle(isWarning ? Theme.warning : .secondary)
             }
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.muted)
         }
@@ -163,6 +163,7 @@ private struct PortalListView: View {
                 about.cascadeItem(0)
                 if (manager.count(part) ?? 0) >= Self.searchableCount {
                     TextField(L("Search by name or identifier"), text: $query)
+                        .startsWithLanguage()
                         .textFieldStyle(.plain)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -283,6 +284,15 @@ private struct PortalListView: View {
 
     // MARK: Entries
 
+    /// Which app uses an App ID, or that none does; nil when it isn't known.
+    private func usedBy(_ app: PortalAppID) -> String? {
+        switch manager.users?.user(of: app.identifier) {
+        case .app(let name): L("Used by %@", name)
+        case .nobody:        L("Free: no app uses it")
+        case nil:            nil
+        }
+    }
+
     private func shown(_ texts: String...) -> Bool {
         let query = query.trimmingCharacters(in: .whitespaces)
         return query.isEmpty || (manager.count(part) ?? 0) < Self.searchableCount
@@ -302,9 +312,9 @@ private struct PortalListView: View {
                 NavigationLink {
                     PortalAppIDView(id: app.id, manager: manager, entitlementsManager: entitlementsManager)
                 } label: {
-                    PortalEntry(title: app.displayName, subtitle: app.identifier,
+                    PortalEntry(title: app.displayName, subtitle: app.identifier, detail: usedBy(app),
                                 note: PortalDates.expiry(app.expires), noteColor: PortalDates.color(app.expires)) {
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.forward")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.muted)
                     }
@@ -453,6 +463,7 @@ private enum PortalDeletion {
 private struct PortalEntry<Accessory: View>: View {
     let title: String
     let subtitle: String
+    var detail: String?
     var note: String?
     var noteColor: Color = Theme.muted
     @ViewBuilder var accessory: Accessory
@@ -469,6 +480,11 @@ private struct PortalEntry<Accessory: View>: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                    if let detail {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     if let note, !note.isEmpty {
                         Text(note)
                             .font(.caption)
@@ -526,9 +542,11 @@ private struct PortalAddSheet: View {
             Form {
                 Section {
                     TextField(L("Name"), text: $draft.name)
+                        .startsWithLanguage()
                         .autocorrectionDisabled()
                         .focused($nameFocused)
                     TextField(placeholder, text: $draft.identifier)
+                        .startsWithLanguage()
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.body.monospaced())
@@ -667,6 +685,11 @@ private struct PortalAppIDView: View {
                 LabeledContent(L("App ID"), value: app.id)
                 if !app.expires.isEmpty {
                     LabeledContent(L("Expires"), value: PortalDates.day(app.expires))
+                }
+                switch manager.users?.user(of: app.identifier) {
+                case .app(let name): LabeledContent(L("Used by"), value: name)
+                case .nobody:        LabeledContent(L("Used by"), value: L("No app on this iPhone"))
+                case nil:            EmptyView()
                 }
                 HStack(spacing: 8) {
                     Button {

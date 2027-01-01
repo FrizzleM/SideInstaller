@@ -15,6 +15,8 @@ struct LiveContainerApp: Equatable {
     let bundleID: String
     let name: String
     let version: String?
+    /// The JIT script it was given in LiveContainer's own settings.
+    let script: String?
 
     /// Nil for an app without a bundle ID, and for one LiveContainer hides or
     /// locks: it asks for Face ID before it shows or opens those.
@@ -33,6 +35,22 @@ struct LiveContainerApp: Equatable {
         name = text(info, "CFBundleDisplayName") ?? text(info, "CFBundleName")
             ?? text(info, "CFBundleExecutable") ?? folder
         version = text(info, "CFBundleShortVersionString") ?? text(info, "CFBundleVersion")
+        // LiveContainer keeps it in Base64 (LCAppSettingsView.swift).
+        script = text(settings, "jitLaunchScriptJs").flatMap { Data(base64Encoded: $0) }
+            .flatMap { String(data: $0, encoding: .utf8) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// The picture files its `Info.plist` names for its icon, the largest
+    /// first, among the files `there` in its folder. None for an app that has
+    /// it only in its asset catalog.
+    static func iconFiles(info: [String: Any], there: [String]) -> [String] {
+        let icons = info["CFBundleIcons"] as? [String: Any]
+        let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+        let names = primary?["CFBundleIconFiles"] as? [String] ?? info["CFBundleIconFiles"] as? [String] ?? []
+        return names.reversed().flatMap { name -> [String] in
+            let base = name.hasSuffix(".png") ? String(name.dropLast(4)) : name
+            return ["@3x.png", "@2x.png", ".png"].map { base + $0 }
+        }.filter(there.contains)
     }
 }
 

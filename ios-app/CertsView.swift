@@ -397,7 +397,7 @@ struct AppleIDCertificateImportSheet: View {
                             .frame(width: 24)
                         Text(L("Certificate"))
                         Spacer(minLength: 8)
-                        Text(p12?.name ?? L("None"))
+                        Text(p12?.name ?? L("Value|None"))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -409,6 +409,7 @@ struct AppleIDCertificateImportSheet: View {
                 }
                 Section {
                     SecureField(L("Password (optional)"), text: $password)
+                        .startsWithLanguage()
                 } footer: {
                     Text(L("The password chosen when the certificate was exported. Leave it empty if there was none."))
                 }

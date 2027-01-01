@@ -590,7 +590,7 @@ struct EntitlementsView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.muted)
             }

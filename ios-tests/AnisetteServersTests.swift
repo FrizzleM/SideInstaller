@@ -163,15 +163,15 @@ struct AnisetteServerTests {
         #expect(prefs["menuAnisetteURL"] as? String == jkcoxsonMac)
         // Legacy SideStore builds without SignInFailover still have
         // auto-rotation disabled so they don't rotate onto Android-ADI servers.
-        for replaced in ["https://ani.npeg.us", lillq] {
+        // ani.846969.xyz moved too, but can't be reached over TLS.
+        for replaced in ["https://ani.npeg.us", lillq, "https://ani.846969.xyz"] {
             prefs["menuAnisetteURL"] = replaced
             #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).count == 1)
             #expect(prefs["menuAnisetteURL"] as? String == sideStoreNew)
         }
         // SideStore's main servers were upgraded to macOS ADI in December 2026
         // (kind: 2), so picking one of them is kept rather than overwritten.
-        for upgraded in ["https://ani.sidestore.io", "https://ani.sidestore.app",
-                         "https://ani.sidestore.zip", "https://ani.846969.xyz"] {
+        for upgraded in ["https://ani.sidestore.io", "https://ani.sidestore.app", "https://ani.sidestore.zip"] {
             prefs["menuAnisetteURL"] = upgraded
             #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).isEmpty, "\(upgraded)")
             #expect(prefs["menuAnisetteURL"] as? String == upgraded)
@@ -181,7 +181,7 @@ struct AnisetteServerTests {
     @Test("SideStore builds with safe sign-in failover keep auto-rotation on")
     func sideStoreSafeFailoverRotation() throws {
         let handoff = SideStoreAnisetteHandoff.self
-        var base: [String: Any] = [
+        let base: [String: Any] = [
             "useOnDeviceAnisette": false,
             "menuAnisetteURL": sideStoreNew,
             "customAnisetteClientInfo": handoff.clientInfo,
@@ -204,6 +204,10 @@ struct AnisetteServerTests {
         #expect(handoff.applySettings(to: &newerPreviouslyDisabled, hasSafeSignInFailover: true)
                 == ["auto-rotation on"])
         #expect(newerPreviouslyDisabled["disableAnisetteRotation"] as? Bool == false)
+
+        // What the log says to turn off by hand doesn't undo that.
+        #expect(!handoff.settingsToTurnOff(hasSafeSignInFailover: true).contains("Auto Rotation"))
+        #expect(handoff.settingsToTurnOff(hasSafeSignInFailover: false).contains("Auto Rotation"))
 
         // Binary marker detection: true only when SignInFailover's key is present.
         let dir = FileManager.default.temporaryDirectory

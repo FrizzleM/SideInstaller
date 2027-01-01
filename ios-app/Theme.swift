@@ -555,6 +555,7 @@ struct PairingCodeDigits: View {
                     .overlay(key.strokeBorder(Theme.hairline, lineWidth: 1))
             }
         }
+        .alwaysLeftToRight()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pin.map(String.init).joined(separator: " "))
     }

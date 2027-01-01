@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import Darwin
 
 // MARK: - How JIT stays on
@@ -29,6 +30,8 @@ enum JITProtocol: Hashable {
     /// Geode's calls: `brk #0x69` prepares a region (64 KB when `x1` is 0),
     /// `#0x70` copies `x2` bytes of code from `x1` to `x0`, `#0x71` lets go.
     case geode
+    /// Whatever a script answers with (`JITScriptRun`).
+    case script(JITScript)
 
     /// True when the debugger stays attached while the app runs.
     var staysAttached: Bool { self != .detach }
@@ -40,6 +43,7 @@ enum JITProtocol: Hashable {
         case .universal: L("Universal")
         case .legacy: L("Legacy")
         case .geode: "Geode"
+        case .script(let script): script.title
         }
     }
 
@@ -50,18 +54,47 @@ enum JITProtocol: Hashable {
         case .universal: "universal calls"
         case .legacy(let regions): "legacy calls, \(regions) region\(regions == 1 ? "" : "s")"
         case .geode: "Geode's calls"
+        case .script(let script): "the script \(script.name)"
         }
     }
 }
 
 /// What the JIT page offers for an app, kept per bundle ID.
-enum JITMode: String, CaseIterable, Identifiable {
+enum JITMode: Hashable, Identifiable, RawRepresentable {
     /// The app's own way when it's a known app, on an iPhone that needs one.
     case automatic
     case detach
     case universal
     case legacy
     case geode
+    /// One of the user's own scripts, by its name.
+    case script(String)
+
+    /// The ones that are always there.
+    static let builtIn: [JITMode] = [.automatic, .detach, .universal, .legacy, .geode]
+    private static let scriptPrefix = "js:"
+
+    init?(rawValue: String) {
+        if rawValue.hasPrefix(Self.scriptPrefix) {
+            self = .script(String(rawValue.dropFirst(Self.scriptPrefix.count)))
+        } else if let mode = Self.builtIn.first(where: { $0.rawValue == rawValue }) {
+            self = mode
+        } else {
+            return nil
+        }
+    }
+
+    /// What it's kept as.
+    var rawValue: String {
+        switch self {
+        case .automatic: "automatic"
+        case .detach: "detach"
+        case .universal: "universal"
+        case .legacy: "legacy"
+        case .geode: "geode"
+        case .script(let name): Self.scriptPrefix + name
+        }
+    }
 
     var id: String { rawValue }
 }
@@ -136,13 +169,21 @@ enum JITApps {
     /// What `mode` comes to for an app called `appName`, on a device that does
     /// or doesn't need regions prepared. `bundleID` is that of the app the
     /// debugger attaches to, and `requests` what was found in its code
-    /// (`JITCodeScan`), empty when it wasn't read.
+    /// (`JITCodeScan`), empty when it wasn't read. `scripts` are the user's
+    /// own, and `ownScript` the one LiveContainer has for an app in it.
     static func resolve(_ mode: JITMode, appName: String, bundleID: String = "", preparesRegions: Bool,
-                        requests: Set<JITRequest> = []) -> JITProtocol {
+                        requests: Set<JITRequest> = [], scripts: [JITScript] = [],
+                        ownScript: JITScript? = nil) -> JITProtocol {
         switch mode {
+        case .script(let name):
+            // One that's gone leaves the app on Auto.
+            return scripts.first { $0.name == name }.map(JITProtocol.script)
+                ?? resolve(.automatic, appName: appName, bundleID: bundleID, preparesRegions: preparesRegions,
+                           requests: requests, ownScript: ownScript)
         case .automatic:
             // Without TXM, being debugged is all an app needs.
             guard preparesRegions else { return .detach }
+            if let ownScript { return .script(ownScript) }
             // LiveContainer makes the universal calls, whatever runs in it.
             if LiveContainerFiles.isLiveContainer(bundleID) { return .universal }
             if let known = knownProtocol(forName: appName) { return known }
@@ -400,6 +441,21 @@ final class JITSession: @unchecked Sendable {
         thread.start()
     }
 
+    /// Brings the app, which runs already, back to the front.
+    func bringToFront() {
+        lock.lock()
+        let debug = debug
+        lock.unlock()
+        let (name, bundleID) = (name, bundleID)
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try debug?.bringToFront(bundleID: bundleID)
+            } catch {
+                Engine.shared.log("JIT: couldn't bring \(name) to the front (\(error)).")
+            }
+        }
+    }
+
     /// Quits the app, which ends the session: the debugger can't let go of an
     /// app that's still asking for memory without it crashing at its next
     /// request. Before the app has opened, the session stops before opening it.
@@ -507,6 +563,10 @@ final class JITSession: @unchecked Sendable {
 
         report(.phase(.attaching))
         startWithoutAcknowledgements(debug)
+        if case .script(let script) = jitProtocol {
+            connection.startDebugHeartbeat(deviceIP: deviceIP)
+            return try run(script, pid: pid, debug)
+        }
         try attach(pid: pid, debug)
         log("JIT: attached to \(name) (\(jitProtocol.logName)).")
         guard jitProtocol.staysAttached else {
@@ -540,6 +600,31 @@ final class JITSession: @unchecked Sendable {
                 debug = next
             }
         }
+    }
+
+    /// Has a script serve the app. It attaches by itself, and lets go by
+    /// itself; one that didn't is made up for, so the app never stays frozen.
+    private func run(_ script: JITScript, pid: UInt64, _ debug: DebugServerSession) throws -> Outcome {
+        let end = JITScriptRun(script, with: .init(
+            pid: pid, preparesRegions: JITDevice.preparesRegions,
+            send: { [self] packet in
+                JITScriptRun.resumes(packet) ? try resume(debug, packet) : try debug.send(packet)
+            },
+            prepare: { [self] address, size in try prepareRegion(at: address, size: size, debug, name: name) },
+            attached: { [self] in
+                log("JIT: \(script.name) attached to \(name).")
+                report(.phase(.attached))
+            },
+            log: { [self] line in log("JIT: \(script.name): \(line)") })).run()
+        if let error = end.error { log("⛔️ JIT: \(script.name) stopped: \(error)") }
+        if end.appEnded || isQuitting { return .appEnded }
+        if let lost = end.lost { throw Failure.lost(EngineError.message(lost)) }
+        if !end.didLetGo {
+            if !end.didAttach { try attach(pid: pid, debug) }
+            detach(debug, name: name)
+        }
+        if let error = end.error { return .failed(L("%@ stopped: %@", script.title, String(error.prefix(300)))) }
+        return .detached(afterServing: true)
     }
 
     /// Attaches debugserver to the app DVT opened suspended. What it prints
@@ -888,7 +973,8 @@ final class JITSession: @unchecked Sendable {
             return pass(signal, thread)
         }
         switch jitProtocol {
-        case .detach:
+        // A script answers by itself (`run`).
+        case .detach, .script:
             return .detach
         case .universal:
             return try universalCall(immediate, signal: signal, pc: pc, registers, name: name)
@@ -940,7 +1026,7 @@ final class JITSession: @unchecked Sendable {
                 try registers.set(0, address)
                 return .resume
             case 2:
-                log("JIT: \(name) sent the debugger a script to run (brk #0xf00d, x16 = 2). SideInstaller doesn't run scripts, so it's skipped.")
+                log("JIT: \(name) sent the debugger a script to run (brk #0xf00d, x16 = 2). SideInstaller only runs scripts imported on the JIT page, so it's skipped.")
                 return .resume
             default:
                 log("JIT: \(name) made JIT call \(call), which SideInstaller doesn't know. Skipped.")
@@ -948,7 +1034,7 @@ final class JITSession: @unchecked Sendable {
             }
         case 0x68:
             try registers.set(GDBRemote.pc, pc &+ 4)
-            log("JIT: \(name) sent the debugger a script to run (brk #0x68). SideInstaller doesn't run scripts, so it's skipped.")
+            log("JIT: \(name) sent the debugger a script to run (brk #0x68). SideInstaller only runs scripts imported on the JIT page, so it's skipped.")
             return .resume
         case 0x69:
             let address = try registers.value(0) ?? 0
@@ -1267,6 +1353,16 @@ final class JITManager: ObservableObject {
     @Published private(set) var status: Status?
     @Published var lastError: String?
     @Published var lastSuccess: String?
+    /// The scripts the user imported.
+    @Published private(set) var scripts = JITScripts.all()
+    /// The `id` of the app whose Home Screen icon is being made.
+    @Published private(set) var makingIconFor: String?
+    /// The icon's profile, while Safari has it open.
+    @Published var homeScreenProfile: HomeScreenProfile?
+    /// The app a link opens with JIT, by name, until JIT is on: said over
+    /// whatever page is open.
+    @Published private(set) var openingFromLink: String?
+    private var linkTask: Task<Void, Never>?
     /// What was picked for each app, by its `id` (`JITMode`'s raw values).
     @Published private var modes: [String: String] =
         UserDefaults.standard.dictionary(forKey: JITManager.modesKey) as? [String: String] ?? [:]
@@ -1400,7 +1496,9 @@ final class JITManager: ObservableObject {
         var own: [String: OwnIPA.Candidate] = [:]
         for app in apps {
             own[app.id] = OwnIPA.pick(for: app.facts, installedAs: builds[app.bundleID],
-                                      from: OwnIPA.candidates(for: app.bundleID, teamID: app.teamID, in: library))
+                                      from: OwnIPA.candidates(for: app.bundleID, teamID: app.teamID,
+                                                                signing: builds[app.bundleID]?.signing(of: app.facts),
+                                                                in: library))
         }
         return own
     }
@@ -1450,7 +1548,81 @@ final class JITManager: ObservableObject {
 
     private func jitProtocol(for app: JITApp, mode: JITMode) -> JITProtocol {
         JITApps.resolve(mode, appName: app.name, bundleID: app.bundleID,
-                        preparesRegions: JITDevice.preparesRegions, requests: requests[app.id] ?? [])
+                        preparesRegions: JITDevice.preparesRegions, requests: requests[app.id] ?? [],
+                        scripts: scripts, ownScript: app.guest?.script.map {
+                            JITScript(name: "LiveContainer's script for \(app.name)", text: $0, isLiveContainers: true)
+                        })
+    }
+
+    // MARK: Scripts
+
+    /// Keeps the scripts among `files`, saying which one can't be.
+    func addScripts(_ files: [URL]) {
+        lastError = nil
+        for file in files {
+            defer { Engine.discardInboxCopy(file) }
+            do {
+                // A script is small: anything far bigger isn't read at all.
+                let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                let script = try JITScripts.add(size > JITScripts.largest ? Data() : Data(contentsOf: file),
+                                                named: file.lastPathComponent)
+                engine.log("JIT: imported the script \(script.name) (\(size) bytes).")
+            } catch {
+                lastError = Self.text(error)
+                engine.log("⛔️ JIT: \(Self.text(error))")
+            }
+        }
+        scripts = JITScripts.all()
+    }
+
+    /// Removes a script. The apps that had it go back to Auto.
+    func removeScript(_ script: JITScript) {
+        JITScripts.remove(script)
+        scripts = JITScripts.all()
+        modes = modes.filter { $0.value != JITMode.script(script.name).rawValue }
+        UserDefaults.standard.set(modes, forKey: Self.modesKey)
+        engine.log("JIT: removed the script \(script.name).")
+    }
+
+    // MARK: Home Screen icons
+
+    /// Makes the profile with `app`'s icon and opens Safari on it.
+    func makeHomeScreenIcon(for app: JITApp) {
+        guard makingIconFor == nil, homeScreenProfile == nil else { return }
+        makingIconFor = app.id
+        lastError = nil
+        Task {
+            defer { makingIconFor = nil }
+            let icon = await engine.appIcon(of: app).flatMap(UIImage.init(data:)) ?? UIImage(named: "JITLogo")
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mobileconfig")
+            do {
+                let picture = icon.map { HomeScreenIcon.picture($0, bolt: UIColor(Theme.accent)) }
+                try HomeScreenIcon.profile(for: app.id, name: app.name, picture: picture).write(to: file, options: .atomic)
+                let share = try await LocalShare.open(file, named: LiveContainerInstall.fileName(app.name, as: "mobileconfig"),
+                                                      kind: HomeScreenIcon.kind)
+                homeScreenProfile = HomeScreenProfile(appName: app.name, file: file, share: share)
+                engine.log("JIT: made a Home Screen icon for \(app.name).")
+            } catch {
+                try? FileManager.default.removeItem(at: file)
+                lastError = Self.text(error)
+                engine.log("⛔️ JIT: Home Screen icon: \(Self.text(error))")
+            }
+        }
+    }
+
+    /// Safari was closed: says what's left to do once it has the profile.
+    func closeHomeScreenProfile() {
+        guard let profile = homeScreenProfile else { return }
+        homeScreenProfile = nil
+        let taken = profile.share.progress.times > 0
+        profile.close()
+        engine.log("JIT: Safari \(taken ? "has" : "didn't take") the profile.")
+        if taken {
+            lastSuccess = L("In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.",
+                            profile.appName)
+        } else {
+            lastError = L("Safari didn't take the profile. Try again, and tap Allow when Safari asks.")
+        }
     }
 
     // MARK: Sessions
@@ -1490,6 +1662,8 @@ final class JITManager: ObservableObject {
             // The session opens a tunnel of its own, which on mobile data
             // alone needs Airplane Mode.
             try await MobileDataMode.shared.prepareNewTunnel()
+            // Stopped meanwhile (`stopOpeningFromLink`).
+            try Task.checkCancellation()
             let deviceIP = engine.deviceHost
             let pairingFilePath = engine.pairingFilePath ?? PairingController.pairingFilePath()
             start(app, jitProtocol, deviceIP: deviceIP, pairingFilePath: pairingFilePath)
@@ -1528,20 +1702,72 @@ final class JITManager: ObservableObject {
         try await read(quiet: false)
     }
 
-    /// Opens the app a shortcut picked (its `id`) with JIT on, and returns what
-    /// to say about it once JIT is on. A session that goes on after that does
-    /// so as one started on the page.
-    func openForShortcut(_ id: String, mode: JITMode?) async throws -> String {
+    /// The app with this `id`, read from the device when it isn't listed yet,
+    /// once no other is being opened.
+    private func appToOpen(_ id: String) async throws -> JITApp {
         try refuseWhileBusy()
         if app(withID: id) == nil { try await loadForShortcut() }
         guard let app = app(withID: id) else {
             throw EngineError.message(id.hasPrefix(JITApp.guestPrefix)
                 ? L("LiveContainer doesn't have %@ any more, or hides or locks it. Load the apps again.",
-                    String(id.dropFirst(JITApp.guestPrefix.count)))
+                    Self.shownBundleID(id))
                 : L("%@ isn't on this iPhone, or isn't signed so that a debugger can attach to it.", id))
         }
         // Another may have started while the apps loaded.
         try refuseWhileBusy()
+        return app
+    }
+
+    private static func shownBundleID(_ id: String) -> String {
+        id.hasPrefix(JITApp.guestPrefix) ? String(id.dropFirst(JITApp.guestPrefix.count)) : id
+    }
+
+    /// Opens the app a Home Screen icon or another link names (its `id`) with
+    /// JIT on, as Enable JIT does. Tapped again while it runs, the icon goes
+    /// back to it.
+    func openFromLink(_ id: String) {
+        if let status, status.app.id == id, status.phase == .attached {
+            session?.bringToFront()
+            return
+        }
+        guard openingFromLink == nil else { return }
+        lastError = nil
+        lastSuccess = nil
+        openingFromLink = app(withID: id)?.name ?? Self.shownBundleID(id)
+        linkTask = Task {
+            do {
+                guard !engine.isRunning else {
+                    throw EngineError.message(ErrorHelp.explained(L("An install is already running. Wait for it to finish, then try again.")))
+                }
+                let app = try await appToOpen(id)
+                try Task.checkCancellation()
+                openingFromLink = app.name
+                startingID = app.id
+                try await open(app, jitProtocol(for: app))
+            } catch is CancellationError {
+                openingFromLink = nil
+                engine.log("JIT: stopped before the session started.")
+            } catch {
+                openingFromLink = nil
+                lastError = Self.text(error)
+                engine.log("⛔️ JIT: \(Self.text(error))")
+            }
+        }
+    }
+
+    /// Stops what `openFromLink` is opening, if it isn't open yet.
+    func stopOpeningFromLink() {
+        openingFromLink = nil
+        linkTask?.cancel()
+        downloadTask?.cancel()
+        session?.quit()
+    }
+
+    /// Opens the app a shortcut picked (its `id`) with JIT on, and returns what
+    /// to say about it once JIT is on. A session that goes on after that does
+    /// so as one started on the page.
+    func openForShortcut(_ id: String, mode: JITMode?) async throws -> String {
+        let app = try await appToOpen(id)
         startingID = app.id
         let run = ShortcutRun()
         shortcutRun = run
@@ -1674,6 +1900,7 @@ final class JITManager: ObservableObject {
                 connectWaiters.forEach { $0.resume() }
                 connectWaiters.removeAll()
             }
+            if phase == .attached || phase.isEnded { openingFromLink = nil }
             // Told once JIT is on, or when the session ended before it was.
             let run = phase == .attached || phase.isEnded ? shortcutRun : nil
             if case .ended(let outcome) = phase {

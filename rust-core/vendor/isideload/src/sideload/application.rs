@@ -7,6 +7,7 @@ use crate::dev::developer_session::DeveloperSession;
 use crate::dev::teams::DeveloperTeam;
 use crate::sideload::bundle::Bundle;
 use crate::sideload::cert_identity::CertificateIdentity;
+use crate::sideload::sign_as::{Signer, fit_app_ids};
 use aes_gcm::{AeadInOut, Aes256Gcm, KeyInit, Nonce};
 use rootcause::option_ext::OptionExt;
 use rootcause::prelude::*;
@@ -44,13 +45,13 @@ impl Drop for Unpacked {
 const APPLE_DOUBLE: [u8; 4] = [0x00, 0x05, 0x16, 0x07];
 
 /// Takes out of an extracted app what a sideloaded install can't carry or macOS
-/// added: its Apple Watch app (`Watch/`, which `Bundle::new` doesn't sign, and
-/// which still names the app's old bundle ID as its companion: installs of apps
-/// with one went through only once it was deleted by hand) and AppleDouble
-/// files. Only in the copy extracted from an IPA.
-fn leave_out_extras(app: &Path) -> Result<(), Report> {
+/// added: its Apple Watch app, unless `keep_watch` (watchOS takes no free Apple
+/// ID's from the iPhone's copy, so one that isn't sent to a Watch itself only
+/// uses up App IDs), and AppleDouble files. Only in the copy extracted from an
+/// IPA.
+fn leave_out_extras(app: &Path, keep_watch: bool) -> Result<(), Report> {
     let watch = app.join("Watch");
-    if watch.is_dir() {
+    if watch.is_dir() && !keep_watch {
         std::fs::remove_dir_all(&watch).context("Failed to leave out the Apple Watch app")?;
         info!("Left out the app's Apple Watch app");
     }
@@ -242,8 +243,15 @@ impl Application {
     /// folder of its own, `<temp>/<uuid>_extracted`: named after the IPA, two
     /// signings of files with the same name would delete each other's app.
     /// The folder goes with the `Application` unless
-    /// [`into_bundle_dir`](Self::into_bundle_dir) keeps it.
+    /// [`into_bundle_dir`](Self::into_bundle_dir) keeps it. An IPA's Apple Watch
+    /// app is left out.
     pub fn new(path: PathBuf) -> Result<Self, Report> {
+        Self::open(path, false)
+    }
+
+    /// [`new`](Self::new), with an IPA's Apple Watch app left in when
+    /// `keep_watch` is set, to be signed for a Watch.
+    pub fn open(path: PathBuf, keep_watch: bool) -> Result<Self, Report> {
         if !path.exists() {
             bail!(SideloadError::InvalidBundle(
                 "Application path does not exist".to_string(),
@@ -275,7 +283,7 @@ impl Application {
                     .collect();
                 if app_dirs.len() == 1 {
                     bundle_path = app_dirs[0].path();
-                    leave_out_extras(&bundle_path)?;
+                    leave_out_extras(&bundle_path, keep_watch)?;
                 } else if app_dirs.is_empty() {
                     bail!(SideloadError::InvalidBundle(
                         "No .app directory found in Payload".to_string(),
@@ -324,11 +332,30 @@ impl Application {
             return Some(SpecialApp::SideStoreLc);
         }
 
-        if bundle_id == "com.kdt.livecontainer" {
-            return Some(SpecialApp::LiveContainer);
-        }
+        self.livecontainer().map(|_| SpecialApp::LiveContainer)
+    }
 
-        None
+    /// Which LiveContainer the app is: 1, or 2 or 3 for the extra copies it
+    /// makes of itself; `None` for any other app. They go by their bundle IDs
+    /// and, under another one, by the URL schemes they open each other with.
+    pub fn livecontainer(&self) -> Option<u8> {
+        let name = match self.bundle.bundle_identifier() {
+            Some(id) => id.strip_prefix("com.kdt.").unwrap_or("").to_lowercase(),
+            None => String::new(),
+        };
+        let types = self.bundle.app_info.get("CFBundleURLTypes").and_then(plist::Value::as_array);
+        let schemes = types
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t.as_dictionary()?.get("CFBundleURLSchemes")?.as_array())
+            .flatten()
+            .filter_map(plist::Value::as_string);
+        std::iter::once(name.as_str()).chain(schemes).find_map(|name| match name {
+            "livecontainer" => Some(1),
+            "livecontainer2" => Some(2),
+            "livecontainer3" => Some(3),
+            _ => None,
+        })
     }
 
     pub fn main_bundle_id(&self) -> Result<String, Report> {
@@ -377,76 +404,79 @@ impl Application {
             }
         }
         self.bundle.set_bundle_identifier(main_app_id_str);
+        self.name_watch_apps(main_app_bundle_id, main_app_id_str);
 
         Ok(())
     }
 
-    /// Registers the main app's App ID if the team doesn't have it yet. App
-    /// extensions get none: `sign` signs each one with the main app's profile
-    /// and entitlements, so an App ID of their own would go unused and still
-    /// count against a free Apple ID's 10 a week. Upstream's
-    /// `ExtensionsBehavior::ReuseMain` (fc7a81a, iLoader 2.4.0).
+    /// Registers the App IDs of `signers` (see [`signers`](Self::signers)) the
+    /// team doesn't have yet, and returns every one's, in the same order.
+    ///
+    /// When Apple lets the team register fewer than that, extensions and Watch
+    /// apps take App IDs the team has under the app's that nothing here uses:
+    /// an app that got the App ID of one that's gone finds its extensions' there
+    /// too ([`fit_app_ids`]).
     pub async fn register_app_ids(
-        &self,
+        &mut self,
         dev_session: &mut DeveloperSession,
         team: &DeveloperTeam,
+        signers: &mut Vec<Signer>,
     ) -> Result<Vec<AppId>, Report> {
-        let bundles_with_app_id = [&self.bundle];
-
-        let list_app_ids_response = dev_session
+        let listing = dev_session
             .list_app_ids(team, None)
             .await
             .context("Failed to list app IDs for the developer team")?;
-        let app_ids_to_register = bundles_with_app_id
-            .iter()
-            .filter(|bundle| {
-                let bundle_id = bundle.bundle_identifier().unwrap_or("");
-                !list_app_ids_response
-                    .app_ids
-                    .iter()
-                    .any(|app_id| app_id.identifier == bundle_id)
-            })
-            .collect::<Vec<_>>();
+        let has = |listed: &[AppId], identifier: &str| listed.iter().any(|a| a.identifier == identifier);
+        let missing = |signers: &[Signer]| {
+            signers.iter().filter(|s| !has(&listing.app_ids, &s.identifier)).count()
+        };
 
         // Apple can report a negative quota. Skip the check then (upstream 769e386):
         // add_app_id still fails with Apple's own error if IDs really run out.
-        if let Some(available) = list_app_ids_response.available_quantity {
+        if let Some(available) = listing.available_quantity {
             match usize::try_from(available) {
-                Ok(available) if app_ids_to_register.len() > available => {
-                    bail!(
-                        "Not enough available app IDs. {} are required, but only {} are available.",
-                        app_ids_to_register.len(),
-                        available
-                    );
+                Ok(available) => {
+                    let listed: Vec<&str> = listing.app_ids.iter().map(|a| a.identifier.as_str()).collect();
+                    if fit_app_ids(signers, &listed, available) {
+                        self.take_identifiers(signers);
+                    }
+                    let needed = missing(signers);
+                    if needed > available {
+                        bail!(
+                            "Not enough available app IDs. {needed} are required, but only {available} are available."
+                        );
+                    }
                 }
-                Ok(_) => {}
                 Err(_) => warn!(
-                    "Apple reports {} available app IDs; skipping the quota check ({} to register)",
-                    available,
-                    app_ids_to_register.len()
+                    "Apple reports {available} available app IDs; skipping the quota check ({} to register)",
+                    missing(signers)
                 ),
             }
         }
 
         // With nothing new to register, the first listing is already current.
-        let listed = if app_ids_to_register.is_empty() {
-            list_app_ids_response.app_ids
+        let listed = if missing(signers) == 0 {
+            listing.app_ids
         } else {
-            for bundle in app_ids_to_register {
-                let id = bundle.bundle_identifier().unwrap_or("");
-                let name = bundle.bundle_name().unwrap_or("");
-                dev_session.add_app_id(team, name, id, None).await?;
+            for signer in signers.iter().filter(|s| !has(&listing.app_ids, &s.identifier)) {
+                dev_session
+                    .add_app_id(team, &signer.name, &signer.identifier, None)
+                    .await?;
             }
             dev_session.list_app_ids(team, None).await?.app_ids
         };
-        let app_ids: Vec<_> = listed
-            .into_iter()
-            .filter(|app_id| {
-                bundles_with_app_id
+        let app_ids = signers
+            .iter()
+            .map(|signer| {
+                listed
                     .iter()
-                    .any(|bundle| app_id.identifier == bundle.bundle_identifier().unwrap_or(""))
+                    .find(|app_id| app_id.identifier == signer.identifier)
+                    .cloned()
+                    .ok_or_else(|| {
+                        report!("App ID {} not found in registered app IDs", signer.identifier)
+                    })
             })
-            .collect();
+            .collect::<Result<Vec<_>, _>>()?;
 
         info!("Registered app IDs");
         Ok(app_ids)
@@ -455,16 +485,17 @@ impl Application {
     pub async fn apply_special_app_behavior(
         &mut self,
         special: &Option<SpecialApp>,
-        group_identifier: &str,
+        app_groups: &[String],
         cert: &CertificateIdentity,
         device_udid: Option<&str>,
         pairing_file: Option<&[u8]>,
     ) -> Result<(), Report> {
+        self.set_app_groups(special.as_ref(), app_groups);
         let Some(special) = special.as_ref() else {
             return Ok(());
         };
 
-        self.set_alt_info(special, group_identifier, device_udid);
+        self.set_alt_info(special, device_udid);
 
         if matches!(
             special,
@@ -548,30 +579,36 @@ impl Application {
         Ok(())
     }
 
-    /// The Info.plist values AltStore-family apps read about their install,
-    /// as AltServer writes them.
-    fn set_alt_info(
-        &mut self,
-        special: &SpecialApp,
-        group_identifier: &str,
-        device_udid: Option<&str>,
-    ) {
-        if matches!(
-            special,
-            SpecialApp::SideStoreLc | SpecialApp::SideStore | SpecialApp::AltStore
-        ) {
-            let app_groups =
-                plist::Value::Array(vec![plist::Value::String(group_identifier.to_string())]);
-            self.bundle.app_info.insert("ALTAppGroups".to_string(), app_groups.clone());
-            // Each extension reads the group from its own Info.plist. The widget
-            // in AltStore and in SideStore releases up to 0.7.0-alpha opens the
-            // shared database through it; without it, it opens an empty one in
-            // its own container. Upstream c23db68 (iLoader 2.3.6).
-            for ext in self.bundle.app_extensions_mut() {
-                ext.app_info.insert("ALTAppGroups".to_string(), app_groups.clone());
-            }
+    /// `ALTAppGroups`, where an app made to be sideloaded reads what its app
+    /// groups are called now, as AltServer writes it. AltStore-family apps
+    /// always look there; any other gets it when it came with groups of its own,
+    /// which are listed first, since one that takes the first looks for its own.
+    fn set_app_groups(&mut self, special: Option<&SpecialApp>, app_groups: &[String]) {
+        let mut listed: Vec<plist::Value> =
+            app_groups.iter().map(|group| plist::Value::String(group.clone())).collect();
+        match special {
+            Some(SpecialApp::SideStoreLc | SpecialApp::SideStore | SpecialApp::AltStore) => {}
+            Some(SpecialApp::LiveContainer) => return,
+            _ if listed.len() > 1 => listed.rotate_left(1),
+            _ => return,
         }
+        if listed.is_empty() {
+            return;
+        }
+        let app_groups = plist::Value::Array(listed);
+        self.bundle.app_info.insert("ALTAppGroups".to_string(), app_groups.clone());
+        // Each extension reads the group from its own Info.plist. The widget
+        // in AltStore and in SideStore releases up to 0.7.0-alpha opens the
+        // shared database through it; without it, it opens an empty one in
+        // its own container. Upstream c23db68 (iLoader 2.3.6).
+        self.bundle.change_parts(|part| {
+            part.app_info.insert("ALTAppGroups".to_string(), app_groups.clone());
+        });
+    }
 
+    /// The other Info.plist values AltStore-family apps read about their
+    /// install, as AltServer writes them.
+    fn set_alt_info(&mut self, special: &SpecialApp, device_udid: Option<&str>) {
         // AltStore registers this UDID with the team when it signs in and signs
         // apps for it, so without the right one it can't install anything to
         // this device. The IPA carries whichever UDID it was built with.
@@ -727,6 +764,12 @@ mod tests {
         assert!(!dir.join("Watch").exists());
         assert!(!dir.join("._Info.plist").exists());
         assert!(dir.join("._keep").exists());
+
+        // The Watch app stays for one that's signed for a Watch too.
+        let app = Application::open(ipa.clone(), true).unwrap();
+        assert!(app.bundle.has_watch_app());
+        assert!(app.bundle.bundle_dir.join("Watch/W.app/Info.plist").exists());
+        assert!(!app.bundle.bundle_dir.join("._Info.plist").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1071,7 +1114,7 @@ mod tests {
     fn app_groups_reach_the_extensions() {
         for special in [SpecialApp::SideStore, SpecialApp::SideStoreLc, SpecialApp::AltStore] {
             let mut test = TestApp::new(&[("CFBundleIdentifier", "com.example.app")]);
-            test.app.set_alt_info(&special, GROUP, Some("UDID"));
+            test.app.set_app_groups(Some(&special), &[GROUP.to_string()]);
 
             assert_eq!(test.main_value("ALTAppGroups"), Some(&groups()), "{special}");
             assert_eq!(test.widget_value("ALTAppGroups"), Some(&groups()), "{special}");
@@ -1080,13 +1123,26 @@ mod tests {
 
     #[test]
     fn other_apps_get_no_app_groups() {
-        for special in [SpecialApp::StikStore, SpecialApp::LiveContainer] {
+        for special in [Some(SpecialApp::StikStore), Some(SpecialApp::LiveContainer), None] {
             let mut test = TestApp::new(&[("CFBundleIdentifier", "com.example.app")]);
-            test.app.set_alt_info(&special, GROUP, Some("UDID"));
+            test.app.set_app_groups(special.as_ref(), &[GROUP.to_string()]);
 
-            assert_eq!(test.main_value("ALTAppGroups"), None, "{special}");
-            assert_eq!(test.widget_value("ALTAppGroups"), None, "{special}");
+            assert_eq!(test.main_value("ALTAppGroups"), None, "{special:?}");
+            assert_eq!(test.widget_value("ALTAppGroups"), None, "{special:?}");
         }
+    }
+
+    /// An app that came with app groups of its own is told what they're called
+    /// now, its own ahead of the one every app gets.
+    #[test]
+    fn an_app_with_groups_of_its_own_is_told_them() {
+        let mut test = TestApp::new(&[("CFBundleIdentifier", "com.example.app")]);
+        let all = [GROUP, "group.com.example.a.TEAMID", "group.com.example.b.TEAMID"];
+        test.app.set_app_groups(None, &all.map(str::to_string));
+
+        let listed = plist::Value::Array(vec![all[1].into(), all[2].into(), all[0].into()]);
+        assert_eq!(test.main_value("ALTAppGroups"), Some(&listed));
+        assert_eq!(test.widget_value("ALTAppGroups"), Some(&listed));
     }
 
     #[test]
@@ -1097,12 +1153,12 @@ mod tests {
         ];
 
         let mut test = TestApp::new(&shipped);
-        test.app.set_alt_info(&SpecialApp::AltStore, GROUP, Some("DEVICE-UDID"));
+        test.app.set_alt_info(&SpecialApp::AltStore, Some("DEVICE-UDID"));
         assert_eq!(test.main_value("ALTDeviceID"), Some(&"DEVICE-UDID".into()));
         assert_eq!(test.widget_value("ALTDeviceID"), None);
 
         let mut test = TestApp::new(&shipped);
-        test.app.set_alt_info(&SpecialApp::AltStore, GROUP, None);
+        test.app.set_alt_info(&SpecialApp::AltStore, None);
         assert_eq!(test.main_value("ALTDeviceID"), Some(&"SHIPPED-UDID".into()));
     }
 
@@ -1165,7 +1221,7 @@ mod tests {
     #[test]
     fn only_altstore_gets_the_device_udid() {
         let mut test = TestApp::new(&[("CFBundleIdentifier", "com.SideStore.SideStore")]);
-        test.app.set_alt_info(&SpecialApp::SideStore, GROUP, Some("UDID"));
+        test.app.set_alt_info(&SpecialApp::SideStore, Some("UDID"));
 
         assert_eq!(test.main_value("ALTDeviceID"), None);
     }

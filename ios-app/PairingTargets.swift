@@ -962,8 +962,17 @@ enum SideStoreAnisetteHandoff {
         return (major, minor) >= (10, 13)
     }
 
+    /// The switches to turn off by hand where these settings couldn't be
+    /// written, for the log.
+    static func settingsToTurnOff(hasSafeSignInFailover: Bool) -> String {
+        hasSafeSignInFailover ? "On-device Anisette" : "On-device Anisette and Auto Rotation"
+    }
+
     /// Whether the SideStore binary at `executablePath` carries `SignInFailover`
     /// and skips Android-ADI servers on its own, making auto-rotation safe.
+    /// Outside sign-in such a build rotates too, but sends each server the
+    /// identity it has: one on another library refuses it (-45061) and the next
+    /// is asked, so rotating never swaps the identity.
     static func hasSafeSignInFailover(executablePath: String) -> Bool {
         guard let binary = try? Data(contentsOf: URL(fileURLWithPath: executablePath), options: .mappedIfSafe)
         else { return false }

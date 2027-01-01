@@ -10,7 +10,8 @@ use rsa::{
 
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
-use tracing::{error, info};
+use std::time::SystemTime;
+use tracing::{error, info, warn};
 use x509_cert::{
     Certificate,
     der::{Decode, Encode},
@@ -124,8 +125,10 @@ impl CertificateIdentity {
         let found = Self::find_matching(&pr, developer_session, team).await;
         if let Ok(Some((cert, x509_cert))) = found {
             info!(
-                "Found matching certificate ({})",
-                cert.machine_name.as_deref().unwrap_or("no machine name")
+                "Found matching certificate ({}, serial number {}, until {})",
+                cert.machine_name.as_deref().unwrap_or("no machine name"),
+                cert.serial_number.as_deref().unwrap_or("unknown"),
+                x509_cert.tbs_certificate.validity.not_after
             );
             return Ok(Self {
                 machine_id: cert.machine_id.clone().unwrap_or_default(),
@@ -280,20 +283,30 @@ impl CertificateIdentity {
 
     /// The team's certificate for `private_key`, whatever machine name it was
     /// requested under: a certificate SideStore made and handed over keeps
-    /// SideStore's name, and only the key decides whether it can sign.
+    /// SideStore's name, and only the key decides whether it can sign. One that
+    /// has run out or that Apple lists as revoked is passed over, since iOS
+    /// refuses the app then, and of several the one that lasts longest is taken.
     pub async fn find_matching(
         private_key: &RsaPrivateKey,
         developer_session: &mut DeveloperSession,
         team: &DeveloperTeam,
+    ) -> Result<Option<(DevelopmentCertificate, Certificate)>, Report> {
+        let certs = developer_session.list_ios_certs(team).await?;
+        Self::best_match(private_key, &certs, SystemTime::now())
+    }
+
+    fn best_match(
+        private_key: &RsaPrivateKey,
+        certs: &[DevelopmentCertificate],
+        now: SystemTime,
     ) -> Result<Option<(DevelopmentCertificate, Certificate)>, Report> {
         let public_key_der = private_key
             .to_public_key()
             .to_pkcs1_der()?
             .as_bytes()
             .to_vec();
-        for cert in developer_session
-            .list_ios_certs(team)
-            .await?
+        let mut best: Option<(DevelopmentCertificate, Certificate, SystemTime)> = None;
+        for cert in certs
             .iter()
             .filter(|c| c.cert_content.is_some() && c.machine_id.is_some())
         {
@@ -308,12 +321,28 @@ impl CertificateIdentity {
                 .ok_or_report()?
                 .to_vec();
 
-            if public_key_der == apple_public_key_der {
-                return Ok(Some((cert.clone(), x509_cert)));
+            if public_key_der != apple_public_key_der {
+                continue;
+            }
+            let serial = cert.serial_number.as_deref().unwrap_or("no serial number");
+            let ends = x509_cert.tbs_certificate.validity.not_after.to_system_time();
+            let status = cert.status.as_deref().unwrap_or_default().to_lowercase();
+            if ends <= now {
+                warn!("Certificate {serial} has this key but has run out: not signing with it");
+                continue;
+            }
+            // Anything else Apple may say there counts as good: leaving out a
+            // certificate that works would have the user revoke it.
+            if status.contains("revoked") || status.contains("expired") {
+                warn!("Certificate {serial} has this key but Apple lists it as {status}: not signing with it");
+                continue;
+            }
+            if best.as_ref().is_none_or(|(_, _, until)| ends > *until) {
+                best = Some((cert.clone(), x509_cert, ends));
             }
         }
 
-        Ok(None)
+        Ok(best.map(|(cert, x509_cert, _)| (cert, x509_cert)))
     }
 
     async fn request_certificate(
@@ -454,5 +483,83 @@ impl CertificateIdentity {
                 Ok(())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    const DAY: u64 = 86_400;
+
+    fn key() -> RsaPrivateKey {
+        RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap()
+    }
+
+    /// What Apple lists for a certificate of `key` that runs out `ends` days
+    /// after 1 January 2026.
+    fn listed(key: &RsaPrivateKey, serial: &str, ends: u64, status: Option<&str>) -> DevelopmentCertificate {
+        let pair = KeyPair::from_pkcs8_pem_and_sign_algo(
+            &key.to_pkcs8_pem(LineEnding::LF).unwrap(),
+            &PKCS_RSA_SHA256,
+        )
+        .unwrap();
+        let mut params = CertificateParams::new(vec![]).unwrap();
+        params.not_before = rcgen::date_time_ymd(2025, 1, 1);
+        params.not_after = (start() + Duration::from_secs(ends * DAY)).into();
+        let der = params.self_signed(&pair).unwrap().der().to_vec();
+        DevelopmentCertificate {
+            name: None,
+            certificate_id: None,
+            serial_number: Some(serial.into()),
+            machine_id: Some("machine".into()),
+            machine_name: None,
+            cert_content: Some(plist::Data::new(der)),
+            certificate_platform: None,
+            certificate_type: None,
+            status: status.map(Into::into),
+            status_code: None,
+            expiration_date: None,
+        }
+    }
+
+    /// 1 January 2026.
+    fn start() -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(1_767_225_600)
+    }
+
+    fn picked(key: &RsaPrivateKey, certs: &[DevelopmentCertificate]) -> Option<String> {
+        let now = start() + Duration::from_secs(10 * DAY);
+        CertificateIdentity::best_match(key, certs, now)
+            .unwrap()
+            .and_then(|(cert, _)| cert.serial_number)
+    }
+
+    #[test]
+    fn signs_with_the_certificate_of_its_key_that_lasts_longest() {
+        let (own, other) = (key(), key());
+        let certs = [
+            listed(&other, "OTHER", 365, Some("Issued")),
+            listed(&own, "OLDER", 100, Some("Issued")),
+            listed(&own, "NEWER", 300, None),
+            listed(&own, "OLD", 50, Some("Issued")),
+        ];
+        assert_eq!(picked(&own, &certs).as_deref(), Some("NEWER"));
+        assert_eq!(picked(&other, &certs).as_deref(), Some("OTHER"));
+        assert_eq!(picked(&key(), &certs), None);
+    }
+
+    #[test]
+    fn passes_over_certificates_ios_would_refuse() {
+        let own = key();
+        let run_out = listed(&own, "RUN OUT", 5, Some("Issued"));
+        let revoked = listed(&own, "REVOKED", 300, Some("Revoked"));
+        let good = listed(&own, "GOOD", 20, Some("Issued"));
+        assert_eq!(picked(&own, &[run_out.clone(), revoked.clone()]), None);
+        assert_eq!(picked(&own, &[run_out, revoked, good]).as_deref(), Some("GOOD"));
+        // A status this doesn't know is no reason to ask for another one.
+        let unknown = listed(&own, "UNKNOWN", 20, Some("Something new"));
+        assert_eq!(picked(&own, &[unknown]).as_deref(), Some("UNKNOWN"));
     }
 }

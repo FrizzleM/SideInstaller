@@ -32,7 +32,7 @@ struct DownloadedIPA: Identifiable, Equatable {
 
     /// Human-readable size, e.g. "42.3 MB".
     var sizeText: String {
-        ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+        Localizer.size(size)
     }
 }
 
@@ -53,7 +53,7 @@ final class DownloadsManager: ObservableObject {
     var totalSize: Int { downloads.reduce(0) { $0 + $1.size } }
 
     var totalSizeText: String {
-        ByteCountFormatter.string(fromByteCount: Int64(totalSize), countStyle: .file)
+        Localizer.size(totalSize)
     }
 
     // MARK: - Actions

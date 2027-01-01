@@ -345,7 +345,7 @@ impl Slots {
 /// What the anisette server at `url` says it is (`/v3/client_info`), as it
 /// says it: `client_info_to_use` tells what Apple is told instead.
 pub async fn advertised_client_info(url: &str) -> Result<AnisetteClientInfo, Report> {
-    let client = reqwest::ClientBuilder::new()
+    let client = crate::proxy::client()?
         .build()
         .context("Failed to build HTTP client")?;
     ask_client_info(&client, url).await
@@ -424,7 +424,7 @@ impl RemoteV3AnisetteProvider {
             url: url.to_string(),
             storage,
             serial_number,
-            client: reqwest::ClientBuilder::new()
+            client: crate::proxy::client()?
                 .build()
                 .context("Failed to build HTTP client")?,
             config: ClientConfig::default(),
@@ -920,9 +920,9 @@ impl RemoteV3AnisetteProvider {
             .replace("http://", "ws://");
 
         debug!("Starting provisioning at {}", websocket_url);
-        let (mut ws_stream, _) = timeout(
+        let mut ws_stream = timeout(
             Duration::from_secs(30),
-            tokio_tungstenite::connect_async(&websocket_url),
+            crate::proxy::websocket(&websocket_url),
         )
         .await
         .map_err(|_| {

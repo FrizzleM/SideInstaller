@@ -15,6 +15,7 @@ struct InstallActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: InstallActivityAttributes.self) { context in
             InstallLockScreenCard(state: context.state)
+                .running(fromTheRight: context.attributes.rightToLeft)
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {
@@ -61,6 +62,7 @@ struct InstallActivityWidget: Widget {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 4)
                     .padding(.bottom, 6)
+                    .running(fromTheRight: context.attributes.rightToLeft)
                 }
             } compactLeading: {
                 InstallSymbol(state: state)

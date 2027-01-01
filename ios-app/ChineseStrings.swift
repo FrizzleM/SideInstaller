@@ -18,7 +18,7 @@ let chineseStrings: [String: String] = [
     "Cancelling": "正在取消",
     "Installed": "已安装",
     "Something went wrong": "出了点问题",
-    "an app by Frizzle & Cyberfilo": "由 Frizzle & Cyberfilo 打造的应用",
+    "an app by Frizzle": "由 Frizzle 打造的应用",
     "device": "设备",
 
     // MARK: - Welcome
@@ -348,6 +348,9 @@ let chineseStrings: [String: String] = [
     "Downloading the developer disk image… %d%%": "正在下载开发者磁盘映像… %d%%",
     "Setting": "正在设置",
     "Reset to real location": "恢复真实位置",
+    "Some apps can tell": "有些应用能识别",
+    "iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again.":
+        "iOS 会把这样设置的位置标记为模拟位置，任何查询的应用都能看到。考勤应用、银行应用和部分游戏可能会拒绝它。SideInstaller 无法隐藏这个标记：要使用这类应用，请先恢复真实位置，再重新打开应用。",
     "Location set to %@.": "位置已设为 %@。",
     "Location reset. The device is using its own again.": "位置已恢复。设备重新使用自己的位置。",
     "That isn't a valid coordinate.": "该坐标无效。",
@@ -449,6 +452,7 @@ let chineseStrings: [String: String] = [
     "Recommended": "推荐",
     "Select all": "全选",
     "None": "全不选",
+    "Value|None": "无",
     "Enable %d selected": "启用所选的 %d 项",
     "Asking Apple": "正在询问 Apple",
     "%d of %d enabled": "已启用 %d/%d",
@@ -514,8 +518,8 @@ let chineseStrings: [String: String] = [
     "Expires in %d days — %@": "%d 天后过期 — %@",
     "Expired %@": "已于 %@ 过期",
     "Unused profiles": "未使用的描述文件",
-    "Issued to App IDs no installed app is running on.":
-        "签发给了没有任何已安装应用在使用的 App ID。",
+    "Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out.":
+        "签发给了没有任何已安装应用在使用的 App ID，由当时签名的应用或服务签发。iOS 会保留每个描述文件直到其到期。",
     "Older profiles": "较旧的描述文件",
     "Bundle identifier": "Bundle 标识符",
     "App ID": "App ID",
@@ -1053,6 +1057,7 @@ let chineseStrings: [String: String] = [
     "Send each coin only on the network shown. Crypto sent on another network can't be recovered.":
         "每种币请只通过所示网络发送。通过其他网络发送的加密货币将无法找回。",
 
+    "Developers": "开发者",
     "Special thanks": "特别感谢",
     "For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it.":
         "感谢 idevice——SideInstaller 正是通过这个库与你的 iPhone 通信的。没有它，这一切都不会存在。",
@@ -1347,6 +1352,8 @@ let chineseStrings: [String: String] = [
         "更新",
     "Your sources":
         "你的源",
+    "All sources":
+        "所有源",
     "Check for updates":
         "检查更新",
     "Copy link":
@@ -1506,8 +1513,8 @@ let chineseStrings: [String: String] = [
         "这台 iPhone 在连接刚建立时就把它断开了。从 iOS 26.4 起，使用 lockdown 配对文件（比如这个）的连接都会被这样断开。请改为让这台 iPhone 与自身配对：在 工具 › 配对 中轻点“重新生成”，或者轻点“安装”，它会先完成配对。",
     "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
         "这台 iPhone 在连接刚建立时就把它断开了。从 iOS 26.4 起，使用 lockdown 配对文件（比如这个）的连接都会被这样断开，所以重新生成一个同类文件也没用。“Remote pairing”配对文件仍然可用：在电脑上打开 idevice_pair，选择“Remote pairing”，点击“Create”，再点击“Save to file…”，然后在“配对文件”中导入这个文件。",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
-        "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请连接 Wi-Fi，或者在 LocalDevVPN 已连接时打开飞行模式，然后重试。",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.":
+        "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请连接 Wi-Fi，或者在 %@ 已连接时打开飞行模式，然后重试。",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
         "未安装 LocalDevVPN，而且它已从 App Store 下架。请改用 WireGuard 中的 Loopback：SideInstaller 设置的“备用连接”里有说明。",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
@@ -1570,15 +1577,15 @@ let chineseStrings: [String: String] = [
     "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
         "iOS 一次只能运行一个 VPN，所以打开 Loopback 会关闭其他 VPN。",
     "Backup connection": "备用连接",
-    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
-        "这台 iPhone 正在使用蜂窝数据，此时 iOS 不接受通过 LocalDevVPN 的新连接。",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.":
+        "这台 iPhone 正在使用蜂窝数据，此时 iOS 不接受通过 %@ 的新连接。",
     "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
         "使用 Wi-Fi 或个人热点更简单：打开其中一个，SideInstaller 就会自行连接。请打开一个，然后重试。",
     "Use Wi-Fi or Hotspot Instead": "改用 Wi-Fi 或热点",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "轻点飞行模式将它打开。保持 Wi-Fi 关闭，LocalDevVPN 保持连接。",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
-        "飞行模式已打开，但 LocalDevVPN 没有连接。请重新连接它。",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.":
+        "轻点飞行模式将它打开。保持 Wi-Fi 关闭，%@ 保持连接。",
+    "Airplane Mode is on, but %@ isn't connected. Connect it again.":
+        "飞行模式已打开，但 %@ 没有连接。请重新连接它。",
     "Connection": "连接",
     "Backup app": "备用连接所用的 App",
     "This iPhone": "这台 iPhone",
@@ -2030,4 +2037,298 @@ let chineseStrings: [String: String] = [
     "Beta builds": "测试版构建",
     "Builds from before a release. They may be unstable.": "正式发布前的构建，可能不稳定。",
     "Screenshots": "截屏",
+
+    // MARK: - App IDs: taking over a free one, and one for each extension
+
+    "Use one that's free": "使用一个空闲的",
+    "Or use one that's free": "或使用一个空闲的",
+    "These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it.":
+        "这些 App ID 属于已不存在的 App。你为其选择的 App 会以该 bundle id 安装，之后的更新和续签都会保留它。",
+    "Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.":
+        "每个扩展都会获得一个 App ID，因此签名时会注册 %d 个。每个会占用 7 天。",
+    "An App ID for each extension": "每个扩展一个 App ID",
+    "An App ID for its extension takes one more of yours. Only for an app that's refused without it.":
+        "为它的扩展分配 App ID 会多占用你的一个。仅适用于没有它就会被拒绝的 App。",
+    "An App ID for each extension takes %d more of yours. Only for an app that's refused without them.":
+        "为每个扩展分配 App ID 会多占用你的 %d 个。仅适用于没有它们就会被拒绝的 App。",
+    "Used by %@": "%@ 正在使用",
+    "Free: no app uses it": "空闲：没有 App 使用",
+    "Used by": "使用者",
+    "No app on this iPhone": "这台 iPhone 上没有 App 使用",
+    "%@ has an extension signed with the app's own profile, and it was refused that way.":
+        "%@ 有一个用 App 自身描述文件签名的扩展，因此被拒绝了。",
+    "%@ has %d extensions signed with the app's own profile, and it was refused that way.":
+        "%@ 有 %d 个用 App 自身描述文件签名的扩展，因此被拒绝了。",
+    "Its extensions were refused": "它的扩展被拒绝了",
+    "With an App ID of its own it may work: that takes one more of your App IDs. Or leave it out under Customize.":
+        "给它单独的 App ID 或许就能用：会多占用你的一个 App ID。也可以在“自定义”中去掉它。",
+    "With an App ID each they may work: that takes %d more of your App IDs. Or leave extensions out under Customize.":
+        "给每个扩展一个 App ID 或许就能用：会多占用你的 %d 个 App ID。也可以在“自定义”中去掉扩展。",
+    "Give each an App ID": "给每个扩展一个 App ID",
+
+    // MARK: - Deleting an app, signing it again and updating all
+
+    "An install is already running. Wait for it to finish, then update.": "已有安装正在进行。请等它完成后再更新。",
+    "An install is already running. Wait for it to finish, then delete the app.":
+        "已有安装正在进行。请等它完成后再删除此 App。",
+    "Nothing was updated.": "没有更新任何内容。",
+    "Downloading %@": "正在下载 %@",
+    "Updating %@": "正在更新 %@",
+    "Updated %d of %d apps.": "已更新 %2$d 个 App 中的 %1$d 个。",
+    "Updated %@.": "已更新 %@。",
+    "The app and its data are deleted from this iPhone.": "该 App 及其数据将从这台 iPhone 上删除。",
+    "Your apps are being refreshed. Wait for that to finish, then try again.":
+        "正在续签你的 App。请等它完成后重试。",
+    "What the source has for %@ isn't an IPA.": "源中 %@ 对应的文件不是 IPA。",
+    "The source has another app there now (%@).": "源在那里现在提供的是另一个 App（%@）。",
+    "SideInstaller doesn't have its IPA any more.": "SideInstaller 已没有它的 IPA。",
+    "Update %@?": "更新 %@？",
+    "Update %d apps?": "更新 %d 个 App？",
+    "Update all": "全部更新",
+    "They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.":
+        "会从各自的源下载、签名，并覆盖安装这台 iPhone 上的 App，数据会保留。",
+
+    // MARK: - Apple Watch
+
+    "Tap Trust on your Apple Watch": "请在 Apple Watch 上轻点“信任”",
+    "Installing on your Apple Watch": "正在安装到 Apple Watch",
+    "Not on the Watch yet": "尚未装到 Watch",
+    "Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone.":
+        "Apple Watch 会询问是否信任 SideInstaller，仅此一次。请让它保持解锁并靠近 iPhone。",
+    "Skip the Apple Watch app": "跳过 Apple Watch App",
+    "Install on Apple Watch": "安装到 Apple Watch",
+    "Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own.":
+        "它的 Apple Watch App 会装到与这台 iPhone 配对的 Watch 上，并需要自己的 App ID。",
+    "Install its Apple Watch app": "安装它的 Apple Watch App",
+    "Its Apple Watch app was left out: no paired Apple Watch was found.":
+        "已去掉它的 Apple Watch App：没有找到已配对的 Apple Watch。",
+    "Its Apple Watch app doesn't run on this Watch.": "它的 Apple Watch App 无法在这台 Watch 上运行。",
+    "Its Apple Watch app wasn't installed. Unlock the Watch, keep it close and refresh the app to try again.":
+        "它的 Apple Watch App 没有安装。请解锁 Watch 并将其放在附近，然后续签此 App 以重试。",
+    "Its Apple Watch app wasn't refreshed: %@": "它的 Apple Watch App 没有续签：%@",
+
+    // MARK: - Apple TV
+
+    "That Apple TV isn't paired any more.": "该 Apple TV 已不再配对。",
+    "Join Wi-Fi first: the Apple TV has to be on the same network as this iPhone.":
+        "请先加入 Wi-Fi：Apple TV 必须与这台 iPhone 在同一网络中。",
+    "Connecting to %@": "正在连接 %@",
+    "%@ no longer accepts SideInstaller's pairing. Pair it again.":
+        "%@ 不再接受 SideInstaller 的配对。请重新配对。",
+    "%@ doesn't answer. Turn it on, on the same Wi-Fi as this iPhone, then try again.":
+        "%@ 没有响应。请将它打开，并与这台 iPhone 连接同一 Wi-Fi，然后重试。",
+    "Looking for an Apple TV": "正在查找 Apple TV",
+    "SideInstaller found no Apple TV that's ready to pair. On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices and stay on that page, then try again. If it's open already, check that Local Network is on for SideInstaller in this iPhone's Settings.":
+        "SideInstaller 没有找到可以配对的 Apple TV。请在 Apple TV 上打开“设置 › 遥控器与设备 › Remote App 与设备”，停留在该页面，然后重试。如果已经打开，请检查这台 iPhone 的“设置”中 SideInstaller 的“本地网络”是否已打开。",
+    "Paired with %@, but it doesn't answer yet. Try to install an app in a moment.":
+        "已与 %@ 配对，但它还没有响应。请稍后试着安装一个 App。",
+    "The Apple TV wants a pause after so many tries. Pair again in %d seconds.":
+        "尝试次数太多，Apple TV 要求暂停。请在 %d 秒后重新配对。",
+    "The Apple TV didn't finish pairing. Open its Remote App and Devices page again, then try again.":
+        "Apple TV 没有完成配对。请重新打开它的“Remote App 与设备”页面，然后重试。",
+    "That wasn't the code. Open the Remote App and Devices page on the Apple TV again, then try again.":
+        "代码不对。请在 Apple TV 上重新打开“Remote App 与设备”页面，然后重试。",
+    "Paired with %@.": "已与 %@ 配对。",
+    "Turn on Developer Mode there too: Settings › Privacy & Security › Developer Mode.":
+        "也请在那里打开开发者模式：“设置 › 隐私与安全性 › 开发者模式”。",
+    "Signing %@": "正在签名 %@",
+    "This Apple TV already has three apps signed with a free Apple ID, the most tvOS allows, counting expired ones. Delete one of them, then try again.":
+        "这台 Apple TV 上已有三个用免费 Apple ID 签名的 App，这是 tvOS 允许的上限，已过期的也算在内。请删除其中一个，然后重试。",
+    "%@ isn't an Apple TV app.": "%@ 不是 Apple TV App。",
+    "SideInstaller can't read that IPA any more. Import it again.":
+        "SideInstaller 已无法读取该 IPA。请重新导入。",
+    "%@ needs tvOS %@ or later, and this Apple TV runs tvOS %@.":
+        "%@ 需要 tvOS %@ 或更高版本，而这台 Apple TV 运行的是 tvOS %@。",
+    "Signing in to Apple": "正在登录 Apple",
+    "%@ is on %@.": "%@ 已装到 %@。",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Import it and install it again.":
+        "这次需要重新签名 %@，但 SideInstaller 没有安装它时所用的 IPA。请导入该 IPA 并重新安装。",
+    "SideInstaller hasn't installed an app on an Apple TV yet, so there's nothing to refresh.":
+        "SideInstaller 还没有在 Apple TV 上安装过 App，因此没有可续签的内容。",
+    "Deleting %@": "正在删除 %@",
+    "Forget %@?": "忘记 %@？",
+    "Forget": "忽略",
+    "To install apps there again, pair it again.": "要再次在那里安装 App，请重新配对。",
+    "SideInstaller can't refresh its apps any more: each stops opening once its days run out.":
+        "SideInstaller 将无法再续签它的 App：每个 App 在天数用完后就无法打开。",
+    "Stopping after this step": "将在此步骤后停止",
+    "That wasn't the code. Type the new one the Apple TV shows.": "代码不对。请输入 Apple TV 显示的新代码。",
+    "Type the code the Apple TV shows.": "请输入 Apple TV 显示的代码。",
+    "Code": "代码",
+    "Pair": "配对",
+    "Which Apple TV?": "选择哪台 Apple TV？",
+    "Pair another Apple TV": "配对另一台 Apple TV",
+    "Pair your Apple TV": "配对你的 Apple TV",
+    "Connect the Apple TV and this iPhone to the same network.": "将 Apple TV 和这台 iPhone 连接到同一网络。",
+    "On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices, and stay on that page.":
+        "在 Apple TV 上打开“设置 › 遥控器与设备 › Remote App 与设备”，并停留在该页面。",
+    "Tap Pair here, then type the code the Apple TV shows.": "在此处轻点“配对”，然后输入 Apple TV 显示的代码。",
+    "Apps made for Apple TV are signed with your Apple ID, as on this iPhone, and last 7 days on a free one.":
+        "为 Apple TV 制作的 App 会用你的 Apple ID 签名，与这台 iPhone 上一样；使用免费 Apple ID 时有效期为 7 天。",
+    "SideInstaller hasn't put an app there yet.": "SideInstaller 还没有在那里安装过 App。",
+    "Install an app": "安装 App",
+    "Install on %@": "安装到 %@",
+    "Only apps made for Apple TV (tvOS) run there. They use your Apple ID's App IDs, too.":
+        "那里只能运行为 Apple TV（tvOS）制作的 App。它们也会占用你 Apple ID 的 App ID。",
+    "Installed on": "安装位置",
+    "Sign again": "重新签名",
+    "Delete app": "删除 App",
+    "Delete %@?": "删除 %@？",
+    "The app and its data are deleted from the Apple TV.": "该 App 及其数据将从 Apple TV 上删除。",
+    "On Apple TV": "在 Apple TV 上",
+    "Minimum tvOS": "最低 tvOS",
+    "SideInstaller is busy with your Apple TV. Wait for it to finish, then try again.":
+        "SideInstaller 正在处理你的 Apple TV。请等它完成后重试。",
+    "Apple wouldn't register the Apple TV (%@).": "Apple 未注册这台 Apple TV（%@）。",
+    "%@ is an Apple TV app. Install it from Tools › Apple TV.":
+        "%@ 是 Apple TV App。请从“工具 › Apple TV”安装。",
+
+    // MARK: - LiveContainer: its copies, and installing into it
+
+    "It takes no App ID there, and isn't one of a free Apple ID's 3 apps.":
+        "它在那里不占用 App ID，也不计入免费 Apple ID 的 3 个 App。",
+    "Install as": "安装为",
+    "LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows.":
+        "LiveContainer2 和 3 可打开你在 LiveContainer 中转换为共享 App 的 App，因此可以同时打开两个。请先安装 LiveContainer 本体。每个副本都计入免费 Apple ID 允许的三个 App。",
+    "Install LiveContainer with this Apple ID first: its copies share its apps.":
+        "请先用这个 Apple ID 安装 LiveContainer：它的副本与它共享 App。",
+    "SideInstaller makes copies of LiveContainer with an Apple ID only. Pick yours under Settings › Signing.":
+        "SideInstaller 只能用 Apple ID 制作 LiveContainer 的副本。请在“设置 › 签名”中选择你的 Apple ID。",
+    "Opening LiveContainer": "正在打开 LiveContainer",
+    "LiveContainer has %@ and installs it now.": "LiveContainer 已收到 %@，正在安装。",
+    "Waiting for LiveContainer to ask for %@": "正在等待 LiveContainer 请求 %@",
+    "LiveContainer is getting %@": "LiveContainer 正在接收 %@",
+    "LiveContainer stopped reading the app. Try again.": "LiveContainer 停止了读取此 App。请重试。",
+    "LiveContainer didn't ask for the app. Open it, close what runs in it, then try again.":
+        "LiveContainer 没有请求此 App。请打开它，关闭其中正在运行的内容，然后重试。",
+
+    // MARK: - Links that add a source
+
+    "Add this source?": "添加这个源？",
+    "Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one.":
+        "它的 App、更新和新闻会显示在“源”中。任何人都可以发布源，请只添加你信任的源。",
+    "That link has no source in it. It needs ?url= followed by the https:// address of the source.":
+        "该链接中没有源。它需要 ?url=，后面接源的 https:// 地址。",
+    "That link names no app. It needs ?app= followed by the app's bundle ID.":
+        "该链接没有指明 App。它需要 ?app=，后面接 App 的 bundle id。",
+
+    // MARK: - Sources: news, and their links in and out
+
+    "There's no source link in it.": "其中没有源链接。",
+    "Added %d sources.": "已添加 %d 个源。",
+    "Added 1 source.": "已添加 1 个源。",
+    "You already had %d of them.": "其中 %d 个你已经有了。",
+    "You already had 1 of them.": "其中 1 个你已经有了。",
+    "%d more": "另外 %d 个",
+    "Not added: %@": "未添加：%@",
+    "News": "新闻",
+    "Show all %d": "显示全部 %d 条",
+    "Copy the links": "拷贝链接",
+    "Save as a file": "存储为文件",
+    "Import sources": "导入源",
+    "Copy a link that adds it": "拷贝可添加它的链接",
+    "Read this source": "读取这个源",
+    "Show its news": "显示它的新闻",
+    "Paste the links of sources, one under the other, or choose a file with them.":
+        "粘贴源的链接，每行一个，或选取包含链接的文件。",
+    "Choose a file": "选取文件",
+    "Show %@": "显示 %@",
+    "Read more": "阅读更多",
+
+    // MARK: - JIT: own scripts and Home Screen icons
+
+    "%@ stopped: %@": "%@ 已停止：%@",
+    "In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.":
+        "在“设置”中轻点“已下载描述文件”，然后轻点“安装”。之后，%@ 的图标会出现在主屏幕上。",
+    "Safari didn't take the profile. Try again, and tap Allow when Safari asks.":
+        "Safari 没有接收描述文件。请重试，并在 Safari 询问时轻点“允许”。",
+    "LiveContainer's script": "LiveContainer 的脚本",
+    "%@ isn't a script SideInstaller can keep: a .js file up to 512 KB.":
+        "%@ 不是 SideInstaller 能保存的脚本：需为不超过 512 KB 的 .js 文件。",
+    "%@ isn't a script that can run: %@": "%@ 不是可以运行的脚本：%@",
+    "Add to the Home Screen": "添加到主屏幕",
+    "Open Safari": "打开 Safari",
+    "An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.":
+        "一个通过 SideInstaller 以 JIT 打开 %@ 的图标。Safari 会询问描述文件：轻点“允许”，再轻点“完成”。然后在“设置”中轻点“已下载描述文件”和“安装”。",
+    "Remove %@?": "移除 %@？",
+    "Apps that use it go back to Auto.": "使用它的 App 会恢复为“自动”。",
+    "Home Screen icon": "主屏幕图标",
+    "Your own scripts": "你自己的脚本",
+    "JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name.":
+        "为 StikDebug 制作的 JIT 脚本（.js）。在 App 名称下方的菜单中选择。",
+    "Import a script": "导入脚本",
+    "With JIT on, as soon as this iPhone's debugger is ready.": "打开 JIT 后，这台 iPhone 的调试器一准备好就会打开。",
+
+    // MARK: - Mobile Data Mode with Clash Mi
+
+    "No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.":
+        "附近没有 Wi-Fi？用免费 App Clash Mi 代替 WireGuard，就能在蜂窝数据下使用：方法见 SideInstaller 的“设置”中的“备用连接”。",
+    "Use mobile data": "使用蜂窝数据",
+    "On mobile data": "正在使用蜂窝数据",
+    "On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't.":
+        "在蜂窝数据下，SideInstaller 通过蜂窝数据模式连接，这需要一个在飞行模式下仍保持运行的 VPN。WireGuard 此时会暂停；免费 App Clash Mi 则不会。",
+    "Get Clash Mi from the App Store.": "从 App Store 获取 Clash Mi。",
+    "Tap Add to Clash Mi, then Add there.": "轻点“添加到 Clash Mi”，然后在其中轻点“添加”。",
+    "In Clash Mi, pick the profile SideInstaller and connect. Then come back here.":
+        "在 Clash Mi 中选择描述文件 SideInstaller 并连接。然后回到这里。",
+    "Add to Clash Mi": "添加到 Clash Mi",
+    "Waiting for Clash Mi to add the profile…": "正在等待 Clash Mi 添加描述文件…",
+    "It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is.":
+        "在 Wi-Fi 下也能用。与 WireGuard 的不同，这个 VPN 会承载这台 iPhone 的所有流量，流量仍照常传输。",
+    "Clash Mi has the profile. Pick SideInstaller in it and connect.":
+        "Clash Mi 已有该描述文件。请在其中选择 SideInstaller 并连接。",
+    "Clash Mi isn't installed on this iPhone.": "这台 iPhone 上没有安装 Clash Mi。",
+    "Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.":
+        "Clash Mi 没有添加描述文件。请轻点“添加到 Clash Mi”，然后在其中轻点“添加”。",
+
+    // MARK: - Proxy
+
+    "Proxy": "代理",
+    "The proxy can't be reached. Check its address and port.": "无法连接代理。请检查地址和端口。",
+    "That isn't a proxy of this kind.": "这不是此类型的代理。",
+    "The proxy refused the user name or password.": "代理拒绝了用户名或密码。",
+    "The proxy answers, but the internet can't be reached through it.": "代理有响应，但无法通过它访问互联网。",
+    "The proxy didn't answer in time.": "代理没有及时响应。",
+    "The proxy is connected.": "代理已连接。",
+    "The proxy is connected, but %@ doesn't answer through it.": "代理已连接，但 %@ 无法通过它响应。",
+    "Use the proxy": "使用代理",
+    "For a network that blocks Apple or GitHub. Signing in, the sources and downloads go through it; installing on this iPhone doesn't.":
+        "用于屏蔽 Apple 或 GitHub 的网络。登录、源和下载会经过代理；安装到这台 iPhone 则不会。",
+    "Address and port": "地址和端口",
+    "User name, if it has one": "用户名（如有）",
+    "Password (unchanged)": "密码（未更改）",
+    "Password, if it has one": "密码（如有）",
+    "Connect": "连接",
+    "Connecting…": "正在连接…",
+    "Type its address and port, such as proxy.example.com:8080.":
+        "输入地址和端口，例如 proxy.example.com:8080。",
+    "Remove the proxy": "移除代理",
+
+    // MARK: - About
+
+    "Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT.":
+        "复用 App ID、Apple TV、Apple Watch 等功能的来源。barismd 开发，MIT。",
+    "How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT.":
+        "App 通过 iPhone 装到 Apple Watch 的方法。AdminZachary 开发，MIT。",
+
+    // MARK: - Certificates iOS refuses, and SideInstaller updating itself
+
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. Under Tools › Certificates, revoke the one SideInstaller signs with, then try again: it gets a new one.":
+        "iOS 表示用于签名此应用的证书已不再有效：它已被吊销或已到期。请在“工具 › 证书”中吊销 SideInstaller 用来签名的证书，然后重试：它会获取新的证书。",
+    "iOS says your certificate “%@” is no longer valid: it was revoked or has run out. Import another one under Settings › Signing, or pick your Apple ID there.":
+        "iOS 表示你的证书“%@”已不再有效：它已被吊销或已到期。请在“设置 › 签名”中导入另一个证书，或在那里改用你的 Apple ID。",
+    "This app's provisioning profile is banned (0xe8008024), so the device won't install it. Signing it again probably won't help: sign in with another Apple ID.":
+        "此 App 的描述文件已被封禁（0xe8008024），因此设备不会安装它。重新签名多半也没有用：请用另一个 Apple ID 登录。",
+    "Your provisioning profile “%@” is banned (0xe8008024), so iOS won't install apps signed with it. Import another certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "你的描述文件“%@”已被封禁（0xe8008024），因此 iOS 不会安装用它签名的 App。请在“设置 › 签名”中导入另一个证书和描述文件，或在那里改用你的 Apple ID。",
+    "iOS refused your certificate":
+        "iOS 拒绝了你的证书",
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.":
+        "iOS 表示用于签名此应用的证书已不再有效：它已被吊销或已到期。如果这台 iPhone 的日期不对，请调正后再次轻点“安装”。否则请吊销该证书：SideInstaller 会获取新的证书并继续安装。此操作无法撤销。",
+    "SideInstaller closes when the new version is in place. That's iOS replacing it, not a crash: open it again from the Home Screen.":
+        "新版本就位后，SideInstaller 会关闭。这是 iOS 在替换它，不是崩溃：请从主屏幕重新打开。",
+    "Open it again in a moment.":
+        "请稍后重新打开。",
+    "This is the new SideInstaller, version %@. iOS closed the old one to put it in place.":
+        "这是新的 SideInstaller，版本 %@。iOS 关闭了旧版本，以便换上新版本。",
 ]

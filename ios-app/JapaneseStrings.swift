@@ -18,7 +18,7 @@ let japaneseStrings: [String: String] = [
     "Cancelling": "キャンセル中",
     "Installed": "インストール済み",
     "Something went wrong": "問題が発生しました",
-    "an app by Frizzle & Cyberfilo": "Frizzle & Cyberfilo 制作のアプリ",
+    "an app by Frizzle": "Frizzle 制作のアプリ",
     "device": "デバイス",
 
     // MARK: - Welcome
@@ -351,6 +351,9 @@ let japaneseStrings: [String: String] = [
     "Downloading the developer disk image… %d%%": "Developer Disk Image をダウンロード中… %d%%",
     "Setting": "設定中",
     "Reset to real location": "実際の位置情報に戻す",
+    "Some apps can tell": "偽装に気づくアプリもあります",
+    "iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again.":
+        "この方法で設定した位置情報には、iOS がシミュレートされたものという印を付け、確認したアプリはそれを知ることができます。勤怠アプリ、銀行アプリ、一部のゲームでは拒否されることがあります。SideInstaller はこの印を隠せません。これらのアプリを使うには、先に実際の位置情報に戻してから、アプリを開き直してください。",
     "Location set to %@.": "位置情報を %@ に設定しました。",
     "Location reset. The device is using its own again.": "位置情報をリセットしました。デバイスは再び本来の位置情報を使用します。",
     "That isn't a valid coordinate.": "有効な座標ではありません。",
@@ -453,6 +456,7 @@ let japaneseStrings: [String: String] = [
     "Recommended": "推奨",
     "Select all": "すべて選択",
     "None": "選択解除",
+    "Value|None": "なし",
     "Enable %d selected": "選択した %d 項目を有効化",
     "Asking Apple": "Apple に問い合わせ中",
     "%d of %d enabled": "%d／%d 件が有効",
@@ -518,8 +522,8 @@ let japaneseStrings: [String: String] = [
     "Expires in %d days — %@": "あと %d 日で期限切れ — %@",
     "Expired %@": "%@ に期限切れ",
     "Unused profiles": "未使用のプロファイル",
-    "Issued to App IDs no installed app is running on.":
-        "インストール済みのアプリが使用していない App ID に発行されたものです。",
+    "Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out.":
+        "インストール済みのアプリが使用していない App ID に、署名したアプリやサービスが発行したものです。iOS は期限が切れるまでそれぞれを残します。",
     "Older profiles": "古いプロファイル",
     "Bundle identifier": "バンドル識別子",
     "App ID": "App ID",
@@ -1062,6 +1066,7 @@ let japaneseStrings: [String: String] = [
     "Send each coin only on the network shown. Crypto sent on another network can't be recovered.":
         "各通貨は表示されたネットワークでのみ送金してください。別のネットワークで送金した暗号資産は取り戻せません。",
 
+    "Developers": "開発者",
     "Special thanks": "特別な感謝",
     "For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it.":
         "idevice に感謝します。SideInstaller はこのライブラリを通じて iPhone と通信しています。これがなければ何も成り立ちません。",
@@ -1361,6 +1366,8 @@ let japaneseStrings: [String: String] = [
         "アップデート",
     "Your sources":
         "追加したソース",
+    "All sources":
+        "すべてのソース",
     "Check for updates":
         "アップデートを確認",
     "Copy link":
@@ -1520,8 +1527,8 @@ let japaneseStrings: [String: String] = [
         "この iPhone は、接続が開いた直後に切断しました。iOS 26.4 以降、lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されます。代わりにこの iPhone を自分自身とペアリングしてください。「ツール › ペアリング」で「再生成」をタップするか、「インストール」をタップすると最初にペアリングが行われます。",
     "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
         "この iPhone は、接続が開いた直後に切断しました。iOS 26.4 以降、lockdown 形式のペアリングファイル（このファイルなど）はこのように切断されるため、同じ形式のファイルを作り直しても解決しません。「Remote pairing」形式のペアリングファイルなら今でも使えます。パソコンで idevice_pair を開き、「Remote pairing」を選んで「Create」、続けて「Save to file…」をクリックし、そのファイルを「ペアリングファイル」からインポートしてください。",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
-        "この iPhone はモバイルデータ通信を使っています。その間 iOS はペアリング用のポートを閉じているため、%@:%d が接続を拒否しました。Wi-Fi に接続するか、LocalDevVPN を接続したまま機内モードをオンにして、もう一度お試しください。",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.":
+        "この iPhone はモバイルデータ通信を使っています。その間 iOS はペアリング用のポートを閉じているため、%@:%d が接続を拒否しました。Wi-Fi に接続するか、%@ を接続したまま機内モードをオンにして、もう一度お試しください。",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
         "LocalDevVPN がインストールされておらず、App Store からも削除されています。代わりに WireGuard の Loopback を使ってください。方法は SideInstaller の設定の「予備の接続」で確認できます。",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
@@ -1584,15 +1591,15 @@ let japaneseStrings: [String: String] = [
     "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
         "iOS では一度に 1 つの VPN しか動作しないため、Loopback をオンにすると他の VPN はオフになります。",
     "Backup connection": "予備の接続",
-    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
-        "この iPhone はモバイルデータ通信を使っています。その間 iOS は LocalDevVPN 経由の新しい接続を受け付けません。",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.":
+        "この iPhone はモバイルデータ通信を使っています。その間 iOS は %@ 経由の新しい接続を受け付けません。",
     "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
         "Wi-Fi かインターネット共有のほうが簡単です。どちらかがオンなら、SideInstaller は自力で接続します。どちらかをオンにして、もう一度お試しください。",
     "Use Wi-Fi or Hotspot Instead": "Wi-Fi かインターネット共有を使う",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "機内モードをタップしてオンにします。Wi-Fi はオフのまま、LocalDevVPN は接続したままにしてください。",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
-        "機内モードはオンですが、LocalDevVPN が接続されていません。もう一度接続してください。",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.":
+        "機内モードをタップしてオンにします。Wi-Fi はオフのまま、%@ は接続したままにしてください。",
+    "Airplane Mode is on, but %@ isn't connected. Connect it again.":
+        "機内モードはオンですが、%@ が接続されていません。もう一度接続してください。",
     "Connection": "接続",
     "Backup app": "予備の接続のアプリ",
     "This iPhone": "この iPhone",
@@ -2057,4 +2064,305 @@ let japaneseStrings: [String: String] = [
     "Beta builds": "ベータ版ビルド",
     "Builds from before a release. They may be unstable.": "リリース前のビルドです。不安定な場合があります。",
     "Screenshots": "スクリーンショット",
+
+    // MARK: - App IDs: taking over a free one, and one for each extension
+
+    "Use one that's free": "空いているものを使う",
+    "Or use one that's free": "または空いているものを使う",
+    "These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it.":
+        "これらは、もうないアプリの App ID です。選んだアプリはそのバンドル ID でインストールされ、アップデートや更新のあとも変わりません。",
+    "Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.":
+        "機能拡張ごとに App ID を割り当てるため、署名で %d個登録されます。それぞれ7日間カウントされます。",
+    "An App ID for each extension": "機能拡張ごとに App ID を割り当てる",
+    "An App ID for its extension takes one more of yours. Only for an app that's refused without it.":
+        "機能拡張用の App ID で、あなたの App ID をもう 1 個使います。これがないと拒否されるアプリ専用です。",
+    "An App ID for each extension takes %d more of yours. Only for an app that's refused without them.":
+        "機能拡張ごとの App ID で、あなたの App ID をあと%d個使います。これがないと拒否されるアプリ専用です。",
+    "Used by %@": "%@ が使用中",
+    "Free: no app uses it": "空き：使っているアプリなし",
+    "Used by": "使用中のアプリ",
+    "No app on this iPhone": "この iPhone にはなし",
+    "%@ has an extension signed with the app's own profile, and it was refused that way.":
+        "%@ には、アプリ自身のプロファイルで署名された機能拡張が 1 つあり、そのままでは拒否されました。",
+    "%@ has %d extensions signed with the app's own profile, and it was refused that way.":
+        "%@ には、アプリ自身のプロファイルで署名された機能拡張が%d個あり、そのままでは拒否されました。",
+    "Its extensions were refused": "機能拡張が拒否されました",
+    "With an App ID of its own it may work: that takes one more of your App IDs. Or leave it out under Customize.":
+        "専用の App ID を割り当てると動くかもしれません。あなたの App ID をもう 1 個使います。または「カスタマイズ」で外してください。",
+    "With an App ID each they may work: that takes %d more of your App IDs. Or leave extensions out under Customize.":
+        "それぞれに App ID を割り当てると動くかもしれません。あなたの App ID をあと%d個使います。または「カスタマイズ」で機能拡張を外してください。",
+    "Give each an App ID": "それぞれに App ID を割り当てる",
+
+    // MARK: - Deleting an app, signing it again and updating all
+
+    "An install is already running. Wait for it to finish, then update.":
+        "インストールがすでに進行中です。終わるのを待ってから、アップデートしてください。",
+    "An install is already running. Wait for it to finish, then delete the app.":
+        "インストールがすでに進行中です。終わるのを待ってから、アプリを削除してください。",
+    "Nothing was updated.": "アップデートしたものはありません。",
+    "Downloading %@": "%@ をダウンロード中",
+    "Updating %@": "%@ をアップデート中",
+    "Updated %d of %d apps.": "%2$d個中%1$d個のアプリをアップデートしました。",
+    "Updated %@.": "%@ をアップデートしました。",
+    "The app and its data are deleted from this iPhone.": "アプリとそのデータがこの iPhone から削除されます。",
+    "Your apps are being refreshed. Wait for that to finish, then try again.":
+        "アプリを更新中です。終わるのを待ってから、もう一度お試しください。",
+    "What the source has for %@ isn't an IPA.": "ソースにある %@ のファイルは IPA ではありません。",
+    "The source has another app there now (%@).": "ソースのその場所には、別のアプリ（%@）があります。",
+    "SideInstaller doesn't have its IPA any more.": "その IPA はもう SideInstaller にありません。",
+    "Update %@?": "%@ をアップデートしますか？",
+    "Update %d apps?": "%d個のアプリをアップデートしますか？",
+    "Update all": "すべてアップデート",
+    "They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.":
+        "ソースからダウンロードし、署名して、この iPhone のアプリに上書きインストールします。データはそのまま残ります。",
+
+    // MARK: - Apple Watch
+
+    "Tap Trust on your Apple Watch": "Apple Watch で「信頼」をタップ",
+    "Installing on your Apple Watch": "Apple Watch にインストール中",
+    "Not on the Watch yet": "まだ Watch にありません",
+    "Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone.":
+        "今回だけ、SideInstaller を信頼するかどうかを Apple Watch がたずねます。ロックを解除したまま、iPhone の近くに置いてください。",
+    "Skip the Apple Watch app": "Apple Watch アプリをスキップ",
+    "Install on Apple Watch": "Apple Watch にインストール",
+    "Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own.":
+        "Apple Watch アプリは、この iPhone とペアリングした Watch に入ります。専用の App ID が必要です。",
+    "Install its Apple Watch app": "Apple Watch アプリをインストール",
+    "Its Apple Watch app was left out: no paired Apple Watch was found.":
+        "Apple Watch アプリは外されました：ペアリングした Apple Watch が見つかりません。",
+    "Its Apple Watch app doesn't run on this Watch.": "Apple Watch アプリはこの Watch では動きません。",
+    "Its Apple Watch app wasn't installed. Unlock the Watch, keep it close and refresh the app to try again.":
+        "Apple Watch アプリはインストールされませんでした。Watch のロックを解除して近くに置き、アプリを更新してもう一度お試しください。",
+    "Its Apple Watch app wasn't refreshed: %@": "Apple Watch アプリを更新できませんでした：%@",
+
+    // MARK: - Apple TV
+
+    "That Apple TV isn't paired any more.": "その Apple TV はもうペアリングされていません。",
+    "Join Wi-Fi first: the Apple TV has to be on the same network as this iPhone.":
+        "先に Wi-Fi に接続してください。Apple TV はこの iPhone と同じネットワークにある必要があります。",
+    "Connecting to %@": "%@ に接続中",
+    "%@ no longer accepts SideInstaller's pairing. Pair it again.":
+        "%@ は SideInstaller のペアリングを受け付けなくなりました。もう一度ペアリングしてください。",
+    "%@ doesn't answer. Turn it on, on the same Wi-Fi as this iPhone, then try again.":
+        "%@ が応答しません。この iPhone と同じ Wi-Fi で電源を入れてから、もう一度お試しください。",
+    "Looking for an Apple TV": "Apple TV を探しています",
+    "SideInstaller found no Apple TV that's ready to pair. On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices and stay on that page, then try again. If it's open already, check that Local Network is on for SideInstaller in this iPhone's Settings.":
+        "ペアリングできる Apple TV が見つかりませんでした。Apple TV で「設定 › リモコンとデバイス › Remote アプリとデバイス」を開き、そのページのままもう一度お試しください。すでに開いている場合は、この iPhone の「設定」で SideInstaller の「ローカルネットワーク」がオンになっているか確認してください。",
+    "Paired with %@, but it doesn't answer yet. Try to install an app in a moment.":
+        "%@ とペアリングしましたが、まだ応答がありません。少し待ってからアプリをインストールしてみてください。",
+    "The Apple TV wants a pause after so many tries. Pair again in %d seconds.":
+        "試行回数が多いため、Apple TV が待つよう求めています。%d秒後にもう一度ペアリングしてください。",
+    "The Apple TV didn't finish pairing. Open its Remote App and Devices page again, then try again.":
+        "Apple TV がペアリングを完了しませんでした。「Remote アプリとデバイス」のページを開き直してから、もう一度お試しください。",
+    "That wasn't the code. Open the Remote App and Devices page on the Apple TV again, then try again.":
+        "コードが違います。Apple TV で「Remote アプリとデバイス」のページを開き直してから、もう一度お試しください。",
+    "Paired with %@.": "%@ とペアリングしました。",
+    "Turn on Developer Mode there too: Settings › Privacy & Security › Developer Mode.":
+        "Apple TV でもデベロッパモードをオンにしてください：「設定 › プライバシーとセキュリティ › デベロッパモード」。",
+    "Signing %@": "%@ に署名中",
+    "This Apple TV already has three apps signed with a free Apple ID, the most tvOS allows, counting expired ones. Delete one of them, then try again.":
+        "この Apple TV には、無料の Apple ID で署名したアプリがすでに 3 つあります。期限切れも含めて、tvOS で許可される上限です。1 つ削除してから、もう一度お試しください。",
+    "%@ isn't an Apple TV app.": "%@ は Apple TV 用アプリではありません。",
+    "SideInstaller can't read that IPA any more. Import it again.":
+        "SideInstaller はその IPA を読み込めなくなりました。もう一度インポートしてください。",
+    "%@ needs tvOS %@ or later, and this Apple TV runs tvOS %@.":
+        "%@ には tvOS %@ 以降が必要ですが、この Apple TV は tvOS %@ です。",
+    "Signing in to Apple": "Apple にサインイン中",
+    "%@ is on %@.": "%@ を %@ に入れました。",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Import it and install it again.":
+        "今回は %@ に署名し直す必要がありますが、インストールに使った IPA が SideInstaller にありません。IPA をインポートして、もう一度インストールしてください。",
+    "SideInstaller hasn't installed an app on an Apple TV yet, so there's nothing to refresh.":
+        "SideInstaller は Apple TV にまだアプリをインストールしていないので、更新するものはありません。",
+    "Deleting %@": "%@ を削除中",
+    "Forget %@?": "%@ の登録を解除しますか？",
+    "Forget": "解除",
+    "To install apps there again, pair it again.": "またアプリを入れるには、もう一度ペアリングしてください。",
+    "SideInstaller can't refresh its apps any more: each stops opening once its days run out.":
+        "SideInstaller はそのアプリを更新できなくなります。日数が切れたアプリから順に開けなくなります。",
+    "Stopping after this step": "この手順のあとで停止します",
+    "That wasn't the code. Type the new one the Apple TV shows.":
+        "コードが違います。Apple TV に表示されている新しいコードを入力してください。",
+    "Type the code the Apple TV shows.": "Apple TV に表示されているコードを入力してください。",
+    "Code": "コード",
+    "Pair": "ペアリング",
+    "Which Apple TV?": "どの Apple TV ですか？",
+    "Pair another Apple TV": "別の Apple TV をペアリング",
+    "Pair your Apple TV": "Apple TV をペアリング",
+    "Connect the Apple TV and this iPhone to the same network.":
+        "Apple TV とこの iPhone を同じネットワークに接続します。",
+    "On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices, and stay on that page.":
+        "Apple TV で「設定 › リモコンとデバイス › Remote アプリとデバイス」を開き、そのページのままにします。",
+    "Tap Pair here, then type the code the Apple TV shows.":
+        "ここで「ペアリング」をタップし、Apple TV に表示されているコードを入力します。",
+    "Apps made for Apple TV are signed with your Apple ID, as on this iPhone, and last 7 days on a free one.":
+        "Apple TV 用のアプリは、この iPhone と同じようにあなたの Apple ID で署名され、無料の Apple ID では7日間使えます。",
+    "SideInstaller hasn't put an app there yet.": "SideInstaller はまだアプリを入れていません。",
+    "Install an app": "アプリをインストール",
+    "Install on %@": "%@ にインストール",
+    "Only apps made for Apple TV (tvOS) run there. They use your Apple ID's App IDs, too.":
+        "動くのは Apple TV（tvOS）用のアプリだけです。Apple ID の App ID も使います。",
+    "Installed on": "インストール先",
+    "Sign again": "もう一度署名",
+    "Delete app": "アプリを削除",
+    "Delete %@?": "%@ を削除しますか？",
+    "The app and its data are deleted from the Apple TV.": "アプリとそのデータが Apple TV から削除されます。",
+    "On Apple TV": "Apple TV 上",
+    "Minimum tvOS": "最低 tvOS",
+    "SideInstaller is busy with your Apple TV. Wait for it to finish, then try again.":
+        "SideInstaller は Apple TV の処理中です。終わるのを待ってから、もう一度お試しください。",
+    "Apple wouldn't register the Apple TV (%@).": "Apple がこの Apple TV を登録しませんでした（%@）。",
+    "%@ is an Apple TV app. Install it from Tools › Apple TV.":
+        "%@ は Apple TV 用アプリです。「ツール › Apple TV」からインストールしてください。",
+
+    // MARK: - LiveContainer: its copies, and installing into it
+
+    "It takes no App ID there, and isn't one of a free Apple ID's 3 apps.":
+        "LiveContainer の中では App ID を使わず、無料の Apple ID の 3 つのアプリにも数えられません。",
+    "Install as": "インストールする名前",
+    "LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows.":
+        "LiveContainer2 と 3 は、LiveContainer で共有アプリに変換したアプリを開くので、2 つを同時に開いておけます。先に LiveContainer 本体をインストールしてください。コピーはそれぞれ、無料の Apple ID で許可される 3 つのアプリの 1 つに数えられます。",
+    "Install LiveContainer with this Apple ID first: its copies share its apps.":
+        "先にこの Apple ID で LiveContainer をインストールしてください。コピーは LiveContainer のアプリを共有します。",
+    "SideInstaller makes copies of LiveContainer with an Apple ID only. Pick yours under Settings › Signing.":
+        "SideInstaller が LiveContainer のコピーを作れるのは Apple ID を使うときだけです。「設定 › 署名」で自分の Apple ID を選んでください。",
+    "Opening LiveContainer": "LiveContainer を開いています",
+    "LiveContainer has %@ and installs it now.": "LiveContainer が %@ を受け取り、インストール中です。",
+    "Waiting for LiveContainer to ask for %@": "LiveContainer が %@ を要求するのを待っています",
+    "LiveContainer is getting %@": "LiveContainer が %@ を受信中",
+    "LiveContainer stopped reading the app. Try again.":
+        "LiveContainer がアプリの読み込みを止めました。もう一度お試しください。",
+    "LiveContainer didn't ask for the app. Open it, close what runs in it, then try again.":
+        "LiveContainer がアプリを要求しませんでした。LiveContainer を開き、中で動いているものを閉じてから、もう一度お試しください。",
+
+    // MARK: - Links that add a source
+
+    "Add this source?": "このソースを追加しますか？",
+    "Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one.":
+        "そのアプリ、アップデート、ニュースが「ソース」に表示されます。ソースは誰でも公開できるので、信頼できるものだけを追加してください。",
+    "That link has no source in it. It needs ?url= followed by the https:// address of the source.":
+        "そのリンクにはソースがありません。?url= に続けて、ソースの https:// アドレスが必要です。",
+    "That link names no app. It needs ?app= followed by the app's bundle ID.":
+        "そのリンクにはアプリの指定がありません。?app= に続けて、アプリのバンドル ID が必要です。",
+
+    // MARK: - Sources: news, and their links in and out
+
+    "There's no source link in it.": "ソースのリンクが含まれていません。",
+    "Added %d sources.": "%d個のソースを追加しました。",
+    "Added 1 source.": "1 個のソースを追加しました。",
+    "You already had %d of them.": "そのうち%d個はすでにあります。",
+    "You already had 1 of them.": "そのうち 1 個はすでにあります。",
+    "%d more": "ほか%d個",
+    "Not added: %@": "追加できなかったもの：%@",
+    "News": "ニュース",
+    "Show all %d": "%d件すべてを表示",
+    "Copy the links": "リンクをコピー",
+    "Save as a file": "ファイルとして保存",
+    "Import sources": "ソースをインポート",
+    "Copy a link that adds it": "このソースを追加するリンクをコピー",
+    "Read this source": "このソースを読み込む",
+    "Show its news": "ニュースを表示",
+    "Paste the links of sources, one under the other, or choose a file with them.":
+        "ソースのリンクを 1 行に 1 つずつペーストするか、リンクの入ったファイルを選んでください。",
+    "Choose a file": "ファイルを選ぶ",
+    "Show %@": "%@ を表示",
+    "Read more": "続きを読む",
+
+    // MARK: - JIT: own scripts and Home Screen icons
+
+    "%@ stopped: %@": "%@ が停止しました：%@",
+    "In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.":
+        "「設定」で「プロファイルがダウンロードされました」をタップし、「インストール」をタップします。すると %@ のアイコンがホーム画面に表示されます。",
+    "Safari didn't take the profile. Try again, and tap Allow when Safari asks.":
+        "Safari がプロファイルを受け取りませんでした。もう一度試し、Safari にきかれたら「許可」をタップしてください。",
+    "LiveContainer's script": "LiveContainer のスクリプト",
+    "%@ isn't a script SideInstaller can keep: a .js file up to 512 KB.":
+        "%@ は SideInstaller に保存できるスクリプトではありません。512 KB までの .js ファイルにしてください。",
+    "%@ isn't a script that can run: %@": "%@ は実行できるスクリプトではありません：%@",
+    "Add to the Home Screen": "ホーム画面に追加",
+    "Open Safari": "Safari を開く",
+    "An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.":
+        "SideInstaller を通して %@ を JIT で開くアイコンです。Safari がプロファイルについてたずねたら「許可」、次に「完了」をタップします。そのあと「設定」で「プロファイルがダウンロードされました」と「インストール」をタップします。",
+    "Remove %@?": "%@ を削除しますか？",
+    "Apps that use it go back to Auto.": "これを使っているアプリは「自動」に戻ります。",
+    "Home Screen icon": "ホーム画面のアイコン",
+    "Your own scripts": "自分のスクリプト",
+    "JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name.":
+        "StikDebug 用に作られた JIT スクリプト（.js）です。アプリ名の下のメニューで選びます。",
+    "Import a script": "スクリプトをインポート",
+    "With JIT on, as soon as this iPhone's debugger is ready.":
+        "JIT をオンにすると、この iPhone のデバッガの準備ができしだい開きます。",
+
+    // MARK: - Mobile Data Mode with Clash Mi
+
+    "No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.":
+        "近くに Wi-Fi がありませんか？WireGuard の代わりに無料アプリの Clash Mi を使うと、モバイルデータでも動きます。方法は SideInstaller の「設定」の「予備の接続」にあります。",
+    "Use mobile data": "モバイルデータを使う",
+    "On mobile data": "モバイルデータ通信中",
+    "On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't.":
+        "モバイルデータでは、SideInstaller はモバイルデータモードで接続します。これには機内モードでも動き続ける VPN が必要です。WireGuard はそこで一時停止しますが、無料アプリの Clash Mi は止まりません。",
+    "Get Clash Mi from the App Store.": "App Store で Clash Mi を入手します。",
+    "Tap Add to Clash Mi, then Add there.": "「Clash Mi に追加」をタップし、Clash Mi で「追加」をタップします。",
+    "In Clash Mi, pick the profile SideInstaller and connect. Then come back here.":
+        "Clash Mi で SideInstaller のプロファイルを選んで接続します。そのあと、ここに戻ってください。",
+    "Add to Clash Mi": "Clash Mi に追加",
+    "Waiting for Clash Mi to add the profile…": "Clash Mi がプロファイルを追加するのを待っています…",
+    "It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is.":
+        "Wi-Fi でも使えます。WireGuard の VPN と違い、この iPhone の通信がすべてこの VPN を通りますが、通信はそのまま流れます。",
+    "Clash Mi has the profile. Pick SideInstaller in it and connect.":
+        "Clash Mi にプロファイルがあります。Clash Mi で SideInstaller を選んで接続してください。",
+    "Clash Mi isn't installed on this iPhone.": "Clash Mi はこの iPhone にインストールされていません。",
+    "Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.":
+        "Clash Mi がプロファイルを追加しませんでした。「Clash Mi に追加」をタップし、Clash Mi で「追加」をタップしてください。",
+
+    // MARK: - Proxy
+
+    "Proxy": "プロキシ",
+    "The proxy can't be reached. Check its address and port.": "プロキシに接続できません。アドレスとポートを確認してください。",
+    "That isn't a proxy of this kind.": "この種類のプロキシではありません。",
+    "The proxy refused the user name or password.": "プロキシがユーザ名またはパスワードを拒否しました。",
+    "The proxy answers, but the internet can't be reached through it.":
+        "プロキシは応答しますが、そこからインターネットに接続できません。",
+    "The proxy didn't answer in time.": "プロキシが時間内に応答しませんでした。",
+    "The proxy is connected.": "プロキシに接続しました。",
+    "The proxy is connected, but %@ doesn't answer through it.": "プロキシに接続しましたが、%@ がプロキシ経由で応答しません。",
+    "Use the proxy": "プロキシを使う",
+    "For a network that blocks Apple or GitHub. Signing in, the sources and downloads go through it; installing on this iPhone doesn't.":
+        "Apple や GitHub を遮断するネットワーク用です。サインイン、ソース、ダウンロードがプロキシを通ります。この iPhone へのインストールは通りません。",
+    "Address and port": "アドレスとポート",
+    "User name, if it has one": "ユーザ名（ある場合）",
+    "Password (unchanged)": "パスワード（変更なし）",
+    "Password, if it has one": "パスワード（ある場合）",
+    "Connect": "接続",
+    "Connecting…": "接続中…",
+    "Type its address and port, such as proxy.example.com:8080.":
+        "アドレスとポートを入力してください（例：proxy.example.com:8080）。",
+    "Remove the proxy": "プロキシを削除",
+
+    // MARK: - About
+
+    "Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT.":
+        "App ID の再利用、Apple TV、Apple Watch などの元になったプロジェクト。barismd 作、MIT。",
+    "How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT.":
+        "iPhone を通してアプリを Apple Watch に入れる方法。AdminZachary 作、MIT。",
+
+    // MARK: - Certificates iOS refuses, and SideInstaller updating itself
+
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. Under Tools › Certificates, revoke the one SideInstaller signs with, then try again: it gets a new one.":
+        "このアプリの署名に使った証明書は有効ではないと iOS が報告しています。失効したか、期限が切れています。「ツール › 証明書」で SideInstaller が署名に使う証明書を失効させてから、もう一度お試しください。新しい証明書を取得します。",
+    "iOS says your certificate “%@” is no longer valid: it was revoked or has run out. Import another one under Settings › Signing, or pick your Apple ID there.":
+        "証明書「%@」は有効ではないと iOS が報告しています。失効したか、期限が切れています。「設定 › 署名」で別の証明書をインポートするか、そこで Apple ID を選んでください。",
+    "This app's provisioning profile is banned (0xe8008024), so the device won't install it. Signing it again probably won't help: sign in with another Apple ID.":
+        "このアプリのプロビジョニングプロファイルは禁止されているため（0xe8008024）、デバイスにインストールできません。署名し直してもおそらく解決しません。別の Apple ID でサインインしてください。",
+    "Your provisioning profile “%@” is banned (0xe8008024), so iOS won't install apps signed with it. Import another certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "プロビジョニングプロファイル「%@」は禁止されているため（0xe8008024）、これで署名したアプリは iOS にインストールできません。「設定 › 署名」で別の証明書とプロファイルをインポートするか、そこで Apple ID を選んでください。",
+    "iOS refused your certificate":
+        "iOS が証明書を拒否しました",
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.":
+        "このアプリの署名に使った証明書は有効ではないと iOS が報告しています。失効したか、期限が切れています。この iPhone の日付が間違っている場合は、正しく直してからもう一度「インストール」をタップしてください。そうでなければ証明書を失効させてください。SideInstaller が新しい証明書を取得し、インストールを続けます。この操作は取り消せません。",
+    "SideInstaller closes when the new version is in place. That's iOS replacing it, not a crash: open it again from the Home Screen.":
+        "新しいバージョンに置き換わると SideInstaller は閉じます。iOS が入れ替えているだけで、クラッシュではありません。ホーム画面からもう一度開いてください。",
+    "Open it again in a moment.":
+        "まもなく開き直せます。",
+    "This is the new SideInstaller, version %@. iOS closed the old one to put it in place.":
+        "新しい SideInstaller、バージョン %@ です。iOS が入れ替えのために古いほうを閉じました。",
 ]

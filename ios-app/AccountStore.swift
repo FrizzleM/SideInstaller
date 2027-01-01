@@ -47,15 +47,15 @@ final class AccountStore: ObservableObject {
     /// in lower case (`teamKey`). An Apple ID on one team has none here.
     @Published private(set) var teams: [String: DeveloperTeam] = [:]
 
+    /// The team each Apple ID last signed in with, the same way: what tells
+    /// which of them can refresh an app.
+    private(set) var lastTeams: [String: String] = [:]
+
     private static let accountsKey = "savedAppleAccounts"
+    private static let lastTeamsKey = "lastTeamByAppleID"
     private static let activeKey = "activeAppleAccountID"
     private static let teamsKey = "signingTeamByAppleID"
-    /// Keychain service every saved password is filed under.
-    private static let service = "com.frizzle.SideInstaller.appleID"
-    /// When a saved password can be read: while locked (after the first unlock
-    /// since restart), since signing can run unattended, and on this iPhone
-    /// only, so a backup can't carry it to another device.
-    private static let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    private static let passwords = KeychainPasswords(service: "com.frizzle.SideInstaller.appleID")
 
     /// Passwords the keychain rejected, kept in memory for this launch only.
     private var volatilePasswords: [UUID: String] = [:]
@@ -76,6 +76,7 @@ final class AccountStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([String: DeveloperTeam].self, from: data) {
             teams = decoded
         }
+        lastTeams = defaults.dictionary(forKey: Self.lastTeamsKey) as? [String: String] ?? [:]
         Self.keepPasswordsOnThisDevice()
     }
 
@@ -108,7 +109,7 @@ final class AccountStore: ObservableObject {
     }
 
     func password(for account: SavedAccount) -> String {
-        volatilePasswords[account.id] ?? Self.keychainRead(account.id) ?? ""
+        volatilePasswords[account.id] ?? Self.passwords.read(account.id.uuidString) ?? ""
     }
 
     /// Drops the sign-ins kept for the active account: what sign-in reports of
@@ -146,9 +147,29 @@ final class AccountStore: ObservableObject {
     /// team left, so nothing was asked.
     func signedIn(_ appleID: String, withTeam teamID: String?) {
         let key = Self.teamKey(appleID)
+        if let teamID, lastTeams[key] != teamID {
+            lastTeams[key] = teamID
+            UserDefaults.standard.set(lastTeams, forKey: Self.lastTeamsKey)
+        }
         guard let teamID, let remembered = teams[key], remembered.teamId != teamID else { return }
         teams[key] = nil
         persistTeams()
+    }
+
+    /// The team `appleID` last signed in with.
+    func lastTeam(of appleID: String) -> String? { lastTeams[Self.teamKey(appleID)] }
+
+    /// The saved Apple ID that signs for team `teamID`, as its last sign-in had
+    /// it: the one in use when it's that, else the oldest. Nil when none is
+    /// known to.
+    func account(forTeam teamID: String) -> SavedAccount? {
+        Self.account(forTeam: teamID, among: accounts, active: active, lastTeams: lastTeams)
+    }
+
+    static func account(forTeam teamID: String, among accounts: [SavedAccount], active: SavedAccount?,
+                        lastTeams: [String: String]) -> SavedAccount? {
+        let known = accounts.filter { lastTeams[teamKey($0.normalized)] == teamID }
+        return known.first { $0.id == active?.id } ?? known.first
     }
 
     /// Apple IDs don't tell case apart.
@@ -222,7 +243,7 @@ final class AccountStore: ObservableObject {
     private func discard(_ account: SavedAccount) {
         accounts.removeAll { $0.id == account.id }
         volatilePasswords[account.id] = nil
-        Self.keychainDelete(account.id)
+        Self.passwords.delete(account.id.uuidString)
         let key = Self.teamKey(account.normalized)
         guard !accounts.contains(where: { Self.teamKey($0.normalized) == key }) else { return }
         Self.forgetAppleSession(for: account.normalized)
@@ -264,7 +285,7 @@ final class AccountStore: ObservableObject {
     /// Saves the password to the keychain, or to memory with a warning if the
     /// keychain refuses.
     private func store(password: String, for id: UUID) {
-        if let status = Self.keychainWrite(password, for: id) {
+        if let status = Self.passwords.write(password, for: id.uuidString) {
             volatilePasswords[id] = password
             keychainWarning = L("This iPhone's keychain refused to store the password (error %d), so it's kept only until SideInstaller quits.", Int(status))
         } else {
@@ -273,53 +294,15 @@ final class AccountStore: ObservableObject {
         }
     }
 
-    // MARK: - Keychain
-
-    private static func query(_ id: UUID) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: id.uuidString]
-    }
-
-    private static func keychainRead(_ id: UUID) -> String? {
-        var q = query(id)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
-              let data = out as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Returns nil on success, or the `OSStatus` that stopped the write.
-    private static func keychainWrite(_ password: String, for id: UUID) -> OSStatus? {
-        let data = Data(password.utf8)
-        let update = SecItemUpdate(query(id) as CFDictionary,
-                                   [kSecValueData as String: data,
-                                    kSecAttrAccessible as String: accessibility] as CFDictionary)
-        if update == errSecSuccess { return nil }
-        guard update == errSecItemNotFound else { return update }
-
-        var add = query(id)
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = accessibility
-        let status = SecItemAdd(add as CFDictionary, nil)
-        return status == errSecSuccess ? nil : status
-    }
-
     /// Moves passwords saved by earlier versions, readable after first unlock
-    /// on any device a backup is restored to, to `accessibility`. Matches only
+    /// on any device a backup is restored to, to `KeychainPasswords.accessibility`. Matches only
     /// those, so it does nothing once they're moved; one the keychain can't
     /// update yet (say, before the first unlock) is tried again next launch.
     private static func keepPasswordsOnThisDevice() {
         let saved: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: service,
+                                    kSecAttrService as String: passwords.service,
                                     kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
         SecItemUpdate(saved as CFDictionary,
-                      [kSecAttrAccessible as String: accessibility] as CFDictionary)
-    }
-
-    private static func keychainDelete(_ id: UUID) {
-        SecItemDelete(query(id) as CFDictionary)
+                      [kSecAttrAccessible as String: KeychainPasswords.accessibility] as CFDictionary)
     }
 }

@@ -19,7 +19,7 @@ let koreanStrings: [String: String] = [
     "Cancelling": "취소 중",
     "Installed": "설치됨",
     "Something went wrong": "문제가 발생했습니다",
-    "an app by Frizzle & Cyberfilo": "by Frizzle & Cyberfilo",
+    "an app by Frizzle": "by Frizzle",
     "device": "기기",
 
     // MARK: - Welcome
@@ -352,6 +352,9 @@ let koreanStrings: [String: String] = [
     "Downloading the developer disk image… %d%%": "개발자 디스크 이미지 다운로드 중… %d%%",
     "Setting": "설정 중",
     "Reset to real location": "실제 위치로 되돌리기",
+    "Some apps can tell": "일부 앱은 알아챕니다",
+    "iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again.":
+        "iOS는 이렇게 설정한 위치를 시뮬레이션된 위치로 표시하며, 확인하는 앱은 모두 이를 알 수 있습니다. 근태 관리 앱, 은행 앱, 일부 게임은 이 위치를 거부할 수 있습니다. SideInstaller는 이 표시를 숨길 수 없습니다. 이런 앱을 사용하려면 먼저 실제 위치로 되돌린 다음 앱을 다시 여세요.",
     "Location set to %@.": "위치를 %@(으)로 설정했습니다.",
     "Location reset. The device is using its own again.": "위치를 초기화했습니다. 기기가 다시 실제 위치를 사용합니다.",
     "That isn't a valid coordinate.": "올바른 좌표가 아닙니다.",
@@ -454,6 +457,7 @@ let koreanStrings: [String: String] = [
     "Recommended": "추천",
     "Select all": "모두 선택",
     "None": "선택 해제",
+    "Value|None": "없음",
     "Enable %d selected": "선택한 %d개 활성화",
     "Asking Apple": "Apple에 요청하는 중",
     "%d of %d enabled": "%d/%d 활성화됨",
@@ -519,8 +523,8 @@ let koreanStrings: [String: String] = [
     "Expires in %d days — %@": "%d일 후 만료 — %@",
     "Expired %@": "%@에 만료됨",
     "Unused profiles": "사용하지 않는 프로파일",
-    "Issued to App IDs no installed app is running on.":
-        "설치된 어떤 앱도 사용하지 않는 App ID에 발급된 프로파일입니다.",
+    "Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out.":
+        "설치된 어떤 앱도 사용하지 않는 App ID에, 서명한 앱이나 서비스가 발급한 프로파일입니다. iOS는 만료될 때까지 각각 보관합니다.",
     "Older profiles": "이전 프로파일",
     "Bundle identifier": "번들 ID",
     "App ID": "App ID",
@@ -1062,6 +1066,7 @@ let koreanStrings: [String: String] = [
     "Send each coin only on the network shown. Crypto sent on another network can't be recovered.":
         "각 코인은 표시된 네트워크로만 보내세요. 다른 네트워크로 보낸 암호화폐는 복구할 수 없습니다.",
 
+    "Developers": "개발자",
     "Special thanks": "특별한 감사",
     "For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it.":
         "SideInstaller가 iPhone과 통신하는 데 쓰는 라이브러리 idevice에 감사드립니다. 이게 없었다면 이 앱도 없었을 것입니다.",
@@ -1362,6 +1367,8 @@ let koreanStrings: [String: String] = [
         "업데이트",
     "Your sources":
         "내 소스",
+    "All sources":
+        "모든 소스",
     "Check for updates":
         "업데이트 확인",
     "Copy link":
@@ -1521,8 +1528,8 @@ let koreanStrings: [String: String] = [
         "이 iPhone이 연결이 열리자마자 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일을 쓰면 이렇게 동작합니다. 대신 이 iPhone을 자기 자신과 페어링하세요. 도구 › 페어링에서 “다시 생성”을 탭하거나, 먼저 페어링을 진행하는 설치를 탭하세요.",
     "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
         "이 iPhone이 연결이 열리자마자 끊었습니다. iOS 26.4부터는 이 파일 같은 lockdown 방식 페어링 파일을 쓰면 이렇게 동작하므로, 같은 방식으로 새로 만들어도 소용없습니다. 원격 페어링 파일은 계속 사용할 수 있습니다. 컴퓨터에서 idevice_pair를 열고 “Remote pairing”을 선택한 뒤 “Create”를 클릭하고 “Save to file…”을 클릭하세요. 그런 다음 “페어링 파일”에서 그 파일을 가져오세요.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
-        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 페어링 포트를 닫아 두기 때문에 %@:%d이(가) 연결을 거부했습니다. Wi-Fi에 연결하거나, LocalDevVPN을 연결한 채로 에어플레인 모드를 켠 뒤 다시 시도하세요.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.":
+        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 페어링 포트를 닫아 두기 때문에 %@:%d이(가) 연결을 거부했습니다. Wi-Fi에 연결하거나, %@을 연결한 채로 에어플레인 모드를 켠 뒤 다시 시도하세요.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
         "LocalDevVPN이 설치되어 있지 않고, App Store에서도 내려갔습니다. 대신 WireGuard에서 Loopback을 사용하세요. 방법은 SideInstaller 설정의 예비 연결에서 볼 수 있습니다.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
@@ -1585,15 +1592,15 @@ let koreanStrings: [String: String] = [
     "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
         "iOS는 한 번에 VPN을 하나만 실행하므로, Loopback을 켜면 다른 VPN은 꺼집니다.",
     "Backup connection": "예비 연결",
-    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
-        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 LocalDevVPN을 통한 새 연결을 받지 않습니다.",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.":
+        "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 %@을 통한 새 연결을 받지 않습니다.",
     "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
         "Wi-Fi나 개인용 핫스팟이 더 간단합니다. 둘 중 하나가 켜져 있으면 SideInstaller가 스스로 연결합니다. 하나를 켜고 다시 시도하세요.",
     "Use Wi-Fi or Hotspot Instead": "Wi-Fi 또는 핫스팟 사용",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "에어플레인 모드를 탭하여 켭니다. Wi-Fi는 끈 채로, LocalDevVPN은 연결된 채로 둡니다.",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
-        "에어플레인 모드는 켜졌지만 LocalDevVPN이 연결되어 있지 않습니다. 다시 연결하세요.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.":
+        "에어플레인 모드를 탭하여 켭니다. Wi-Fi는 끈 채로, %@은 연결된 채로 둡니다.",
+    "Airplane Mode is on, but %@ isn't connected. Connect it again.":
+        "에어플레인 모드는 켜졌지만 %@이 연결되어 있지 않습니다. 다시 연결하세요.",
     "Connection": "연결",
     "Backup app": "예비 연결 앱",
     "This iPhone": "이 iPhone",
@@ -2056,4 +2063,305 @@ let koreanStrings: [String: String] = [
     "Beta builds": "베타 빌드",
     "Builds from before a release. They may be unstable.": "출시 전 빌드입니다. 불안정할 수 있습니다.",
     "Screenshots": "스크린샷",
+
+    // MARK: - App IDs: taking over a free one, and one for each extension
+
+    "Use one that's free": "비어 있는 App ID 사용",
+    "Or use one that's free": "또는 비어 있는 App ID 사용",
+    "These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it.":
+        "이 App ID들은 지금은 없는 앱의 것입니다. 하나를 골라 준 앱은 그 번들 ID로 설치되고, 업데이트하거나 갱신해도 그대로 유지됩니다.",
+    "Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.":
+        "확장 프로그램마다 App ID를 하나씩 받으므로 서명할 때 %d개가 등록됩니다. 각각 7일 동안 개수에 포함됩니다.",
+    "An App ID for each extension": "확장 프로그램마다 App ID 하나씩",
+    "An App ID for its extension takes one more of yours. Only for an app that's refused without it.":
+        "확장 프로그램에 App ID를 주면 App ID를 하나 더 씁니다. 그것이 없으면 거부되는 앱에만 쓰세요.",
+    "An App ID for each extension takes %d more of yours. Only for an app that's refused without them.":
+        "확장 프로그램마다 App ID를 주면 App ID를 %d개 더 씁니다. 그것이 없으면 거부되는 앱에만 쓰세요.",
+    "Used by %@": "%@ 앱이 사용 중",
+    "Free: no app uses it": "비어 있음: 사용하는 앱 없음",
+    "Used by": "사용하는 앱",
+    "No app on this iPhone": "이 iPhone에는 없음",
+    "%@ has an extension signed with the app's own profile, and it was refused that way.":
+        "%@에는 앱 자체의 프로파일로 서명한 확장 프로그램이 하나 있으며, 그 상태로는 거부되었습니다.",
+    "%@ has %d extensions signed with the app's own profile, and it was refused that way.":
+        "%@에는 앱 자체의 프로파일로 서명한 확장 프로그램이 %d개 있으며, 그 상태로는 거부되었습니다.",
+    "Its extensions were refused": "확장 프로그램이 거부됨",
+    "With an App ID of its own it may work: that takes one more of your App IDs. Or leave it out under Customize.":
+        "자체 App ID를 주면 작동할 수도 있습니다. App ID를 하나 더 씁니다. 아니면 사용자화에서 빼세요.",
+    "With an App ID each they may work: that takes %d more of your App IDs. Or leave extensions out under Customize.":
+        "각각 App ID를 주면 작동할 수도 있습니다. App ID를 %d개 더 씁니다. 아니면 사용자화에서 확장 프로그램을 빼세요.",
+    "Give each an App ID": "각각 App ID 주기",
+
+    // MARK: - Deleting an app, signing it again and updating all
+
+    "An install is already running. Wait for it to finish, then update.":
+        "이미 설치가 진행 중입니다. 끝날 때까지 기다린 다음 업데이트하세요.",
+    "An install is already running. Wait for it to finish, then delete the app.":
+        "이미 설치가 진행 중입니다. 끝날 때까지 기다린 다음 앱을 삭제하세요.",
+    "Nothing was updated.": "업데이트한 앱이 없습니다.",
+    "Downloading %@": "%@ 다운로드 중",
+    "Updating %@": "%@ 업데이트 중",
+    "Updated %d of %d apps.": "앱 %2$d개 중 %1$d개를 업데이트했습니다.",
+    "Updated %@.": "%@ 앱을 업데이트했습니다.",
+    "The app and its data are deleted from this iPhone.": "앱과 데이터가 이 iPhone에서 삭제됩니다.",
+    "Your apps are being refreshed. Wait for that to finish, then try again.":
+        "앱을 갱신하는 중입니다. 끝날 때까지 기다린 다음 다시 시도하세요.",
+    "What the source has for %@ isn't an IPA.": "소스에 있는 %@ 파일은 IPA가 아닙니다.",
+    "The source has another app there now (%@).": "소스의 그 자리에는 이제 다른 앱이 있습니다(%@).",
+    "SideInstaller doesn't have its IPA any more.": "SideInstaller에 그 앱의 IPA가 더 이상 없습니다.",
+    "Update %@?": "%@ 앱을 업데이트할까요?",
+    "Update %d apps?": "앱 %d개를 업데이트할까요?",
+    "Update all": "모두 업데이트",
+    "They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.":
+        "소스에서 다운로드하고 서명하여 이 iPhone의 앱 위에 설치합니다. 데이터는 그대로 유지됩니다.",
+
+    // MARK: - Apple Watch
+
+    "Tap Trust on your Apple Watch": "Apple Watch에서 신뢰를 탭하세요",
+    "Installing on your Apple Watch": "Apple Watch에 설치 중",
+    "Not on the Watch yet": "아직 Watch에 없음",
+    "Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone.":
+        "이번 한 번만 Apple Watch에서 SideInstaller를 신뢰할지 묻습니다. 잠금을 해제한 채 iPhone 가까이에 두세요.",
+    "Skip the Apple Watch app": "Apple Watch 앱 건너뛰기",
+    "Install on Apple Watch": "Apple Watch에 설치",
+    "Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own.":
+        "Apple Watch 앱은 이 iPhone과 페어링된 Watch에 설치되며, 자체 App ID가 필요합니다.",
+    "Install its Apple Watch app": "Apple Watch 앱 설치",
+    "Its Apple Watch app was left out: no paired Apple Watch was found.":
+        "Apple Watch 앱을 뺐습니다. 페어링된 Apple Watch를 찾지 못했습니다.",
+    "Its Apple Watch app doesn't run on this Watch.": "Apple Watch 앱이 이 Watch에서 실행되지 않습니다.",
+    "Its Apple Watch app wasn't installed. Unlock the Watch, keep it close and refresh the app to try again.":
+        "Apple Watch 앱을 설치하지 못했습니다. Watch의 잠금을 해제하고 가까이 둔 다음, 앱을 갱신하여 다시 시도하세요.",
+    "Its Apple Watch app wasn't refreshed: %@": "Apple Watch 앱을 갱신하지 못했습니다: %@",
+
+    // MARK: - Apple TV
+
+    "That Apple TV isn't paired any more.": "그 Apple TV는 더 이상 페어링되어 있지 않습니다.",
+    "Join Wi-Fi first: the Apple TV has to be on the same network as this iPhone.":
+        "먼저 Wi-Fi에 연결하세요. Apple TV가 이 iPhone과 같은 네트워크에 있어야 합니다.",
+    "Connecting to %@": "%@에 연결 중",
+    "%@ no longer accepts SideInstaller's pairing. Pair it again.":
+        "%@에서 SideInstaller의 페어링을 더 이상 받아들이지 않습니다. 다시 페어링하세요.",
+    "%@ doesn't answer. Turn it on, on the same Wi-Fi as this iPhone, then try again.":
+        "%@에서 응답이 없습니다. 이 iPhone과 같은 Wi-Fi에서 켠 다음 다시 시도하세요.",
+    "Looking for an Apple TV": "Apple TV를 찾는 중",
+    "SideInstaller found no Apple TV that's ready to pair. On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices and stay on that page, then try again. If it's open already, check that Local Network is on for SideInstaller in this iPhone's Settings.":
+        "SideInstaller가 페어링할 준비가 된 Apple TV를 찾지 못했습니다. Apple TV에서 설정 › 리모컨 및 기기 › Remote 앱 및 기기를 열고 그 페이지에 머문 다음 다시 시도하세요. 이미 열려 있다면 이 iPhone의 설정에서 SideInstaller의 로컬 네트워크가 켜져 있는지 확인하세요.",
+    "Paired with %@, but it doesn't answer yet. Try to install an app in a moment.":
+        "%@와(과) 페어링했지만 아직 응답이 없습니다. 잠시 후 앱을 설치해 보세요.",
+    "The Apple TV wants a pause after so many tries. Pair again in %d seconds.":
+        "시도가 너무 많아 Apple TV가 잠시 기다리라고 합니다. %d초 후에 다시 페어링하세요.",
+    "The Apple TV didn't finish pairing. Open its Remote App and Devices page again, then try again.":
+        "Apple TV가 페어링을 마치지 못했습니다. Remote 앱 및 기기 페이지를 다시 연 다음 다시 시도하세요.",
+    "That wasn't the code. Open the Remote App and Devices page on the Apple TV again, then try again.":
+        "코드가 맞지 않습니다. Apple TV에서 Remote 앱 및 기기 페이지를 다시 연 다음 다시 시도하세요.",
+    "Paired with %@.": "%@와(과) 페어링했습니다.",
+    "Turn on Developer Mode there too: Settings › Privacy & Security › Developer Mode.":
+        "Apple TV에서도 개발자 모드를 켜세요: 설정 › 개인정보 보호 및 보안 › 개발자 모드.",
+    "Signing %@": "%@ 서명 중",
+    "This Apple TV already has three apps signed with a free Apple ID, the most tvOS allows, counting expired ones. Delete one of them, then try again.":
+        "이 Apple TV에는 무료 Apple ID로 서명한 앱이 이미 3개 있습니다. 만료된 앱을 포함해 tvOS가 허용하는 최대 개수입니다. 하나를 삭제한 다음 다시 시도하세요.",
+    "%@ isn't an Apple TV app.": "%@은(는) Apple TV 앱이 아닙니다.",
+    "SideInstaller can't read that IPA any more. Import it again.":
+        "SideInstaller가 그 IPA를 더 이상 읽을 수 없습니다. 다시 가져오세요.",
+    "%@ needs tvOS %@ or later, and this Apple TV runs tvOS %@.":
+        "%@에는 tvOS %@ 이상이 필요한데, 이 Apple TV의 버전은 tvOS %@입니다.",
+    "Signing in to Apple": "Apple에 로그인하는 중",
+    "%@ is on %@.": "%@ 앱을 %@에 설치했습니다.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Import it and install it again.":
+        "이번에는 %@ 앱을 다시 서명해야 하는데, 설치할 때 쓴 IPA가 SideInstaller에 없습니다. IPA를 가져와서 다시 설치하세요.",
+    "SideInstaller hasn't installed an app on an Apple TV yet, so there's nothing to refresh.":
+        "SideInstaller가 아직 Apple TV에 앱을 설치하지 않아서 갱신할 것이 없습니다.",
+    "Deleting %@": "%@ 삭제 중",
+    "Forget %@?": "%@을(를) 지울까요?",
+    "Forget": "지우기",
+    "To install apps there again, pair it again.": "그곳에 앱을 다시 설치하려면 다시 페어링하세요.",
+    "SideInstaller can't refresh its apps any more: each stops opening once its days run out.":
+        "SideInstaller가 더 이상 그 앱들을 갱신할 수 없습니다. 각 앱은 남은 날이 끝나면 열리지 않습니다.",
+    "Stopping after this step": "이 단계가 끝나면 중지합니다",
+    "That wasn't the code. Type the new one the Apple TV shows.":
+        "코드가 맞지 않습니다. Apple TV에 표시된 새 코드를 입력하세요.",
+    "Type the code the Apple TV shows.": "Apple TV에 표시된 코드를 입력하세요.",
+    "Code": "코드",
+    "Pair": "페어링",
+    "Which Apple TV?": "어느 Apple TV인가요?",
+    "Pair another Apple TV": "다른 Apple TV 페어링",
+    "Pair your Apple TV": "Apple TV 페어링",
+    "Connect the Apple TV and this iPhone to the same network.":
+        "Apple TV와 이 iPhone을 같은 네트워크에 연결하세요.",
+    "On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices, and stay on that page.":
+        "Apple TV에서 설정 › 리모컨 및 기기 › Remote 앱 및 기기를 열고 그 페이지에 머무르세요.",
+    "Tap Pair here, then type the code the Apple TV shows.":
+        "여기서 페어링을 탭한 다음 Apple TV에 표시된 코드를 입력하세요.",
+    "Apps made for Apple TV are signed with your Apple ID, as on this iPhone, and last 7 days on a free one.":
+        "Apple TV용 앱은 이 iPhone에서처럼 사용자의 Apple ID로 서명되며, 무료 Apple ID에서는 7일 동안 쓸 수 있습니다.",
+    "SideInstaller hasn't put an app there yet.": "SideInstaller가 아직 그곳에 앱을 넣지 않았습니다.",
+    "Install an app": "앱 설치",
+    "Install on %@": "%@에 설치",
+    "Only apps made for Apple TV (tvOS) run there. They use your Apple ID's App IDs, too.":
+        "그곳에서는 Apple TV(tvOS)용 앱만 실행됩니다. 이 앱들도 사용자의 Apple ID에 있는 App ID를 씁니다.",
+    "Installed on": "설치된 기기",
+    "Sign again": "다시 서명",
+    "Delete app": "앱 삭제",
+    "Delete %@?": "%@을(를) 삭제할까요?",
+    "The app and its data are deleted from the Apple TV.": "앱과 데이터가 Apple TV에서 삭제됩니다.",
+    "On Apple TV": "Apple TV에 있는 앱",
+    "Minimum tvOS": "최소 tvOS",
+    "SideInstaller is busy with your Apple TV. Wait for it to finish, then try again.":
+        "SideInstaller가 Apple TV 작업을 하고 있습니다. 끝날 때까지 기다린 다음 다시 시도하세요.",
+    "Apple wouldn't register the Apple TV (%@).": "Apple이 Apple TV를 등록하지 않았습니다(%@).",
+    "%@ is an Apple TV app. Install it from Tools › Apple TV.":
+        "%@은(는) Apple TV 앱입니다. 도구 › Apple TV에서 설치하세요.",
+
+    // MARK: - LiveContainer: its copies, and installing into it
+
+    "It takes no App ID there, and isn't one of a free Apple ID's 3 apps.":
+        "그 안에서는 App ID를 쓰지 않으며, 무료 Apple ID의 앱 3개에도 포함되지 않습니다.",
+    "Install as": "설치할 이름",
+    "LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows.":
+        "LiveContainer2와 3은 LiveContainer에서 공유 앱으로 변환한 앱을 열어 주므로 두 앱을 동시에 열어 둘 수 있습니다. 먼저 LiveContainer를 설치하세요. 사본은 각각 무료 Apple ID가 허용하는 앱 3개 중 하나로 계산됩니다.",
+    "Install LiveContainer with this Apple ID first: its copies share its apps.":
+        "먼저 이 Apple ID로 LiveContainer를 설치하세요. 사본은 LiveContainer의 앱을 함께 씁니다.",
+    "SideInstaller makes copies of LiveContainer with an Apple ID only. Pick yours under Settings › Signing.":
+        "SideInstaller는 Apple ID를 쓸 때만 LiveContainer 사본을 만들 수 있습니다. 설정 › 서명에서 사용자의 Apple ID를 선택하세요.",
+    "Opening LiveContainer": "LiveContainer 여는 중",
+    "LiveContainer has %@ and installs it now.": "LiveContainer가 %@을(를) 받아 지금 설치하고 있습니다.",
+    "Waiting for LiveContainer to ask for %@": "LiveContainer가 %@을(를) 요청하기를 기다리는 중",
+    "LiveContainer is getting %@": "LiveContainer가 %@을(를) 받는 중",
+    "LiveContainer stopped reading the app. Try again.": "LiveContainer가 앱 읽기를 멈췄습니다. 다시 시도하세요.",
+    "LiveContainer didn't ask for the app. Open it, close what runs in it, then try again.":
+        "LiveContainer가 앱을 요청하지 않았습니다. LiveContainer를 열고 안에서 실행 중인 것을 닫은 다음 다시 시도하세요.",
+
+    // MARK: - Links that add a source
+
+    "Add this source?": "이 소스를 추가할까요?",
+    "Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one.":
+        "앱과 업데이트, 소식이 소스에 표시됩니다. 소스는 누구나 공개할 수 있으니 신뢰하는 소스만 추가하세요.",
+    "That link has no source in it. It needs ?url= followed by the https:// address of the source.":
+        "그 링크에는 소스가 없습니다. ?url= 뒤에 소스의 https:// 주소가 와야 합니다.",
+    "That link names no app. It needs ?app= followed by the app's bundle ID.":
+        "그 링크에는 앱이 지정되어 있지 않습니다. ?app= 뒤에 앱의 번들 ID가 와야 합니다.",
+
+    // MARK: - Sources: news, and their links in and out
+
+    "There's no source link in it.": "소스 링크가 들어 있지 않습니다.",
+    "Added %d sources.": "소스 %d개를 추가했습니다.",
+    "Added 1 source.": "소스 1개를 추가했습니다.",
+    "You already had %d of them.": "그중 %d개는 이미 있습니다.",
+    "You already had 1 of them.": "그중 1개는 이미 있습니다.",
+    "%d more": "외 %d개",
+    "Not added: %@": "추가하지 못함: %@",
+    "News": "소식",
+    "Show all %d": "%d개 모두 보기",
+    "Copy the links": "링크 복사",
+    "Save as a file": "파일로 저장",
+    "Import sources": "소스 가져오기",
+    "Copy a link that adds it": "이 소스를 추가하는 링크 복사",
+    "Read this source": "이 소스 읽기",
+    "Show its news": "이 소스의 소식 보기",
+    "Paste the links of sources, one under the other, or choose a file with them.":
+        "소스 링크를 한 줄에 하나씩 붙여넣거나, 링크가 담긴 파일을 선택하세요.",
+    "Choose a file": "파일 선택",
+    "Show %@": "%@ 보기",
+    "Read more": "더 읽기",
+
+    // MARK: - JIT: own scripts and Home Screen icons
+
+    "%@ stopped: %@": "%@ 중지됨: %@",
+    "In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.":
+        "설정에서 프로파일이 다운로드됨을 탭한 다음 설치를 탭하세요. 그러면 %@ 아이콘이 홈 화면에 생깁니다.",
+    "Safari didn't take the profile. Try again, and tap Allow when Safari asks.":
+        "Safari가 프로파일을 받지 못했습니다. 다시 시도하고, Safari가 물으면 허용을 탭하세요.",
+    "LiveContainer's script": "LiveContainer의 스크립트",
+    "%@ isn't a script SideInstaller can keep: a .js file up to 512 KB.":
+        "%@은(는) SideInstaller에 보관할 수 있는 스크립트가 아닙니다. 512KB 이하의 .js 파일이어야 합니다.",
+    "%@ isn't a script that can run: %@": "%@은(는) 실행할 수 있는 스크립트가 아닙니다: %@",
+    "Add to the Home Screen": "홈 화면에 추가",
+    "Open Safari": "Safari 열기",
+    "An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.":
+        "SideInstaller를 거쳐 %@ 앱을 JIT로 여는 아이콘입니다. Safari가 프로파일에 대해 물으면 허용을 탭한 다음 완료를 탭하세요. 그런 다음 설정에서 프로파일이 다운로드됨과 설치를 탭하세요.",
+    "Remove %@?": "%@을(를) 제거할까요?",
+    "Apps that use it go back to Auto.": "이 스크립트를 쓰는 앱은 자동으로 돌아갑니다.",
+    "Home Screen icon": "홈 화면 아이콘",
+    "Your own scripts": "내 스크립트",
+    "JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name.":
+        "StikDebug용으로 만든 JIT 스크립트(.js)입니다. 앱 이름 아래 메뉴에서 하나를 고르세요.",
+    "Import a script": "스크립트 가져오기",
+    "With JIT on, as soon as this iPhone's debugger is ready.":
+        "JIT를 켜면 이 iPhone의 디버거가 준비되는 대로 열립니다.",
+
+    // MARK: - Mobile Data Mode with Clash Mi
+
+    "No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.":
+        "주변에 Wi-Fi가 없나요? WireGuard 대신 무료 앱 Clash Mi를 쓰면 모바일 데이터에서도 됩니다. 방법은 SideInstaller 설정의 예비 연결에 있습니다.",
+    "Use mobile data": "모바일 데이터 사용",
+    "On mobile data": "모바일 데이터 사용 중",
+    "On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't.":
+        "모바일 데이터에서는 SideInstaller가 모바일 데이터 모드로 연결하며, 이때 에어플레인 모드에서도 계속 작동하는 VPN이 필요합니다. WireGuard는 그때 멈추지만 무료 앱 Clash Mi는 멈추지 않습니다.",
+    "Get Clash Mi from the App Store.": "App Store에서 Clash Mi를 받으세요.",
+    "Tap Add to Clash Mi, then Add there.": "Clash Mi에 추가를 탭한 다음 거기서 추가를 탭하세요.",
+    "In Clash Mi, pick the profile SideInstaller and connect. Then come back here.":
+        "Clash Mi에서 SideInstaller 프로파일을 고르고 연결하세요. 그런 다음 여기로 돌아오세요.",
+    "Add to Clash Mi": "Clash Mi에 추가",
+    "Waiting for Clash Mi to add the profile…": "Clash Mi가 프로파일을 추가하기를 기다리는 중…",
+    "It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is.":
+        "Wi-Fi에서도 됩니다. WireGuard의 VPN과 달리 이 VPN은 이 iPhone의 모든 트래픽을 지나가게 하지만, 트래픽은 그대로 전달됩니다.",
+    "Clash Mi has the profile. Pick SideInstaller in it and connect.":
+        "Clash Mi에 프로파일이 있습니다. 거기서 SideInstaller를 고르고 연결하세요.",
+    "Clash Mi isn't installed on this iPhone.": "이 iPhone에 Clash Mi가 설치되어 있지 않습니다.",
+    "Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.":
+        "Clash Mi가 프로파일을 추가하지 않았습니다. Clash Mi에 추가를 탭한 다음 거기서 추가를 탭하세요.",
+
+    // MARK: - Proxy
+
+    "Proxy": "프록시",
+    "The proxy can't be reached. Check its address and port.": "프록시에 연결할 수 없습니다. 주소와 포트를 확인하세요.",
+    "That isn't a proxy of this kind.": "이 종류의 프록시가 아닙니다.",
+    "The proxy refused the user name or password.": "프록시가 사용자 이름 또는 암호를 거부했습니다.",
+    "The proxy answers, but the internet can't be reached through it.":
+        "프록시는 응답하지만, 프록시를 통해 인터넷에 연결할 수 없습니다.",
+    "The proxy didn't answer in time.": "프록시가 제때 응답하지 않았습니다.",
+    "The proxy is connected.": "프록시가 연결되었습니다.",
+    "The proxy is connected, but %@ doesn't answer through it.":
+        "프록시는 연결되었지만, 프록시를 통해 %@에서 응답이 없습니다.",
+    "Use the proxy": "프록시 사용",
+    "For a network that blocks Apple or GitHub. Signing in, the sources and downloads go through it; installing on this iPhone doesn't.":
+        "Apple이나 GitHub를 차단하는 네트워크용입니다. 로그인, 소스, 다운로드는 프록시를 거치지만 이 iPhone에 설치하는 것은 거치지 않습니다.",
+    "Address and port": "주소와 포트",
+    "User name, if it has one": "사용자 이름(있는 경우)",
+    "Password (unchanged)": "암호(변경 없음)",
+    "Password, if it has one": "암호(있는 경우)",
+    "Connect": "연결",
+    "Connecting…": "연결 중…",
+    "Type its address and port, such as proxy.example.com:8080.":
+        "주소와 포트를 입력하세요. 예: proxy.example.com:8080",
+    "Remove the proxy": "프록시 제거",
+
+    // MARK: - About
+
+    "Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT.":
+        "App ID 재사용, Apple TV, Apple Watch 등의 출처입니다. barismd 제작, MIT.",
+    "How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT.":
+        "iPhone을 거쳐 앱을 Apple Watch에 넣는 방법입니다. AdminZachary 제작, MIT.",
+
+    // MARK: - Certificates iOS refuses, and SideInstaller updating itself
+
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. Under Tools › Certificates, revoke the one SideInstaller signs with, then try again: it gets a new one.":
+        "iOS에 따르면 이 앱에 서명한 인증서가 더 이상 유효하지 않습니다. 폐기되었거나 만료되었습니다. 도구 › 인증서에서 SideInstaller가 서명에 쓰는 인증서를 폐기한 뒤 다시 시도하세요. 새 인증서를 받습니다.",
+    "iOS says your certificate “%@” is no longer valid: it was revoked or has run out. Import another one under Settings › Signing, or pick your Apple ID there.":
+        "iOS에 따르면 인증서 “%@”이(가) 더 이상 유효하지 않습니다. 폐기되었거나 만료되었습니다. 설정 › 서명에서 다른 인증서를 가져오거나, 그곳에서 Apple ID를 선택하세요.",
+    "This app's provisioning profile is banned (0xe8008024), so the device won't install it. Signing it again probably won't help: sign in with another Apple ID.":
+        "이 앱의 프로비저닝 프로파일이 차단되어(0xe8008024) 기기에 설치할 수 없습니다. 다시 서명해도 소용없을 가능성이 큽니다. 다른 Apple ID로 로그인하세요.",
+    "Your provisioning profile “%@” is banned (0xe8008024), so iOS won't install apps signed with it. Import another certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "프로비저닝 프로파일 “%@”이(가) 차단되어(0xe8008024) 이 프로파일로 서명한 앱은 iOS에 설치할 수 없습니다. 설정 › 서명에서 다른 인증서와 프로파일을 가져오거나, 그곳에서 Apple ID를 선택하세요.",
+    "iOS refused your certificate":
+        "iOS가 인증서를 거부했습니다",
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.":
+        "iOS에 따르면 이 앱에 서명한 인증서가 더 이상 유효하지 않습니다. 폐기되었거나 만료되었습니다. 이 iPhone의 날짜가 잘못되었다면 바로잡고 설치를 다시 탭하세요. 그렇지 않으면 인증서를 폐기하세요. SideInstaller가 새 인증서를 받아 설치를 계속합니다. 되돌릴 수 없습니다.",
+    "SideInstaller closes when the new version is in place. That's iOS replacing it, not a crash: open it again from the Home Screen.":
+        "새 버전이 자리 잡으면 SideInstaller가 닫힙니다. iOS가 교체하는 것이지 충돌이 아닙니다. 홈 화면에서 다시 여세요.",
+    "Open it again in a moment.":
+        "잠시 후 다시 여세요.",
+    "This is the new SideInstaller, version %@. iOS closed the old one to put it in place.":
+        "새 SideInstaller, 버전 %@입니다. iOS가 교체하려고 이전 앱을 닫았습니다.",
 ]

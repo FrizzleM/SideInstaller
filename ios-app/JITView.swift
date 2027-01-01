@@ -11,6 +11,11 @@ struct JITView: View {
 
     @State private var showSettings = false
     @State private var query = ""
+    /// The app whose Home Screen icon is being asked about.
+    @State private var iconApp: JITApp?
+    @State private var importsScripts = false
+    /// The script Remove asks about.
+    @State private var removing: JITScript?
 
     var body: some View {
         ScrollView {
@@ -29,9 +34,11 @@ struct JITView: View {
                 // Errors show as a popup, which `RootView` lays over the app.
                 appList
                 guestList
+                scriptsCard
             }
             .padding(20)
             .pageColumn()
+            .animation(.smooth(duration: 0.35), value: manager.scripts)
             .animation(.smooth(duration: 0.35), value: manager.apps)
             .animation(.smooth(duration: 0.35), value: manager.guests)
             .animation(.smooth(duration: 0.3), value: manager.isLoading)
@@ -43,6 +50,32 @@ struct JITView: View {
         .background(AppBackground())
         .toolbar { settingsToolbarItem(isPresented: $showSettings) }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $importsScripts) {
+            FileImporterRepresentableView(allowedContentTypes: [.javaScript, .text], allowsMultipleSelection: true) { files in
+                importsScripts = false
+                if !files.isEmpty { manager.addScripts(files) }
+            }
+            .ignoresSafeArea()
+        }
+        .fullScreenCover(item: Binding(get: { manager.homeScreenProfile },
+                                       set: { if $0 == nil { manager.closeHomeScreenProfile() } })) { profile in
+            SafariView(url: profile.share.url) { manager.closeHomeScreenProfile() }.ignoresSafeArea()
+        }
+        .alert(L("Add to the Home Screen"), isPresented: Binding(get: { iconApp != nil }, set: { if !$0 { iconApp = nil } }),
+               presenting: iconApp) { app in
+            Button(L("Open Safari")) { manager.makeHomeScreenIcon(for: app) }
+            Button(L("Cancel"), role: .cancel) { }
+        } message: { app in
+            Text(L("An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.",
+                   app.name))
+        }
+        .alert(L("Remove %@?", removing?.name ?? ""), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+               presenting: removing) { script in
+            Button(L("Remove"), role: .destructive) { manager.removeScript(script) }
+            Button(L("Cancel"), role: .cancel) { }
+        } message: { _ in
+            Text(L("Apps that use it go back to Auto."))
+        }
         .onAppear { manager.autoLoad() }
     }
 
@@ -141,6 +174,7 @@ struct JITView: View {
 
     private var searchField: some View {
         TextField(L("Search by name or bundle ID"), text: $query)
+            .startsWithLanguage()
             .textFieldStyle(.plain)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -210,22 +244,82 @@ struct JITView: View {
 
     private func appRow(_ app: JITApp) -> some View {
         PanelCard {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(app.name)
-                        .font(.subheadline.weight(.medium))
-                    Text(app.shownBundleID)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    modeMenu(app)
-                        .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(app.name)
+                            .font(.subheadline.weight(.medium))
+                        Text(app.shownBundleID)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 8)
+                    enableButton(app)
                 }
-                Spacer(minLength: 8)
-                enableButton(app)
+                HStack(spacing: 12) {
+                    modeMenu(app)
+                    Spacer(minLength: 8)
+                    // Inside LiveContainer, iOS wouldn't open SideInstaller by
+                    // the icon's link.
+                    if !Engine.runsInLiveContainer { homeScreenButton(app) }
+                }
             }
         }
+    }
+
+    /// Makes an icon that opens the app with JIT.
+    private func homeScreenButton(_ app: JITApp) -> some View {
+        Button { iconApp = app } label: {
+            HStack(spacing: 4) {
+                if manager.makingIconFor == app.id {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "plus.app")
+                }
+                Text(L("Home Screen icon"))
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .buttonStyle(.plain, sound: .tap)
+        .disabled(manager.makingIconFor != nil)
+    }
+
+    /// JIT scripts of the user's own, picked for an app from the menu under its
+    /// name.
+    private var scriptsCard: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionTitle(title: L("Your own scripts"), systemImage: "scroll")
+                    Text(L("JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(manager.scripts) { script in
+                    HStack(spacing: 12) {
+                        Text(script.name)
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer(minLength: 8)
+                        Button(L("Remove"), role: .destructive) { removing = script }
+                            .buttonStyle(SecondaryButtonStyle(tint: Theme.negative), sound: .tap)
+                            .controlSize(.small)
+                    }
+                }
+                Button { importsScripts = true } label: {
+                    Label(L("Import a script"), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+            }
+        }
+        .padding(.top, 8)
     }
 
     /// How JIT stays on for the app, and the menu to change it.
@@ -235,7 +329,7 @@ struct JITView: View {
         return Menu {
             Picker(selection: Binding(get: { manager.mode(for: app) },
                                       set: { manager.setMode($0, for: app) })) {
-                ForEach(JITMode.allCases) { choice in
+                ForEach(JITMode.builtIn + manager.scripts.map { .script($0.name) }) { choice in
                     Text(title(of: choice)).tag(choice)
                 }
             } label: {
@@ -261,6 +355,7 @@ struct JITView: View {
         case .universal: JITProtocol.universal.title
         case .legacy: JITProtocol.legacy(regions: 1).title
         case .geode: JITProtocol.geode.title
+        case .script(let name): name
         }
     }
 

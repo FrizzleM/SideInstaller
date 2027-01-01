@@ -11,6 +11,7 @@ use crate::{
         application::{Application, SpecialApp},
         bundle::Bundle,
         cert_identity::CertificateIdentity,
+        sign_as::Signer,
     },
 };
 
@@ -18,25 +19,35 @@ use crate::{
 /// hashes and signs nested bundles in parallel (upstream cc9fa9c, iLoader
 /// 2.3.0), and embeds the provisioning profile while doing so.
 ///
-/// Every app extension, nested ones too, gets the main app's entitlements and
-/// a copy of its profile, as before the switch: the main profile is the one
-/// that authorizes them (README change 1). apple-codesign-quick gives a nested
-/// bundle only what is listed for its bundle ID, which by default is no profile
-/// and no entitlements, so each extension is listed, ExtensionKit ones in
-/// `Extensions` too (change 14). Frameworks and dylibs get neither, as Xcode
-/// signs them.
+/// `profiles` has the app's profile first, then that of each other bundle with
+/// an App ID of its own (change 24). Every other app extension, nested ones too,
+/// gets the main app's entitlements and a copy of its profile, as before the
+/// switch: the main profile is the one that authorizes them (README change 1).
+/// apple-codesign-quick gives a nested bundle only what is listed for its bundle
+/// ID, which by default is no profile and no entitlements, so each extension is
+/// listed, ExtensionKit ones in `Extensions` too (change 14). Frameworks and
+/// dylibs get neither, as Xcode signs them.
 ///
-/// `extra` are entitlements the user picked, signed in on top of the
-/// profile's for the app and its extensions alike (change 18).
+/// `app_groups` is the order the app looks through its groups in; a profile
+/// has them in any. `extra` are entitlements the user picked, signed in on top
+/// of the profile's for the app and its extensions alike (change 18), but not
+/// for a Watch app, which they weren't picked for.
+///
+/// Returns how many extensions were signed with the app's profile.
+#[allow(clippy::too_many_arguments)]
 pub fn sign(
     app: &mut Application,
     cert_identity: &CertificateIdentity,
-    provisioning_profile: &Profile,
+    profiles: &[(Signer, Profile)],
+    app_groups: &[String],
     special: &Option<SpecialApp>,
     team: &DeveloperTeam,
     extra: Option<&Dictionary>,
-) -> Result<(), Report> {
-    let profile_der: &[u8] = provisioning_profile.encoded_profile.as_ref();
+) -> Result<usize, Report> {
+    let Some(((_, main), others)) = profiles.split_first() else {
+        bail!("no provisioning profile to sign with");
+    };
+    let profile_der: &[u8] = main.encoded_profile.as_ref();
     let profile =
         ProvisioningProfile::parse(profile_der).context("Failed to parse provisioning profile")?;
     let certificate_chain = cert_identity
@@ -48,40 +59,61 @@ pub fn sign(
         certificate_chain,
     );
 
-    let mut entitlements = entitlements(&profile, special, team);
+    let mut main_entitlements = entitlements(&profile, app_groups, special, team);
     if let Some(extra) = extra {
-        let changed = merge_extra_entitlements(&mut entitlements, extra, &team.team_id);
+        let changed = merge_extra_entitlements(&mut main_entitlements, extra, &team.team_id);
         info!("Signing with {} entitlement(s) from the user's file: {}", changed.len(), changed.join(", "));
     }
 
     clear_old_signatures(app)?;
 
-    let mut settings = BundleSigningSettings::new(&team.team_id, entitlements.clone(), Some(&signer));
+    let mut settings =
+        BundleSigningSettings::new(&team.team_id, main_entitlements.clone(), Some(&signer));
     settings.embedded_mobileprovision = Some(profile_der);
+    for (own, profile) in others {
+        let der: &[u8] = profile.encoded_profile.as_ref();
+        let parsed = ProvisioningProfile::parse(der)
+            .context(format!("Failed to parse the provisioning profile of {}", own.identifier))?;
+        let mut granted = entitlements(&parsed, app_groups, special, team);
+        if let Some(extra) = extra.filter(|_| !own.on_watch) {
+            merge_extra_entitlements(&mut granted, extra, &team.team_id);
+        }
+        settings
+            .embedded_mobileprovisions_by_bundle_id
+            .insert(own.identifier.clone(), der);
+        settings
+            .entitlements_by_bundle_id
+            .insert(own.identifier.clone(), granted);
+    }
+    let mut sharing = 0;
     for bundle_id in app_extension_ids(&app.bundle) {
+        if others.iter().any(|(own, _)| own.identifier == bundle_id) {
+            continue;
+        }
         settings
             .embedded_mobileprovisions_by_bundle_id
             .insert(bundle_id.clone(), profile_der);
         settings
             .entitlements_by_bundle_id
-            .insert(bundle_id, entitlements.clone());
+            .insert(bundle_id, main_entitlements.clone());
+        sharing += 1;
     }
 
     info!(
-        "Signing {} and {} app extension(s)",
+        "Signing {}, {sharing} app extension(s) with its profile and {} bundle(s) with one of their own",
         app.bundle
             .bundle_dir
             .file_name()
             .unwrap_or(app.bundle.bundle_dir.as_os_str())
             .to_string_lossy(),
-        settings.entitlements_by_bundle_id.len()
+        others.len()
     );
     sign_bundle(&app.bundle.bundle_dir, &settings).context(format!(
         "Failed to sign bundle: {}",
         app.bundle.bundle_dir.display()
     ))?;
 
-    Ok(())
+    Ok(sharing)
 }
 
 /// The bundle ID of every app extension in `bundle`, nested ones too, whether
@@ -117,13 +149,16 @@ fn clear_old_signatures(app: &Application) -> Result<(), Report> {
     Ok(())
 }
 
-/// The profile's entitlements, plus the keychain groups LiveContainer needs.
+/// The profile's entitlements, with its app groups in the order of
+/// `app_groups`, plus the keychain groups LiveContainer needs.
 fn entitlements(
     profile: &ProvisioningProfile,
+    app_groups: &[String],
     special: &Option<SpecialApp>,
     team: &DeveloperTeam,
 ) -> Dictionary {
     let mut entitlements = profile.entitlements().clone();
+    order_app_groups(&mut entitlements, app_groups);
 
     if matches!(
         special,
@@ -148,6 +183,19 @@ fn entitlements(
     }
 
     entitlements
+}
+
+/// Puts the app groups among `entitlements` in the order of `wanted`, any other
+/// after them: an app that takes the first one it has goes on finding what it
+/// kept there.
+fn order_app_groups(entitlements: &mut Dictionary, wanted: &[String]) {
+    if let Some(plist::Value::Array(groups)) =
+        entitlements.get_mut("com.apple.security.application-groups")
+    {
+        groups.sort_by_key(|group| {
+            wanted.iter().position(|w| Some(w.as_str()) == group.as_string()).unwrap_or(wanted.len())
+        });
+    }
 }
 
 /// Keys the profile alone decides: an app signed with another App ID or team
@@ -222,6 +270,21 @@ mod tests {
                 "com.zarz.mornye.TEAMID1234.PlayerWidget",
             ]
         );
+    }
+
+    #[test]
+    fn app_groups_go_in_the_order_the_app_looks_through_them() {
+        use plist::Value;
+        let list = |groups: &[&str]| Value::Array(groups.iter().map(|g| Value::from(*g)).collect());
+        let mut entitlements = Dictionary::new();
+        let key = "com.apple.security.application-groups";
+        entitlements.insert(key.into(), list(&["group.a", "group.b", "group.other", "group.own"]));
+        order_app_groups(&mut entitlements, &["group.own".into(), "group.b".into(), "group.a".into()]);
+        assert_eq!(entitlements[key], list(&["group.own", "group.b", "group.a", "group.other"]));
+
+        let mut none = Dictionary::new();
+        order_app_groups(&mut none, &["group.own".into()]);
+        assert!(none.is_empty());
     }
 
     /// The user's keys go over the profile's, but never its App ID or team,

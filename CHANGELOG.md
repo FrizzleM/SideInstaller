@@ -2,12 +2,91 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.8.0 (work in progress)
+
+Not released yet.
 
 ### Added
-- **Loopback through your own router**. If your router sends connections to Device IP back
-  to this iPhone, you can turn on **Check for loopback even without a VPN** under **Settings ›
-  Backup connection**. SideInstaller remembers the network by its interface and IPv4 subnet.
+- **Sources lists one source's apps on their own.** The menu beside **Apps** picks the source, or all
+  of them. With all of them, each app says which source it's from, so the same app from two sources
+  can be told apart.
+- **Location spoofing says what it can't do.** iOS marks the location as simulated and tells every app
+  that asks, so attendance apps, banks and some games may refuse it. See README.md ("Location
+  spoofing").
+
+Most of the rest comes from [BariStore](https://github.com/barismd/BariStore), which had it first.
+
+- **An app can take over an App ID no app uses any more.** A free Apple ID gets 10 App IDs in 7 days,
+  and deleting an app gives none back. When an app needs a new one, **Use one that's free** lists those
+  of apps that are gone. The app is installed under that App ID's bundle ID, and its updates and
+  refreshes keep it. See README.md ("App IDs").
+- **Developer portal says which app uses each App ID**, and which are free. It counts the apps on an
+  Apple TV and those Side by Side put on another iPhone.
+- **An app whose extensions iOS refuses can have an App ID for each of them.** Extensions go on sharing
+  the app's profile, which costs no App IDs. When iOS refuses an app signed that way, SideInstaller
+  offers to try again with one each, and Customize has a switch for it.
+- **Update all**, under Sources, installs every update in one go. Each app keeps its data.
+- **Delete app**, on an app's page under Tools › Sideloaded apps, deletes it with its data.
+- **Apple Watch apps.** With **Install on Apple Watch** on, under Customize, an app's Watch app goes to
+  the Watch paired with this iPhone, and refreshes keep it going. It needs App IDs of its own.
+- **Tools › Apple TV** pairs with an Apple TV on the same network, installs apps made for tvOS on it and
+  refreshes them. My apps shows how long they have left, and a Shortcuts action, Refresh Apple TV Apps,
+  can refresh them every day.
+- **Install it in LiveContainer**, for your own IPA and for a source's apps. An app takes no App ID
+  there, and isn't one of a free Apple ID's 3 apps.
+- **LiveContainer2 and LiveContainer3.** Customize installs LiveContainer as a second and a third copy
+  that share its apps, so two of them can be open side by side.
+- **A Home Screen icon that opens an app with JIT**, from its card under Tools › JIT.
+- **Your own JIT scripts.** Tools › JIT takes .js files made for StikDebug, and an app can use one in
+  place of the modes. A script set in LiveContainer for an app inside it is used too.
+- **Sources shows its sources' news**, and can import and export the list, put it in another order and
+  leave a source out for a while. `sideinstaller://source?url=` links add a source.
+- **Settings › Proxy**, HTTP or SOCKS5, for a network that blocks Apple or GitHub.
+- **Mobile Data Mode works with Clash Mi**, a free app, now that LocalDevVPN has left the App Store.
+  Settings › Backup connection has the steps.
+- **Loopback through your own router** (#287). If your router sends what goes to Device IP back to this
+  iPhone, SideInstaller can use that with no VPN on: turn on **Check for loopback even without a VPN**
+  under **Settings › Backup connection**. It's off by default, holds for that one network, and is only
+  for a network you control. Thanks to [iCyrene093](https://github.com/iCyrene093) (#293).
+- **Dutch, Russian, Arabic and Traditional Chinese.**
+
+### Changed
+- **Sources has a tab of its own**, between Tools and About, instead of a tile near the end of Tools.
+  The number of updates shows on the tab.
+- **Developer portal has an icon of its own**, drawn like the other tools' and in the main color.
+- **A refresh signs each app with the Apple ID that signed it**, when that one is saved in Settings.
+  It used to skip the apps of any other than the one in use.
+- **An app keeps all of its app groups.** One group took their place, so an app that shares data
+  through several, or looks for its own, didn't find it.
+- **A refresh downloads an app's IPA again when it's gone**, from a source that still has that version.
+- **Old provisioning profiles are removed** once a newer one does their work. iOS keeps each until it
+  runs out, and dozens of them make Settings › General › VPN & Device Management slow to open.
+- **Profiles no app uses show the team they're from.** Another tool or a signing service may have left
+  them, under names that say nothing.
+
+### Fixed
+- **Updating SideInstaller with itself no longer looks like a crash.** iOS closes an app while it puts
+  a new copy in its place, and its notification then said the install had failed. SideInstaller now
+  says beforehand that it will close, ends the notification in time, and the new copy says that it
+  worked. The version you update from has to be 2.8.0 or later for this.
+- **An install iOS refuses for its certificate (0xe8008018) says so**, and offers to revoke the
+  certificate and make a new one, after asking. With an imported certificate, it says to import
+  another. It used to show iOS's own error.
+- **An install refused because its provisioning profile is banned (0xe8008024) says so**, also with
+  Side by Side and on an Apple TV, and to sign in with another Apple ID. With an imported certificate,
+  it says to import another. It used to offer an App ID for each of the app's extensions, which doesn't
+  help, and could send the whole app a second time. Thanks to [gablilli](https://github.com/gablilli),
+  whose [change to siboot](https://github.com/FrizzleM/siboot/pull/30) this comes from.
+- **A certificate that has run out or was revoked is no longer picked to sign with** when Apple still
+  lists it. Of several that would do, the one that lasts longest is used.
+- **SideStore's own sign-in no longer stops at one busy server.** The SideStore in LiveContainer's
+  nightlies since 29 December moves on to another anisette server by itself, unless Auto Rotation is
+  off, and SideInstaller turned it off. In those builds it now stays on, and installing one again turns
+  it back on. Older builds still get it turned off, as they'd move on to servers Apple refuses. A
+  SideStore set to ani.sidestore.io, .app or .zip keeps that server, as they have moved to Apple's Mac
+  library, the kind Apple accepts. Thanks to [Maotechh](https://github.com/Maotechh) (#298).
+- **"None" said "Deselect" where it's a value**, in Chinese, Japanese, Korean and Vietnamese.
+- **File sizes go by the app's language**, not by the iPhone's.
 
 ## 2.7.5
 

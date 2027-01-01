@@ -11,6 +11,23 @@ use tracing::{debug, warn};
 
 use crate::IdeviceError;
 
+/// The proxy requests go through; see `set_proxy`.
+static PROXY: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Has every request from now on go through the proxy at `address`, an `http://`
+/// or `socks5h://` one, or through none.
+pub fn set_proxy(address: Option<String>) {
+    *PROXY.write().unwrap_or_else(|e| e.into_inner()) = address;
+}
+
+fn client() -> Result<reqwest::Client, IdeviceError> {
+    let mut builder = reqwest::Client::builder();
+    if let Some(address) = &*PROXY.read().unwrap_or_else(|e| e.into_inner()) {
+        builder = builder.proxy(reqwest::Proxy::all(address)?);
+    }
+    Ok(builder.build()?)
+}
+
 /// TSS client version string sent in requests
 const TSS_CLIENT_VERSION_STRING: &str = "libauthinstall-1033.0.2";
 /// Apple's TSS endpoint URL
@@ -73,7 +90,7 @@ impl TSSRequest {
             "Sending TSS request: {}",
             crate::pretty_print_dictionary(&self.inner)
         );
-        let client = reqwest::Client::new();
+        let client = client()?;
 
         let res = client
             .post(TSS_CONTROLLER_ACTION_URL)

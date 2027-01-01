@@ -1,4 +1,4 @@
-//! Shared C-string helpers for the FFI boundary.
+//! Shared helpers for the FFI boundary: C strings, and a random UUID.
 
 use std::ffi::{c_char, CStr, CString};
 
@@ -43,4 +43,14 @@ pub unsafe fn string_free(p: *mut c_char) {
     if !p.is_null() {
         drop(CString::from_raw(p));
     }
+}
+
+/// A random UUID, in capitals as Apple writes them.
+pub fn uuid() -> Result<String, String> {
+    let mut bytes = [0u8; 16];
+    getrandom::getrandom(&mut bytes).map_err(|e| e.to_string())?;
+    bytes[6] = bytes[6] & 0x0F | 0x40;
+    bytes[8] = bytes[8] & 0x3F | 0x80;
+    let hex = hex::encode_upper(bytes);
+    Ok([&hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]].join("-"))
 }

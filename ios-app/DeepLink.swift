@@ -1,11 +1,18 @@
 import Foundation
 
 /// A `sideinstaller://` link opened from a web page, a chat or another app.
-/// Nothing acts on one until the user says yes to its popup.
+/// Nothing acts on one until the user says yes to its popup, except for opening
+/// an app with JIT: the tap on its icon is the yes.
 enum DeepLink: Hashable {
     /// `sideinstaller://install?url=<link to an .ipa>`: download that IPA as the
     /// custom build, then install it.
     case install(URL)
+    /// `sideinstaller://source?url=<link to a source>`: add that source.
+    case source(URL)
+    /// `sideinstaller://jit?app=<bundle ID>`: open that app with JIT, as the
+    /// Home Screen icons made on the JIT page do. "lc:" before the bundle ID
+    /// is an app inside LiveContainer.
+    case openWithJIT(String)
     /// `sideinstaller://pairingFile?data=<base64 plist>`: a pairing file to
     /// import. SideStore sends one back when asked with
     /// `sidestore://pairing?urlname=sideinstaller`.
@@ -80,6 +87,20 @@ enum DeepLink: Hashable {
             }
             return .link(.install(link))
 
+        case "source":
+            guard let raw = unencodedLink(in: components) ?? query["url"],
+                  let link = Engine.downloadLink(raw)
+            else {
+                return .invalid(L("That link has no source in it. It needs ?url= followed by the https:// address of the source."))
+            }
+            return .link(.source(link))
+
+        case "jit":
+            guard let app = query["app"]?.trimmingCharacters(in: .whitespacesAndNewlines), !app.isEmpty else {
+                return .invalid(L("That link names no app. It needs ?app= followed by the app's bundle ID."))
+            }
+            return .link(.openWithJIT(app))
+
         case "pairingfile":
             guard let raw = query["data"], let data = decodeBase64(raw),
                   data.count <= maxPairingFileBytes
@@ -121,17 +142,27 @@ enum DeepLink: Hashable {
     /// escaped, so an address with a query of its own (`?token=a&sig=b%20c`)
     /// is read back whole and as it was: with `://` and `?` left in, it would
     /// be taken for a link whose sender didn't encode it, and its escapes kept.
-    static func installLink(for ipa: URL) -> URL? {
-        guard let encoded = ipa.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+    static func installLink(for ipa: URL) -> URL? { link("install", for: ipa) }
+
+    /// The link that adds a source to SideInstaller, to be shared.
+    static func sourceLink(for source: URL) -> URL? { link("source", for: source) }
+
+    /// The link that opens the app with this `JITApp.id` with JIT.
+    static func jitLink(for id: String) -> URL? { link("jit", "app", id) }
+
+    private static func link(_ action: String, for url: URL) -> URL? { link(action, "url", url.absoluteString) }
+
+    private static func link(_ action: String, _ name: String, _ value: String) -> URL? {
+        guard let encoded = value.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
         else { return nil }
         var components = URLComponents()
         components.scheme = scheme
-        components.host = "install"
-        components.percentEncodedQueryItems = [URLQueryItem(name: "url", value: encoded)]
+        components.host = action
+        components.percentEncodedQueryItems = [URLQueryItem(name: name, value: encoded)]
         return components.url
     }
 
-    /// The .ipa's link in an install link whose sender left it unencoded,
+    /// The link in an install or source link whose sender left it unencoded,
     /// though it has a query of its own
     /// (`install?url=https://example.com/App.ipa?token=a&sig=b%2Bc`): all that
     /// follows `url=`, as it's written. Read as the install link's own query,
@@ -189,6 +220,10 @@ enum DeepLink: Hashable {
         switch self {
         case .install(let url):
             return "install \(url.absoluteString)"
+        case .source(let url):
+            return "add the source \(url.absoluteString)"
+        case .openWithJIT(let id):
+            return "open \(id) with JIT"
         case .pairingFile(let file):
             let records = [file.kind.hasLockdown ? "lockdown" : nil,
                            file.kind.hasRemotePairing ? "remote-pairing" : nil]

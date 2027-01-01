@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tab container (Install, My apps, Tools, About). Each page draws its own
+/// Tab container (Install, My apps, Tools, Sources, About). Each page draws its own
 /// `AppBackground`, since `TabView` would hide a shared one. Also hosts the
 /// sign-in sheet (2FA, and which team signs) and the pages' popups, so they
 /// show over any tab.
@@ -8,7 +8,7 @@ struct RootView: View {
     /// The tabs. The selection is tracked so a tab switch can tick, and a
     /// link can bring the Install tab forward.
     private enum Page: Hashable {
-        case install, myApps, tools, about
+        case install, myApps, tools, sources, about
     }
 
     /// What the sign-in sheet shows: a 2FA prompt, or which team signs.
@@ -26,7 +26,10 @@ struct RootView: View {
         case location(ToolPopup)
         case apps(ToolPopup)
         case jit(ToolPopup)
+        /// The app a Home Screen icon is opening with JIT, by name.
+        case openingWithJIT(String)
         case portal(ToolPopup)
+        case appleTV(ToolPopup)
     }
 
     /// Popups that always come up together, so they share one card.
@@ -82,6 +85,8 @@ struct RootView: View {
     @StateObject private var sourcesManager = SourcesManager()
     /// The app's own, shared with the Shortcuts action.
     @ObservedObject private var jitManager = JITManager.shared
+    /// The app's own, shared with the Shortcuts action.
+    @ObservedObject private var appleTVManager = AppleTVManager.shared
     /// What the sign-in sheet showed last, so it keeps its content while it
     /// slides away after the sign-in clears it.
     @State private var shownSignInSheet: SignInSheet?
@@ -93,7 +98,7 @@ struct RootView: View {
             ContentView()
                 .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
                 .tag(Page.install)
-            MyAppsView(manager: appsManager)
+            MyAppsView(manager: appsManager, appleTVManager: appleTVManager)
                 .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
                 .tag(Page.myApps)
             ToolsView(pairingManager: pairingManager,
@@ -103,10 +108,15 @@ struct RootView: View {
                       portalManager: portalManager,
                       appsManager: appsManager,
                       sideBySideManager: sideBySideManager,
-                      sourcesManager: sourcesManager,
-                      jitManager: jitManager)
+                      jitManager: jitManager,
+                      appleTVManager: appleTVManager)
                 .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
                 .tag(Page.tools)
+            SourcesView(manager: sourcesManager, appsManager: appsManager)
+                .tabItem { Label(L("Sources"), systemImage: "square.stack.3d.up") }
+                // How many apps have an update; 0 shows no badge.
+                .badge(sourcesManager.updateCount(installed: appsManager.entries))
+                .tag(Page.sources)
             AboutView()
                 .tabItem { Label(L("About"), systemImage: "info.circle") }
                 .tag(Page.about)
@@ -114,7 +124,24 @@ struct RootView: View {
         // A link's install or pairing file ends up on the Install tab, so its
         // popup comes up over that.
         .onChange(of: engine.pendingLink) { _, link in
-            if link != nil { page = .install }
+            switch link {
+            case .source?: page = .sources
+            case nil:      break
+            default:       page = .install
+            }
+        }
+        // A source a link brought: its apps are what the page lists then.
+        .onChange(of: engine.sourceToAdd) { _, url in
+            guard let url else { return }
+            engine.sourceToAdd = nil
+            Task {
+                if await sourcesManager.add(url.absoluteString) {
+                    sourcesManager.pickedSource = url
+                } else {
+                    engine.lastError = sourcesManager.addError
+                    sourcesManager.addError = nil
+                }
+            }
         }
         // A certificate a link brought is checked and imported by the same
         // manager as the Certificates page.
@@ -142,6 +169,8 @@ struct RootView: View {
         // In a re-signed SideInstaller's first launch, what the copy it
         // replaces handed over.
         .task { engine.takeInHandoff() }
+        // Where SideInstaller updated itself, that this is the new one.
+        .task { engine.welcomeNewCopy() }
         // Installed from a sideinstaller.net order: the certificate it was
         // signed with, inside it.
         .task { await engine.takeInBundledCertificate() }
@@ -149,16 +178,14 @@ struct RootView: View {
         // (Side by Side's too, unless it's someone else's) so none is reused
         // for the new account.
         .onChange(of: accounts.revision) { _, _ in
-            engine.forgetAppleSession()
-            certManager.signOut()
-            entitlementsManager.signOut()
-            portalManager.signOut()
-            sideBySideManager.savedAccountChanged()
+            dropAppleSessions()
             // A new Apple ID may be the one the handed-over certificate is for.
             certManager.importHandedOverCertificate()
         }
+        // They reach Apple the way they began.
+        .onChange(of: ProxySettings.shared.changes) { _, _ in dropAppleSessions() }
         // The sources are checked for updates once when SideInstaller opens,
-        // as SideInstallerApp checks SideInstaller itself, so the Sources tile
+        // as SideInstallerApp checks SideInstaller itself, so the Sources tab
         // can show how many there are.
         .task { await sourcesManager.checkAtLaunch(apps: appsManager) }
         .tint(Theme.accent)
@@ -239,8 +266,9 @@ struct RootView: View {
                      entitlementsManager.popups.map(PopupItem.entitlements),
                      locationManager.popups.map(PopupItem.location),
                      appsManager.popups.map(PopupItem.apps),
-                     jitManager.popups.map(PopupItem.jit),
-                     portalManager.popups.map(PopupItem.portal)]
+                     (jitManager.openingFromLink.map { [.openingWithJIT($0)] } ?? []) + jitManager.popups.map(PopupItem.jit),
+                     portalManager.popups.map(PopupItem.portal),
+                     appleTVManager.popups.map(PopupItem.appleTV)]
         let waiting = pages.filter { $0.contains(where: blocks) }
         let others = pages.filter { !$0.contains(where: blocks) }
         return Array((waiting + others).joined())
@@ -249,7 +277,9 @@ struct RootView: View {
     /// Closes every popup that only informs. The ones a run is waiting on stay
     /// up, so a stray tap can't stop it; with only those up, taps do nothing.
     private var backdropTap: (() -> Void)? {
-        let closable = popups.filter { !blocks($0) }
+        let closable = popups.filter {
+            if case .openingWithJIT = $0 { false } else { !blocks($0) }
+        }
         guard !closable.isEmpty else { return nil }
         return {
             SoundEffects.play(.dismiss)
@@ -273,10 +303,10 @@ struct RootView: View {
         switch item {
         case .install(.error), .install(.certConflict), .pairing(.error),
              .certificates(.error), .entitlements(.error), .location(.error), .apps(.error),
-             .jit(.error), .portal(.error):
+             .jit(.error), .portal(.error), .appleTV(.error):
             .error
         case .pairing(.success), .certificates(.success), .location(.success), .apps(.success),
-             .jit(.success), .portal(.success):
+             .jit(.success), .portal(.success), .appleTV(.success):
             .success
         // Apple granting nothing it was asked for is a failure.
         case .entitlements(.results(_, let outcomes)):
@@ -286,14 +316,18 @@ struct RootView: View {
         case .install(.guide):
             engine.isRunning ? .attention : nil
         // A download under way: the popup that follows it speaks.
-        case .install(.storeOrder):
+        case .install(.storeOrder), .openingWithJIT:
             nil
-        case .install(.oldCopy):
+        case .install(.oldCopy), .install(.newCopy):
             .success
         // Waiting on the user: a code to type, steps to follow, a go-ahead.
-        case .install(.pairingCode), .install(.liveContainerImport), .install(.appIDCost),
-             .install(.vpnSwitch), .install(.link), .pairing(.pairingCode), .pairing(.pairInSettings):
+        case .install(.pairingCode), .install(.liveContainerImport), .install(.appIDCost), .install(.question),
+             .install(.watchTrust), .install(.vpnSwitch), .install(.link), .pairing(.pairingCode),
+             .pairing(.pairInSettings):
             .attention
+        // It comes with the finished install, which speaks for it.
+        case .install(.watchNote):
+            nil
         }
     }
 
@@ -303,8 +337,19 @@ struct RootView: View {
         case .install(let popup):    engine.blocks(popup)
         case .pairing(let popup):    pairingManager.blocks(popup)
         // The Tools pages only report; nothing waits on their popups.
-        case .certificates, .entitlements, .location, .apps, .jit, .portal: false
+        case .certificates, .entitlements, .location, .apps, .jit, .portal, .appleTV: false
+        // The backdrop doesn't stop it, but its X does, without a question.
+        case .openingWithJIT: false
         }
+    }
+
+    /// Has the next thing asked of Apple sign in again.
+    private func dropAppleSessions() {
+        engine.forgetAppleSession()
+        certManager.signOut()
+        entitlementsManager.signOut()
+        portalManager.signOut()
+        sideBySideManager.savedAccountChanged()
     }
 
     /// The popups as cards, top to bottom: neighbours that come up together
@@ -333,15 +378,15 @@ struct RootView: View {
             engine.isRunning ? .installWaiting : engine.finished ? .installFinished : .installStopped
         case .install(.certConflict), .install(.error):
             .installStopped
-        case .install(.liveContainerImport):
+        case .install(.liveContainerImport), .install(.watchNote):
             .installFinished
         // Up on its own, waiting for the go-ahead to sign, or to act on a link.
-        case .install(.appIDCost), .install(.vpnSwitch), .install(.link), .install(.storeOrder),
-             .install(.oldCopy):
+        case .install(.appIDCost), .install(.question), .install(.watchTrust), .install(.vpnSwitch), .install(.link),
+             .install(.storeOrder), .install(.oldCopy), .install(.newCopy):
             nil
         case .pairing(.pairingCode), .pairing(.pairInSettings):
             .pairingPage
-        case .pairing, .certificates, .entitlements, .location, .apps, .jit, .portal:
+        case .pairing, .certificates, .entitlements, .location, .apps, .jit, .openingWithJIT, .portal, .appleTV:
             nil
         }
     }
@@ -380,7 +425,9 @@ struct RootView: View {
         case .location(let popup):     locationManager.closePopup(popup)
         case .apps(let popup):         appsManager.closePopup(popup)
         case .jit(let popup):          jitManager.closePopup(popup)
+        case .openingWithJIT:          jitManager.stopOpeningFromLink()
         case .portal(let popup):       portalManager.closePopup(popup)
+        case .appleTV(let popup):      appleTVManager.closePopup(popup)
         }
     }
 
@@ -422,8 +469,21 @@ struct RootView: View {
             toolPopup(popup, successTitle: L("Sideloaded apps")) { appsManager.closePopup(popup) }
         case .jit(let popup):
             toolPopup(popup, successTitle: L("JIT")) { jitManager.closePopup(popup) }
+        case .openingWithJIT(let name):
+            PopupCard(title: L("Opening %@", name), systemImage: "bolt", tint: Theme.accent,
+                      onClose: { jitManager.stopOpeningFromLink() }) {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(L("With JIT on, as soon as this iPhone's debugger is ready."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         case .portal(let popup):
             toolPopup(popup, successTitle: L("Developer portal")) { portalManager.closePopup(popup) }
+        case .appleTV(let popup):
+            toolPopup(popup, successTitle: "Apple TV") { appleTVManager.closePopup(popup) }
         }
     }
 
@@ -475,6 +535,7 @@ struct TwoFactorSheet: View {
                         .foregroundStyle(.secondary)
                     if prompt.expectsCode {
                         TextField(L("6-digit code"), text: $code)
+                            .startsWithLanguage()
                             .keyboardType(.numberPad)
                             // Lets a texted code fill itself in from Messages.
                             .textContentType(.oneTimeCode)
@@ -614,8 +675,8 @@ struct ToolsView: View {
     @ObservedObject var portalManager: DeveloperPortalManager
     @ObservedObject var appsManager: SideloadedAppsManager
     @ObservedObject var sideBySideManager: SideBySideManager
-    @ObservedObject var sourcesManager: SourcesManager
     @ObservedObject var jitManager: JITManager
+    @ObservedObject var appleTVManager: AppleTVManager
 
     @State private var showSettings = false
 
@@ -679,18 +740,17 @@ struct ToolsView: View {
                         .buttonStyle(.plain, sound: .tick)
                         .cascadeItem(rowIndex(6))
                         NavigationLink {
-                            SourcesView(manager: sourcesManager, appsManager: appsManager)
+                            DeveloperPortalView(manager: portalManager, certManager: certManager,
+                                                entitlementsManager: entitlementsManager)
                         } label: {
-                            ToolTile(image: "SourcesLogo", title: L("Sources"),
-                                     count: sourcesManager.updateCount(installed: appsManager.entries))
+                            ToolTile(image: "PortalLogo", title: L("Developer portal"))
                         }
                         .buttonStyle(.plain, sound: .tick)
                         .cascadeItem(rowIndex(7))
                         NavigationLink {
-                            DeveloperPortalView(manager: portalManager, certManager: certManager,
-                                                entitlementsManager: entitlementsManager)
+                            AppleTVView(manager: appleTVManager)
                         } label: {
-                            ToolTile(icon: "person.text.rectangle", title: L("Developer portal"))
+                            ToolTile(image: "AppleTVLogo", title: "Apple TV")
                         }
                         .buttonStyle(.plain, sound: .tick)
                         .cascadeItem(rowIndex(8))
@@ -726,22 +786,18 @@ struct ToolsView: View {
     }
 }
 
-/// One Tools menu tile: a square with the logo above the name. Pages without
-/// logo art pass an SF Symbol, drawn on a plain tile at the same size.
+/// One Tools menu tile: a square with the logo above the name.
 private struct ToolTile: View {
-    var image: String? = nil
-    var icon: String? = nil
+    var image: String
     var title: String
     /// Shows a Beta badge in the top corner.
     var beta: Bool = false
-    /// A count in the top corner, such as the updates Sources found. 0 hides it.
-    var count: Int = 0
 
     var body: some View {
         let logo = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let tile = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
         return VStack(spacing: 12) {
-            glyph
+            LogoArt(image)
                 .frame(width: 64, height: 64)
                 .clipShape(logo)
                 // The art's black tile would melt into the card without it.
@@ -760,32 +816,8 @@ private struct ToolTile: View {
                 BetaBadge()
                     .padding(12)
             }
-            if count > 0 {
-                Text("\(count)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(minWidth: 24, minHeight: 24)
-                    .padding(.horizontal, count > 9 ? 4 : 0)
-                    .background(Capsule().fill(Theme.warning))
-                    .padding(12)
-                    .accessibilityLabel(count == 1 ? L("%d update", count) : L("%d updates", count))
-            }
         }
         .cardSurface(in: tile)
         .contentShape(tile)
-    }
-
-    @ViewBuilder
-    private var glyph: some View {
-        if let image {
-            LogoArt(image)
-        } else {
-            ZStack {
-                Rectangle().fill(Theme.raised)
-                Image(systemName: icon ?? "questionmark")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 }

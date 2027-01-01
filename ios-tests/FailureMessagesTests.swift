@@ -49,6 +49,27 @@ struct FailureMessagesTests {
         #expect(cause?.count == 200)
     }
 
+    // MARK: A banned provisioning profile
+
+    @Test("A banned profile is told from other refusals, and explains itself")
+    func bannedProfile() {
+        let banned = #"idevice FFI error code=203 sub=0: ApplicationVerificationFailed("Failed to verify code signature of /private/var/installd/Library/Caches/com.apple.mobile.installd.staging/temp.x/extracted/A.app : 0xe8008024 (The provisioning profile is banned.)")"#
+        #expect(Engine.isBannedProfile(banned))
+        #expect(!Engine.isRefusedCertificate(banned))
+        #expect(!Engine.isAppLimitError(banned))
+        // App IDs for its extensions wouldn't help, and a free Apple ID has few.
+        #expect(!Engine.mayBeSharedProfiles(banned))
+        for other in ["0xe8008015 (A valid provisioning profile for this executable was not found.)",
+                      "0xe8008018 (The identity used to sign the executable is no longer valid.)"] {
+            #expect(!Engine.isBannedProfile("ApplicationVerificationFailed: " + other))
+        }
+        #expect(Engine.mayBeSharedProfiles("ApplicationVerificationFailed: 0xe8008015 (A valid provisioning profile for this executable was not found.)"))
+
+        let message = Engine.bannedProfile().errorDescription ?? ""
+        #expect(message.contains("0xe8008024"))
+        #expect(ErrorHelp.isExplained(message))
+    }
+
     // MARK: Apple's "environment mismatch" at sign-in
 
     /// The error of #223.

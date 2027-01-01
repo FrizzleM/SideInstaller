@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import CoreImage.CIFilterBuiltins
 
-/// About tab: version, project links and credits. Owns its `NavigationStack`
+/// About tab: version, developers, project links and credits. Owns its `NavigationStack`
 /// for the settings toolbar.
 struct AboutView: View {
     /// Observed so labels redraw when the language changes.
@@ -19,9 +19,10 @@ struct AboutView: View {
                 VStack(spacing: 16) {
                     header.cascadeItem(0)
                     summary.cascadeItem(1)
-                    links.cascadeItem(2)
-                    thanks.cascadeItem(3)
-                    builtWith.cascadeItem(4)
+                    developers.cascadeItem(2)
+                    links.cascadeItem(3)
+                    thanks.cascadeItem(4)
+                    builtWith.cascadeItem(5)
                 }
                 .padding(20)
                 .pageColumn()
@@ -39,7 +40,7 @@ struct AboutView: View {
 
     private var header: some View {
         BrandHeader(icon: "info.circle", image: "AppLogo", title: "SideInstaller",
-                    subtitle: L("an app by Frizzle & Cyberfilo")) {
+                    subtitle: L("an app by Frizzle")) {
             Text(versionText)
                 .font(.footnote.monospaced())
                 .foregroundStyle(Theme.muted)
@@ -62,6 +63,18 @@ struct AboutView: View {
                 Text(L("SideInstaller installs SideStore and LiveContainer straight onto your iPhone, with no PC involved."))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: Developers
+
+    private var developers: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 16) {
+                sectionTitle(L("Developers"), systemImage: "person.2")
+                DeveloperRow(name: "Frizzle", gitHub: "FrizzleM")
+                DeveloperRow(name: "Cyberfilo", gitHub: "Cyberfilo")
             }
         }
     }
@@ -148,6 +161,14 @@ struct AboutView: View {
                          title: "apple-codesign-quick",
                          detail: L("The code signer isideload uses for each app. By Dadoum, LGPL-2.1."),
                          urlString: "https://github.com/Dadoum/apple-crates")
+                AboutRow(systemImage: "arrow.triangle.2.circlepath",
+                         title: "BariStore",
+                         detail: L("Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT."),
+                         urlString: "https://github.com/barismd/BariStore")
+                AboutRow(systemImage: "applewatch",
+                         title: "WatchBridge",
+                         detail: L("How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT."),
+                         urlString: "https://github.com/AdminZachary/WatchBridge")
                 AboutRow(systemImage: "shippingbox",
                          title: "SideStore",
                          detail: L("The sideloading app this installs for you."),
@@ -191,10 +212,10 @@ private struct AboutRow: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { content(accessory: "chevron.right") }
+            Button(action: action) { content(accessory: "chevron.forward") }
                 .buttonStyle(.plain, sound: .tick)
         } else if let url = urlString.flatMap(URL.init(string:)) {
-            Button { openURL(url) } label: { content(accessory: "arrow.up.right") }
+            Button { openURL(url) } label: { content(accessory: "arrow.up.forward") }
                 // `.plain` keeps the row from using the accent color.
                 .buttonStyle(.plain, sound: .tick)
         } else {
@@ -229,6 +250,43 @@ private struct AboutRow: View {
         .foregroundStyle(.primary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// A developer, with the picture of their GitHub account. Opens the account.
+private struct DeveloperRow: View {
+    var name: String
+    /// The account's name on GitHub.
+    var gitHub: String
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button {
+            if let url = URL(string: "https://github.com/\(gitHub)") { openURL(url) }
+        } label: {
+            HStack(spacing: 12) {
+                AppIconView(url: URL(string: "https://github.com/\(gitHub).png?size=128"),
+                            side: 40, round: true, emptyIcon: "person")
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: name)
+                        .font(.subheadline.weight(.medium))
+                    Text(verbatim: "github.com/\(gitHub)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.forward")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.muted)
+            }
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        // `.plain` keeps the row from using the accent color.
+        .buttonStyle(.plain, sound: .tick)
     }
 }
 

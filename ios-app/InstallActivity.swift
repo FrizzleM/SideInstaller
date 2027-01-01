@@ -51,6 +51,9 @@ final class InstallActivity {
     private var surfaced = false
     /// True while the run sits suspended in the background, below iOS 26.
     private var paused = false
+    /// True from when iOS is asked to put a new copy of SideInstaller in this
+    /// one's place, which ends the run and this process.
+    private var replacesApp = false
     private var observers: Set<AnyCancellable> = []
     /// Counts runs, so an earlier run's watch on the engine stops (`watchEngine`).
     private var runNumber = 0
@@ -110,6 +113,7 @@ final class InstallActivity {
         running = true
         surfaced = false
         paused = false
+        replacesApp = false
         endedBeforeTask = nil
         source = engine.installSource
         buildName = engine.resignedItself ? "SideInstaller"
@@ -143,6 +147,8 @@ final class InstallActivity {
             _ = engine.twoFactor
             _ = engine.teamQuestion
             _ = engine.appIDCost
+            _ = engine.runQuestion
+            _ = engine.watchStep
             _ = engine.vpnSwitchPrompt
             _ = engine.guide
         } onChange: {
@@ -164,6 +170,7 @@ final class InstallActivity {
         running = false
         observers = []
         paused = false
+        replacesApp = false
         let away = UIApplication.shared.applicationState != .active
         let last: State? = switch outcome {
         case .installed: installedState()
@@ -201,6 +208,28 @@ final class InstallActivity {
         let ending = grace
         grace = .invalid
         enqueue { [self] in handBack(ending) }
+    }
+
+    /// The new copy of SideInstaller is on its way in, and iOS ends this process
+    /// for it: a background task still going then shows as failed, whatever
+    /// became of the install. So it's completed first, and a Live Activity,
+    /// which stays up until the new copy opens, says to open it.
+    func thisAppIsBeingReplaced() {
+        guard running, !replacesApp else { return }
+        replacesApp = true
+        let state = currentState()
+        if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
+            // The task may be all that keeps the app running until installd has
+            // been asked.
+            beginGrace()
+            task.updateTitle(state.title, subtitle: state.detail)
+            task.progress.completedUnitCount = task.progress.totalUnitCount
+            task.setTaskCompleted(success: true)
+            self.task = nil
+            taskID = nil
+            taskShows = nil
+        }
+        show(state)
     }
 
     /// Takes down an activity left up by a run that was killed before it could.
@@ -260,6 +289,11 @@ final class InstallActivity {
                          action: L("Tap to return to SideInstaller."), symbol: need.symbol,
                          progress: progress)
         }
+        if replacesApp {
+            // Short: the Dynamic Island cuts the line at some 27 characters.
+            return State(stage: .running, title: L("Installing %@", "SideInstaller"),
+                         detail: L("Open it again in a moment."), progress: progress)
+        }
         // Between two steps, the next one.
         let step = Step.allCases.first { engine.stepStates[$0] == .waiting }
             ?? Step.allCases.first { engine.stepStates[$0] == .active }
@@ -296,6 +330,14 @@ final class InstallActivity {
                 : L("This Apple ID doesn't have enough App IDs left: this app needs %d, and %d are left. Each one counts for 7 days, so wait for some to expire or sign in with another Apple ID.",
                     cost.cost, cost.available ?? 0)
             return (L("App IDs for this app"), detail, "number.square.fill")
+        }
+        if let question = engine.runQuestion {
+            return (question.title, question.message, "questionmark.circle.fill")
+        }
+        if engine.watchStep == .trust {
+            return (L("Tap Trust on your Apple Watch"),
+                    L("Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone."),
+                    "applewatch")
         }
         if engine.attention.isHeld {
             return (L("Tap Trust"), L("Unlock this iPhone and tap Trust when it asks."), "hand.tap.fill")
@@ -595,8 +637,8 @@ final class InstallActivity {
         do {
             // Not queued: iOS stops taking requests moments after the app leaves
             // the foreground.
-            activity = try LiveActivity.request(attributes: InstallActivityAttributes(),
-                                                content: Self.content(state))
+            let attributes = InstallActivityAttributes(rightToLeft: Localizer.shared.language.isRightToLeft)
+            activity = try LiveActivity.request(attributes: attributes, content: Self.content(state))
             activityOnlyForNeeds = onlyForNeeds
             activityShows = state
             engine.log(onlyForNeeds ? "Install Live Activity: up while the install needs you."

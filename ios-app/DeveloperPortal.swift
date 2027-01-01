@@ -196,6 +196,8 @@ final class DeveloperPortalManager: ObservableObject {
     @Published private(set) var refused: [Part: String] = [:]
     /// The app groups of the App IDs they were read for, by Apple's id.
     @Published private(set) var assigned: [String: [String]] = [:]
+    /// Which app uses each App ID, as far as this iPhone could say.
+    @Published private(set) var users: AppIDUsers?
     /// What's being asked of Apple, if anything: one thing at a time.
     @Published private(set) var doing: String?
     @Published var lastError: String?
@@ -274,6 +276,7 @@ final class DeveloperPortalManager: ObservableObject {
             }
             refused = refusals
             assigned = [:]
+            users = await readUsers()
             engine.log("Developer portal: " + Part.allCases.map { "\(count($0) ?? 0) \($0.logName)" }
                 .joined(separator: ", ") + ".")
         }
@@ -301,6 +304,15 @@ final class DeveloperPortalManager: ObservableObject {
             let answer: DevicesAnswer = try await ask(.devices)
             devices = answer.devices.sorted { byName($0.name, $1.name) }
         }
+    }
+
+    /// The apps that use the team's App IDs: this iPhone's, and those
+    /// SideInstaller put on other devices.
+    private func readUsers() async -> AppIDUsers {
+        let here = await SideloadedAppsManager.shared.deviceApps()
+        let team = AccountStore.shared.lastTeam(of: engine.normalizedAppleID)
+        let apps = ((here ?? []) + OtherDeviceApps.deviceApps()).filter { team == nil || $0.team == team }
+        return AppIDUsers(apps: apps, isComplete: here != nil)
     }
 
     /// The list again after a change. Apple has made the change, so a list
@@ -420,6 +432,7 @@ final class DeveloperPortalManager: ObservableObject {
         groups = nil
         devices = nil
         appIDsLeft = nil
+        users = nil
         refused = [:]
         assigned = [:]
         lastError = nil

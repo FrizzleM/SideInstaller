@@ -159,7 +159,7 @@ private struct TermsPage: View {
                     Text("SideInstaller")
                         .font(.system(size: 40, weight: .semibold))
                         .foregroundStyle(.primary)
-                    Text(L("an app by Frizzle & Cyberfilo"))
+                    Text(L("an app by Frizzle"))
                         .font(.body)
                         .foregroundStyle(.secondary)
                 }
@@ -362,6 +362,7 @@ private struct AccountPage: View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 TextField(L("Email"), text: $email)
+                    .startsWithLanguage()
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.emailAddress)
@@ -372,6 +373,7 @@ private struct AccountPage: View {
                     .onSubmit { focus = .password }
                     .fieldBackground()
                 SecureField(L("Password"), text: $password)
+                    .startsWithLanguage()
                     .textContentType(.password)
                     .textFieldStyle(.plain)
                     .submitLabel(.done)

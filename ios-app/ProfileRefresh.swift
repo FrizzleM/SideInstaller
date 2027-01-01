@@ -23,10 +23,10 @@ enum ProfileRefresh {
     static let appGroupsKey = "com.apple.security.application-groups"
     static let memoryLimitKey = "com.apple.developer.kernel.increased-memory-limit"
 
-    /// The app group `profile` grants, for an App ID that has to be registered
-    /// again. SideInstaller never gives an app more than one.
-    static func appGroup(of profile: ProvisioningProfile) -> String? {
-        (profile.entitlements[appGroupsKey] as? [String])?.first
+    /// The app groups `profile` grants, for an App ID that has to be registered
+    /// again.
+    static func appGroups(of profile: ProvisioningProfile) -> [String] {
+        profile.entitlements[appGroupsKey] as? [String] ?? []
     }
 
     /// Whether `profile` grants Increased Memory Limit.
@@ -45,7 +45,10 @@ enum ProfileRefresh {
     /// Why `app` has to be signed and installed again from its IPA, for the
     /// log; nil when a new profile may do. With no `ipa` there's nothing newer
     /// or customized to bring, so only what a profile can't do counts.
-    static func fullRefreshReason(for app: SideloadedAppStatus, ipa: IPAState?) -> String? {
+    /// `extensionIDs` are the App IDs SideInstaller gave its extensions, which
+    /// get a new profile each.
+    static func fullRefreshReason(for app: SideloadedAppStatus, ipa: IPAState?,
+                                  extensionIDs: [String] = []) -> String? {
         if let ipa {
             if ipa.isCustomized {
                 return "Customize changes it as it is signed"
@@ -60,7 +63,7 @@ enum ProfileRefresh {
                 return "version \(installed) is installed and the IPA is \(version)"
             }
         }
-        if !extensionProfilesInUse(app).isEmpty {
+        if extensionProfilesInUse(app).contains(where: { !extensionIDs.contains($0.bundleIdentifier) }) {
             return "its extensions have profiles of their own"
         }
         return nil
@@ -83,8 +86,8 @@ enum ProfileRefresh {
     ///
     /// `new` has to be for the same App ID, run out later, trust every
     /// certificate `old` does (the app is signed with one of them), grant
-    /// every entitlement `old` does with the same value (the app's signature
-    /// claims them) and list the device. It may not grant any other: one
+    /// every entitlement `old` does with the same value, or a list that has all
+    /// of the old one's (the app's signature claims them), and list the device. It may not grant any other: one
     /// turned on since, under Tools › Entitlements, takes effect only once the
     /// app is signed with it.
     static func replacementProblem(old: ProvisioningProfile, new: ProvisioningProfile,
@@ -104,8 +107,7 @@ enum ProfileRefresh {
             return "the signing certificate has changed"
         }
         for (key, value) in old.entitlements {
-            guard let granted = new.entitlements[key] as? NSObject,
-                  let wanted = value as? NSObject, granted.isEqual(wanted) else {
+            guard covers(new.entitlements[key], value) else {
                 return "the new profile doesn't grant \(key) as the current one does"
             }
         }
@@ -119,5 +121,31 @@ enum ProfileRefresh {
             return "the new profile doesn't list this device"
         }
         return nil
+    }
+
+    /// Whether an entitlement's value in a new profile covers the old one's: the
+    /// same, or a list with everything the old one had, in any order.
+    private static func covers(_ new: Any?, _ old: Any) -> Bool {
+        if let new = new as? [NSObject], let old = old as? [NSObject] { return old.allSatisfy(new.contains) }
+        guard let new = new as? NSObject, let old = old as? NSObject else { return false }
+        return new.isEqual(old)
+    }
+
+    /// The profiles of the free team `teamID` that a newer one on the iPhone
+    /// stands in for whole: for the same App ID, with every certificate and
+    /// entitlement of the old one. A paid team's are left alone.
+    static func superseded(_ profiles: [ProvisioningProfile], teamID: String) -> [ProvisioningProfile] {
+        let ours = profiles.filter { $0.isFreeTeams && $0.teamIdentifier == teamID && !$0.isWildcard }
+        return Dictionary(grouping: ours, by: \.applicationIdentifier).values.flatMap { same -> [ProvisioningProfile] in
+            func age(_ p: ProvisioningProfile) -> (Date, Date) {
+                (p.expirationDate ?? .distantPast, p.creationDate ?? .distantPast)
+            }
+            guard let newest = same.max(by: { age($0) < age($1) }) else { return [] }
+            return same.filter { old in
+                old.uuid != newest.uuid
+                    && old.developerCertificates.allSatisfy(newest.developerCertificates.contains)
+                    && old.entitlements.allSatisfy { covers(newest.entitlements[$0.key], $0.value) }
+            }
+        }
     }
 }

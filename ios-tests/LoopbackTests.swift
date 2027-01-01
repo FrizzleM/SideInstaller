@@ -17,6 +17,34 @@ struct LoopbackTests {
         #expect(Loopback.app(source: "10.7.0.2") == nil)
         #expect(Loopback.app(source: nil) == nil)
         #expect(Loopback.App.wireGuard.name == "WireGuard")
+        #expect(Loopback.app(source: "172.19.0.1") == .clashMi)
+        // Which is why Mobile Data Mode isn't offered over it.
+        #expect(!Loopback.App.wireGuard.worksInAirplaneMode)
+        #expect(Loopback.App.localDevVPN.worksInAirplaneMode && Loopback.App.clashMi.worksInAirplaneMode)
+    }
+
+    @Test("Clash Mi's profile hands Device IP back, and has what Clash Mi wants in one")
+    func clashMiProfile() {
+        let text = Loopback.clashMiProfile(deviceIP: "10.7.0.1")
+        #expect(text.contains("loopback-address:\n    - 10.7.0.1\n"))
+        // Clash Mi takes no profile without this word.
+        #expect(text.contains("proxies: []"))
+        #expect(text.contains("- MATCH,DIRECT"))
+        #expect(!text.contains("<"))
+        #expect(Loopback.clashMiProfile(deviceIP: "10.8.0.1").contains("- 10.8.0.1"))
+    }
+
+    @Test("Clash Mi's link names the profile's address, all of it encoded")
+    func clashMiLink() throws {
+        let link = try #require(Loopback.clashMiLink(for: URL(string: "http://127.0.0.1:5000/share/ab/loopback.yaml")!))
+        #expect(link.absoluteString == "clashmi://install-config?url=http%3A%2F%2F127%2E0%2E0%2E1%3A5000%2Fshare%2Fab%2Floopback%2Eyaml&name=SideInstaller")
+    }
+
+    @Test("With no Wi-Fi on mobile data, Clash Mi is named only where Personal Hotspot doesn't help")
+    func mobileDataAdvice() {
+        #expect(ConnectionHelp.noNetwork(hotspotHelps: false, onMobileData: true).contains("Clash Mi"))
+        #expect(!ConnectionHelp.noNetwork(hotspotHelps: false).contains("Clash Mi"))
+        #expect(!ConnectionHelp.noNetwork(hotspotHelps: true, onMobileData: true).contains("Clash Mi"))
     }
 
     @Test("Loopback.conf is SideStore.conf's tunnel, to SideInstaller's server")
@@ -147,5 +175,21 @@ struct LoopbackTests {
         #expect(checks == 1)
         #expect(first(failed: true, remote: false, lockdown: true))
         #expect(checks == 2)
+    }
+
+    @Test("Over a router, only the iPhone that's known is used, and one that gives no UDID never is")
+    func routerDevice() {
+        let udid = "00008150-001A2B3C4D5E001C"
+        func same(_ said: String?, _ known: String?) -> Bool { DeviceConnection.isThisIPhone(said: said, known: known) }
+        #expect(same(udid, udid))
+        #expect(same(udid, "00008150001a2b3c4d5e001c"))
+        // The first tunnel over the saved network: none is known yet.
+        #expect(same(udid, nil))
+        #expect(same(udid, ""))
+        #expect(!same("00008150-001A2B3C4D5E001D", udid))
+        for known in [udid, nil] {
+            #expect(!same(nil, known))
+            #expect(!same("", known))
+        }
     }
 }

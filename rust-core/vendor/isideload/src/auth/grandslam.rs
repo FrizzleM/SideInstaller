@@ -2,7 +2,7 @@ use plist::Dictionary;
 use plist_macro::plist_to_xml_string;
 use plist_macro::pretty_print_dictionary;
 use reqwest::{
-    Certificate, ClientBuilder, StatusCode,
+    Certificate, StatusCode,
     header::{HeaderMap, HeaderValue},
 };
 use rootcause::prelude::*;
@@ -326,7 +326,7 @@ impl GrandSlam {
     /// Returns an error if the reqwest client cannot be built
     pub fn build_reqwest_client(debug: bool) -> Result<reqwest::Client, Report> {
         let cert = Certificate::from_der(APPLE_ROOT)?;
-        let client = ClientBuilder::new()
+        let client = crate::proxy::client()?
             .add_root_certificate(cert)
             .http1_title_case_headers()
             .danger_accept_invalid_certs(debug)

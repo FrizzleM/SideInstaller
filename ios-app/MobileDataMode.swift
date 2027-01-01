@@ -26,7 +26,8 @@ import UIKit
 // under "Mobile Data Mode:", to tell which features it works for.
 //
 // Not with WireGuard as the loopback: it pauses while the iPhone is offline,
-// so in Airplane Mode nothing comes back through it. LocalDevVPN keeps going.
+// so in Airplane Mode nothing comes back through it. LocalDevVPN keeps going,
+// and so does Clash Mi, which the App Store still has (`ClashMiSetup`).
 //
 // Nor while the direct lockdown route is there (`DirectLockdownTransport`),
 // which on mobile data takes Personal Hotspot: it doesn't go through the
@@ -138,7 +139,7 @@ final class MobileDataMode {
     /// What a popup is waiting for, shown under its steps.
     enum Waiting: Equatable {
         case airplaneMode
-        /// Airplane Mode is on, but the loopback's tunnel isn't.
+        /// Airplane Mode is on, but the loopback isn't.
         case loopback
         case mobileData
     }
@@ -148,6 +149,8 @@ final class MobileDataMode {
     /// True from the first yes until Wi-Fi is back. While it is, the tunnel
     /// open is kept and reused (`DeviceConnection.keepsOpenTunnel`).
     private(set) var isOn = false
+    /// The app that carries the loopback, as it was when last asked.
+    private(set) var vpn = "VPN"
 
     @ObservationIgnored private var offerAnswer: Bool?
     /// True from Airplane Mode being on until the dial for it has ended.
@@ -232,13 +235,15 @@ final class MobileDataMode {
         }
         if !directFailed, engine.pairingOpensDirectly, DirectLockdownTransport.isAvailable { return false }
         guard let action = MobileDataAction.current, !action.ended else { return false }
-        if links.mobileData, Loopback.current(deviceIP: engine.deviceHost) == .wireGuard {
+        let loopback = Loopback.current(deviceIP: engine.deviceHost)
+        if links.mobileData, loopback?.worksInAirplaneMode == false {
             log("not offered for \(action.feature.rawValue): WireGuard stops in Airplane Mode.")
             let opensDirectly = engine.pairingOpensDirectly
             throw EngineError.message(directFailed && opensDirectly
                 ? ConnectionHelp.couldNotConnect(opensDirectly: true)
-                : ConnectionHelp.noNetwork(hotspotHelps: opensDirectly))
+                : ConnectionHelp.noNetwork(hotspotHelps: opensDirectly, onMobileData: true))
         }
+        if let loopback { vpn = loopback.name }
         // With the backup off, Airplane Mode has nothing to connect over. What
         // failed directly asks for the backup first (`Engine.openDeviceLink`).
         if links.mobileData, !isOn, !engine.vpnConnected { return false }
@@ -263,7 +268,7 @@ final class MobileDataMode {
                     return
                 }
                 if !links.mobileData {
-                    if NetworkStatus.loopbackTunnelUp(deviceIP: engine.deviceHost) {
+                    if await loopbackIsUp() {
                         log(String(format: "Airplane Mode is on after %.1f s (%@).",
                                    Date().timeIntervalSince(started), links.summary))
                         return
@@ -278,6 +283,14 @@ final class MobileDataMode {
         dialingInAirplaneMode = !NetworkStatus.links().wifi
         setPrompt(.connecting)
         return true
+    }
+
+    /// Whether there's a loopback to dial through: by its own route, or, with a
+    /// VPN that carries everything (Clash Mi), by a connection that comes back.
+    private func loopbackIsUp() async -> Bool {
+        let host = engine.deviceHost
+        if NetworkStatus.loopbackTunnelUp(deviceIP: host) { return true }
+        return await Loopback.loopsBack(host, wait: 1000)
     }
 
     /// After the dial `prepareNewTunnel` was for, whichever way it went.
@@ -494,6 +507,8 @@ struct MobileDataPopup: View {
     let prompt: MobileDataMode.Prompt
 
     private var mode: MobileDataMode { .shared }
+    /// The loopback the mode began with.
+    private var vpn: String { mode.vpn }
 
     /// Not the hotspot where it's on and didn't do, or where the pairing file
     /// can't connect over it.
@@ -509,7 +524,7 @@ struct MobileDataPopup: View {
                       tint: Theme.accent, onClose: { mode.close() }) {
                 VStack(alignment: .leading, spacing: 16) {
                     BetaBadge()
-                    paragraph(L("This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then."))
+                    paragraph(L("This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.", vpn))
                     paragraph(L("Mobile Data Mode works around that with Airplane Mode: you turn it on while SideInstaller connects, and off again when SideInstaller needs the internet. SideInstaller tells you when."),
                               secondary: true)
                     Label {
@@ -547,7 +562,7 @@ struct MobileDataPopup: View {
                     }
                     NumberedSteps(steps: [
                         L("Open Control Center: swipe down from the top-right corner of the screen."),
-                        L("Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected."),
+                        L("Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.", vpn),
                         L("Come back to SideInstaller. It carries on by itself."),
                     ])
                     if pairing {
@@ -616,7 +631,7 @@ struct MobileDataPopup: View {
     private func text(for waiting: MobileDataMode.Waiting) -> String {
         switch waiting {
         case .airplaneMode: L("Waiting for Airplane Mode…")
-        case .loopback:     L("Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.")
+        case .loopback:     L("Airplane Mode is on, but %@ isn't connected. Connect it again.", vpn)
         case .mobileData:   L("Waiting for mobile data…")
         }
     }

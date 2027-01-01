@@ -197,6 +197,28 @@ char *si_wireguard_config(void);
 int32_t si_loopback_check(const char *device_ip, int32_t wait_ms);
 
 // ---------------------------------------------------------------------------
+// Proxy — what the internet is asked through
+// ---------------------------------------------------------------------------
+
+// Settings › Proxy: from now on what this library asks of the internet (Apple,
+// the anisette servers) goes through `proxy`, or directly when it's NULL. JSON:
+//   {"kind": "http" | "socks5", "host": "…", "port": 8080,
+//    "user": "…" | null, "password": "…" | null}
+// A session that's signed in goes on as it was. Returns 0, or 1 when `proxy`
+// isn't one, which changes nothing.
+int32_t si_proxy_set(const char *proxy);
+
+// Whether GitHub and Apple answer through `proxy`, JSON as above, which this
+// doesn't set. BLOCKS, for 16 s at most — run it off the main thread. Returns 0
+// when at least one answers, with nonzero in *out_github and *out_apple for
+// each that does. Otherwise, with why in *out_error (free with
+// si_string_free()): 1 the proxy can't be reached, 2 it isn't one of that kind,
+// 3 it wants another user name or password, 4 it doesn't get through to them,
+// 5 it didn't answer in time.
+int32_t si_proxy_try(const char *proxy, int32_t *out_github, int32_t *out_apple,
+                     char **out_error);
+
+// ---------------------------------------------------------------------------
 // Account — Apple ID sign-in + on-device signing (STEP 3)
 // ---------------------------------------------------------------------------
 
@@ -260,8 +282,12 @@ int32_t si_apple_signin(const char *apple_id,
                         char **out_error);
 
 // Sign the IPA at ipa_path, or the .app directory si_extract_ipa unpacked
-// (signed where it is). BLOCKS. On success *out_signed_path is the signed
-// .app bundle path (in a temp dir). Registers App ID + provisioning profile and
+// (signed where it is). BLOCKS. On success *out_json is a heap JSON object:
+// {path: <the signed .app bundle, in a temp dir>, bundle_id, own_ids: {<folder
+// in the app>: <identifier>} (its extensions and Watch apps with an App ID of
+// their own), sharing: <how many extensions were signed with the app's
+// profile>, app_groups: [String], expires: <unix seconds the first of its
+// profiles runs out, or null>}. Registers App ID + provisioning profile and
 // retrieves/creates the dev certificate internally. `udid` (with the friendly
 // `device_name`) is registered with the developer team BEFORE the provisioning
 // profile is requested — without it a fresh/free team fails with developer
@@ -284,6 +310,17 @@ int32_t si_apple_signin(const char *apple_id,
 // the provisioning profile's, all but the App ID and team, with team prefixes
 // moved to the signing team. An entitlement the profile doesn't grant stops the
 // app installing. Pass NULL/empty to sign with the profile's alone.
+// `options` is a JSON object that says what the app is signed as where that
+// isn't the usual, every key optional: {app_id: <an App ID the team has already,
+// which the app takes in place of its own>, extension_ids: <true for an App ID
+// and profile for each app extension, which share the app's otherwise>,
+// known_ids: <own_ids from when it was signed before, to keep them>, app_groups:
+// [<the app groups it gets in place of its own>], watches: [<UDIDs of the Apple
+// Watches its Watch app is for; it's left out when there are none>], tv: <true
+// for an Apple TV, whose UDID `udid` then is>}. Pass NULL/empty for the usual:
+// one App ID, the app's bundle ID with the team after it, and every app group
+// the app came signed with besides its own (LiveContainer gets its own alone,
+// since it would keep what its apps share in SideStore's if it had that too).
 int32_t si_sign_ipa(SignSession *session,
                     const char *ipa_path,
                     const char *udid,
@@ -292,7 +329,8 @@ int32_t si_sign_ipa(SignSession *session,
                     int32_t memory_limit,
                     int32_t app_group,
                     const char *entitlements_path,
-                    char **out_signed_path,
+                    const char *options,
+                    char **out_json,
                     char **out_error);
 
 // Unpack the IPA at ipa_path the way si_sign_ipa does, to
@@ -301,9 +339,12 @@ int32_t si_sign_ipa(SignSession *session,
 // a directory where it is, so the caller can change the bundle (name, bundle
 // ID, icon, files) in between. The <uuid>_extracted folder is the caller's to
 // delete, here and after si_sign_ipa; a call that fails to unpack or sign an
-// IPA leaves none behind. Returns 0 on success, non-zero on error (*out_error
-// set). Free strings with si_string_free.
+// IPA leaves none behind. The app's Apple Watch app is left out unless
+// `keep_watch` is non-zero, for one signed with `watches` in its options. Returns
+// 0 on success, non-zero on error (*out_error set). Free strings with
+// si_string_free.
 int32_t si_extract_ipa(const char *ipa_path,
+                       int32_t keep_watch,
                        char **out_app_path,
                        char **out_error);
 
@@ -391,26 +432,32 @@ int32_t si_account_config(SignSession *session,
                           char **out_error);
 
 // What signing an app would cost in App IDs, asked before si_sign_ipa so the
-// user can decide. `bundle_id` is the main app's bundle id as the IPA has it;
-// extensions are signed with the main app's profile and need no App ID. BLOCKS;
-// lists the team's App IDs and registers nothing. On success *out_json is a heap
-// JSON object: {new_ids: [the App ID si_sign_ipa would register, team suffix
-// included; empty if the team has it], available: <how many more Apple allows
-// now, or null>, max: <the limit, or null>, next_expiry: <unix seconds the
-// soonest App ID expires, or null>}.
+// user can decide, and the App IDs the team has, for one to be used again.
+// `bundle_ids` are the main app's bundle id as the IPA has it and, separated by
+// commas, those of the extensions that get an App ID of their own (the others are
+// signed with the main app's profile and need none). `app_id` is the App ID the
+// app is to take in place of its own, or NULL. BLOCKS; lists the team's App IDs
+// and registers nothing. On success *out_json is a heap JSON object: {new_ids:
+// [the App IDs si_sign_ipa would register, team suffix included; empty if the
+// team has them], available: <how many more Apple allows now, or null>, max: <the
+// limit, or null>, next_expiry: <unix seconds the soonest App ID expires, or
+// null>, team_id, app_ids: [{identifier, name, expires: <unix seconds or null>}]}.
 // Returns 0 on success, non-zero on error (*out_error set). Free strings with
 // si_string_free.
 int32_t si_appid_quota(SignSession *session,
-                       const char *bundle_id,
+                       const char *bundle_ids,
+                       const char *app_id,
                        char **out_json,
                        char **out_error);
 
 // A new provisioning profile for an app that is installed already, so that it
 // can be refreshed without being signed again. `app_id` is the installed app's
-// bundle id, team suffix included. BLOCKS. An App ID the team still has is used
+// bundle id, team suffix included, or that of an extension of it which has an
+// App ID of its own. BLOCKS. An App ID the team still has is used
 // as it is. One Apple has expired is registered again, named `app_name`, with
-// the app group `app_group` (null for none) and, when `memory_limit` isn't 0,
-// Increased Memory Limit: pass what the app's current profile grants. Compare
+// the app groups `app_groups` (separated by commas, null for none) and, when
+// `memory_limit` isn't 0, Increased Memory Limit: pass what the app's current
+// profile grants. A non-zero `tv` asks for a profile of tvOS's. Compare
 // the new profile with that one before installing it. Never asks for a
 // certificate, so it can't revoke one. On success *out_profile is the profile,
 // base64-encoded.
@@ -419,8 +466,9 @@ int32_t si_appid_quota(SignSession *session,
 int32_t si_fetch_profile(SignSession *session,
                          const char *app_id,
                          const char *app_name,
-                         const char *app_group,
+                         const char *app_groups,
                          int32_t memory_limit,
+                         int32_t tv,
                          char **out_profile,
                          char **out_error);
 
@@ -563,6 +611,89 @@ int32_t si_portal(CertSession *session,
                   const char *request,
                   char **out_json,
                   char **out_error);
+
+// ---------------------------------------------------------------------------
+// Apple Watch: an app's Watch app, put straight onto the paired Watch
+// ---------------------------------------------------------------------------
+
+// idevice.h's handles: the tunnel to the iPhone, and its services. Neither may
+// be in use by another thread during a call.
+struct AdapterHandle;
+struct RsdHandshakeHandle;
+
+// `step` is 1 while the Watch asks its wearer whether to trust, which happens
+// the first time only and is told again every second, and 2 once the app is on
+// its way there. Returns 1 to go on, or 0 to stop.
+typedef int32_t (*SIWatchStepCb)(void *ctx, int32_t step);
+
+// The UDIDs of the Apple Watches paired with the iPhone, for the `watches` of
+// si_sign_ipa's options. BLOCKS. On success *out_json is a heap JSON array of
+// strings, empty without a Watch. Returns 0 on success, non-zero on error
+// (*out_error set). Free strings with si_string_free.
+int32_t si_watch_list(struct AdapterHandle *adapter,
+                      struct RsdHandshakeHandle *handshake,
+                      char **out_json,
+                      char **out_error);
+
+// Install the Apple Watch app of the signed app at app_path, a .app bundle from
+// si_sign_ipa, on the Watch paired with the iPhone. BLOCKS, for minutes with a
+// big app, and up to two while the wearer hasn't tapped Trust. The pairing with
+// each Watch is kept in the folder pairings_dir. Returns 0 on success, 2 when
+// the Watch is too old for the app, 3 when step_cb stopped it, 1 on any other
+// error (*out_error set, for the log). Free strings with si_string_free.
+int32_t si_watch_install(struct AdapterHandle *adapter,
+                         struct RsdHandshakeHandle *handshake,
+                         const char *app_path,
+                         const char *pairings_dir,
+                         SIWatchStepCb step_cb,
+                         void *ctx,
+                         char **out_error);
+
+// ---------------------------------------------------------------------------
+// Apple TV: pairing with the code it shows, and the tunnel to it
+// ---------------------------------------------------------------------------
+
+// The Apple TV called `name` shows a code. Write what was typed, NUL-terminated,
+// into out_buf (UTF-8, at most buf_len bytes) and return 1, or return 0 to stop.
+// Called on the thread si_tv_pair runs on, which waits for the answer.
+typedef int32_t (*SITvCodeCb)(void *ctx, const char *name, char *out_buf, size_t buf_len);
+
+// Pair with the Apple TV that offers `_remotepairing-manual-pairing._tcp` at
+// `host` (an address, not a name) and `port`: it does on its Settings > Remotes
+// and Devices > Remote App and Devices page. BLOCKS, for as long as the code
+// takes. The pairing is written to pairing_path, and *out_json is a heap JSON
+// object of what the TV is: {name, udid, model}, where one it doesn't say is "".
+// Returns 0 on success; 4 for another code than the one shown (call again: the TV
+// shows a new one, and a pause it wants first is waited for); 5 when it takes no
+// pairing for the number of seconds in *out_error; 6 when code_cb stopped it; 1
+// on any other error (*out_error set). Free strings with si_string_free.
+int32_t si_tv_pair(const char *host,
+                   uint16_t port,
+                   const char *host_name,
+                   const char *pairing_path,
+                   SITvCodeCb code_cb,
+                   void *ctx,
+                   char **out_json,
+                   char **out_error);
+
+// Open the tunnel to the paired Apple TV that offers `_remotepairing._tcp` at
+// `host` and `port`. BLOCKS. On success *out_adapter and *out_handshake are
+// handles for idevice.h's *_connect_rsd functions, freed as those of
+// tunnel_create_rppairing. *out_proven is 1 when it signed with the key it was
+// paired with. Any device on the network can take the address a TV had: with a
+// non-zero must_prove, one that doesn't sign is told nothing. Returns 0 on
+// success; 2 when it no longer accepts the pairing; 3 when another device
+// answered; 1 on any other error (*out_error set). Free strings with
+// si_string_free.
+int32_t si_tv_connect(const char *host,
+                      uint16_t port,
+                      const char *host_name,
+                      const char *pairing_path,
+                      int32_t must_prove,
+                      struct AdapterHandle **out_adapter,
+                      struct RsdHandshakeHandle **out_handshake,
+                      int32_t *out_proven,
+                      char **out_error);
 
 #ifdef __cplusplus
 }

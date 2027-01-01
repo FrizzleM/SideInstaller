@@ -27,7 +27,7 @@ struct ProfileRefreshTests {
                          entitlements: [String: Any] = ProfileRefreshTests.granted(),
                          certificates: [Data] = [ProfileRefreshTests.certificate],
                          devices: [String] = [ProfileRefreshTests.udid],
-                         allDevices: Bool = false) throws -> ProvisioningProfile {
+                         allDevices: Bool = false, free: Bool = false) throws -> ProvisioningProfile {
         var plist: [String: Any] = [
             "UUID": uuid,
             "AppIDName": "App",
@@ -38,6 +38,10 @@ struct ProfileRefreshTests {
             "ProvisionedDevices": devices,
         ]
         if allDevices { plist["ProvisionsAllDevices"] = true }
+        if free {
+            plist["LocalProvision"] = true
+            plist["TeamIdentifier"] = ["ABCDE12345"]
+        }
         let xml = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         // Wrapped as the CMS blob wraps it.
         return try #require(ProvisioningProfile(data: Data([0x30, 0x80]) + xml + Data([0x00, 0x00])))
@@ -60,6 +64,12 @@ struct ProfileRefreshTests {
         let anyDevice = try profile(devices: [], allDevices: true)
         #expect(anyDevice.provisionsAllDevices)
         #expect(anyDevice.provisionedDevices.isEmpty)
+    }
+
+    @Test("A profile says whose it is, with what it has")
+    func teamLabel() throws {
+        #expect(try profile().teamLabel == "Example (ABCDE12345)")
+        #expect(try profile(entitlements: [:]).teamLabel == "Example")
     }
 
     @Test("A later profile for the same App ID, certificate, entitlements and device replaces the old one")
@@ -145,17 +155,48 @@ struct ProfileRefreshTests {
         #expect(canReplace(oldWithIt, wider))
     }
 
+    @Test("One with more app groups replaces it, one with fewer doesn't")
+    func appGroups() throws {
+        var more = Self.granted()
+        more[ProfileRefresh.appGroupsKey] = ["group.com.example.Shared.ABCDE12345", "group.com.example.App.ABCDE12345"]
+        let old = try current()
+        let wider = try profile(entitlements: more)
+        #expect(canReplace(old, wider))
+        let oldWithBoth = try profile("OLD", days: 2, entitlements: more)
+        let narrower = try profile()
+        #expect(!canReplace(oldWithBoth, narrower))
+    }
+
+    @Test("Only a free team's profiles that a newer one covers whole are removed")
+    func superseded() throws {
+        var more = Self.granted()
+        more[ProfileRefresh.memoryLimitKey] = true
+        let older = try profile("OLD", days: 2, free: true)
+        let all = [
+            older,
+            try profile("NEW", free: true),
+            try profile("OTHER CERTIFICATE", days: 1, certificates: [Self.otherCertificate], free: true),
+            try profile("GRANTS MORE", days: 1, entitlements: more, free: true),
+            try profile("OTHER APP", days: 1, entitlements: Self.granted("ABCDE12345.com.example.Other.ABCDE12345"),
+                        free: true),
+            try profile("PAID", days: 1),
+        ]
+        #expect(ProfileRefresh.superseded(all, teamID: "ABCDE12345").map(\.uuid) == ["OLD"])
+        #expect(ProfileRefresh.superseded(all, teamID: "ZZZZZ99999").isEmpty)
+        #expect(ProfileRefresh.superseded([older], teamID: "ABCDE12345").isEmpty)
+    }
+
     @Test("What an App ID registered again is given comes from the current profile")
     func appIDSetup() throws {
         let plain = try current()
-        #expect(ProfileRefresh.appGroup(of: plain) == "group.com.example.App.ABCDE12345")
+        #expect(ProfileRefresh.appGroups(of: plain) == ["group.com.example.App.ABCDE12345"])
         #expect(!ProfileRefresh.hasIncreasedMemoryLimit(plain))
         // Madeira's has the memory limit and no app group.
         var madeira = Self.granted()
         madeira[ProfileRefresh.appGroupsKey] = nil
         madeira[ProfileRefresh.memoryLimitKey] = true
         let other = try profile(entitlements: madeira)
-        #expect(ProfileRefresh.appGroup(of: other) == nil)
+        #expect(ProfileRefresh.appGroups(of: other).isEmpty)
         #expect(ProfileRefresh.hasIncreasedMemoryLimit(other))
     }
 

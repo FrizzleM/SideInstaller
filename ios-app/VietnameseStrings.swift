@@ -18,7 +18,7 @@ let vietnameseStrings: [String: String] = [
     "Cancelling": "Đang hủy",
     "Installed": "Đã cài đặt",
     "Something went wrong": "Đã xảy ra lỗi",
-    "an app by Frizzle & Cyberfilo": "một ứng dụng của Frizzle & Cyberfilo",
+    "an app by Frizzle": "một ứng dụng của Frizzle",
     "device": "thiết bị",
 
     // MARK: - Welcome
@@ -355,6 +355,9 @@ let vietnameseStrings: [String: String] = [
     "Downloading the developer disk image… %d%%": "Đang tải ảnh đĩa nhà phát triển… %d%%",
     "Setting": "Đang đặt",
     "Reset to real location": "Trở lại vị trí thật",
+    "Some apps can tell": "Một số ứng dụng nhận ra",
+    "iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again.":
+        "iOS đánh dấu vị trí được đặt theo cách này là mô phỏng, và mọi ứng dụng kiểm tra đều thấy được. Ứng dụng chấm công, ngân hàng và một số trò chơi có thể từ chối vị trí đó. SideInstaller không thể ẩn dấu này: để dùng một trong số đó, hãy trở lại vị trí thật trước rồi mở lại ứng dụng.",
     "Location set to %@.": "Đã đặt vị trí thành %@.",
     "Location reset. The device is using its own again.":
         "Đã đặt lại vị trí. Thiết bị dùng lại vị trí của chính nó.",
@@ -465,6 +468,7 @@ let vietnameseStrings: [String: String] = [
     "Recommended": "Khuyến nghị",
     "Select all": "Chọn tất cả",
     "None": "Không chọn",
+    "Value|None": "Không có",
     "Enable %d selected": "Bật %d mục đã chọn",
     "Asking Apple": "Đang hỏi Apple",
     "%d of %d enabled": "Đã bật %d trong %d",
@@ -532,8 +536,8 @@ let vietnameseStrings: [String: String] = [
     "Expires in %d days — %@": "Hết hạn sau %d ngày — %@",
     "Expired %@": "Đã hết hạn ngày %@",
     "Unused profiles": "Hồ sơ không dùng đến",
-    "Issued to App IDs no installed app is running on.":
-        "Được cấp cho các App ID mà không ứng dụng nào đã cài đang chạy trên đó.",
+    "Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out.":
+        "Được cấp cho các App ID mà không ứng dụng nào đã cài đang chạy trên đó, bởi ứng dụng hoặc dịch vụ đã ký chúng. iOS giữ từng hồ sơ cho đến khi hết hạn.",
     "Older profiles": "Hồ sơ cũ hơn",
     "Bundle identifier": "Định danh bundle",
     "App ID": "App ID",
@@ -1085,6 +1089,7 @@ let vietnameseStrings: [String: String] = [
     "Send each coin only on the network shown. Crypto sent on another network can't be recovered.":
         "Chỉ gửi mỗi đồng tiền qua đúng mạng được ghi. Tiền mã hóa gửi qua mạng khác sẽ không thể khôi phục.",
 
+    "Developers": "Nhà phát triển",
     "Special thanks": "Lời cảm ơn đặc biệt",
     "For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it.":
         "Vì idevice, thư viện mà SideInstaller dùng để giao tiếp với iPhone của bạn. Không có nó thì mọi thứ này đều không tồn tại.",
@@ -1392,6 +1397,8 @@ let vietnameseStrings: [String: String] = [
         "Cập nhật",
     "Your sources":
         "Nguồn của bạn",
+    "All sources":
+        "Tất cả các nguồn",
     "Check for updates":
         "Kiểm tra cập nhật",
     "Copy link":
@@ -1553,8 +1560,8 @@ let vietnameseStrings: [String: String] = [
         "iPhone này đã ngắt kết nối ngay khi nó vừa mở. Từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown, như tệp này. Thay vào đó, hãy ghép nối iPhone này với chính nó: chạm “Tạo lại” trong Công cụ › Ghép nối, hoặc chạm Cài ứng dụng, thao tác này sẽ ghép nối trước.",
     "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
         "iPhone này đã ngắt kết nối ngay khi nó vừa mở. Từ iOS 26.4, nó làm vậy với các tệp ghép nối lockdown, như tệp này, nên tạo một tệp mới cùng loại cũng không giúp được gì. Tệp ghép nối “Remote pairing” vẫn dùng được: trên máy tính, mở idevice_pair, chọn “Remote pairing”, bấm “Create”, rồi “Save to file…”, và nhập tệp đó trong “Tệp ghép nối”.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
-        "iPhone này đang dùng dữ liệu di động, và khi đó iOS đóng cổng ghép nối của nó, nên %@:%d đã từ chối kết nối. Hãy kết nối Wi-Fi, hoặc bật Chế độ máy bay khi LocalDevVPN đang kết nối, rồi thử lại.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.":
+        "iPhone này đang dùng dữ liệu di động, và khi đó iOS đóng cổng ghép nối của nó, nên %@:%d đã từ chối kết nối. Hãy kết nối Wi-Fi, hoặc bật Chế độ máy bay khi %@ đang kết nối, rồi thử lại.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
         "Chưa cài LocalDevVPN, và nó đã bị gỡ khỏi App Store. Thay vào đó, hãy dùng Loopback trong WireGuard: phần Cài đặt của SideInstaller hướng dẫn cách làm, trong Kết nối dự phòng.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
@@ -1618,15 +1625,15 @@ let vietnameseStrings: [String: String] = [
     "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
         "iOS chỉ chạy một VPN tại một thời điểm, nên bật Loopback sẽ tắt mọi VPN khác.",
     "Backup connection": "Kết nối dự phòng",
-    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
-        "iPhone này đang dùng dữ liệu di động, và khi đó iOS không nhận kết nối mới qua LocalDevVPN.",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.":
+        "iPhone này đang dùng dữ liệu di động, và khi đó iOS không nhận kết nối mới qua %@.",
     "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
         "Dùng Wi-Fi hoặc Điểm truy cập cá nhân sẽ đơn giản hơn: khi bật một trong hai, SideInstaller tự kết nối. Hãy bật một cái rồi thử lại.",
     "Use Wi-Fi or Hotspot Instead": "Dùng Wi-Fi hoặc điểm truy cập",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "Chạm vào Chế độ máy bay để bật. Để Wi-Fi tắt và LocalDevVPN vẫn kết nối.",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
-        "Chế độ máy bay đã bật, nhưng LocalDevVPN chưa kết nối. Hãy kết nối lại.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.":
+        "Chạm vào Chế độ máy bay để bật. Để Wi-Fi tắt và %@ vẫn kết nối.",
+    "Airplane Mode is on, but %@ isn't connected. Connect it again.":
+        "Chế độ máy bay đã bật, nhưng %@ chưa kết nối. Hãy kết nối lại.",
     "Connection": "Kết nối",
     "Backup app": "Ứng dụng dự phòng",
     "This iPhone": "iPhone này",
@@ -2110,4 +2117,311 @@ let vietnameseStrings: [String: String] = [
     "Builds from before a release. They may be unstable.":
         "Bản dựng trước khi phát hành. Có thể không ổn định.",
     "Screenshots": "Ảnh chụp màn hình",
+
+    // MARK: - App IDs: taking over a free one, and one for each extension
+
+    "Use one that's free": "Dùng một App ID còn trống",
+    "Or use one that's free": "Hoặc dùng một App ID còn trống",
+    "These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it.":
+        "Các App ID này thuộc về những ứng dụng không còn nữa. Ứng dụng bạn chọn cho nó sẽ được cài với bundle id đó, và các lần cập nhật, gia hạn sẽ giữ nguyên.",
+    "Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.":
+        "Mỗi phần mở rộng của nó nhận một App ID, nên khi ký sẽ đăng ký %d. Mỗi cái được tính trong 7 ngày.",
+    "An App ID for each extension": "Một App ID cho mỗi phần mở rộng",
+    "An App ID for its extension takes one more of yours. Only for an app that's refused without it.":
+        "Một App ID cho phần mở rộng của nó sẽ dùng thêm một App ID của bạn. Chỉ dành cho ứng dụng bị từ chối nếu không có.",
+    "An App ID for each extension takes %d more of yours. Only for an app that's refused without them.":
+        "Một App ID cho mỗi phần mở rộng sẽ dùng thêm %d App ID của bạn. Chỉ dành cho ứng dụng bị từ chối nếu không có.",
+    "Used by %@": "%@ đang dùng",
+    "Free: no app uses it": "Còn trống: không ứng dụng nào dùng",
+    "Used by": "Được dùng bởi",
+    "No app on this iPhone": "Không ứng dụng nào trên iPhone này",
+    "%@ has an extension signed with the app's own profile, and it was refused that way.":
+        "%@ có một phần mở rộng ký bằng hồ sơ của chính ứng dụng, và đã bị từ chối như vậy.",
+    "%@ has %d extensions signed with the app's own profile, and it was refused that way.":
+        "%@ có %d phần mở rộng ký bằng hồ sơ của chính ứng dụng, và đã bị từ chối như vậy.",
+    "Its extensions were refused": "Các phần mở rộng của nó bị từ chối",
+    "With an App ID of its own it may work: that takes one more of your App IDs. Or leave it out under Customize.":
+        "Với App ID riêng, nó có thể hoạt động: việc này dùng thêm một App ID của bạn. Hoặc bỏ nó ra trong Tùy chỉnh.",
+    "With an App ID each they may work: that takes %d more of your App IDs. Or leave extensions out under Customize.":
+        "Với mỗi phần một App ID, chúng có thể hoạt động: việc này dùng thêm %d App ID của bạn. Hoặc bỏ bớt phần mở rộng trong Tùy chỉnh.",
+    "Give each an App ID": "Cấp cho mỗi phần một App ID",
+
+    // MARK: - Deleting an app, signing it again and updating all
+
+    "An install is already running. Wait for it to finish, then update.":
+        "Đang có một lượt cài đặt. Hãy đợi xong rồi cập nhật.",
+    "An install is already running. Wait for it to finish, then delete the app.":
+        "Đang có một lượt cài đặt. Hãy đợi xong rồi xóa ứng dụng.",
+    "Nothing was updated.": "Không có gì được cập nhật.",
+    "Downloading %@": "Đang tải %@",
+    "Updating %@": "Đang cập nhật %@",
+    "Updated %d of %d apps.": "Đã cập nhật %d trên %d ứng dụng.",
+    "Updated %@.": "Đã cập nhật %@.",
+    "The app and its data are deleted from this iPhone.":
+        "Ứng dụng và dữ liệu của nó sẽ bị xóa khỏi iPhone này.",
+    "Your apps are being refreshed. Wait for that to finish, then try again.":
+        "Các ứng dụng của bạn đang được gia hạn. Hãy đợi xong rồi thử lại.",
+    "What the source has for %@ isn't an IPA.": "Thứ mà nguồn có cho %@ không phải là IPA.",
+    "The source has another app there now (%@).": "Nguồn giờ có một ứng dụng khác ở đó (%@).",
+    "SideInstaller doesn't have its IPA any more.": "SideInstaller không còn IPA của nó nữa.",
+    "Update %@?": "Cập nhật %@?",
+    "Update %d apps?": "Cập nhật %d ứng dụng?",
+    "Update all": "Cập nhật tất cả",
+    "They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.":
+        "Chúng được tải từ nguồn, ký và cài đè lên các bản trên iPhone này; dữ liệu vẫn được giữ.",
+
+    // MARK: - Apple Watch
+
+    "Tap Trust on your Apple Watch": "Chạm Tin cậy trên Apple Watch của bạn",
+    "Installing on your Apple Watch": "Đang cài trên Apple Watch của bạn",
+    "Not on the Watch yet": "Chưa có trên Watch",
+    "Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone.":
+        "Apple Watch của bạn hỏi có tin cậy SideInstaller không, chỉ một lần này. Hãy để nó mở khóa và ở gần iPhone.",
+    "Skip the Apple Watch app": "Bỏ qua ứng dụng Apple Watch",
+    "Install on Apple Watch": "Cài trên Apple Watch",
+    "Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own.":
+        "Ứng dụng Apple Watch của nó được đưa lên Watch ghép nối với iPhone này, và cần App ID riêng.",
+    "Install its Apple Watch app": "Cài ứng dụng Apple Watch của nó",
+    "Its Apple Watch app was left out: no paired Apple Watch was found.":
+        "Ứng dụng Apple Watch của nó đã bị bỏ ra: không tìm thấy Apple Watch nào được ghép nối.",
+    "Its Apple Watch app doesn't run on this Watch.":
+        "Ứng dụng Apple Watch của nó không chạy trên Watch này.",
+    "Its Apple Watch app wasn't installed. Unlock the Watch, keep it close and refresh the app to try again.":
+        "Ứng dụng Apple Watch của nó chưa được cài. Mở khóa Watch, để nó ở gần và gia hạn ứng dụng để thử lại.",
+    "Its Apple Watch app wasn't refreshed: %@": "Ứng dụng Apple Watch của nó chưa được gia hạn: %@",
+
+    // MARK: - Apple TV
+
+    "That Apple TV isn't paired any more.": "Apple TV đó không còn được ghép nối nữa.",
+    "Join Wi-Fi first: the Apple TV has to be on the same network as this iPhone.":
+        "Hãy vào Wi-Fi trước: Apple TV phải ở cùng mạng với iPhone này.",
+    "Connecting to %@": "Đang kết nối tới %@",
+    "%@ no longer accepts SideInstaller's pairing. Pair it again.":
+        "%@ không còn chấp nhận ghép nối của SideInstaller nữa. Hãy ghép nối lại.",
+    "%@ doesn't answer. Turn it on, on the same Wi-Fi as this iPhone, then try again.":
+        "%@ không trả lời. Hãy bật nó lên, trên cùng Wi-Fi với iPhone này, rồi thử lại.",
+    "Looking for an Apple TV": "Đang tìm Apple TV",
+    "SideInstaller found no Apple TV that's ready to pair. On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices and stay on that page, then try again. If it's open already, check that Local Network is on for SideInstaller in this iPhone's Settings.":
+        "SideInstaller không tìm thấy Apple TV nào sẵn sàng ghép nối. Trên Apple TV, mở Cài đặt › Điều khiển từ xa và thiết bị › Ứng dụng Remote và thiết bị, ở nguyên trang đó rồi thử lại. Nếu trang đã mở, hãy kiểm tra Mạng cục bộ đã bật cho SideInstaller trong Cài đặt của iPhone này.",
+    "Paired with %@, but it doesn't answer yet. Try to install an app in a moment.":
+        "Đã ghép nối với %@, nhưng nó chưa trả lời. Lát nữa hãy thử cài một ứng dụng.",
+    "The Apple TV wants a pause after so many tries. Pair again in %d seconds.":
+        "Apple TV muốn nghỉ sau quá nhiều lần thử. Ghép nối lại sau %d giây.",
+    "The Apple TV didn't finish pairing. Open its Remote App and Devices page again, then try again.":
+        "Apple TV chưa hoàn tất ghép nối. Mở lại trang Ứng dụng Remote và thiết bị của nó, rồi thử lại.",
+    "That wasn't the code. Open the Remote App and Devices page on the Apple TV again, then try again.":
+        "Mã đó không đúng. Mở lại trang Ứng dụng Remote và thiết bị trên Apple TV, rồi thử lại.",
+    "Paired with %@.": "Đã ghép nối với %@.",
+    "Turn on Developer Mode there too: Settings › Privacy & Security › Developer Mode.":
+        "Bật cả Chế độ nhà phát triển ở đó: Cài đặt › Quyền riêng tư và bảo mật › Chế độ nhà phát triển.",
+    "Signing %@": "Đang ký %@",
+    "This Apple TV already has three apps signed with a free Apple ID, the most tvOS allows, counting expired ones. Delete one of them, then try again.":
+        "Apple TV này đã có ba ứng dụng ký bằng Apple ID miễn phí, mức tối đa tvOS cho phép, tính cả ứng dụng hết hạn. Hãy xóa một ứng dụng rồi thử lại.",
+    "%@ isn't an Apple TV app.": "%@ không phải là ứng dụng Apple TV.",
+    "SideInstaller can't read that IPA any more. Import it again.":
+        "SideInstaller không đọc được IPA đó nữa. Hãy nhập lại.",
+    "%@ needs tvOS %@ or later, and this Apple TV runs tvOS %@.":
+        "%@ cần tvOS %@ trở lên, còn Apple TV này chạy tvOS %@.",
+    "Signing in to Apple": "Đang đăng nhập vào Apple",
+    "%@ is on %@.": "%@ đã có trên %@.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Import it and install it again.":
+        "Lần này %@ phải được ký lại, và SideInstaller không có IPA đã dùng để cài nó. Hãy nhập IPA rồi cài lại.",
+    "SideInstaller hasn't installed an app on an Apple TV yet, so there's nothing to refresh.":
+        "SideInstaller chưa cài ứng dụng nào trên Apple TV, nên không có gì để gia hạn.",
+    "Deleting %@": "Đang xóa %@",
+    "Forget %@?": "Quên %@?",
+    "Forget": "Quên",
+    "To install apps there again, pair it again.": "Để cài lại ứng dụng ở đó, hãy ghép nối lại.",
+    "SideInstaller can't refresh its apps any more: each stops opening once its days run out.":
+        "SideInstaller không thể gia hạn ứng dụng của nó nữa: mỗi ứng dụng sẽ không mở được khi hết ngày.",
+    "Stopping after this step": "Sẽ dừng sau bước này",
+    "That wasn't the code. Type the new one the Apple TV shows.":
+        "Mã đó không đúng. Nhập mã mới mà Apple TV hiển thị.",
+    "Type the code the Apple TV shows.": "Nhập mã mà Apple TV hiển thị.",
+    "Code": "Mã",
+    "Pair": "Ghép nối",
+    "Which Apple TV?": "Apple TV nào?",
+    "Pair another Apple TV": "Ghép nối Apple TV khác",
+    "Pair your Apple TV": "Ghép nối Apple TV của bạn",
+    "Connect the Apple TV and this iPhone to the same network.":
+        "Kết nối Apple TV và iPhone này vào cùng một mạng.",
+    "On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices, and stay on that page.":
+        "Trên Apple TV, mở Cài đặt › Điều khiển từ xa và thiết bị › Ứng dụng Remote và thiết bị, rồi ở nguyên trang đó.",
+    "Tap Pair here, then type the code the Apple TV shows.":
+        "Chạm Ghép nối ở đây, rồi nhập mã mà Apple TV hiển thị.",
+    "Apps made for Apple TV are signed with your Apple ID, as on this iPhone, and last 7 days on a free one.":
+        "Ứng dụng dành cho Apple TV được ký bằng Apple ID của bạn, như trên iPhone này, và dùng được 7 ngày với tài khoản miễn phí.",
+    "SideInstaller hasn't put an app there yet.": "SideInstaller chưa đưa ứng dụng nào lên đó.",
+    "Install an app": "Cài một ứng dụng",
+    "Install on %@": "Cài trên %@",
+    "Only apps made for Apple TV (tvOS) run there. They use your Apple ID's App IDs, too.":
+        "Ở đó chỉ chạy được ứng dụng dành cho Apple TV (tvOS). Chúng cũng dùng App ID của Apple ID của bạn.",
+    "Installed on": "Đã cài trên",
+    "Sign again": "Ký lại",
+    "Delete app": "Xóa ứng dụng",
+    "Delete %@?": "Xóa %@?",
+    "The app and its data are deleted from the Apple TV.":
+        "Ứng dụng và dữ liệu của nó sẽ bị xóa khỏi Apple TV.",
+    "On Apple TV": "Trên Apple TV",
+    "Minimum tvOS": "tvOS tối thiểu",
+    "SideInstaller is busy with your Apple TV. Wait for it to finish, then try again.":
+        "SideInstaller đang bận với Apple TV của bạn. Hãy đợi xong rồi thử lại.",
+    "Apple wouldn't register the Apple TV (%@).": "Apple không đăng ký Apple TV (%@).",
+    "%@ is an Apple TV app. Install it from Tools › Apple TV.":
+        "%@ là ứng dụng Apple TV. Hãy cài từ Công cụ › Apple TV.",
+
+    // MARK: - LiveContainer: its copies, and installing into it
+
+    "It takes no App ID there, and isn't one of a free Apple ID's 3 apps.":
+        "Ở đó nó không dùng App ID nào, và không tính vào 3 ứng dụng của Apple ID miễn phí.",
+    "Install as": "Cài thành",
+    "LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows.":
+        "LiveContainer2 và 3 mở các ứng dụng bạn chuyển thành ứng dụng dùng chung trong LiveContainer, nên có thể mở hai ứng dụng cùng lúc. Hãy cài chính LiveContainer trước. Mỗi bản sao tính là một trong ba ứng dụng mà Apple ID miễn phí cho phép.",
+    "Install LiveContainer with this Apple ID first: its copies share its apps.":
+        "Hãy cài LiveContainer bằng Apple ID này trước: các bản sao dùng chung ứng dụng của nó.",
+    "SideInstaller makes copies of LiveContainer with an Apple ID only. Pick yours under Settings › Signing.":
+        "SideInstaller chỉ tạo bản sao LiveContainer bằng Apple ID. Hãy chọn Apple ID của bạn trong Cài đặt › Ký.",
+    "Opening LiveContainer": "Đang mở LiveContainer",
+    "LiveContainer has %@ and installs it now.": "LiveContainer đã có %@ và đang cài đặt.",
+    "Waiting for LiveContainer to ask for %@": "Đang chờ LiveContainer yêu cầu %@",
+    "LiveContainer is getting %@": "LiveContainer đang nhận %@",
+    "LiveContainer stopped reading the app. Try again.":
+        "LiveContainer đã ngừng đọc ứng dụng. Hãy thử lại.",
+    "LiveContainer didn't ask for the app. Open it, close what runs in it, then try again.":
+        "LiveContainer không yêu cầu ứng dụng. Hãy mở nó, đóng những gì đang chạy trong đó, rồi thử lại.",
+
+    // MARK: - Links that add a source
+
+    "Add this source?": "Thêm nguồn này?",
+    "Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one.":
+        "Ứng dụng, bản cập nhật và tin tức của nó sẽ hiện trong Nguồn. Chỉ thêm nguồn bạn tin tưởng: ai cũng có thể đăng một nguồn.",
+    "That link has no source in it. It needs ?url= followed by the https:// address of the source.":
+        "Liên kết đó không có nguồn nào. Nó cần ?url= theo sau là địa chỉ https:// của nguồn.",
+    "That link names no app. It needs ?app= followed by the app's bundle ID.":
+        "Liên kết đó không nêu ứng dụng nào. Nó cần ?app= theo sau là bundle id của ứng dụng.",
+
+    // MARK: - Sources: news, and their links in and out
+
+    "There's no source link in it.": "Không có liên kết nguồn nào trong đó.",
+    "Added %d sources.": "Đã thêm %d nguồn.",
+    "Added 1 source.": "Đã thêm 1 nguồn.",
+    "You already had %d of them.": "Bạn đã có sẵn %d nguồn trong số đó.",
+    "You already had 1 of them.": "Bạn đã có sẵn 1 nguồn trong số đó.",
+    "%d more": "thêm %d nữa",
+    "Not added: %@": "Chưa thêm: %@",
+    "News": "Tin tức",
+    "Show all %d": "Hiện tất cả %d",
+    "Copy the links": "Sao chép các liên kết",
+    "Save as a file": "Lưu thành tệp",
+    "Import sources": "Nhập nguồn",
+    "Copy a link that adds it": "Sao chép liên kết để thêm nguồn này",
+    "Read this source": "Đọc nguồn này",
+    "Show its news": "Hiện tin tức của nguồn này",
+    "Paste the links of sources, one under the other, or choose a file with them.":
+        "Dán liên kết của các nguồn, mỗi dòng một liên kết, hoặc chọn tệp chứa chúng.",
+    "Choose a file": "Chọn một tệp",
+    "Show %@": "Hiện %@",
+    "Read more": "Đọc thêm",
+
+    // MARK: - JIT: own scripts and Home Screen icons
+
+    "%@ stopped: %@": "%@ đã dừng: %@",
+    "In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.":
+        "Trong Cài đặt, chạm Đã tải về hồ sơ, rồi Cài đặt. Sau đó, biểu tượng của %@ sẽ có trên Màn hình chính.",
+    "Safari didn't take the profile. Try again, and tap Allow when Safari asks.":
+        "Safari chưa nhận hồ sơ. Hãy thử lại, và chạm Cho phép khi Safari hỏi.",
+    "LiveContainer's script": "Script của LiveContainer",
+    "%@ isn't a script SideInstaller can keep: a .js file up to 512 KB.":
+        "SideInstaller không thể giữ script %@: phải là tệp .js tối đa 512 KB.",
+    "%@ isn't a script that can run: %@": "%@ không phải là script chạy được: %@",
+    "Add to the Home Screen": "Thêm vào Màn hình chính",
+    "Open Safari": "Mở Safari",
+    "An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.":
+        "Một biểu tượng mở %@ với JIT, qua SideInstaller. Safari hỏi về một hồ sơ: chạm Cho phép, rồi Xong. Sau đó, trong Cài đặt, chạm Đã tải về hồ sơ và Cài đặt.",
+    "Remove %@?": "Gỡ %@?",
+    "Apps that use it go back to Auto.": "Các ứng dụng đang dùng nó sẽ trở về Tự động.",
+    "Home Screen icon": "Biểu tượng trên Màn hình chính",
+    "Your own scripts": "Script của riêng bạn",
+    "JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name.":
+        "Script JIT dành cho StikDebug (.js). Chọn một script trong menu dưới tên ứng dụng.",
+    "Import a script": "Nhập script",
+    "With JIT on, as soon as this iPhone's debugger is ready.":
+        "Khi JIT đang bật, ngay khi trình gỡ lỗi của iPhone này sẵn sàng.",
+
+    // MARK: - Mobile Data Mode with Clash Mi
+
+    "No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.":
+        "Không có Wi-Fi quanh đây? Với ứng dụng miễn phí Clash Mi thay cho WireGuard, cách này chạy được cả trên dữ liệu di động: xem cách làm trong Cài đặt của SideInstaller, mục Kết nối dự phòng.",
+    "Use mobile data": "Dùng dữ liệu di động",
+    "On mobile data": "Đang dùng dữ liệu di động",
+    "On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't.":
+        "Khi dùng dữ liệu di động, SideInstaller kết nối bằng Chế độ dữ liệu di động, vốn cần một VPN vẫn chạy khi bật Chế độ máy bay. Lúc đó WireGuard tạm dừng; ứng dụng miễn phí Clash Mi thì không.",
+    "Get Clash Mi from the App Store.": "Tải Clash Mi từ App Store.",
+    "Tap Add to Clash Mi, then Add there.": "Chạm Thêm vào Clash Mi, rồi chạm Thêm trong đó.",
+    "In Clash Mi, pick the profile SideInstaller and connect. Then come back here.":
+        "Trong Clash Mi, chọn hồ sơ SideInstaller và kết nối. Sau đó quay lại đây.",
+    "Add to Clash Mi": "Thêm vào Clash Mi",
+    "Waiting for Clash Mi to add the profile…": "Đang chờ Clash Mi thêm hồ sơ…",
+    "It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is.":
+        "Cũng dùng được trên Wi-Fi. Khác với VPN của WireGuard, VPN này mang toàn bộ lưu lượng của iPhone này, và lưu lượng vẫn đi như bình thường.",
+    "Clash Mi has the profile. Pick SideInstaller in it and connect.":
+        "Clash Mi đã có hồ sơ. Chọn SideInstaller trong đó và kết nối.",
+    "Clash Mi isn't installed on this iPhone.": "Clash Mi chưa được cài trên iPhone này.",
+    "Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.":
+        "Clash Mi chưa thêm hồ sơ. Chạm Thêm vào Clash Mi, rồi chạm Thêm trong đó.",
+
+    // MARK: - Proxy
+
+    "Proxy": "Proxy",
+    "The proxy can't be reached. Check its address and port.":
+        "Không kết nối được tới proxy. Hãy kiểm tra địa chỉ và cổng.",
+    "That isn't a proxy of this kind.": "Đó không phải là proxy loại này.",
+    "The proxy refused the user name or password.":
+        "Proxy đã từ chối tên người dùng hoặc mật khẩu.",
+    "The proxy answers, but the internet can't be reached through it.":
+        "Proxy có trả lời, nhưng không vào được internet qua nó.",
+    "The proxy didn't answer in time.": "Proxy không trả lời kịp.",
+    "The proxy is connected.": "Proxy đã kết nối.",
+    "The proxy is connected, but %@ doesn't answer through it.":
+        "Proxy đã kết nối, nhưng %@ không trả lời qua nó.",
+    "Use the proxy": "Dùng proxy",
+    "For a network that blocks Apple or GitHub. Signing in, the sources and downloads go through it; installing on this iPhone doesn't.":
+        "Dành cho mạng chặn Apple hoặc GitHub. Việc đăng nhập, nguồn và tải về đi qua proxy; việc cài trên iPhone này thì không.",
+    "Address and port": "Địa chỉ và cổng",
+    "User name, if it has one": "Tên người dùng, nếu có",
+    "Password (unchanged)": "Mật khẩu (không đổi)",
+    "Password, if it has one": "Mật khẩu, nếu có",
+    "Connect": "Kết nối",
+    "Connecting…": "Đang kết nối…",
+    "Type its address and port, such as proxy.example.com:8080.":
+        "Nhập địa chỉ và cổng, ví dụ proxy.example.com:8080.",
+    "Remove the proxy": "Gỡ proxy",
+
+    // MARK: - About
+
+    "Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT.":
+        "Nguồn gốc của việc dùng lại App ID, Apple TV, Apple Watch và nhiều thứ khác. Của barismd, MIT.",
+    "How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT.":
+        "Cách một ứng dụng đến Apple Watch qua iPhone. Của AdminZachary, MIT.",
+
+    // MARK: - Certificates iOS refuses, and SideInstaller updating itself
+
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. Under Tools › Certificates, revoke the one SideInstaller signs with, then try again: it gets a new one.":
+        "iOS cho biết chứng chỉ đã ký ứng dụng này không còn hợp lệ: nó đã bị thu hồi hoặc hết hạn. Trong Công cụ › Chứng chỉ, hãy thu hồi chứng chỉ mà SideInstaller dùng để ký rồi thử lại: nó sẽ nhận chứng chỉ mới.",
+    "iOS says your certificate “%@” is no longer valid: it was revoked or has run out. Import another one under Settings › Signing, or pick your Apple ID there.":
+        "iOS cho biết chứng chỉ “%@” của bạn không còn hợp lệ: nó đã bị thu hồi hoặc hết hạn. Hãy nhập chứng chỉ khác trong Cài đặt › Ký, hoặc chọn Apple ID của bạn ở đó.",
+    "This app's provisioning profile is banned (0xe8008024), so the device won't install it. Signing it again probably won't help: sign in with another Apple ID.":
+        "Hồ sơ cấp phép của ứng dụng này bị cấm (0xe8008024), nên thiết bị sẽ không cài ứng dụng. Ký lại có lẽ cũng không được: hãy đăng nhập bằng Apple ID khác.",
+    "Your provisioning profile “%@” is banned (0xe8008024), so iOS won't install apps signed with it. Import another certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "Hồ sơ cấp phép “%@” của bạn bị cấm (0xe8008024), nên iOS sẽ không cài các ứng dụng được ký bằng hồ sơ này. Hãy nhập chứng chỉ và hồ sơ khác trong Cài đặt › Ký, hoặc chọn Apple ID của bạn ở đó.",
+    "iOS refused your certificate":
+        "iOS đã từ chối chứng chỉ của bạn",
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.":
+        "iOS cho biết chứng chỉ đã ký ứng dụng này không còn hợp lệ: nó đã bị thu hồi hoặc hết hạn. Nếu ngày trên iPhone này sai, hãy chỉnh lại rồi chạm vào Cài ứng dụng lần nữa. Nếu không, hãy thu hồi chứng chỉ: SideInstaller nhận chứng chỉ mới và tiếp tục cài đặt. Không thể hoàn tác.",
+    "SideInstaller closes when the new version is in place. That's iOS replacing it, not a crash: open it again from the Home Screen.":
+        "SideInstaller sẽ đóng khi phiên bản mới đã vào chỗ. Đó là iOS đang thay thế nó, không phải lỗi: hãy mở lại từ Màn hình chính.",
+    "Open it again in a moment.":
+        "Mở lại sau giây lát.",
+    "This is the new SideInstaller, version %@. iOS closed the old one to put it in place.":
+        "Đây là SideInstaller mới, phiên bản %@. iOS đã đóng bản cũ để đặt nó vào chỗ.",
 ]

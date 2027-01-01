@@ -20,6 +20,11 @@ import UIKit
 // offline, Airplane Mode included: no Mobile Data Mode with it. LocalDevVPN
 // still works where it's installed.
 //
+// Clash Mi does it for Mobile Data Mode, with a profile whose
+// `loopback-address` is Device IP. It carries all of the iPhone's traffic, so
+// WireGuard stays the one the pages ask for. After BariStore, whose loopback
+// it is (docs/loopback.yaml).
+//
 // Which one is on shows in the tunnel's own address: 10.7.0.10 in
 // Loopback.conf and SideStore.conf.
 
@@ -29,26 +34,34 @@ enum Loopback {
     enum App: Equatable {
         case wireGuard
         case localDevVPN
+        case clashMi
 
         /// The app's name, the same in every language.
         var name: String {
             switch self {
             case .wireGuard: "WireGuard"
             case .localDevVPN: "LocalDevVPN"
+            case .clashMi: "Clash Mi"
             }
         }
+
+        /// WireGuard pauses while the iPhone is offline.
+        var worksInAirplaneMode: Bool { self != .wireGuard }
     }
 
     /// The tunnel's own address in Loopback.conf and SideStore.conf.
     static let wireGuardAddress = "10.7.0.10"
     /// LocalDevVPN's own end of the tunnel, in the versions there were.
     static let localDevVPNAddresses: Set<String> = ["10.7.0.0", "10.7.1.1"]
+    /// Clash Mi's end, whatever the profile. Other proxy apps have it too.
+    static let clashMiAddress = "172.19.0.1"
 
     /// The app a tunnel address belongs to; nil for one this can't tell.
     static func app(source: String?) -> App? {
         guard let source else { return nil }
         if source == wireGuardAddress { return .wireGuard }
         if localDevVPNAddresses.contains(source) { return .localDevVPN }
+        if source == clashMiAddress { return .clashMi }
         return nil
     }
 
@@ -79,6 +92,37 @@ enum Loopback {
         let url = folder.appendingPathComponent(configName)
         try WireGuardServer.config.write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+
+    // MARK: Clash Mi
+
+    static let clashMiStore = URL(string: "https://apps.apple.com/app/id6744321968")!
+    static let clashMiScheme = "clashmi"
+
+    /// The profile that has Clash Mi hand what goes to `deviceIP` back to this
+    /// iPhone; everything else goes on as it is.
+    static func clashMiProfile(deviceIP: String) -> String {
+        """
+        # SideInstaller's loopback for Clash Mi: what this iPhone sends to \(deviceIP) comes back to it.
+        # Everything else goes on as it is.
+        mode: rule
+        proxies: []
+        rules:
+          - MATCH,DIRECT
+        tun:
+          enable: true
+          stack: gvisor
+          auto-route: true
+          loopback-address:
+            - \(deviceIP)
+
+        """
+    }
+
+    /// Clash Mi's own link that has it add the profile at `profile`.
+    static func clashMiLink(for profile: URL) -> URL? {
+        profile.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+            .flatMap { URL(string: "\(clashMiScheme)://install-config?url=\($0)&name=SideInstaller") }
     }
 
     // MARK: Checking it
@@ -237,11 +281,15 @@ enum ConnectionHelp {
         L("iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.")
     }
 
-    /// Why something can't start: there's nothing to connect over.
-    static func noNetwork(hotspotHelps: Bool) -> String {
-        ErrorHelp.explained(hotspotHelps
-            ? L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again.")
-            : L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again."))
+    /// Why something can't start: there's nothing to connect over. With
+    /// `onMobileData`, the way that's left where Personal Hotspot is none.
+    static func noNetwork(hotspotHelps: Bool, onMobileData: Bool = false) -> String {
+        if hotspotHelps {
+            return ErrorHelp.explained(L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, or turn on Personal Hotspot, then try again."))
+        }
+        let message = ErrorHelp.explained(L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again."))
+        guard onMobileData else { return message }
+        return message + "\n\n" + L("No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.")
     }
 
     /// What to try before the backup connection.
@@ -265,6 +313,7 @@ enum ConnectionHelp {
 struct ConnectionNote: View {
     @Environment(Engine.self) private var engine
     @State private var showBackup = false
+    @State private var showClashMi = false
 
     var body: some View {
         if engine.reach == .needsNetwork {
@@ -273,7 +322,16 @@ struct ConnectionNote: View {
                     ? L("SideInstaller connects to this iPhone over Wi-Fi. No Wi-Fi around? Turn on Personal Hotspot instead: nobody has to join it.")
                     : L("SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.")) {
                 StartLocalDevVPNButton()
+                if !engine.pairingOpensDirectly, NetworkStatus.links().mobileDataOnly {
+                    Button { showClashMi = true } label: {
+                        Label(L("Use mobile data"), systemImage: "antenna.radiowaves.left.and.right")
+                            .font(.footnote.weight(.medium))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .controlSize(.small)
+                }
             }
+            .sheet(isPresented: $showClashMi) { SetupSheet(title: L("On mobile data")) { ClashMiSetup() } }
         } else if engine.reach == .needsLoopback, engine.asksForBackup {
             note(L("Turn on Loopback"), systemImage: "arrow.triangle.branch", tint: Theme.warning,
                  text: ConnectionHelp.whyLoopback) {
@@ -350,7 +408,6 @@ struct LoopbackSetup: View {
     var afterFailure = false
 
     @Environment(Engine.self) private var engine
-    @Environment(\.openURL) private var openURL
     /// Loopback.conf, once written for the share sheet.
     @State private var configURL: URL?
 
@@ -376,11 +433,7 @@ struct LoopbackSetup: View {
                 L("Tap Share Loopback.conf, pick WireGuard, and allow the VPN configuration."),
                 L("Turn on Loopback in WireGuard, then come back here."),
             ])
-            // One under the other where a language's words don't fit side by side.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { buttons }
-                VStack(alignment: .leading, spacing: 12) { buttons }
-            }
+            SideBySideOrStacked { buttons }
 
             VStack(alignment: .leading, spacing: 6) {
                 note(L("Loopback works only on Wi-Fi, and only while SideInstaller is open."))
@@ -390,7 +443,6 @@ struct LoopbackSetup: View {
                 }
             }
         }
-        // A form widens the space after a label's icon to line its rows up.
         .labelStyle(SnugLabelStyle())
         .task {
             if configURL == nil { configURL = try? Loopback.configFile() }
@@ -400,7 +452,7 @@ struct LoopbackSetup: View {
     /// WireGuard in the App Store, and Loopback.conf to share with it.
     @ViewBuilder
     private var buttons: some View {
-        link(L("App Store"), to: Loopback.wireGuardStore)
+        StoreButton(url: Loopback.wireGuardStore)
         if let configURL {
             ShareLink(item: configURL) {
                 Label(L("Share Loopback.conf"), systemImage: "square.and.arrow.up")
@@ -409,55 +461,172 @@ struct LoopbackSetup: View {
             .controlSize(.small)
         }
     }
+}
 
-    private struct SnugLabelStyle: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                configuration.icon
-                configuration.title
-            }
+/// Text of the setups below and above.
+private func paragraph(_ text: String, secondary: Bool = false) -> some View {
+    Text(text)
+        .font(.subheadline)
+        .foregroundStyle(secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+        .fixedSize(horizontal: false, vertical: true)
+}
+
+private func note(_ text: String) -> some View {
+    Label {
+        Text(text)
+            .fixedSize(horizontal: false, vertical: true)
+    } icon: {
+        Image(systemName: "info.circle")
+    }
+    .font(.footnote)
+    .foregroundStyle(.secondary)
+}
+
+/// A form widens the space after a label's icon to line its rows up; this
+/// doesn't.
+private struct SnugLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            configuration.icon
+            configuration.title
         }
     }
+}
 
-    private func paragraph(_ text: String, secondary: Bool = false) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-            .fixedSize(horizontal: false, vertical: true)
+/// Buttons side by side, or one under the other where a language's words don't
+/// fit.
+private struct SideBySideOrStacked<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { content }
+            VStack(alignment: .leading, spacing: 12) { content }
+        }
     }
+}
 
-    private func link(_ title: String, to url: URL) -> some View {
+/// Opens an app's page in the App Store.
+private struct StoreButton: View {
+    let url: URL
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
         Button { openURL(url) } label: {
-            Label(title, systemImage: "arrow.up.right")
+            Label(L("App Store"), systemImage: "arrow.up.forward")
         }
         .buttonStyle(SecondaryButtonStyle(), sound: .tap)
         .controlSize(.small)
     }
+}
 
-    private func note(_ text: String) -> some View {
-        Label {
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "info.circle")
+/// How to have Clash Mi carry the loopback, for Mobile Data Mode.
+struct ClashMiSetup: View {
+    private var handOver: ClashMiProfile { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            paragraph(L("On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't."))
+            NumberedSteps(steps: [
+                L("Get Clash Mi from the App Store."),
+                L("Tap Add to Clash Mi, then Add there."),
+                L("In Clash Mi, pick the profile SideInstaller and connect. Then come back here."),
+            ])
+            SideBySideOrStacked {
+                StoreButton(url: Loopback.clashMiStore)
+                Button { handOver.add() } label: {
+                    Label(L("Add to Clash Mi"), systemImage: "plus")
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                .controlSize(.small)
+                .disabled(handOver.isWaiting)
+            }
+            if handOver.isWaiting {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(L("Waiting for Clash Mi to add the profile…"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else if let result = handOver.result {
+                Label(result.text, systemImage: result.failed ? "exclamationmark.triangle" : "checkmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(result.failed ? AnyShapeStyle(Theme.negative) : AnyShapeStyle(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            note(L("It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is."))
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+        .labelStyle(SnugLabelStyle())
     }
 }
 
-/// `LoopbackSetup` as a sheet of its own.
-struct LoopbackSetupSheet: View {
-    @Environment(Engine.self) private var engine
+/// Hands Clash Mi its profile, which it downloads from this iPhone.
+@MainActor
+@Observable
+final class ClashMiProfile {
+
+    static let shared = ClashMiProfile()
+
+    private(set) var isWaiting = false
+    private(set) var result: (text: String, failed: Bool)?
+
+    /// SideInstaller would be suspended while Clash Mi is in front.
+    @ObservationIgnored private let keepAlive = KeepAlive()
+
+    /// How long the user has to tap Add there.
+    private static let asksWithin = 180.0
+
+    func add() {
+        guard !isWaiting else { return }
+        isWaiting = true
+        result = nil
+        keepAlive.startAudio()
+        Task {
+            do {
+                try await give()
+                result = (L("Clash Mi has the profile. Pick SideInstaller in it and connect."), false)
+                Engine.shared.log("Clash Mi has the loopback's profile.")
+            } catch {
+                let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                result = (message, true)
+                Engine.shared.log("⛔️ Clash Mi: \(message)")
+            }
+            keepAlive.stopAudio()
+            isWaiting = false
+        }
+    }
+
+    private func give() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("loopback.yaml")
+        try Loopback.clashMiProfile(deviceIP: Engine.shared.deviceHost).write(to: file, atomically: true, encoding: .utf8)
+        // Clash Mi fetches a profile again every so many hours, and this one is
+        // only there now: in ten years.
+        let share = try await LocalShare.open(file, named: file.lastPathComponent, kind: "application/yaml",
+                                              headers: ["profile-update-interval": "87600"])
+        defer { share.close() }
+        guard let link = Loopback.clashMiLink(for: share.url), await UIApplication.shared.open(link) else {
+            throw EngineError.message(L("Clash Mi isn't installed on this iPhone."))
+        }
+        let until = Date().addingTimeInterval(Self.asksWithin)
+        while share.progress.times == 0 {
+            guard Date() < until else { throw EngineError.message(L("Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.")) }
+            try await Task.sleep(for: .milliseconds(300))
+        }
+    }
+}
+
+/// A setup as a sheet of its own.
+private struct SetupSheet<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LoopbackSetup()
-                    .padding(20)
+                content.padding(20)
             }
-            .navigationTitle(engine.pairingOpensDirectly ? L("Backup connection") : L("Turn on Loopback"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -465,5 +634,14 @@ struct LoopbackSetupSheet: View {
                 }
             }
         }
+    }
+}
+
+/// `LoopbackSetup` as a sheet of its own.
+struct LoopbackSetupSheet: View {
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        SetupSheet(title: engine.pairingOpensDirectly ? L("Backup connection") : L("Turn on Loopback")) { LoopbackSetup() }
     }
 }

@@ -249,6 +249,7 @@ private struct ColorRows: View {
                     .accessibilityLabel(L("Hex code"))
             }
             .font(.body.monospaced())
+            .alwaysLeftToRight()
             ColorPicker(L("Custom"), selection: pickerColor, supportsOpacity: false)
                 .labelsHidden()
         }
@@ -334,7 +335,7 @@ struct LogoArt: View {
 enum LogoTiles {
     nonisolated static let own: Set<String> = [
         "AppLogo", "AppsLogo", "CertsLogo", "DownloadsLogo", "EntitlementsLogo",
-        "JITLogo", "LocationLogo", "PairingLogo", "SideBySideLogo", "SourcesLogo",
+        "JITLogo", "LocationLogo", "PairingLogo", "PortalLogo", "SideBySideLogo", "SourcesLogo",
     ]
 
     /// The tiles drawn so far, all in `drawnShade`.

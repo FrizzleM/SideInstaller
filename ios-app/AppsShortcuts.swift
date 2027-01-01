@@ -174,21 +174,38 @@ struct RefreshAppIntent: AppIntent, ForegroundContinuableIntent {
     }
 }
 
+struct RefreshAppleTVAppsIntent: AppIntent, ForegroundContinuableIntent {
+    static let title: LocalizedStringResource = "Refresh Apple TV Apps"
+    static let description = IntentDescription(
+        "Renews every app SideInstaller put on an Apple TV with your Apple ID, so its seven days start over, as Refresh all on its page does. Needs the Apple TV on, on the same network as this iPhone.",
+        categoryName: "Sideloaded Apps",
+        searchKeywords: ["refresh", "resign", "renew", "expire", "apple tv", "tvos"])
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let outcome = try await Shortcuts.run("Refresh Apple TV Apps") {
+            try await Shortcuts.answeringSignIn(for: self) {
+                try await AppleTVManager.shared.refreshForShortcut()
+            }
+        }
+        let report = try Shortcuts.report(outcome, withCertificate: false)
+        return .result(value: report, dialog: Shortcuts.dialog(report))
+    }
+}
+
 extension Shortcuts {
     /// How a refresh went, in the page's words, with each failure's reason.
     /// Throws it when nothing was refreshed.
-    static func report(_ outcome: SideloadedAppsManager.RefreshOutcome) throws -> String {
+    static func report(_ outcome: SideloadedAppsManager.RefreshOutcome,
+                       withCertificate: Bool = Engine.shared.signsWithImportedCertificate) throws -> String {
         let jobs = outcome.jobs
         let refreshed = outcome.refreshed
         let headline = jobs.count == 1
             ? (refreshed == 1
-                ? SideloadedAppsManager.refreshedNotice(withCertificate: Engine.shared.signsWithImportedCertificate)
+                ? SideloadedAppsManager.refreshedNotice(withCertificate: withCertificate)
                 : L("Nothing was refreshed."))
             : L("Refreshed %d of %d apps.", refreshed, jobs.count)
-        let failures = jobs.compactMap { job -> String? in
-            guard case .failed(let reason) = job.state else { return nil }
-            return "\(job.name): \(reason)"
-        }
+        let failures = jobs.compactMap { job in job.problem.map { "\(job.name): \($0)" } }
         let report = ([headline] + failures).joined(separator: "\n")
         guard refreshed > 0 else { throw ShortcutError(report) }
         return report

@@ -233,6 +233,7 @@ struct AccountEditor: View {
         Form {
             Section {
                 TextField(L("Email"), text: $email)
+                    .startsWithLanguage()
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.emailAddress)
@@ -241,6 +242,7 @@ struct AccountEditor: View {
                     .focused($focus, equals: .email)
                     .onSubmit { focus = .password }
                 SecureField(L("Password"), text: $password)
+                    .startsWithLanguage()
                     .textContentType(.password)
                     .focused($focus, equals: .password)
             } footer: {

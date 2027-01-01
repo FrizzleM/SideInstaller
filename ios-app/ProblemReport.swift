@@ -91,6 +91,8 @@ struct ProblemReport {
             Detail(label: "Mobile Data Mode", value: MobileDataMode.shared.isOn ? "on" : "off",
                    shown: MobileDataMode.shared.isOn ? L("on") : L("off")),
             Detail(label: "Device IP", value: engine.deviceHost),
+            Detail(label: "Proxy", value: ProxySettings.shared.isOn ? "on" : "off",
+                   shown: ProxySettings.shared.isOn ? L("on") : L("off")),
             pairingFile(engine),
             developerMode,
             liveContainer,

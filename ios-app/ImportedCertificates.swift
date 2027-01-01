@@ -227,8 +227,7 @@ final class SigningIdentityStore {
     }
 
     private static let selectionKey = "signingCertificateID"
-    private static let service = "com.frizzle.SideInstaller.signingCertificate"
-    private static let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    private static let passwords = KeychainPasswords(service: "com.frizzle.SideInstaller.signingCertificate")
 
     private init() {
         if let data = try? Data(contentsOf: Self.index),
@@ -292,7 +291,7 @@ final class SigningIdentityStore {
             if earlier == nil { try? FileManager.default.removeItem(at: folder) }
             throw SigningIdentityError.storage(error.localizedDescription)
         }
-        if let status = Self.keychainWrite(password, for: id) {
+        if let status = Self.passwords.write(password, for: id.uuidString) {
             if earlier == nil { try? FileManager.default.removeItem(at: folder) }
             throw SigningIdentityError.storage("Keychain error \(status)")
         }
@@ -306,7 +305,7 @@ final class SigningIdentityStore {
 
     func remove(_ certificate: ImportedCertificate) {
         try? FileManager.default.removeItem(at: Self.folder(certificate.id))
-        Self.keychainDelete(certificate.id)
+        Self.passwords.delete(certificate.id.uuidString)
         certificates.removeAll { $0.id == certificate.id }
         persist()
         if selectedID == certificate.id { selectedID = nil }
@@ -317,7 +316,7 @@ final class SigningIdentityStore {
         let p12 = Self.p12URL(certificate.id), profile = Self.profileURL(certificate.id)
         let fm = FileManager.default
         guard fm.fileExists(atPath: p12.path), fm.fileExists(atPath: profile.path),
-              let password = Self.keychainRead(certificate.id) else {
+              let password = Self.passwords.read(certificate.id.uuidString) else {
             throw SigningIdentityError.missing(certificate.info.certificate.name)
         }
         return SigningFiles(id: certificate.id, info: certificate.info, p12Path: p12.path,
@@ -356,43 +355,6 @@ final class SigningIdentityStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         return encoder
-    }
-
-    // MARK: Keychain
-
-    private static func query(_ id: UUID) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: id.uuidString]
-    }
-
-    private static func keychainRead(_ id: UUID) -> String? {
-        var q = query(id)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
-              let data = out as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Returns nil on success, or the `OSStatus` that stopped the write.
-    private static func keychainWrite(_ password: String, for id: UUID) -> OSStatus? {
-        let data = Data(password.utf8)
-        let update = SecItemUpdate(query(id) as CFDictionary,
-                                   [kSecValueData as String: data,
-                                    kSecAttrAccessible as String: accessibility] as CFDictionary)
-        if update == errSecSuccess { return nil }
-        guard update == errSecItemNotFound else { return update }
-        var add = query(id)
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = accessibility
-        let status = SecItemAdd(add as CFDictionary, nil)
-        return status == errSecSuccess ? nil : status
-    }
-
-    private static func keychainDelete(_ id: UUID) {
-        SecItemDelete(query(id) as CFDictionary)
     }
 }
 
@@ -541,7 +503,7 @@ enum CertificateStore {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 45)
         request.setValue(accept, forHTTPHeaderField: "Accept")
         do {
-            return try await URLSession.shared.data(for: request)
+            return try await Web.session.data(for: request)
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {
@@ -703,7 +665,7 @@ enum SelfResign {
     static func unpack(_ ipa: URL, renamingTo to: String) throws -> URL {
         var out: UnsafeMutablePointer<CChar>?
         var error: UnsafeMutablePointer<CChar>?
-        let rc = si_extract_ipa(ipa.path, &out, &error)
+        let rc = si_extract_ipa(ipa.path, 0, &out, &error)
         guard rc == 0, let out else {
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }

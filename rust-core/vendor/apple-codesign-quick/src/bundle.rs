@@ -184,11 +184,13 @@ impl Bundle {
         let mut bundles = Vec::new();
         // SideInstaller, 2026-11-01: Extensions too, where ExtensionKit app
         // extensions live, but only its .appex folders. Anything else in it
-        // stays sealed as plain files, as it was before.
+        // stays sealed as plain files, as it was before. And the Apple Watch
+        // app, in Watch (SideInstaller, 2026-12-30).
         let folders = [
             ("Frameworks", None),
             ("PlugIns", None),
             ("Extensions", Some("appex")),
+            ("Watch", Some("app")),
         ];
         for (folder, extension) in folders {
             let dir = self.path.join(folder);
@@ -708,6 +710,77 @@ mod tests {
             assert!(files2.contains_key(relative), "{relative} isn't sealed");
         }
         assert!(!root.join("Extensions/Strings.bundle/_CodeSignature").exists());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// SideInstaller: the Apple Watch app in Watch is signed as a bundle of its
+    /// own, and so is the extension in it, each with what's listed for its
+    /// bundle ID; the app seals both.
+    #[test]
+    fn signs_the_watch_app_and_its_extension() {
+        let root = std::env::temp_dir().join(format!(
+            "apple-codesign-watch-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let bundles = [
+            ("", "com.example.app", "App"),
+            ("Watch/W.app", "com.example.app.watchkitapp", "W"),
+            ("Watch/W.app/PlugIns/E.appex", "com.example.app.watchkitapp.ext", "E"),
+        ];
+        let entitlements = |bundle_id: &str| {
+            let app_id = format!("TEAMID.{bundle_id}");
+            Dictionary::from_iter([("application-identifier".to_string(), Value::from(app_id))])
+        };
+        let mut settings =
+            BundleSigningSettings::new("TEAMID", entitlements("com.example.app"), None);
+        for (folder, bundle_id, executable) in bundles {
+            let path = root.join(folder);
+            fs::create_dir_all(&path).unwrap();
+            let info = Dictionary::from_iter([
+                ("CFBundleIdentifier".to_string(), Value::from(bundle_id)),
+                ("CFBundleExecutable".to_string(), Value::from(executable)),
+            ]);
+            plist::to_file_xml(path.join("Info.plist"), &info).unwrap();
+            let macho = crate::macho::tests::minimal_macho_with_empty_signature();
+            fs::write(path.join(executable), macho).unwrap();
+            settings
+                .entitlements_by_bundle_id
+                .insert(bundle_id.to_string(), entitlements(bundle_id));
+            settings
+                .embedded_mobileprovisions_by_bundle_id
+                .insert(bundle_id.to_string(), bundle_id.as_bytes());
+        }
+        sign_bundle(&root, &settings).unwrap();
+
+        for (folder, bundle_id, executable) in bundles {
+            let path = root.join(folder);
+            let signed = fs::read(path.join(executable)).unwrap();
+            let own_entitlements = format!("<string>TEAMID.{bundle_id}</string>");
+            assert!(
+                signed.windows(own_entitlements.len()).any(|w| w == own_entitlements.as_bytes()),
+                "{bundle_id} isn't signed as itself"
+            );
+            let profile = fs::read(path.join("embedded.mobileprovision")).unwrap();
+            assert_eq!(profile, bundle_id.as_bytes());
+            assert!(path.join("_CodeSignature/CodeResources").is_file());
+        }
+        let sealed: Dictionary =
+            plist::from_file(root.join("_CodeSignature/CodeResources")).unwrap();
+        for relative in [
+            "Watch/W.app/W",
+            "Watch/W.app/Info.plist",
+            "Watch/W.app/_CodeSignature/CodeResources",
+            "Watch/W.app/PlugIns/E.appex/E",
+            "Watch/W.app/PlugIns/E.appex/embedded.mobileprovision",
+        ] {
+            let files2 = sealed["files2"].as_dictionary().unwrap();
+            assert!(files2.contains_key(relative), "{relative} isn't sealed");
+        }
 
         fs::remove_dir_all(root).unwrap();
     }

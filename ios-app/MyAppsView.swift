@@ -29,6 +29,11 @@ enum InstalledAppsLedger {
         if flush { defaults.synchronize() }
     }
 
+    /// Forgets an app SideInstaller has just deleted.
+    static func forget(_ bundleID: String, defaults: UserDefaults = .standard) {
+        keep(installed(defaults).subtracting([bundleID]), defaults: defaults)
+    }
+
     /// Forgets the apps that aren't among `onDevice` any more.
     static func keep(_ onDevice: Set<String>, defaults: UserDefaults = .standard) {
         let apps = all(defaults)
@@ -74,6 +79,7 @@ struct MyAppsView: View {
     /// Observed for `installProgress` during a refresh.
     @Environment(Engine.self) private var engine
     @ObservedObject var manager: SideloadedAppsManager
+    let appleTVManager: AppleTVManager
 
     @State private var showSettings = false
     @State private var confirmRefresh = false
@@ -85,6 +91,7 @@ struct MyAppsView: View {
                     header.cascadeItem(0)
                     actions.cascadeItem(1)
                     list
+                    AppleTVSummary(manager: appleTVManager).cascadeItem(2 + manager.mine.count)
                 }
                 .padding(20)
                 .pageColumn()
@@ -149,6 +156,7 @@ struct MyAppsView: View {
                 if engine.installProgress > 0, engine.installProgress < 1 {
                     ProgressView(value: engine.installProgress).tint(Theme.accent)
                 }
+                SelfReplacementNotice()
                 Button(role: .cancel) { manager.cancelRefresh() } label: {
                     Text(L("Cancel")).frame(maxWidth: .infinity)
                 }
@@ -231,7 +239,7 @@ struct MyAppsView: View {
         return PanelCard {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
-                    AppIconTile(source: MyApps.source(of: status.id), side: 44)
+                    AppIconTile(source: MyApps.source(of: status.ownID), side: 44)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(status.app.name)
@@ -254,8 +262,8 @@ struct MyAppsView: View {
                     Spacer(minLength: 8)
                     trailing(job: job, status: status, refreshable: refreshable)
                 }
-                if case let .failed(message)? = job?.state {
-                    Text(message)
+                if let problem = job?.problem {
+                    Text(problem)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

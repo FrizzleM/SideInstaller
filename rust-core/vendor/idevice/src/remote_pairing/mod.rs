@@ -8,18 +8,17 @@ use chacha20poly1305::{
     ChaCha20Poly1305, Key, KeyInit, Nonce,
     aead::{Aead, Payload},
 };
-use ed25519_dalek::Signature;
+use ed25519_dalek::{Signature, Verifier as _, VerifyingKey};
 use hkdf::Hkdf;
-use idevice_srp::{client::SrpClient, groups::G_3072};
 use plist_macro::plist;
 use plist_macro::{PlistConvertible, PlistExt};
-use rand::Rng as _;
 use rsa::{rand_core::OsRng, signature::SignerMut};
 use serde::Serialize;
 use sha2::Sha512;
 use tracing::{debug, warn};
 use x25519_dalek::{EphemeralSecret, PublicKey as X25519PublicKey};
 
+mod controller_srp;
 pub mod errors;
 mod opack;
 mod peer_device;
@@ -56,6 +55,12 @@ pub struct RemotePairingClient<R: RpPairingSocketProvider> {
     server_cipher: ChaCha20Poly1305,
 
     paired_peer_device: Option<PeerDevice>,
+    /// The device's own Ed25519 key, from the pairing this client made.
+    paired_peer_key: Option<Vec<u8>>,
+    /// The key pair-verify's answer has to be signed with, and whether the
+    /// device is told nothing more when it isn't.
+    expected_peer: Option<(Vec<u8>, bool)>,
+    peer_proven: bool,
 }
 
 impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
@@ -74,6 +79,9 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             client_cipher,
             server_cipher,
             paired_peer_device: None,
+            paired_peer_key: None,
+            expected_peer: None,
+            peer_proven: false,
         }
     }
 
@@ -120,6 +128,25 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             .ok_or(IdeviceError::UnexpectedResponse(
                 "paired peer device info is only available after a successful pair() call".into(),
             ))
+    }
+
+    /// The Ed25519 key the device gave itself in this client's successful
+    /// `pair()`, for [`Self::expect_peer`] in later connections.
+    pub fn paired_peer_key(&self) -> Option<&[u8]> {
+        self.paired_peer_key.as_deref()
+    }
+
+    /// Has the next `validate_pairing` check that the device signs with
+    /// `public_key`, the key it was paired with: on a network, anything can take
+    /// the address it had. When it doesn't and `required` is set, that fails with
+    /// [`RemotePairingError::WrongDevice`] before this host says who it is.
+    pub fn expect_peer(&mut self, public_key: &[u8], required: bool) {
+        self.expected_peer = Some((public_key.to_vec(), required));
+    }
+
+    /// Whether the device signed with the key given to [`Self::expect_peer`].
+    pub fn peer_proven(&self) -> bool {
+        self.peer_proven
     }
 
     pub async fn validate_pairing(
@@ -206,6 +233,19 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
 
         // ChaCha20Poly1305 AEAD cipher
         let cipher = ChaCha20Poly1305::new(chacha20poly1305::Key::from_slice(&okm));
+
+        if let Some((key, required)) = &self.expected_peer {
+            self.peer_proven = signed_by(
+                key,
+                &cipher,
+                &tlv::collect_component_data(&data, tlv::PairingDataComponentType::EncryptedData),
+                device_public_key.as_bytes(),
+                x_public_key.as_bytes(),
+            );
+            if *required && !self.peer_proven {
+                return Err(RemotePairingError::WrongDevice.into());
+            }
+        }
 
         let ed25519_signing_key = &mut pairing_file.e_private_key;
 
@@ -367,10 +407,18 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         let (salt, public_key, pin) = self.request_pair_consent(pin_callback).await?;
         let key = self.init_srp_context(&salt, &public_key, &pin).await?;
         let tlv = self.save_pair_record_on_peer(pairing_file, &key).await?;
-        let peer_device = peer_device::parse_peer_device_from_tlv(&tlv)?;
+        let peer_key =
+            tlv::collect_component_data(&tlv, tlv::PairingDataComponentType::PublicKey);
+        self.paired_peer_key = Some(peer_key).filter(|key| key.len() == 32);
 
-        pairing_file.alt_irk = Some(peer_device.alt_irk.clone());
-        self.paired_peer_device = Some(peer_device);
+        // The device has this host by now, whatever it says of itself.
+        match peer_device::parse_peer_device_from_tlv(&tlv) {
+            Ok(peer_device) => {
+                pairing_file.alt_irk = Some(peer_device.alt_irk.clone());
+                self.paired_peer_device = Some(peer_device);
+            }
+            Err(e) => warn!("Paired, but what the device says of itself can't be read: {e}"),
+        }
 
         Ok(())
     }
@@ -454,6 +502,10 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             }
         })?;
         debug!("Received pairingData response: {tlv:#?}");
+        if let Some(refusal) = refusal(&tlv) {
+            warn!("The device didn't start pairing: {refusal}");
+            return Err(refusal.into());
+        }
 
         let mut salt = Vec::new();
         let mut public_key = Vec::new();
@@ -464,12 +516,6 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
                 }
                 tlv::PairingDataComponentType::PublicKey => {
                     public_key.extend(t.data);
-                }
-                tlv::PairingDataComponentType::ErrorResponse => {
-                    warn!("Pairing data contained error response");
-                    return Err(IdeviceError::UnexpectedResponse(
-                        "pairing data contained error response during pair consent".into(),
-                    ));
                 }
                 _ => {
                     continue;
@@ -499,31 +545,12 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         public_key: &[u8],
         pin: &str,
     ) -> Result<Vec<u8>, IdeviceError> {
-        let client = SrpClient::<Sha512>::new(
-            &G_3072, // PRIME_3072 + generator
-        );
-
-        let mut a_private = [0u8; 32];
-        rand::rng().fill_bytes(&mut a_private);
-
-        let a_public = client.compute_public_ephemeral(&a_private);
-
-        let verifier = match client.process_reply(
-            &a_private,
-            "Pair-Setup".as_bytes(),
-            &pin.as_bytes()[..6],
-            salt,
-            public_key,
-            false,
-        ) {
-            Ok(v) => v,
-            Err(e) => {
-                warn!("SRP verifier creation failed: {e:?}");
-                return Err(RemotePairingError::SrpAuthFailed.into());
-            }
-        };
-
-        let client_proof = verifier.proof();
+        let srp = controller_srp::Controller::generate();
+        let a_public = srp.public_key();
+        let proofs = srp.proofs(pin.as_bytes(), salt, public_key).ok_or_else(|| {
+            warn!("The device sent an illegal public key");
+            IdeviceError::from(RemotePairingError::SrpAuthFailed)
+        })?;
 
         let tlv = tlv::serialize_tlv8(&[
             tlv::TLV8Entry {
@@ -540,7 +567,7 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             },
             tlv::TLV8Entry {
                 tlv_type: tlv::PairingDataComponentType::Proof,
-                data: client_proof.to_vec(),
+                data: proofs.ours.to_vec(),
             },
         ]);
         let tlv = R::serialize_bytes(&tlv);
@@ -565,6 +592,10 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         })?;
 
         debug!("Proof response: {response:#?}");
+        if let Some(refusal) = refusal(&response) {
+            warn!("The device refused the code: {refusal}");
+            return Err(refusal.into());
+        }
 
         let proof = match response
             .iter()
@@ -579,13 +610,11 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             }
         };
 
-        match verifier.verify_server(proof) {
-            Ok(_) => Ok(verifier.key().to_vec()),
-            Err(e) => {
-                warn!("Server auth failed: {e:?}");
-                Err(RemotePairingError::SrpAuthFailed.into())
-            }
+        if proofs.theirs[..] != proof[..] {
+            warn!("Server auth failed: the device's proof is another one");
+            return Err(RemotePairingError::SrpAuthFailed.into());
         }
+        Ok(proofs.key.to_vec())
     }
 
     async fn save_pair_record_on_peer(
@@ -908,6 +937,48 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
     }
 }
 
+/// What an answer of pair-setup refuses with, if it does (HAP's error codes: 2
+/// for another code, 3 for a pause it asks for first, whose length in seconds
+/// is little-endian).
+fn refusal(tlv: &[tlv::TLV8Entry]) -> Option<RemotePairingError> {
+    use tlv::PairingDataComponentType::{ErrorResponse, RetryDelay};
+    if !tlv::contains_component(tlv, ErrorResponse) {
+        return None;
+    }
+    let delay = tlv::collect_component_data(tlv, RetryDelay);
+    let retry_after = delay.iter().take(8).rev().fold(0u64, |sum, byte| sum << 8 | *byte as u64);
+    Some(match tlv::collect_component_data(tlv, ErrorResponse)[..] {
+        [2] => RemotePairingError::WrongCode { retry_after },
+        [3] => RemotePairingError::TryLater { retry_after },
+        ref code => RemotePairingError::PairingRejected(format!("error {code:02x?}")),
+    })
+}
+
+/// Whether `sealed`, the encrypted part of pair-verify's M2, is signed with the
+/// device key `key`: over the device's ephemeral key, its identifier and ours.
+fn signed_by(
+    key: &[u8],
+    cipher: &ChaCha20Poly1305,
+    sealed: &[u8],
+    device_public: &[u8],
+    our_public: &[u8],
+) -> bool {
+    use tlv::PairingDataComponentType::{Identifier, Signature as Signed};
+    let Some(key) = key.try_into().ok().and_then(|key| VerifyingKey::from_bytes(key).ok()) else {
+        return false;
+    };
+    let nonce = Nonce::from_slice(b"\x00\x00\x00\x00PV-Msg02");
+    let Ok(opened) = cipher.decrypt(nonce, Payload { msg: sealed, aad: &[] }) else {
+        return false;
+    };
+    let Ok(entries) = tlv::deserialize_tlv8(&opened) else { return false };
+    let Ok(signature) = Signature::from_slice(&tlv::collect_component_data(&entries, Signed)) else {
+        return false;
+    };
+    let identifier = tlv::collect_component_data(&entries, Identifier);
+    key.verify(&[device_public, &identifier[..], our_public].concat(), &signature).is_ok()
+}
+
 impl<R: RpPairingSocketProvider> std::fmt::Debug for RemotePairingClient<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RemotePairingClient")
@@ -915,5 +986,54 @@ impl<R: RpPairingSocketProvider> std::fmt::Debug for RemotePairingClient<R> {
             .field("sequence_number", &self.sequence_number)
             .field("sending_host", &self.sending_host)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tlv::PairingDataComponentType as Tt;
+
+    fn entry(tlv_type: Tt, data: &[u8]) -> tlv::TLV8Entry {
+        tlv::TLV8Entry { tlv_type, data: data.to_vec() }
+    }
+
+    #[test]
+    fn tells_a_wrong_code_from_a_pause_and_from_the_rest() {
+        let refused = |entries: &[tlv::TLV8Entry]| refusal(entries).map(|e| e.to_string());
+        assert_eq!(refused(&[entry(Tt::State, &[4]), entry(Tt::Proof, &[1; 64])]), None);
+        let wrong = refusal(&[entry(Tt::ErrorResponse, &[2]), entry(Tt::RetryDelay, &[1])]);
+        assert!(matches!(wrong, Some(RemotePairingError::WrongCode { retry_after: 1 })));
+        let early = refusal(&[entry(Tt::RetryDelay, &[0x10, 0x0E]), entry(Tt::ErrorResponse, &[3])]);
+        assert!(matches!(early, Some(RemotePairingError::TryLater { retry_after: 3600 })));
+        let other = refused(&[entry(Tt::ErrorResponse, &[6])]);
+        assert_eq!(other.as_deref(), Some("Pairing rejected: error [06]"));
+    }
+
+    /// The device signs its ephemeral key, its identifier and ours, as M2 has it.
+    #[test]
+    fn only_the_paired_devices_signature_counts() {
+        let device = RpPairingFile::generate("tv");
+        let cipher = ChaCha20Poly1305::new(Key::from_slice(&[7; 32]));
+        let (theirs, ours) = ([1u8; 32], [2u8; 32]);
+        let sealed = |signed: &[&[u8]]| {
+            let signature = device.e_private_key.clone().sign(&signed.concat());
+            let inner = tlv::serialize_tlv8(&[
+                entry(Tt::Identifier, b"TV-ID"),
+                entry(Tt::Signature, &signature.to_bytes()),
+            ]);
+            let nonce = Nonce::from_slice(b"\x00\x00\x00\x00PV-Msg02");
+            cipher.encrypt(nonce, Payload { msg: &inner, aad: b"" }).unwrap()
+        };
+        let m2 = sealed(&[&theirs, b"TV-ID", &ours]);
+        let key = device.public_key_bytes();
+        assert!(signed_by(&key, &cipher, &m2, &theirs, &ours));
+
+        let another = RpPairingFile::generate("tv").public_key_bytes();
+        assert!(!signed_by(&another, &cipher, &m2, &theirs, &ours));
+        assert!(!signed_by(&[], &cipher, &m2, &theirs, &ours));
+        // One recorded from another connection, and none at all.
+        assert!(!signed_by(&key, &cipher, &m2, &theirs, &[3; 32]));
+        assert!(!signed_by(&key, &cipher, &[], &theirs, &ours));
     }
 }

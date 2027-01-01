@@ -17,6 +17,8 @@ pub struct Bundle {
 
     app_extensions: Vec<Bundle>,
     frameworks: Vec<Bundle>,
+    /// Its Apple Watch apps, in `Watch`: there's one at most.
+    watch_apps: Vec<Bundle>,
     _libraries: Vec<String>,
 }
 
@@ -54,6 +56,7 @@ impl Bundle {
         app_extensions.extend(child_bundles(&bundle_path, "Extensions", Some("appex"))?);
 
         let frameworks = child_bundles(&bundle_path, "Frameworks", None)?;
+        let watch_apps = child_bundles(&bundle_path, "Watch", Some("app"))?;
 
         // Find all .dylib files in the bundle directory (recursive)
         let libraries = find_dylibs(&bundle_path, &bundle_path)?;
@@ -63,6 +66,7 @@ impl Bundle {
             bundle_dir: bundle_path,
             app_extensions,
             frameworks,
+            watch_apps,
             _libraries: libraries,
         })
     }
@@ -125,6 +129,60 @@ impl Bundle {
         &mut self.frameworks
     }
 
+    pub fn watch_apps(&self) -> &[Bundle] {
+        &self.watch_apps
+    }
+
+    pub fn has_watch_app(&self) -> bool {
+        !self.watch_apps.is_empty()
+    }
+
+    /// Its app extensions and Apple Watch apps, each Watch app followed by its
+    /// own extensions: what can have an App ID of its own.
+    pub fn parts(&self) -> Vec<&Bundle> {
+        let mut parts: Vec<&Bundle> = self.app_extensions.iter().collect();
+        for watch in &self.watch_apps {
+            parts.push(watch);
+            parts.extend(&watch.app_extensions);
+        }
+        parts
+    }
+
+    /// Calls `change` with each of [`parts`](Self::parts), in that order.
+    pub fn change_parts(&mut self, mut change: impl FnMut(&mut Bundle)) {
+        for extension in &mut self.app_extensions {
+            change(extension);
+        }
+        for watch in &mut self.watch_apps {
+            change(watch);
+            for extension in &mut watch.app_extensions {
+                change(extension);
+            }
+        }
+    }
+
+    /// Deletes the extensions of its Watch apps that `unwanted` says, with
+    /// their folders.
+    pub fn remove_watch_extensions(
+        &mut self,
+        mut unwanted: impl FnMut(&Bundle, &Bundle) -> bool,
+    ) -> Result<(), Report> {
+        for watch in &mut self.watch_apps {
+            let extensions = std::mem::take(&mut watch.app_extensions);
+            for extension in extensions {
+                if unwanted(watch, &extension) {
+                    fs::remove_dir_all(&extension.bundle_dir).context(format!(
+                        "Failed to leave out {}",
+                        extension.bundle_dir.display()
+                    ))?;
+                } else {
+                    watch.app_extensions.push(extension);
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn write_info(&self) -> Result<(), Report> {
         let info_plist_path = self.bundle_dir.join("Info.plist");
         plist::to_file_binary(&info_plist_path, &self.app_info).context(
@@ -139,6 +197,7 @@ impl Bundle {
             bundle_dir: dylib_path,
             app_extensions: Vec::new(),
             frameworks: Vec::new(),
+            watch_apps: Vec::new(),
             _libraries: Vec::new(),
         }
     }
@@ -156,7 +215,7 @@ impl Bundle {
             bundle.collect_nested_bundles_into(bundles);
         }
 
-        for bundle in &self.frameworks {
+        for bundle in self.frameworks.iter().chain(&self.watch_apps) {
             bundles.push(bundle.clone());
             bundle.collect_nested_bundles_into(bundles);
         }
@@ -191,7 +250,7 @@ fn rebase_identifier(identifier: &str, old_prefix: &str, new_prefix: &str) -> Op
 /// What follows `prefix` in `identifier` when it is `prefix` itself or starts
 /// with `prefix` and a dot, so `com.example.apple` isn't taken for a child of
 /// `com.example.app`.
-fn suffix_under<'a>(identifier: &'a str, prefix: &str) -> Option<&'a str> {
+pub(crate) fn suffix_under<'a>(identifier: &'a str, prefix: &str) -> Option<&'a str> {
     let rest = identifier.strip_prefix(prefix)?;
     (rest.is_empty() || rest.starts_with('.')).then_some(rest)
 }
@@ -301,7 +360,7 @@ pub(crate) mod tests {
     }
 
     /// Makes `dir` a bundle whose Info.plist names `bundle_id`.
-    fn write_bundle(dir: &Path, bundle_id: &str) {
+    pub(crate) fn write_bundle(dir: &Path, bundle_id: &str) {
         fs::create_dir_all(dir).unwrap();
         let mut info = Dictionary::new();
         info.insert("CFBundleIdentifier".to_string(), bundle_id.into());
@@ -373,6 +432,7 @@ pub(crate) mod tests {
             bundle_dir: PathBuf::new(),
             app_extensions: Vec::new(),
             frameworks: Vec::new(),
+            watch_apps: Vec::new(),
             _libraries: Vec::new(),
         }
     }

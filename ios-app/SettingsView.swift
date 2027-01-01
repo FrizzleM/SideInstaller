@@ -273,6 +273,15 @@ struct SettingsView: View {
             } label: {
                 Label(L("Backup connection"), systemImage: "arrow.triangle.branch")
             }
+            NavigationLink {
+                ProxyView()
+            } label: {
+                LabeledContent {
+                    Text(ProxySettings.shared.isOn ? L("On") : "")
+                } label: {
+                    Label(L("Proxy"), systemImage: "network")
+                }
+            }
         } header: {
             Text(L("Connection"))
         } footer: {
@@ -441,6 +450,7 @@ struct SettingsView: View {
                     .truncationMode(.middle)
             } else if anisetteIsCustom {
                 TextField(L("Server URL"), text: Bindable(engine).anisetteURL)
+                    .startsWithLanguage()
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -564,6 +574,8 @@ private struct LogConsole: View {
                 .padding(.vertical, 4)
             }
             .frame(height: 240)
+            // Its lines are in English in every language.
+            .alwaysLeftToRight()
             // The last line, not the count, which stops changing once the log is full.
             .onChange(of: log.lines.last?.id) { _, last in
                 if let last { proxy.scrollTo(last, anchor: .bottom) }
@@ -607,22 +619,26 @@ private struct BackupConnectionView: View {
                 }
             }
             Section {
-                Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
-                    .disabled(engine.currentLAN == nil && !engine.checkLANLoopback)
-            } footer: {
-                Text(L("Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting."))
-            }
-            Section {
                 LoopbackSetup()
                     .padding(.vertical, 8)
             }
             if engine.localDevVPNInstalled || localDevVPNDidntOpen {
                 localDevVPNSection
             }
+            Section(L("On mobile data")) {
+                ClashMiSetup()
+                    .padding(.vertical, 8)
+            }
             Section {
                 Toggle(L("Pause to switch VPNs"), isOn: Bindable(engine).pausesForVPNSwitch)
             } footer: {
                 Text(L("For where Apple is only reached through another VPN: iOS runs one VPN at a time. An install over the backup connection then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install."))
+            }
+            Section {
+                Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
+                    .disabled(engine.currentLAN == nil && !engine.checkLANLoopback)
+            } footer: {
+                Text(L("Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting."))
             }
             Section {
                 HStack {

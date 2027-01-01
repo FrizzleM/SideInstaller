@@ -182,8 +182,13 @@ SideStore's em_proxy does. That means:
 - Loopback.conf is SideStore.conf's tunnel, and
   [sideinstaller.net/loopback](https://sideinstaller.net/loopback) has it too.
 - LocalDevVPN did the same until it was taken down from the App Store (December 2026). Where it's
-  still installed it works in Loopback's place, and it's the one
-  [Mobile Data Mode](CHANGELOG.md#230) needs, since WireGuard stops in Airplane Mode.
+  still installed it works in Loopback's place.
+
+**No Wi-Fi?** On mobile data alone SideInstaller connects with [Mobile Data Mode](CHANGELOG.md#230), a
+beta that goes through Airplane Mode, where WireGuard pauses. It needs a VPN that keeps going there:
+[Clash Mi](https://apps.apple.com/app/id6744321968), free on the App Store, or LocalDevVPN where it's
+still installed. **Settings › Backup connection** has Clash Mi's steps under **On mobile data**. It works
+on Wi-Fi too, but unlike Loopback it carries all of the iPhone's traffic, which goes on as it is.
 
 If a router you control sends connections to Device IP back to this iPhone, you can turn on
 **Check for loopback even without a VPN** under **Settings › Backup connection** for that
@@ -202,7 +207,7 @@ Privacy & Security › Developer Mode: turn it on and let the iPhone restart.
 
 ### Links
 
-SideInstaller opens three kinds of `sideinstaller://` link, and asks before acting on any of them:
+SideInstaller opens these `sideinstaller://` links, and asks before acting on any but the last:
 
 - `sideinstaller://install?url=<percent-encoded https link to an .ipa>` downloads the IPA as the
   custom .ipa and installs it, for one-tap installs from a website. A link with a query of its own
@@ -218,6 +223,9 @@ SideInstaller opens three kinds of `sideinstaller://` link, and asks before acti
   (percent-encoded), so a free Apple ID's one certificate serves both apps. That reply is the one
   link that doesn't ask again: SideStore has just asked whether to export it. SideStore has a
   certificate only once you're signed in to it; if you come back without one, SideInstaller says so.
+- `sideinstaller://source?url=<percent-encoded https link to a source>` adds a source. **Copy a link that
+  adds it**, in a source's menu under **Your sources**, makes one.
+- `sideinstaller://jit?app=<bundle ID>` opens that app with [JIT](#jit), as the Home Screen icons do.
 
 Discord and most chat apps only make `https://` links tappable, so to post an install link there use
 `https://sideinstaller.net/open.html?url=<percent-encoded https link to an .ipa>`. That page shows
@@ -237,6 +245,7 @@ button or Siri can run them:
 - **Sideloaded apps:** Get Sideloaded Apps (each with the day it expires and the days left),
   Refresh All Apps and Refresh App. **My apps › Refresh them every day with Shortcuts** has the steps
   for an automation.
+- **Apple TV:** Refresh Apple TV Apps, for the apps [on an Apple TV](#apple-tv).
 - **JIT:** Open App with JIT, also for an app inside LiveContainer.
 - **Install:** Install App (SideStore, LiveContainer + SideStore, Madeira or AltStore, stable or
   nightly), Install IPA and Install IPA from URL. These open SideInstaller, since an install can
@@ -253,6 +262,22 @@ as it does when you set one in the app. Siri knows “Spoof my location to *save
 SideInstaller”, “Reset my location with SideInstaller” and “Refresh my apps with SideInstaller”.
 The actions' names are in English; what they say when they run is in SideInstaller's language.
 
+### Location spoofing
+
+**Tools › Location spoofing** sets the iPhone's location through Apple's own simulation service, the one
+Xcode uses to test apps. Every app gets that location, but it isn't hidden from them: iOS marks it as
+simulated, and an app can check for that mark
+([`isSimulatedBySoftware`](https://developer.apple.com/documentation/corelocation/cllocationsourceinformation)).
+An app can also go by other signs, such as an internet address in another country.
+
+So some apps refuse the location or report it, mostly attendance apps, banks and some games. That isn't
+a fault in SideInstaller, and it has no setting that changes it. To use such an app, tap **Reset to
+real location**, then close the app and open it again.
+
+| App | With a simulated location |
+| --- | --- |
+| PalmHR | Detects it, as a user reported in December 2026 |
+
 
 ### JIT
 
@@ -266,19 +291,69 @@ itself on, an app you open there gets JIT too, also in a window of its own (Mult
 SideInstaller in the background while the app runs.
 
 **Auto** goes by StikDebug's lists of apps, then by how the app's own code asks for JIT, and the menu
-under an app's name overrides it.
+under an app's name overrides it. A script made for StikDebug (.js) can take its place: import it under
+**Your own scripts**, then pick it in that menu.
+
+**Home Screen icon**, on an app's card, makes an icon that opens the app with JIT in one tap. iOS takes it
+as a configuration profile: tap **Allow** in Safari, then install the profile in Settings. Deleting the
+icon removes it.
 
 ### Developer portal
 
 **Tools › Developer portal** shows what Apple has for your team, with the sign-in SideInstaller keeps:
 
-- **App IDs**, with when each expires and how many you can still register: register one, save its
-  provisioning profile, choose its app groups, or delete it.
+- **App IDs**, with when each expires, which app uses it and how many you can still register: register
+  one, save its provisioning profile, choose its app groups, or delete it.
 - **Provisioning profiles**: save one as a file, delete one or all.
 - **App groups** and **Devices**: add, rename, delete.
 
 Nothing changes until you tap, and deleting asks first. On a free Apple account a deleted App ID
 doesn't give back one of the 10, and its bundle ID stays taken until it expires.
+
+### App IDs
+
+Every app is signed under an App ID, and a free Apple account gets 10 of them in 7 days. Deleting an app
+gives none back until its App ID expires, so an install can find none left with only three apps on the
+iPhone. **Use one that's free** then lists the App IDs of apps that are gone. The new app is installed under
+that App ID's bundle ID, so it isn't seen as the same app as a copy installed the usual way. Its updates and
+refreshes keep the App ID.
+
+An app's extensions share its App ID. iOS refuses a few apps signed that way, and SideInstaller then offers
+an App ID for each extension. **Customize › An App ID for each extension** asks for it from the start.
+
+### Apple Watch
+
+An app's Watch app is left out unless **Customize › Install on Apple Watch** is on. It then goes to the
+Watch paired with this iPhone, which has to be unlocked and near, and asks once whether to trust
+SideInstaller. On a free Apple account it lasts 7 days like the app, takes App IDs of its own (one for the
+Watch app and one for each of its extensions), and a refresh sends it again when it has few days left.
+
+### Apple TV
+
+**Tools › Apple TV** installs apps made for tvOS on an Apple TV on the same network as the iPhone:
+
+1. On the Apple TV, open **Settings › Remotes and Devices › Remote App and Devices** and stay on that page.
+2. In SideInstaller tap **Pair**, then type the code the Apple TV shows.
+3. Import a tvOS .ipa and tap **Install**.
+
+The apps are signed with your Apple account, last 7 days on a free one, and use its App IDs. Refresh them on
+the same page, or with the Shortcuts action, with the Apple TV on.
+
+### LiveContainer
+
+With LiveContainer on the iPhone, **Install it in LiveContainer** puts an app into it instead: your own .ipa
+on the Install tab, or a source's app. It takes no App ID there, and isn't one of the 3 apps a free Apple
+account gets.
+
+**Customize › Install as** makes LiveContainer2 or LiveContainer3 from LiveContainer's IPA: extra copies that
+open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install
+LiveContainer itself first. Each copy counts as one of the 3 apps.
+
+### Proxy
+
+**Settings › Proxy** takes an HTTP or SOCKS5 proxy, for a network that blocks Apple or GitHub. Signing in,
+the sources and downloads go through it. What goes to the iPhone, a Watch or an Apple TV doesn't. The
+connection to Apple stays encrypted, so a proxy sees which servers SideInstaller talks to, not your password.
 
 
 ## Compatibility
@@ -369,6 +444,6 @@ form requires written permission.
 
 <div align="center">
 
-**SideInstaller by [FrizzleM](https://github.com/FrizzleM) & [Cyberfilo](https://github.com/Cyberfilo)**
+**SideInstaller by [FrizzleM](https://github.com/FrizzleM)**
 
 </div>

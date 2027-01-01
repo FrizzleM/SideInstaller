@@ -26,6 +26,7 @@ crate-type = ["staticlib"]
 #   heartbeat            keep the lockdown session alive
 #   mobile_image_mounter DDI mount if a step needs it
 #   pair                 classic lockdown pairing (kept for completeness)
+#   companion_proxy      the Apple Watch paired with the iPhone (`watch.rs`)
 idevice = { git = "https://github.com/jkcoxson/idevice.git", rev = "7bd551c16c6dd2e058740d85a2d9399a51a776e9", default-features = false, features = [
   "aws-lc",
   "remote_pairing",
@@ -43,6 +44,7 @@ idevice = { git = "https://github.com/jkcoxson/idevice.git", rev = "7bd551c16c6d
   "mobile_image_mounter",
   "pair",
   "usbmuxd",
+  "companion_proxy",
 ] }
 
 # idevice's OWN C-FFI crate (rlib target), pinned to the same rev. Cargo
@@ -142,6 +144,11 @@ flate2 = "1"
 lzma-rs = "0.3"
 ruzstd = "0.9"
 bzip2 = "0.6"  # its default backend, libbz2-rs-sys, is pure Rust too
+
+# The stand-in Apple Watch of `watch.rs`'s tests is a TLS server. The same
+# crate idevice connects with.
+[dev-dependencies]
+tokio-rustls = { version = "0.26", default-features = false }
 
 # idevice's OPACK decoder rejects the back-reference tags (0xA0-0xC4) that a
 # device emits when a pair record repeats a string — an iPad reporting `name`

@@ -53,6 +53,12 @@ struct IPACustomization: Codable, Equatable {
     /// (`IPACustomizationStore.entitlements`), signed in on top of the
     /// provisioning profile's.
     var hasEntitlements = false
+    /// An App ID for each extension, which share the app's otherwise.
+    var extensionIDs = false
+    /// Its Apple Watch app goes onto the paired Apple Watch.
+    var installsOnWatch = false
+    /// The next install makes an extra copy of LiveContainer. Used once.
+    var liveContainerCopy: LiveContainerCopy?
 
     enum Appearance: String, Codable, CaseIterable, Identifiable {
         case standard, light, dark
@@ -89,6 +95,26 @@ struct IPACustomization: Codable, Equatable {
         plain.renameTranslations = renameTranslations
         plain.versionReplaces = versionReplaces
         return self == plain
+    }
+
+    /// True when it changes the app itself, not only what it's signed as.
+    var changesApp: Bool {
+        var app = self
+        app.extensionIDs = false
+        app.installsOnWatch = false
+        app.liveContainerCopy = nil
+        return !app.changesNothing
+    }
+
+    /// These choices as they change an extra copy of LiveContainer, whose name,
+    /// identifier, icon and links are its own.
+    var forCopy: IPACustomization {
+        var copy = self
+        copy.name = nil
+        copy.bundleID = nil
+        copy.hasIcon = false
+        copy.removeURLSchemes = false
+        return copy
     }
 
     /// These choices as they stand for an IPA whose app is `info`: a version
@@ -133,6 +159,9 @@ struct IPACustomization: Codable, Equatable {
         tweaks = try c.decodeIfPresent([String].self, forKey: .tweaks) ?? []
         injectIntoExtensions = try c.decodeIfPresent(Bool.self, forKey: .injectIntoExtensions) ?? false
         hasEntitlements = try c.decodeIfPresent(Bool.self, forKey: .hasEntitlements) ?? false
+        extensionIDs = try c.decodeIfPresent(Bool.self, forKey: .extensionIDs) ?? false
+        installsOnWatch = try c.decodeIfPresent(Bool.self, forKey: .installsOnWatch) ?? false
+        liveContainerCopy = try? c.decodeIfPresent(LiveContainerCopy.self, forKey: .liveContainerCopy)
     }
 }
 
@@ -155,6 +184,10 @@ struct IPACustomizationStore: Equatable {
     static let knownBuilds = IPACustomizationStore(
         folder: PrivateStore.customizations.appendingPathComponent("builds", isDirectory: true),
         forKnownBuilds: true)
+
+    /// Choices for the apps an Apple TV gets (Tools › Apple TV).
+    static let appleTV = IPACustomizationStore(
+        folder: PrivateStore.customizations.appendingPathComponent("apple-tv", isDirectory: true))
 
     /// The Install tab's store for the IPA at `ipa`: `knownBuilds` for one of
     /// SideInstaller's own builds, `installs` for any other app.
@@ -248,35 +281,59 @@ struct IPACustomizationStore: Equatable {
             .first { !$0.lastPathComponent.hasPrefix(".") }
     }
 
-    /// The choices that apply when the IPA at `ipa` is signed, or nil when
+    /// The choices that change the IPA at `ipa` as it's signed, or nil when
     /// none do: nothing saved for its app, or it isn't the kind of app this
     /// store is for. SideInstaller's own builds take only what was chosen for
-    /// them under Advanced, never a custom IPA's choices.
-    func applicable(to ipa: URL) -> (info: IPALibrary.AppInfo, customization: IPACustomization)? {
-        guard let info = IPALibrary.appInfo(at: ipa),
-              let saved = load(bundleID: info.bundleID)?.resolved(for: info),
-              !saved.changesNothing,
-              (IPALibrary.knownSource(ofIPAAt: ipa) != nil) == forKnownBuilds else { return nil }
-        return (info, saved)
+    /// them under Advanced, never a custom IPA's choices. With `copy`, those
+    /// that change that copy of LiveContainer.
+    func applicable(to ipa: URL, copy: LiveContainerCopy? = nil)
+        -> (info: IPALibrary.AppInfo, customization: IPACustomization)? {
+        guard let info = IPALibrary.appInfo(at: ipa), var saved = choices(for: info, ipa: ipa) else { return nil }
+        if copy != nil { saved = saved.forCopy }
+        return saved.changesApp ? (info, saved) : nil
     }
 
-    /// What the IPA at `ipa` installs as once its saved choices are applied:
-    /// the Sideloaded apps page matches installed apps to IPAs by this.
-    func effectiveInfo(of info: IPALibrary.AppInfo, ipa: URL) -> IPALibrary.AppInfo {
-        guard let saved = load(bundleID: info.bundleID)?.resolved(for: info),
-              !saved.changesNothing,
-              (IPALibrary.knownSource(ofIPAAt: ipa) != nil) == forKnownBuilds else { return info }
+    /// The choices kept for the IPA at `ipa`, whose app is `info`, with those
+    /// that only say what it's signed as; nil without any.
+    func choices(for info: IPALibrary.AppInfo, ipa: URL) -> IPACustomization? {
+        guard let saved = load(bundleID: info.bundleID)?.resolved(for: info), !saved.changesNothing,
+              (IPALibrary.knownSource(ofIPAAt: ipa) != nil) == forKnownBuilds else { return nil }
+        return saved
+    }
+
+    /// Saves what `customization` says the app is signed as, leaving the files
+    /// kept beside it (icon, tweaks, entitlements) as they are.
+    func saveSigning(_ customization: IPACustomization, bundleID: String) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(customization).write(to: file(bundleID, "json"), options: .atomic)
+    }
+
+    /// Drops the choice the install that just ended used up.
+    func forgetOneTimeChoices(bundleID: String) {
+        guard var saved = load(bundleID: bundleID), saved.liveContainerCopy != nil else { return }
+        saved.liveContainerCopy = nil
+        if saved.changesNothing { return forget(bundleID: bundleID) }
+        try? JSONEncoder().encode(saved).write(to: file(bundleID, "json"), options: .atomic)
+    }
+
+    /// What the IPA at `ipa` installs as once its saved choices are applied, or
+    /// as that `copy` of LiveContainer: the Sideloaded apps page matches
+    /// installed apps to IPAs by this.
+    func effectiveInfo(of info: IPALibrary.AppInfo, ipa: URL, copy: LiveContainerCopy? = nil) -> IPALibrary.AppInfo {
+        guard let saved = choices(for: info, ipa: ipa) else { return copy?.installs(info) ?? info }
         var facts = info.facts
         if let version = saved.version {
             // `apply` writes it as both.
             facts.version = version
             facts.build = version
         }
-        return IPALibrary.AppInfo(bundleID: saved.bundleID ?? info.bundleID,
-                                  name: saved.name ?? info.name,
-                                  version: saved.version ?? info.version,
-                                  minimumOS: saved.minimumOS ?? info.minimumOS,
-                                  facts: facts)
+        let installs = IPALibrary.AppInfo(bundleID: saved.bundleID ?? info.bundleID,
+                                          name: saved.name ?? info.name,
+                                          version: saved.version ?? info.version,
+                                          minimumOS: saved.minimumOS ?? info.minimumOS,
+                                          facts: facts, published: info.bundleID,
+                                          isForAppleTV: info.isForAppleTV)
+        return copy?.installs(installs) ?? installs
     }
 
     private func file(_ bundleID: String, _ ext: String) -> URL {
@@ -308,6 +365,8 @@ struct IPAContents {
     let minimumOS: String?
     /// The app opens links of its own (`CFBundleURLTypes`).
     let hasURLSchemes: Bool
+    /// It comes with an Apple Watch app.
+    let hasWatchApp: Bool
 
     struct AlternateIcon: Identifiable {
         let name: String
@@ -404,7 +463,8 @@ struct IPAContents {
                            plugIns: items(in: "PlugIns") + items(in: "Extensions", only: "appex"),
                            dylibs: dylibs, systemDylibCount: system,
                            minimumOS: plist["MinimumOSVersion"] as? String,
-                           hasURLSchemes: (plist["CFBundleURLTypes"] as? [Any])?.isEmpty == false)
+                           hasURLSchemes: (plist["CFBundleURLTypes"] as? [Any])?.isEmpty == false,
+                           hasWatchApp: files.contains { IPALibrary.isInWatchApp($0.path) })
     }
 }
 
@@ -422,15 +482,21 @@ enum IPACustomizer {
     /// Unpacks the IPA at `ipa` and changes it as `store` keeps for its app,
     /// returning the `.app` to sign and the entitlements file to sign it
     /// with; nil when nothing is kept for it, and the IPA is signed as it is.
-    /// Blocking: the sign queues call it.
-    static func prepare(ipa: String, store: IPACustomizationStore,
+    /// `copy` makes LiveContainer into one of its extra copies for `team`, with
+    /// or without anything kept. `keepsWatch` leaves its Apple Watch app in, for
+    /// one that gets signed too. Blocking: the sign queues call it.
+    static func prepare(ipa: String, store: IPACustomizationStore, copy: LiveContainerCopy? = nil, team: String = "",
+                        keepsWatch: Bool = false,
                         log: (String) -> Void) throws -> (app: String, entitlements: String?)? {
         let url = URL(fileURLWithPath: ipa)
-        guard let (info, customization) = store.applicable(to: url) else { return nil }
-        log("Changing \(info.name) before signing, as set under Customize …")
+        let kept = store.applicable(to: url, copy: copy)
+        guard let info = kept?.info ?? (copy == nil ? nil : IPALibrary.appInfo(at: url)) else { return nil }
+        let customization = kept?.customization ?? IPACustomization()
+        if let copy { log("Making \(info.name) into \(copy.name) …") }
+        if kept != nil { log("Changing \(copy?.name ?? info.name) before signing, as set under Customize …") }
         var app: UnsafeMutablePointer<CChar>?
         var error: UnsafeMutablePointer<CChar>?
-        let rc = si_extract_ipa(ipa, &app, &error)
+        let rc = si_extract_ipa(ipa, keepsWatch ? 1 : 0, &app, &error)
         guard rc == 0, let app else {
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }
@@ -441,7 +507,9 @@ enum IPACustomizer {
         let icon = customization.hasIcon ? store.icon(bundleID: info.bundleID) : nil
         let tweaks = store.tweaks(bundleID: info.bundleID, customization)
         do {
-            let changes = try apply(customization, icon: icon, tweaks: tweaks, to: URL(fileURLWithPath: appPath))
+            let folder = URL(fileURLWithPath: appPath)
+            try copy?.make(in: folder, team: team)
+            let changes = try apply(customization, icon: icon, tweaks: tweaks, to: folder)
             log(changes.isEmpty ? "Customize: nothing to change." : "Customize: \(changes.joined(separator: "; ")).")
         } catch {
             Engine.discardUnpackedApp(at: appPath)

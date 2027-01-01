@@ -58,6 +58,14 @@ struct InstalledBuild: Codable, Equatable {
     let line: String?
     /// What the app said once signed, with what Customize changed.
     let facts: BuildFacts
+    /// How it was signed. Nil for one installed before that was noted.
+    var signing: AppSigning?
+
+    /// `signing`, while the app that reports `device` is still the one
+    /// installed then.
+    func signing(of device: BuildFacts) -> AppSigning? {
+        facts.agrees(with: device) ? signing : nil
+    }
 }
 
 /// Which build each app SideInstaller installed is, by the bundle ID it has on
@@ -85,6 +93,42 @@ enum InstalledBuildLedger {
         if flush { defaults.synchronize() }
     }
 
+    /// Notes when the Apple Watch app of `bundleID` stops opening
+    /// (`AppSigning.watchUntil`).
+    static func recordWatchApp(of bundleID: String, until: Date?, defaults: UserDefaults = .standard) {
+        var builds = all(defaults)
+        guard builds[bundleID]?.signing != nil else { return }
+        builds[bundleID]?.signing?.watchUntil = until
+        write(builds, defaults)
+    }
+
+    /// What the app installed as `bundleID` would be installed as under its own
+    /// App ID: what tells which app it is, where it took another's.
+    static func ownID(of bundleID: String, defaults: UserDefaults = .standard) -> String {
+        guard let signing = all(defaults)[bundleID]?.signing, signing.isUnderAnother(bundleID) else { return bundleID }
+        return signing.bundleID
+    }
+
+    /// The app of the IPA with bundle ID `original`, or that copy of
+    /// LiveContainer, where it's installed under another app's App ID, among the
+    /// apps `onDevice`, so that installing it again updates that one: the bundle
+    /// ID it has there and how it was signed. Nil when it isn't, or is there
+    /// under its own.
+    static func underAnother(_ original: String, copy: LiveContainerCopy? = nil, onDevice: Set<String>, team: String,
+                             defaults: UserDefaults = .standard) -> (bundleID: String, signing: AppSigning)? {
+        guard !onDevice.contains(AppSigning.usualID(copy?.bundleID ?? original, team: team)) else { return nil }
+        return all(defaults).compactMap { bundleID, build in
+            guard let signing = build.signing, signing.original == original, signing.copy == copy,
+                  signing.isUnderAnother(bundleID), onDevice.contains(bundleID) else { return nil }
+            return (bundleID, signing)
+        }.min { $0.bundleID < $1.bundleID }
+    }
+
+    /// Forgets the build of an app SideInstaller has just deleted.
+    static func forget(_ bundleID: String, defaults: UserDefaults = .standard) {
+        keep(Set(all(defaults).keys).subtracting([bundleID]), defaults: defaults)
+    }
+
     /// Forgets the apps that aren't among `onDevice` any more.
     static func keep(_ onDevice: Set<String>, defaults: UserDefaults = .standard) {
         let builds = all(defaults)
@@ -108,16 +152,20 @@ enum OwnIPA {
     }
 
     /// The IPAs of `library`, newest first, with the bundle ID of the app
-    /// installed as `bundleID`. Another build's can be among them.
+    /// installed as `bundleID`. Another build's can be among them. `signing` is
+    /// how SideInstaller signed it: one under another app's App ID isn't told by
+    /// its bundle ID, and a copy of LiveContainer is made from LiveContainer's.
     static func candidates(
-        for bundleID: String, teamID: String?,
+        for bundleID: String, teamID: String?, signing: AppSigning? = nil,
         in library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)]
     ) -> [Candidate] {
-        library.filter {
-            ProfileMatcher.installed(bundleID, isBuiltFrom: $0.info.bundleID, teamID: teamID)
+        library.filter { ipa in
+            if signing?.copy != nil { return ipa.info.original == LiveContainerCopy.original }
+            if let signing { return ipa.info.bundleID == signing.bundleID }
+            return ProfileMatcher.installed(bundleID, isBuiltFrom: ipa.info.bundleID, teamID: teamID)
         }.map {
             Candidate(url: $0.entry.url, content: IPALibrary.contentID(of: $0.entry.url),
-                      line: $0.entry.line, facts: $0.info.facts)
+                      line: $0.entry.line, facts: (signing?.copy?.installs($0.info) ?? $0.info).facts)
         }
     }
 

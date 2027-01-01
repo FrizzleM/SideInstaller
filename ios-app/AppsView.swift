@@ -27,6 +27,8 @@ struct ProvisioningProfile: Identifiable, Equatable {
     let provisionedDevices: [String]
     /// True for a profile that covers any device, as an enterprise one does.
     let provisionsAllDevices: Bool
+    /// True for one Apple issued to a free Apple ID.
+    let isFreeTeams: Bool
 
     var id: String { uuid }
 
@@ -50,6 +52,16 @@ struct ProvisioningProfile: Identifiable, Equatable {
         return String(applicationIdentifier[..<dot])
     }
 
+    /// The team as a list row names it, "Ann (A1B2C3D4E5)", with whichever of
+    /// the two the profile has; nil with neither.
+    var teamLabel: String? {
+        switch (teamName.isEmpty, teamIdentifier) {
+        case (false, let id?): "\(teamName) (\(id))"
+        case (false, nil):     teamName
+        case (true, let id):   id
+        }
+    }
+
     /// True when the App ID is a wildcard (ends in `*`).
     var isWildcard: Bool { applicationIdentifier.hasSuffix("*") }
 
@@ -58,13 +70,7 @@ struct ProvisioningProfile: Identifiable, Equatable {
     var isAppStoreDistribution: Bool { entitlements["beta-reports-active"] as? Bool == true }
 
     /// Calendar days until expiry (1 = tomorrow); negative once expired.
-    var daysRemaining: Int? {
-        guard let expirationDate else { return nil }
-        let calendar = Calendar.current
-        return calendar.dateComponents([.day],
-                                       from: calendar.startOfDay(for: Date()),
-                                       to: calendar.startOfDay(for: expirationDate)).day
-    }
+    var daysRemaining: Int? { expirationDate.flatMap(ExpiryUrgency.days(until:)) }
 
     var isExpired: Bool {
         guard let expirationDate else { return false }
@@ -100,6 +106,7 @@ struct ProvisioningProfile: Identifiable, Equatable {
         self.developerCertificates = dict["DeveloperCertificates"] as? [Data] ?? []
         self.provisionedDevices = dict["ProvisionedDevices"] as? [String] ?? []
         self.provisionsAllDevices = dict["ProvisionsAllDevices"] as? Bool ?? false
+        self.isFreeTeams = dict["LocalProvision"] as? Bool ?? false
     }
 
     /// Find the plist inside the CMS wrapper: XML between `<?xml` and `</plist>`,
@@ -173,8 +180,16 @@ struct SideloadedAppStatus: Identifiable, Equatable {
     /// Profiles for the App IDs under the app's, which its extensions have
     /// when each was given one of its own.
     var extensionProfiles: [ProvisioningProfile] = []
+    /// How SideInstaller signed it, when it's still the one it installed.
+    var signing: AppSigning?
 
     var id: String { app.bundleID }
+
+    /// What it would be installed as under its own App ID, which tells which app
+    /// it is where it took another's.
+    var ownID: String {
+        signing.flatMap { $0.isUnderAnother(app.bundleID) ? $0.bundleID : nil } ?? app.bundleID
+    }
 
     /// The profile in use: the one that expires last.
     var current: ProvisioningProfile? { profiles.first }
@@ -191,9 +206,12 @@ struct SideloadedAppStatus: Identifiable, Equatable {
 enum ExpiryUrgency {
     case expired, critical, soon, later, comfortable, unknown
 
-    static func of(_ profile: ProvisioningProfile?) -> ExpiryUrgency {
-        guard let profile, let days = profile.daysRemaining else { return .unknown }
-        if profile.isExpired { return .expired }
+    static func of(_ profile: ProvisioningProfile?) -> ExpiryUrgency { of(until: profile?.expirationDate) }
+
+    /// The same by the day the profile runs out.
+    static func of(until expiration: Date?) -> ExpiryUrgency {
+        guard let expiration, let days = days(until: expiration) else { return .unknown }
+        if expiration < Date() { return .expired }
         switch days {
         case ...1:  return .critical
         case 2...3: return .soon
@@ -224,19 +242,35 @@ enum ExpiryUrgency {
 
     /// Expiry text, e.g. "Expires today", "Expires in 5 days — 23 Aug",
     /// "Expired 12 Aug". More than 30 days out shows only the date.
-    static func text(for profile: ProvisioningProfile?) -> String {
-        guard let profile, let expiration = profile.expirationDate else {
-            return L("No matching profile")
+    static func text(for profile: ProvisioningProfile?) -> String { text(until: profile?.expirationDate) }
+
+    static func text(until expiration: Date?) -> String {
+        guard let expiration else { return L("No matching profile") }
+        let formatted = date(expiration)
+        if expiration < Date() { return L("Expired %@", formatted) }
+        switch days(until: expiration) {
+        case 0:                    return L("Expires today")
+        case 1:                    return L("Expires tomorrow")
+        case let days? where (2...30).contains(days): return L("Expires in %d days — %@", days, formatted)
+        default:                   return L("Expires %@", formatted)
         }
-        let formatted = expiration.formatted(
-            Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Localizer.locale))
-        if profile.isExpired { return L("Expired %@", formatted) }
-        switch profile.daysRemaining {
-        case 0:            return L("Expires today")
-        case 1:            return L("Expires tomorrow")
-        case .some(2...30): return L("Expires in %d days — %@", profile.daysRemaining ?? 0, formatted)
-        default:           return L("Expires %@", formatted)
-        }
+    }
+
+    /// Calendar days until then (1 = tomorrow); negative once it's past.
+    static func days(until date: Date) -> Int? {
+        let calendar = Calendar.current
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()),
+                                       to: calendar.startOfDay(for: date)).day
+    }
+
+    /// The same for an app's Apple Watch app (`AppSigning.watchUntil`).
+    static func text(forWatchApp until: Date) -> String {
+        if until == WatchApp.notThereYet { return L("Not on the Watch yet") }
+        return until < Date() ? L("Expired %@", date(until)) : L("Expires %@", date(until))
+    }
+
+    private static func date(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Localizer.locale))
     }
 }
 
@@ -364,9 +398,18 @@ struct RefreshJob: Identifiable, Equatable {
     let ipa: URL?
     /// Team ID the app is currently signed under (from its current profile).
     let teamID: String?
+    /// The update to download and install in its place, for Update all.
+    var update: AppUpdate?
     var state: State = .pending
+    /// What went wrong with its Apple Watch app, once it's `done` itself.
+    var note: String?
 
     var id: String { bundleID }
+
+    /// What to say went wrong.
+    var problem: String? {
+        if case .failed(let why) = state { why } else { note }
+    }
 }
 
 // MARK: - Manager
@@ -405,8 +448,11 @@ final class SideloadedAppsManager: ObservableObject {
     /// an imported certificate has none to fetch, so it always signs the IPA
     /// again.
     var refreshable: [RefreshJob] {
-        engine.signsWithImportedCertificate ? refreshCandidates.filter { $0.ipa != nil } : refreshCandidates
+        guard engine.signsWithImportedCertificate else { return refreshCandidates }
+        return refreshCandidates.filter { $0.ipa != nil || fromSources.contains($0.bundleID) }
     }
+    /// The apps installed from a source, which may still have their IPAs.
+    private var fromSources: Set<String> = []
     /// How many apps on the page can't be refreshed, for the note that says why
     /// they aren't included.
     var unrefreshable: Int { max(0, entries.count - refreshable.count) }
@@ -500,7 +546,12 @@ final class SideloadedAppsManager: ObservableObject {
         let profiles = inventory.profiles.compactMap(ProvisioningProfile.init(data:))
             .filter { !$0.isAppStoreDistribution }
         let matched = ProfileMatcher.match(apps: apps, profiles: profiles)
-        entries = matched.entries
+        let builds = InstalledBuildLedger.all()
+        entries = matched.entries.map { entry in
+            var entry = entry
+            entry.signing = builds[entry.id]?.signing(of: entry.app.facts)
+            return entry
+        }
         unmatched = matched.unmatched
         // What SideInstaller installed and is gone is forgotten.
         let onDevice = Set(inventory.apps.compactMap { $0["CFBundleIdentifier"] as? String })
@@ -510,10 +561,26 @@ final class SideloadedAppsManager: ObservableObject {
             InstalledBuildLedger.keep(onDevice)
         }
         recorded = InstalledAppsLedger.installed()
+        fromSources = Set(SourceReleaseLedger.installed().keys)
         await rebuildRefreshable()
         hasLoaded = true
         lastRefreshed = Date()
         engine.log("Sideloaded apps: \(apps.count) sideloaded, \(profiles.count) profile(s) decoded.")
+    }
+
+    /// The apps on this iPhone, for the App IDs they use: asked while it's in
+    /// reach with nothing turned on for it, or as they were last read here. Nil
+    /// when they aren't known.
+    func deviceApps() async -> [DeviceApp]? {
+        engine.refreshNetworkStatus()
+        if engine.hasPairingFile, engine.readsDeviceQuietly, !engine.isRunning,
+           let read = try? await MobileDataMode.quietly({ try await engine.sideloadedAppInventory() }) {
+            return read.apps.compactMap(DeviceApp.init(plist:))
+        }
+        guard hasLoaded else { return nil }
+        return entries.map {
+            DeviceApp(bundleID: $0.app.bundleID, name: $0.app.name, team: $0.current?.teamIdentifier)
+        }
     }
 
     // MARK: - Refresh all
@@ -524,6 +591,26 @@ final class SideloadedAppsManager: ObservableObject {
         refresh(refreshable)
     }
 
+    /// Installs each of `updates` over the app it's for, one at a time.
+    func update(_ updates: [AppUpdate]) {
+        let teams = Dictionary(entries.map { ($0.id, $0.current?.teamIdentifier) }, uniquingKeysWith: { a, _ in a })
+        let jobs = updates.compactMap { update in
+            teams[update.bundleID].map { team in
+                RefreshJob(bundleID: update.bundleID, name: update.name, ipa: nil, teamID: team, update: update)
+            }
+        }
+        guard !isRefreshing, !isWorking, !jobs.isEmpty else { return }
+        guard !engine.isRunning else {
+            lastError = ErrorHelp.explained(L("An install is already running. Wait for it to finish, then update."))
+            return
+        }
+        if let busy = engine.signingIsBusy { return lastError = ErrorHelp.explained(busy) }
+        startRefresh(jobs, showsFailure: true)
+    }
+
+    /// The run in progress, or the last one, installs updates.
+    var isUpdate: Bool { jobs.contains { $0.update != nil } }
+
     /// Refreshes `selected`, unless a load, a refresh or an install runs.
     private func refresh(_ selected: [RefreshJob]) {
         guard !isRefreshing, !isWorking, !selected.isEmpty else { return }
@@ -531,6 +618,7 @@ final class SideloadedAppsManager: ObservableObject {
             lastError = ErrorHelp.explained(L("An install is already running. Wait for it to finish, then refresh."))
             return
         }
+        if let busy = engine.signingIsBusy { return lastError = ErrorHelp.explained(busy) }
         startRefresh(selected, showsFailure: true)
     }
 
@@ -586,6 +674,56 @@ final class SideloadedAppsManager: ObservableObject {
         return jobs.filter { $0.bundleID != own } + jobs.filter { $0.bundleID == own }
     }
 
+    /// `jobs` by the Apple ID that refreshes them, each with their places in the
+    /// list: the saved one that signs for the app's team, or the one in use (nil)
+    /// where that's it or none is known to. The one with the last job goes last,
+    /// for `ownCopyLast`.
+    nonisolated static func signers(of jobs: [RefreshJob], active: SavedAccount?,
+                                    account: (String) -> SavedAccount?) -> [(account: SavedAccount?, jobs: [Int])] {
+        var groups: [(account: SavedAccount?, jobs: [Int])] = []
+        for (index, job) in jobs.enumerated() {
+            let known = job.teamID.flatMap(account)
+            let signer = known?.id == active?.id ? nil : known
+            if let at = groups.firstIndex(where: { $0.account?.id == signer?.id }) {
+                groups[at].jobs.append(index)
+            } else {
+                groups.append((signer, [index]))
+            }
+        }
+        return groups.sorted { ($0.jobs.last ?? 0) < ($1.jobs.last ?? 0) }
+    }
+
+    // MARK: - Deleting
+
+    /// Deletes an app and its data from this iPhone, and reads what's left.
+    func delete(_ status: SideloadedAppStatus) {
+        guard !isWorking, !isRefreshing else { return }
+        guard !engine.isRunning else {
+            lastError = ErrorHelp.explained(L("An install is already running. Wait for it to finish, then delete the app."))
+            return
+        }
+        isWorking = true
+        lastError = nil
+        Task {
+            do {
+                try await MobileDataMode.shared.run(.apps) {
+                    try await engine.deleteApp(bundleID: status.id, name: status.app.name)
+                    try await performLoad()
+                }
+            } catch is CancellationError {
+                // Mobile Data Mode's popup was closed: nothing to report.
+            } catch {
+                let message = Self.text(for: error)
+                lastError = L("Couldn't delete %@: %@", status.app.name, message)
+                engine.log("⛔️ Deleting \(status.app.name): \(message)")
+            }
+            isWorking = false
+        }
+    }
+
+    /// False for SideInstaller itself, which would end halfway.
+    func canDelete(_ status: SideloadedAppStatus) -> Bool { status.id != Bundle.main.bundleIdentifier }
+
     /// Refreshes `selected` in the background, as the page lists them, with
     /// SideInstaller's own copy last (`ownCopyLast`). A run that can't start
     /// says why in a popup when `showsFailure` is set.
@@ -596,7 +734,9 @@ final class SideloadedAppsManager: ObservableObject {
         lastError = nil
         refreshSummary = nil
         refreshStatus = L("Getting ready")
-        engine.log("=== Refresh all: \(jobs.count) app(s) ===")
+        let isUpdate = isUpdate
+        engine.log("=== \(isUpdate ? "Update" : "Refresh") all: \(jobs.count) app(s) ===")
+        let nothing = isUpdate ? L("Nothing was updated.") : L("Nothing was refreshed.")
 
         let task = Task { () -> RefreshOutcome in
             // The whole refresh is one action for Mobile Data Mode, which
@@ -607,52 +747,85 @@ final class SideloadedAppsManager: ObservableObject {
                     refreshStatus = nil
                     refreshTask = nil
                 }
-                do {
-                    try await engine.prepareRefresh()
-                } catch is CancellationError {
-                    engine.log("Refresh all: stopped before it began.")
-                    jobs = []
-                    return RefreshOutcome(failure: L("Nothing was refreshed."))
-                } catch {
-                    let message = Self.text(for: error)
-                    if showsFailure { lastError = message }
-                    engine.log("⛔️ Refresh all: \(message)")
-                    jobs = []
-                    return RefreshOutcome(failure: message)
-                }
-
+                // Each saved Apple ID refreshes the apps its team signed, so they
+                // sign in one after the other.
+                let signers = engine.signsWithImportedCertificate
+                    ? [(account: nil, jobs: Array(jobs.indices))]
+                    : Self.signers(of: jobs, active: AccountStore.shared.active,
+                                   account: AccountStore.shared.account(forTeam:))
                 var refreshed = 0
-                for index in jobs.indices {
-                    // Cancellation is checked between apps; signing and installing
-                    // can't be interrupted midway.
+                for (account, indices) in signers {
                     if Task.isCancelled { break }
-                    let job = jobs[index]
-                    // Skip apps signed by a different team: the new bundle ID would
-                    // install a second copy instead of replacing the app.
-                    if let team = engine.refreshTeamID, let installed = job.teamID, installed != team {
-                        jobs[index].state = .failed(
-                            L("Signed by team %@, not the one you're signed in as — refreshing it here would install a second copy.", installed))
-                        continue
-                    }
-                    jobs[index].state = .working
-                    refreshStatus = L("Refreshing %@", job.name)
                     do {
-                        try await engine.refreshInstalledApp(
-                            named: job.name, bundleID: job.bundleID, ipaPath: job.ipa?.path,
-                            installed: entries.first { $0.app.bundleID == job.bundleID })
-                        jobs[index].state = .done
-                        refreshed += 1
+                        try await engine.prepareRefresh(account: account)
+                    } catch is CancellationError {
+                        engine.log("Refresh all: stopped before it began.")
+                        if refreshed > 0 { break }
+                        jobs = []
+                        return RefreshOutcome(failure: nothing)
                     } catch {
                         let message = Self.text(for: error)
-                        jobs[index].state = .failed(message)
-                        engine.log("⛔️ Refresh \(job.name): \(message)")
+                        engine.log("⛔️ Refresh all: \(message)")
+                        if signers.count > 1 {
+                            for index in indices { jobs[index].state = .failed(message) }
+                            continue
+                        }
+                        if showsFailure { lastError = message }
+                        jobs = []
+                        return RefreshOutcome(failure: message)
                     }
+
+                    for index in indices {
+                        // Cancellation is checked between apps; signing and installing
+                        // can't be interrupted midway.
+                        if Task.isCancelled { break }
+                        let job = jobs[index]
+                        // Skip apps signed by a different team: the new bundle ID would
+                        // install a second copy instead of replacing the app.
+                        if let team = engine.refreshTeamID, let installed = job.teamID, installed != team {
+                            jobs[index].state = .failed(
+                                L("Signed by team %@, not the one you're signed in as — refreshing it here would install a second copy.", installed))
+                            continue
+                        }
+                        jobs[index].state = .working
+                        let installed = entries.first { $0.app.bundleID == job.bundleID }
+                        do {
+                            var ipa = job.ipa
+                            if let update = job.update {
+                                refreshStatus = L("Downloading %@", job.name)
+                                // The app before this one may have needed Airplane Mode.
+                                try await MobileDataMode.shared.requireInternet(.install)
+                                ipa = try await engine.fetchSourceIPA(update.download, for: job.bundleID,
+                                                                      named: job.name, signing: installed?.signing)
+                                refreshStatus = L("Updating %@", job.name)
+                            } else {
+                                refreshStatus = L("Refreshing %@", job.name)
+                            }
+                            jobs[index].note = try await engine.refreshInstalledApp(
+                                named: job.name, bundleID: job.bundleID, ipaPath: ipa?.path,
+                                installed: installed, isUpdate: job.update != nil,
+                                onWatch: { self.refreshStatus = $0.status })
+                            jobs[index].state = .done
+                            refreshed += 1
+                        } catch {
+                            let message = Self.text(for: error)
+                            jobs[index].state = .failed(message)
+                            engine.log("⛔️ \(isUpdate ? "Update" : "Refresh") \(job.name): \(message)")
+                        }
+                    }
+                    await engine.removeSupersededProfiles(teamID: engine.refreshTeamID)
                 }
 
-                refreshSummary = jobs.count == 1
-                    ? (refreshed == 1 ? Self.refreshedNotice(withCertificate: engine.signsWithImportedCertificate)
-                                      : L("Nothing was refreshed."))
-                    : L("Refreshed %d of %d apps.", refreshed, jobs.count)
+                refreshSummary = if jobs.count > 1 {
+                    isUpdate ? L("Updated %d of %d apps.", refreshed, jobs.count)
+                             : L("Refreshed %d of %d apps.", refreshed, jobs.count)
+                } else if refreshed == 0 {
+                    nothing
+                } else if isUpdate {
+                    L("Updated %@.", jobs[0].name)
+                } else {
+                    Self.refreshedNotice(withCertificate: engine.signsWithImportedCertificate)
+                }
                 engine.log("Refresh all finished: \(refreshed)/\(jobs.count) refreshed.")
                 let outcome = RefreshOutcome(jobs: jobs)
                 // Read the device again, so the days on screen are the new ones.
@@ -687,6 +860,7 @@ final class SideloadedAppsManager: ObservableObject {
         guard !engine.isRunning else {
             throw EngineError.message(L("An install is already running. Wait for it to finish, then refresh."))
         }
+        if let busy = engine.signingIsBusy { throw EngineError.message(busy) }
         let selected = bundleIDs.map { ids in refreshable.filter { ids.contains($0.bundleID) } }
             ?? refreshable
         guard !selected.isEmpty else {
@@ -778,7 +952,8 @@ final class SideloadedAppsManager: ObservableObject {
         with library: [(entry: IPALibrary.Entry, info: IPALibrary.AppInfo)]
     ) -> [RefreshJob] {
         installed.compactMap { app in
-            let candidates = OwnIPA.candidates(for: app.bundleID, teamID: app.teamID, in: library)
+            let candidates = OwnIPA.candidates(for: app.bundleID, teamID: app.teamID,
+                                               signing: app.build?.signing(of: app.facts), in: library)
             guard app.isRecorded || !candidates.isEmpty else { return nil }
             return RefreshJob(bundleID: app.bundleID, name: app.name,
                               ipa: OwnIPA.pick(for: app.facts, installedAs: app.build, from: candidates)?.url,
@@ -923,6 +1098,7 @@ struct AppsView: View {
                     ProgressView(value: engine.installProgress)
                         .tint(Theme.accent)
                 }
+                if manager.isRefreshing { SelfReplacementNotice() }
                 Text(manager.refreshable.count == 1
                      ? L("%d app can be refreshed from this page.",
                          manager.refreshable.count)
@@ -1017,8 +1193,8 @@ struct AppsView: View {
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(Self.stateColor(job.state))
             }
-            if case let .failed(message) = job.state {
-                Text(message)
+            if let problem = job.problem {
+                Text(problem)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1096,7 +1272,9 @@ struct AppsView: View {
                 .cascadeItem(4)
                 ForEach(Array(manager.entries.enumerated()), id: \.element.id) { idx, status in
                     NavigationLink {
-                        AppProfileDetail(status: status)
+                        AppProfileDetail(status: status, canDelete: manager.canDelete(status)) {
+                            manager.delete(status)
+                        }
                     } label: {
                         appRow(status)
                     }
@@ -1128,7 +1306,7 @@ struct AppsView: View {
                     expiryLabel(profile, urgency: urgency)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.muted)
             }
@@ -1177,7 +1355,7 @@ struct AppsView: View {
                     Text(L("Unused profiles"))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
-                    Text(L("Issued to App IDs no installed app is running on."))
+                    Text(L("Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out."))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
@@ -1194,6 +1372,14 @@ struct AppsView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
+                            // Whose it is: another tool or a signing service
+                            // may have left it, under a name nobody knows.
+                            if let team = profile.teamLabel {
+                                Text("\(L("Team")) · \(team)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                             Text(ExpiryUrgency.text(for: profile))
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(ExpiryUrgency.of(profile).color)
@@ -1213,8 +1399,12 @@ struct AppsView: View {
 /// living on, and the older profiles left behind by earlier signings.
 private struct AppProfileDetail: View {
     let status: SideloadedAppStatus
+    let canDelete: Bool
+    let onDelete: () -> Void
 
     @EnvironmentObject private var loc: Localizer
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmsDelete = false
 
     var body: some View {
         ScrollView {
@@ -1237,6 +1427,7 @@ private struct AppProfileDetail: View {
                         profileCard(profile, isCurrent: false).cascadeItem(3 + idx)
                     }
                 }
+                if canDelete { deleteButton.cascadeItem(3 + status.superseded.count) }
             }
             .padding(20)
             .pageColumn()
@@ -1244,6 +1435,25 @@ private struct AppProfileDetail: View {
         .background(AppBackground())
         .navigationTitle(status.app.name)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Deletes the app from this iPhone, after asking.
+    private var deleteButton: some View {
+        Button(role: .destructive) { confirmsDelete = true } label: {
+            Label(L("Delete app"), systemImage: "trash")
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+        .alert(L("Delete %@?", status.app.name), isPresented: $confirmsDelete) {
+            Button(L("Delete"), role: .destructive) {
+                onDelete()
+                dismiss()
+            }
+            Button(L("Cancel"), role: .cancel) { }
+        } message: {
+            Text(L("The app and its data are deleted from this iPhone."))
+        }
     }
 
     private var appCard: some View {
@@ -1257,6 +1467,9 @@ private struct AppProfileDetail: View {
                 }
                 if let version = status.app.version {
                     field(L("Version"), version)
+                }
+                if let until = status.signing?.watchUntil {
+                    field("Apple Watch", ExpiryUrgency.text(forWatchApp: until))
                 }
             }
         }

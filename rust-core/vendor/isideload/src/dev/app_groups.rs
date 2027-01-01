@@ -5,10 +5,11 @@ use crate::dev::{
     normalize_app_names,
     teams::DeveloperTeam,
 };
+use plist::Value;
 use plist_macro::plist;
 use rootcause::prelude::*;
 use serde::Deserialize;
-use tracing::info;
+use tracing::{info, warn};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,18 +71,24 @@ pub trait AppGroupsApi {
         Ok(app_group)
     }
 
-    async fn assign_app_group(
+    /// Lets `app_id` use `app_groups`: these, in place of the ones it had, so
+    /// all of them go in one request.
+    async fn assign_app_groups(
         &mut self,
         team: &DeveloperTeam,
-        app_group: &AppGroup,
+        app_groups: &[AppGroup],
         app_id: &AppId,
         device_type: impl Into<Option<DeveloperDeviceType>> + Send,
     ) -> Result<(), Report> {
-        let body = plist!(dict {
+        let groups: Vec<Value> = app_groups
+            .iter()
+            .map(|group| Value::String(group.application_group.clone()))
+            .collect();
+        let mut body = plist!(dict {
             "teamId": &team.team_id,
-            "applicationGroups": &app_group.application_group,
             "appIdId": &app_id.app_id_id,
         });
+        body.insert("applicationGroups".to_string(), Value::Array(groups));
 
         self.developer_session()
             .send_dev_request_no_response(
@@ -89,31 +96,37 @@ pub trait AppGroupsApi {
                 body,
             )
             .await
-            .context("Failed to assign developer app group")?;
+            .context("Failed to assign developer app groups")?;
 
         Ok(())
     }
 
-    async fn ensure_app_group(
+    /// The team's app groups `identifiers`, in their order, those it doesn't
+    /// have yet registered as `name`. The first has to be there; one of the
+    /// others Apple refuses is left out, with a line in the log.
+    async fn ensure_app_groups(
         &mut self,
         team: &DeveloperTeam,
         name: &str,
-        identifier: &str,
+        identifiers: &[String],
         device_type: impl Into<Option<DeveloperDeviceType>> + Send,
-    ) -> Result<AppGroup, Report> {
+    ) -> Result<Vec<AppGroup>, Report> {
         let device_type = device_type.into();
-        let groups = self.list_app_groups(team, device_type.clone()).await?;
-        let matching_group = groups.iter().find(|g| g.identifier == identifier);
-
-        if let Some(group) = matching_group {
-            Ok(group.clone())
-        } else {
-            info!("Adding application group");
-            let group = self
-                .add_app_group(team, name, identifier, device_type)
-                .await?;
-            Ok(group)
+        let listed = self.list_app_groups(team, device_type).await?;
+        let mut groups = Vec::with_capacity(identifiers.len());
+        for (index, identifier) in identifiers.iter().enumerate() {
+            if let Some(group) = listed.iter().find(|g| &g.identifier == identifier) {
+                groups.push(group.clone());
+                continue;
+            }
+            info!("Adding the app group {identifier}");
+            match self.add_app_group(team, name, identifier, device_type).await {
+                Ok(group) => groups.push(group),
+                Err(e) if index > 0 => warn!("Apple refused the app group {identifier}, left out: {e}"),
+                Err(e) => return Err(e),
+            }
         }
+        Ok(groups)
     }
 }
 

@@ -123,7 +123,7 @@ struct SigningIdentitySummary: View {
                 .font(.subheadline.weight(emphasized ? .medium : .regular))
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Text("\(info.profile.kind.title) · \(info.teamText)")
+            Text(Localizer.line([info.profile.kind.title, info.teamText]))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -187,6 +187,7 @@ struct CertificateImportSheet: View {
                 }
                 Section {
                     SecureField(L("Password"), text: $password)
+                        .startsWithLanguage()
                 } footer: {
                     Text(L("The .p12's password, if it has one. It's kept in this iPhone's keychain."))
                 }
@@ -228,7 +229,7 @@ struct CertificateImportSheet: View {
                 .frame(width: 24)
             Text(title)
             Spacer(minLength: 8)
-            Text(name ?? L("None"))
+            Text(name ?? L("Value|None"))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)

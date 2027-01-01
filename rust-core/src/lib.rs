@@ -24,11 +24,15 @@ mod pair_verify_tests;
 mod pairing;
 mod pairing_port;
 mod portal;
+mod proxy;
 mod team;
+mod tv;
+mod watch;
 mod wireguard;
 
 use std::ffi::{c_char, c_void};
 
+use idevice_ffi::{core_device_proxy::AdapterHandle, rsd::RsdHandshakeHandle, run_sync_local};
 use isideload::sideload::sideloader::MemoryLimit;
 
 use ffi_util::cstr;
@@ -273,6 +277,42 @@ pub unsafe extern "C" fn si_loopback_check(device_ip: *const c_char, wait_ms: i3
 }
 
 // ---------------------------------------------------------------------------
+// Proxy — what the internet is asked through
+// ---------------------------------------------------------------------------
+
+/// Settings › Proxy: from now on what this library asks of the internet (Apple,
+/// the anisette servers) goes through `proxy`, or directly when it's NULL. JSON:
+/// `{"kind": "http" or "socks5", "host", "port", "user"?, "password"?}`. A
+/// session that's signed in goes on as it was. Returns 0, or 1 when `proxy`
+/// isn't one, which changes nothing.
+///
+/// # Safety
+/// See `proxy::set_ffi`.
+#[no_mangle]
+pub unsafe extern "C" fn si_proxy_set(proxy: *const c_char) -> i32 {
+    proxy::set_ffi(proxy)
+}
+
+/// Whether GitHub and Apple answer through `proxy`, as for `si_proxy_set`,
+/// which this doesn't do. Blocks, for 16 s at most. Returns 0 when at least one
+/// answers, with nonzero in `*out_github` and `*out_apple` for each that does.
+/// Otherwise, with why in `*out_error` (free with `si_string_free`): 1 the proxy
+/// can't be reached, 2 it isn't one of that kind, 3 it wants another user name
+/// or password, 4 it doesn't get through to them, 5 it didn't answer in time.
+///
+/// # Safety
+/// See `proxy::try_ffi`.
+#[no_mangle]
+pub unsafe extern "C" fn si_proxy_try(
+    proxy: *const c_char,
+    out_github: *mut i32,
+    out_apple: *mut i32,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    proxy::try_ffi(proxy, out_github, out_apple, out_error)
+}
+
+// ---------------------------------------------------------------------------
 // Account — Apple ID sign-in and signing
 // ---------------------------------------------------------------------------
 
@@ -307,7 +347,8 @@ pub unsafe extern "C" fn si_apple_signin(
     )
 }
 
-/// Sign the IPA at `ipa_path`, returning the `.app` bundle's path. Blocks.
+/// Sign the IPA at `ipa_path`, setting `*out_json` to where the `.app` bundle
+/// is and what it was signed as. Blocks.
 /// `udid` is registered with the team first; pass NULL to skip that.
 /// `pairing_file_path` goes into AltStore's bundle; pass NULL for none.
 /// `memory_limit` says whether the app's App IDs get the Increased Memory Limit
@@ -315,7 +356,8 @@ pub unsafe extern "C" fn si_apple_signin(
 /// no; 1 yes, failing if Apple refuses (an app that needs it); 2 yes unless the
 /// app is an app store that refreshes itself, signing without it if Apple
 /// refuses. A zero `app_group` leaves them without an app group, for an app
-/// that renews its own profile.
+/// that renews its own profile. `options` is JSON that says what the app is
+/// signed as where that isn't the usual; pass NULL for the usual.
 ///
 /// # Safety
 /// See `account::sign_ipa`.
@@ -330,7 +372,8 @@ pub unsafe extern "C" fn si_sign_ipa(
     memory_limit: i32,
     app_group: i32,
     entitlements_path: *const c_char,
-    out_signed_path: *mut *mut c_char,
+    options: *const c_char,
+    out_json: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
     account::sign_ipa(
@@ -346,7 +389,8 @@ pub unsafe extern "C" fn si_sign_ipa(
         },
         app_group != 0,
         entitlements_path,
-        out_signed_path,
+        options,
+        out_json,
         out_error,
     )
 }
@@ -404,19 +448,222 @@ pub unsafe extern "C" fn si_sign_ipa_with_identity(
     )
 }
 
+/// `int32_t (*)(void *ctx, int32_t step)`: 1 while the Watch asks its wearer
+/// whether to trust, told again every second, and 2 once the app is on its way
+/// there. Returns 1 to go on, or 0 to stop.
+pub type WatchStepCb = Option<extern "C" fn(ctx: *mut c_void, step: i32) -> i32>;
+
+/// Set `*out_json` to the UDIDs of the Apple Watches paired with the iPhone, a
+/// JSON array. Blocks.
+///
+/// # Safety
+/// `adapter` and `handshake` must be valid and used by no other thread
+/// meanwhile; out pointers must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn si_watch_list(
+    adapter: *mut AdapterHandle,
+    handshake: *mut RsdHandshakeHandle,
+    out_json: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    let (adapter, handshake) = (&mut (*adapter).0, &mut (*handshake).0);
+    let listed = guarded("si_watch_list", || run_sync_local(watch::paired(adapter, handshake)));
+    match listed.and_then(|udids| serde_json::to_string(&udids).map_err(|e| e.to_string())) {
+        Ok(json) => {
+            *out_json = cstr(json);
+            0
+        }
+        Err(e) => {
+            *out_error = cstr(e);
+            1
+        }
+    }
+}
+
+/// Install the Apple Watch app of the signed app at `app_path` on the Watch
+/// paired with the iPhone, whose pairing is kept in the folder `pairings_dir`.
+/// Blocks. Returns 0, 2 when the Watch is too old for the app, 3 when `step_cb`
+/// stopped it, or 1.
+///
+/// # Safety
+/// `adapter` and `handshake` must be valid and used by no other thread
+/// meanwhile; the paths valid C strings; `ctx` valid for the call.
+#[no_mangle]
+pub unsafe extern "C" fn si_watch_install(
+    adapter: *mut AdapterHandle,
+    handshake: *mut RsdHandshakeHandle,
+    app_path: *const c_char,
+    pairings_dir: *const c_char,
+    step_cb: WatchStepCb,
+    ctx: *mut c_void,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    let app = std::path::PathBuf::from(ffi_util::opt_str(app_path, ""));
+    let pairings = std::path::PathBuf::from(ffi_util::opt_str(pairings_dir, "."));
+    let (adapter, handshake) = (&mut (*adapter).0, &mut (*handshake).0);
+    let step = |step: watch::Step| step_cb.is_none_or(|cb| cb(ctx, step as i32) != 0);
+    let result = guarded("si_watch_install", || {
+        Ok(run_sync_local(watch::install(adapter, handshake, &app, &pairings, &step)))
+    });
+    let (code, why) = match result {
+        Ok(Ok(())) => return 0,
+        Ok(Err(watch::WatchError::TooOld(why))) => (2, why),
+        Ok(Err(watch::WatchError::Stopped)) => (3, "stopped".to_string()),
+        Ok(Err(watch::WatchError::Failed(why))) | Err(why) => (1, why),
+    };
+    tracing::warn!("Watch: not installed: {why}");
+    *out_error = cstr(why);
+    code
+}
+
+/// `int (*)(void *ctx, const char *name, char *out_buf, size_t buf_len)`: the
+/// Apple TV called `name` shows a code. Swift writes what was typed into
+/// `out_buf`, NUL-terminated, and returns 1, or returns 0 to stop.
+pub type TvCodeCb = Option<
+    extern "C" fn(
+        ctx: *mut c_void,
+        name: *const c_char,
+        out_buf: *mut c_char,
+        buf_len: usize,
+    ) -> i32,
+>;
+
+/// What the C functions for an Apple TV return, and the text beside it.
+fn tv_failure(error: tv::TvError) -> (i32, String) {
+    let code = match error {
+        tv::TvError::Failed(_) => 1,
+        tv::TvError::NotPaired => 2,
+        tv::TvError::AnotherDevice => 3,
+        tv::TvError::WrongCode(_) => 4,
+        tv::TvError::TryLater(_) => 5,
+        tv::TvError::Cancelled => 6,
+    };
+    let text = match error {
+        tv::TvError::WrongCode(wait) | tv::TvError::TryLater(wait) => wait.to_string(),
+        other => other.to_string(),
+    };
+    (code, text)
+}
+
+fn tv_address(host: &str, port: u16) -> Result<std::net::SocketAddr, tv::TvError> {
+    let failed = |e: std::net::AddrParseError| tv::TvError::Failed(format!("{host}: {e}"));
+    Ok(std::net::SocketAddr::new(host.parse().map_err(failed)?, port))
+}
+
+/// Pair with the Apple TV that offers it at `host` and `port`, set `*out_json`
+/// to what it is (`{name, udid, model}`) and write the pairing to
+/// `pairing_path`. Blocks, for as long as the code takes. Returns 0; 4 for
+/// another code than the one shown; 5 when it takes no pairing for a while, with
+/// the seconds in `*out_error`; 6 when `code_cb` stopped it; or 1.
+///
+/// # Safety
+/// The strings must be valid C strings; `ctx` valid for the call; out pointers
+/// writable.
+#[no_mangle]
+pub unsafe extern "C" fn si_tv_pair(
+    host: *const c_char,
+    port: u16,
+    host_name: *const c_char,
+    pairing_path: *const c_char,
+    code_cb: TvCodeCb,
+    ctx: *mut c_void,
+    out_json: *mut *mut c_char,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    let host = ffi_util::opt_str(host, "");
+    let host_name = ffi_util::opt_str(host_name, "SideInstaller");
+    let path = ffi_util::opt_str(pairing_path, "");
+    let code = |name: &str| {
+        let name = std::ffi::CString::new(name).unwrap_or_default();
+        let mut typed = vec![0u8; 256];
+        let given = code_cb?(ctx, name.as_ptr(), typed.as_mut_ptr() as *mut c_char, typed.len());
+        let end = typed.iter().position(|b| *b == 0).unwrap_or(0);
+        (given != 0 && end > 0).then(|| String::from_utf8_lossy(&typed[..end]).to_string())
+    };
+    let paired = guarded("si_tv_pair", || {
+        Ok(run_sync_local(async {
+            let (paired, file) = tv::pair(tv_address(&host, port)?, &host_name, &code).await?;
+            let failed = |e: String| tv::TvError::Failed(format!("the pairing wasn't kept: {e}"));
+            std::fs::write(&path, file).map_err(|e| failed(e.to_string()))?;
+            serde_json::to_string(&paired).map_err(|e| failed(e.to_string()))
+        }))
+    });
+    let (status, why) = match paired {
+        Ok(Ok(json)) => {
+            *out_json = cstr(json);
+            return 0;
+        }
+        Ok(Err(e)) => tv_failure(e),
+        Err(panicked) => (1, panicked),
+    };
+    *out_error = cstr(why);
+    status
+}
+
+/// Open the tunnel to the Apple TV at `host` and `port` with the pairing at
+/// `pairing_path`, as handles for idevice's own functions. `*out_proven` is
+/// whether it proved to be the one that was paired; with a nonzero
+/// `must_prove`, it has to. Blocks. Returns 0; 2 when it no longer accepts the
+/// pairing; 3 when another device answered; or 1.
+///
+/// # Safety
+/// The strings must be valid C strings; out pointers writable. The handles are
+/// the caller's, freed as those of `tunnel_create_rppairing`.
+#[no_mangle]
+pub unsafe extern "C" fn si_tv_connect(
+    host: *const c_char,
+    port: u16,
+    host_name: *const c_char,
+    pairing_path: *const c_char,
+    must_prove: i32,
+    out_adapter: *mut *mut AdapterHandle,
+    out_handshake: *mut *mut RsdHandshakeHandle,
+    out_proven: *mut i32,
+    out_error: *mut *mut c_char,
+) -> i32 {
+    let host = ffi_util::opt_str(host, "");
+    let host_name = ffi_util::opt_str(host_name, "SideInstaller");
+    let path = ffi_util::opt_str(pairing_path, "");
+    let connected = guarded("si_tv_connect", || {
+        let pairing = std::fs::read(&path).map_err(|e| format!("the pairing can't be read: {e}"))?;
+        Ok(run_sync_local(async {
+            tv::connect(tv_address(&host, port)?, &host_name, &pairing, must_prove != 0).await
+        }))
+    });
+    let (status, why) = match connected {
+        Ok(Ok((adapter, handshake, proven))) => {
+            *out_adapter = Box::into_raw(Box::new(AdapterHandle(adapter)));
+            *out_handshake = Box::into_raw(Box::new(RsdHandshakeHandle(handshake)));
+            *out_proven = proven as i32;
+            return 0;
+        }
+        Ok(Err(e)) => tv_failure(e),
+        Err(e) => (1, e),
+    };
+    *out_error = cstr(why);
+    status
+}
+
+/// `work`'s result, or that it panicked.
+fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+        .unwrap_or_else(|_| Err(format!("{what} panicked")))
+}
+
 /// Unpack the IPA at `ipa_path` as signing does, setting `*out_app_path` to
 /// the `.app` inside, so it can be changed before `si_sign_ipa` signs that
-/// path. Blocks.
+/// path. A nonzero `keep_watch` leaves its Apple Watch app in. Blocks.
 ///
 /// # Safety
 /// See `ipa::extract_ipa`.
 #[no_mangle]
 pub unsafe extern "C" fn si_extract_ipa(
     ipa_path: *const c_char,
+    keep_watch: i32,
     out_app_path: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
-    ipa::extract_ipa(ipa_path, out_app_path, out_error)
+    ipa::extract_ipa(ipa_path, keep_watch != 0, out_app_path, out_error)
 }
 
 /// Unpack the files in the tweak package (`.deb`) at `deb_path` into
@@ -463,23 +710,27 @@ pub unsafe extern "C" fn si_account_config(
     account::account_config(session, out_json, out_error)
 }
 
-/// Set `*out_json` to what signing an app whose main bundle ID is `bundle_id`
-/// would cost in App IDs. Blocks; registers nothing.
+/// Set `*out_json` to what signing an app would cost in App IDs, and to the
+/// App IDs the team has. `bundle_ids` are the app's and, after commas, those of
+/// the extensions that get an App ID each; `app_id` is the one the app takes, or
+/// NULL for its own. Blocks; registers nothing.
 ///
 /// # Safety
 /// See `account::appid_quota`.
 #[no_mangle]
 pub unsafe extern "C" fn si_appid_quota(
     session: *mut SignSession,
-    bundle_id: *const c_char,
+    bundle_ids: *const c_char,
+    app_id: *const c_char,
     out_json: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
-    account::appid_quota(session, bundle_id, out_json, out_error)
+    account::appid_quota(session, bundle_ids, app_id, out_json, out_error)
 }
 
 /// Set `*out_profile` to a new provisioning profile, base64-encoded, for the
-/// installed app whose bundle ID is `app_id`. Blocks.
+/// installed app, or extension of one, whose bundle ID is `app_id`: tvOS's when
+/// `tv` is nonzero. Blocks.
 ///
 /// # Safety
 /// See `account::fetch_profile`.
@@ -488,12 +739,15 @@ pub unsafe extern "C" fn si_fetch_profile(
     session: *mut SignSession,
     app_id: *const c_char,
     app_name: *const c_char,
-    app_group: *const c_char,
+    app_groups: *const c_char,
     memory_limit: i32,
+    tv: i32,
     out_profile: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
-    account::fetch_profile(session, app_id, app_name, app_group, memory_limit != 0, out_profile, out_error)
+    account::fetch_profile(
+        session, app_id, app_name, app_groups, memory_limit != 0, tv != 0, out_profile, out_error,
+    )
 }
 
 /// Free a sign session.

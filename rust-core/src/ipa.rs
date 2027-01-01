@@ -18,12 +18,15 @@ use isideload::sideload::application::Application;
 use crate::error_text::report_text;
 use crate::ffi_util::{cstr, req_str};
 
-/// Unpack the IPA at `ipa_path`, setting `*out_app_path` to its `.app`.
+/// Unpack the IPA at `ipa_path`, setting `*out_app_path` to its `.app`, with
+/// its Apple Watch app when `keep_watch` is set: `sign_app` leaves it out of an
+/// IPA by itself, but signs a folder as it is.
 ///
 /// # Safety
 /// `ipa_path` must be a valid C string; out pointers must be valid.
 pub unsafe fn extract_ipa(
     ipa_path: *const c_char,
+    keep_watch: bool,
     out_app_path: *mut *mut c_char,
     out_error: *mut *mut c_char,
 ) -> i32 {
@@ -33,7 +36,7 @@ pub unsafe fn extract_ipa(
     };
     let result = catch_unwind(AssertUnwindSafe(|| {
         tracing::info!("Unpacking {path} to change it before signing");
-        Application::new(PathBuf::from(&path))
+        Application::open(PathBuf::from(&path), keep_watch)
             .map(|app| app.into_bundle_dir().to_string_lossy().to_string())
             .map_err(|e| report_text(&e))
     }));

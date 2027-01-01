@@ -1683,9 +1683,10 @@ struct LocationView: View {
                     }
                     mapCard.cascadeItem(2)
                         .id(Self.mapCardID)
-                    plannerCard.cascadeItem(3)
-                    savedPlacesCard.cascadeItem(4)
-                    routeCard.cascadeItem(5)
+                    detectionNote.cascadeItem(3)
+                    plannerCard.cascadeItem(4)
+                    savedPlacesCard.cascadeItem(5)
+                    routeCard.cascadeItem(6)
                     // Errors and confirmations show as popups, which `RootView`
                     // lays over the app.
                 }
@@ -1869,6 +1870,21 @@ struct LocationView: View {
         }
     }
 
+    /// What this can't do: the location is set through Apple's own simulation
+    /// service, and iOS tells every app that asks
+    /// (`CLLocationSourceInformation.isSimulatedBySoftware`).
+    private var detectionNote: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle(L("Some apps can tell"), systemImage: "eye")
+                Text(L("iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     /// The crosshair's coordinate, with Add stop and Save for it.
     private func pinActions(labelled: Bool) -> some View {
         HStack(spacing: 8) {
@@ -1927,6 +1943,7 @@ struct LocationView: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             TextField(L("Search for a place"), text: $query)
+                .startsWithLanguage()
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -2175,8 +2192,7 @@ struct LocationView: View {
                 .foregroundStyle(Theme.accent)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(Self.formatDistance(planned.distance)) · "
-                     + Self.formatDuration(planned.duration))
+                Text(Localizer.line([Self.formatDistance(planned.distance), Self.formatDuration(planned.duration)]))
                     .font(.subheadline.weight(.medium))
                 Text(Self.routeDetail(planned))
                     .font(.caption)
@@ -2363,8 +2379,8 @@ struct LocationView: View {
                 Text(route.name)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
-                Text("\(Self.formatDistance(route.distance)) · "
-                     + Self.formatDuration(route.duration(at: manager.routeSpeed)))
+                Text(Localizer.line([Self.formatDistance(route.distance),
+                                     Self.formatDuration(route.duration(at: manager.routeSpeed))]))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -2580,7 +2596,7 @@ struct LocationView: View {
             .formatted(.measurement(width: .abbreviated, usage: .general,
                                     numberFormatStyle: .number.precision(.fractionLength(0)))
                 .locale(Localizer.locale))
-        return "\(speed.title) · \(rate)"
+        return Localizer.line([speed.title, rate])
     }
 
     static func formatDistance(_ meters: CLLocationDistance) -> String {
@@ -2657,6 +2673,9 @@ private struct SpeedLimitSign: View {
     /// Five parallel lines rising to the right, as across an end-of-limits
     /// sign.
     private struct Stripes: Shape {
+        /// A sign looks the same whichever way the language runs.
+        var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
         func path(in rect: CGRect) -> Path {
             var path = Path()
             let center = CGPoint(x: rect.midX, y: rect.midY)

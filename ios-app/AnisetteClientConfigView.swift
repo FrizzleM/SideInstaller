@@ -107,6 +107,7 @@ struct AnisetteClientConfigView: View {
             TextField(empty ?? field.ownValue ?? "", text: Binding(get: { draft[field] },
                                                                    set: { draft[field] = $0; note = nil }),
                       axis: lines > 1 ? .vertical : .horizontal)
+                .startsWithLanguage()
                 .lineLimit(1...lines)
                 .font(.footnote.monospaced())
                 .textInputAutocapitalization(.never)

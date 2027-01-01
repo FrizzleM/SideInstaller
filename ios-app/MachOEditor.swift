@@ -29,6 +29,7 @@ enum MachOEditor {
     private static let cpuSubtypeARM64E: UInt32 = 2
 
     private static let lcSegment64: UInt32 = 0x19
+    private static let lcUUID: UInt32 = 0x1B
     private static let lcLoadDylib: UInt32 = 0xC
     private static let lcLoadWeakDylib: UInt32 = 0x8000_0018
     private static let lcReexportDylib: UInt32 = 0x8000_001F
@@ -41,6 +42,21 @@ enum MachOEditor {
     private static let dylibCommands: Set<UInt32> = [
         lcLoadDylib, lcLoadWeakDylib, lcReexportDylib, lcLazyLoadDylib, lcLoadUpwardDylib,
     ]
+
+    // MARK: Renewing
+
+    /// Gives every slice of the file at `url` a new UUID, which tells one
+    /// build of an executable from another.
+    static func renewUUID(of url: URL) throws {
+        try editSlices(of: url) { commands in
+            var bytes = commands.bytes
+            for command in commands.list where command.cmd == lcUUID && command.size >= 24 {
+                let at = bytes.startIndex + command.offset + 8
+                bytes.replaceSubrange(at..<(at + 16), with: withUnsafeBytes(of: UUID().uuid) { Data($0) })
+            }
+            return (bytes, commands.list.count)
+        }
+    }
 
     // MARK: Reading
 

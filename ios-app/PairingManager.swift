@@ -280,7 +280,7 @@ final class PairingManager: ObservableObject {
 
     /// Human-readable pairing-file size, e.g. "2 KB".
     var pairingFileSizeText: String {
-        ByteCountFormatter.string(fromByteCount: Int64(pairingFileSize), countStyle: .file)
+        Localizer.size(pairingFileSize)
     }
 
     private func message(_ error: Error) -> String {

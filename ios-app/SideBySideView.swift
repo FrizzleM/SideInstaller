@@ -379,6 +379,7 @@ final class SideBySideManager: ObservableObject {
     private var ownsDownload = false
     private var signedAppPath: String?
     private var signedBundleID: String?
+    private var signedUntil: Date?
     private var targetUDID: String?
     private var targetName: String?
     /// True once the Local Network prompt has been raised, so it asks once.
@@ -812,6 +813,9 @@ final class SideBySideManager: ObservableObject {
             let setUp = picked.build.map { "It's \($0.displayName), so it's set up like SideInstaller's own." }
                 ?? "Any other app is signed and installed as it is, with no pairing file."
             engine.log("Side by Side: picked \(picked.name)\(picked.version.map { " \($0)" } ?? "") (\(ByteCountFormatter.string(fromByteCount: Int64(fileSize(picked.file.path)), countStyle: .file))). \(setUp)")
+        } catch IPALibrary.ImportError.forAppleTV(let name) {
+            importError = IPALibrary.forAppleTVMessage(name)
+            engine.log("⛔️ Side by Side import: \(importError ?? "")")
         } catch IPALibrary.ImportError.notAnIPA {
             importError = L("%@ isn't an IPA. Pick the .ipa file itself — if it looks right, the download may have saved an error page instead, or stopped partway.",
                             url.lastPathComponent)
@@ -843,6 +847,7 @@ final class SideBySideManager: ObservableObject {
             // No Info.plist read (a ZIP64 archive, say) still signs; it's just
             // named after its file.
             let info = IPALibrary.appInfo(at: file)
+            if let info, info.isForAppleTV { throw IPALibrary.ImportError.forAppleTV(info.name) }
             return CustomIPA(file: file,
                              name: info?.name ?? (base.isEmpty ? L("Custom .ipa") : base),
                              version: info?.version,
@@ -1551,11 +1556,13 @@ final class SideBySideManager: ObservableObject {
         // A custom IPA is signed as Customize left it; SideInstaller's own
         // builds never are.
         let customizations = app == .custom && customIPA?.build == nil ? customIPA?.customizations : nil
-        let path = try await withAppleSession {
+        let signed = try await withAppleSession {
             try self.performSign(session: $0, ipa: ipa.path, udid: udid, deviceName: name,
                                  customizations: customizations)
         }
+        let path = signed.path
         signedAppPath = path
+        signedUntil = signed.expires
         let info = Self.bundleInfo(at: path)
         signedBundleID = info?.id
         installedAppName = info?.name ?? (app == .custom ? runName : app.homeScreenName)
@@ -1563,7 +1570,7 @@ final class SideBySideManager: ObservableObject {
     }
 
     private func performSign(session: OpaquePointer, ipa: String, udid: String, deviceName: String,
-                             customizations: IPACustomizationStore?) throws -> String {
+                             customizations: IPACustomizationStore?) throws -> SignedApp {
         let customized = try customizations.flatMap { store in
             try IPACustomizer.prepare(ipa: ipa, store: store) { self.engine.log("Side by Side: \($0)") }
         }
@@ -1576,12 +1583,13 @@ final class SideBySideManager: ObservableObject {
         // Memory Limit: SideInstaller has no use for it, and the SideStore
         // builds and AltStore re-register their App IDs without it. Every app
         // gets its app group, as on the Install tab.
-        let rc = si_sign_ipa(session, ipa, udid, deviceName, nil, 0, 1, customized?.entitlements, &signed, &error)
+        let rc = si_sign_ipa(session, ipa, udid, deviceName, nil, 0, 1, customized?.entitlements, nil, &signed, &error)
         if rc == 0 {
-            let path = signed.map { String(cString: $0) } ?? ""
+            let json = signed.map { String(cString: $0) } ?? ""
             signed.map { si_string_free($0) }
-            engine.log("Signed bundle at \(path)")
-            return path
+            let app = try JSONDecoder().decode(SignedApp.self, from: Data(json.utf8))
+            engine.log("Signed bundle at \(app.path)")
+            return app
         } else {
             // What was unpacked to be changed isn't getting signed.
             Engine.discardUnpackedApp(at: ipa)
@@ -1653,9 +1661,27 @@ final class SideBySideManager: ObservableObject {
         } catch where Engine.isAppLimitError(String(describing: error)) {
             engine.log("installd on their iPhone refused the app: \(error)")
             throw EngineError.message(ErrorHelp.explained(L("Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.")))
+        } catch where temporarySignIn == nil && Engine.isRefusedCertificate(String(describing: error)) {
+            engine.log("installd on their iPhone refused the certificate: \(error)")
+            throw EngineError.certRefused
+        } catch where Engine.isBannedProfile(String(describing: error)) {
+            engine.log("installd on their iPhone refused the provisioning profile: \(error)")
+            throw Engine.bannedProfile()
         }
         engine.installProgress = 1
+        noteInstalledApp()
         setStep(.install, .done)
+    }
+
+    /// Notes that the app uses an App ID, for the lists of them. Not with
+    /// someone else's Apple ID: nothing of theirs is kept.
+    private func noteInstalledApp() {
+        guard temporarySignIn == nil, let signedBundleID, let targetUDID,
+              let team = signedBundleID.split(separator: ".").last else { return }
+        let app = installedAppName ?? signedBundleID
+        OtherDeviceApps.record(.init(bundleID: signedBundleID, name: targetName.map { "\(app) (\($0))" } ?? app,
+                                     team: String(team), device: targetUDID,
+                                     until: signedUntil ?? Date().addingTimeInterval(7 * 86_400)))
     }
 
     // MARK: - Step 6: hand the app its pairing file
@@ -1699,8 +1725,7 @@ final class SideBySideManager: ObservableObject {
         guard let home = source.sideStoreHome else { return }
         let udid = targetUDID
         let appName = app.homeScreenName
-        let safeFailover = signedAppPath.flatMap(Self.sideStoreExecutablePath)
-            .map(SideStoreAnisetteHandoff.hasSafeSignInFailover) ?? false
+        let signedApp = signedAppPath
         // Built on the sign queue, where every isideload call runs.
         let certificate = await certificateHandOff(for: app, appleID: appleID)
         try await onDeviceQueue {
@@ -1713,8 +1738,7 @@ final class SideBySideManager: ObservableObject {
             self.engine.log("Pairing file written into \(appName) on their iPhone and read back VERIFIED (\(written) bytes).")
             self.handOffSplitPairing(pairing, bundleID: bundleID, appName: appName, home: home, udid: udid)
             self.handOffAnisette(bundleID: bundleID, appName: appName, home: home,
-                                 accountConfig: certificate,
-                                 hasSafeSignInFailover: safeFailover)
+                                 accountConfig: certificate, signedApp: signedApp)
             if let certificate {
                 self.handOffCertificate(certificate, bundleID: bundleID, appName: appName, home: home)
             }
@@ -1865,16 +1889,17 @@ final class SideBySideManager: ObservableObject {
     /// and HTTP 503s, as `Engine.handOffSideStoreAnisette` does. Runs on
     /// `deviceQueue`; failures only log.
     private func handOffAnisette(bundleID: String, appName: String, home: SideStoreHome,
-                                 accountConfig: String?,
-                                 hasSafeSignInFailover: Bool = false) {
+                                 accountConfig: String?, signedApp: String?) {
         let prefsPath = home.preferencesPath(hostBundleID: bundleID)
+        let failsOver = signedApp.flatMap(Self.sideStoreExecutablePath)
+            .map(SideStoreAnisetteHandoff.hasSafeSignInFailover) ?? false
         do {
             var changes: [String] = []
             try connection.updatePlist(inBundleID: bundleID, containerPath: prefsPath) { prefs in
                 changes = SideStoreAnisetteHandoff.applySettings(
                     to: &prefs,
                     accountConfig: accountConfig,
-                    hasSafeSignInFailover: hasSafeSignInFailover
+                    hasSafeSignInFailover: failsOver
                 )
             }
             guard !changes.isEmpty else { return }
@@ -1884,7 +1909,7 @@ final class SideBySideManager: ObservableObject {
             // back the default, which gets 503s.
             engine.log("If \(appName)'s own sign-in still fails (-22410, -29004, -45061), open its Settings › User Customizations: save \(SideStoreAnisetteHandoff.serialNumber) as the serial number under Client Configuration if there's none, use Reset adi.pb with “Keep header customizations” ticked, then sign in again.")
         } catch {
-            engine.log("⚠️ Couldn't set \(appName)'s anisette settings (\(short(error))). If its sign-in fails with -80046 or HTTP 503, turn off On-device Anisette and Auto Rotation in its settings, pick “SideStore (New)”, and set its client info to say “Mac OS X” where it says “macOS”. If it fails with -29004, save \(SideStoreAnisetteHandoff.serialNumber) as its serial number and reset adi.pb.")
+            engine.log("⚠️ Couldn't set \(appName)'s anisette settings (\(short(error))). If its sign-in fails with -80046 or HTTP 503, turn off \(SideStoreAnisetteHandoff.settingsToTurnOff(hasSafeSignInFailover: failsOver)) in its settings, pick “SideStore (New)”, and set its client info to say “Mac OS X” where it says “macOS”. If it fails with -29004, save \(SideStoreAnisetteHandoff.serialNumber) as its serial number and reset adi.pb.")
         }
     }
 
@@ -2107,7 +2132,7 @@ struct SideBySideView: View {
                         manager.goBack()
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "chevron.left")
+                            Image(systemName: "chevron.backward")
                                 .font(.body.weight(.medium))
                             Text(L("Back"))
                         }
@@ -2393,7 +2418,7 @@ struct SideBySideView: View {
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.accent)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
@@ -2475,6 +2500,7 @@ struct SideBySideView: View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 TextField(L("IP address"), text: $manager.targetIP)
+                    .startsWithLanguage()
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     // Not `.decimalPad`: its separator is a comma in many regions.
@@ -2581,6 +2607,7 @@ struct SideBySideView: View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 TextField(L("Email"), text: $manager.appleID)
+                    .startsWithLanguage()
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.emailAddress)
@@ -2593,6 +2620,7 @@ struct SideBySideView: View {
                     .onSubmit { focus = .password }
                     .fieldBackground()
                 SecureField(L("Password"), text: $manager.password)
+                    .startsWithLanguage()
                     .textFieldStyle(.plain)
                     .submitLabel(.continue)
                     .focused($focus, equals: .password)
@@ -2638,7 +2666,7 @@ struct SideBySideView: View {
                     hairline
                     summaryRow(L("Their iPhone"), value: addressSummary, symbol: "iphone", edit: .address)
                     hairline
-                    summaryRow(L("Apple ID to sign with"), value: manager.credentials?.id ?? L("None"),
+                    summaryRow(L("Apple ID to sign with"), value: manager.credentials?.id ?? L("Value|None"),
                                symbol: "person.crop.circle", edit: .account)
                 }
             }
@@ -2683,7 +2711,7 @@ struct SideBySideView: View {
         guard let source = manager.app.source, source.channels(stableReleased: true).count > 1 else {
             return manager.app.displayName
         }
-        return "\(manager.app.displayName) · \(manager.channel.displayName)"
+        return Localizer.line([manager.app.displayName, manager.channel.displayName])
     }
 
     private var addressSummary: String {
@@ -3109,7 +3137,7 @@ struct SideBySideView: View {
     private func continueLabel(_ title: String) -> some View {
         HStack(spacing: 8) {
             Text(title)
-            Image(systemName: "arrow.right")
+            Image(systemName: "arrow.forward")
                 .font(.subheadline.weight(.semibold))
         }
     }

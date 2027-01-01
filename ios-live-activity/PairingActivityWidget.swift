@@ -20,6 +20,7 @@ struct PairingActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PairingActivityAttributes.self) { context in
             LockScreenCard(state: context.state)
+                .running(fromTheRight: context.attributes.rightToLeft)
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {
@@ -51,6 +52,7 @@ struct PairingActivityWidget: Widget {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 2)
                     .padding(.bottom, 6)
+                    .running(fromTheRight: context.attributes.rightToLeft)
                 }
             } compactLeading: {
                 StageSymbol(state: state)
@@ -77,6 +79,14 @@ enum Brand {
     /// The app's page, behind a Lock Screen card: a navy so deep it reads
     /// as night.
     static let backdrop = RGBColor.page.color
+}
+
+extension View {
+    /// Lays the view out for the copy's language: the extension doesn't know
+    /// which one the app is in.
+    func running(fromTheRight: Bool?) -> some View {
+        environment(\.layoutDirection, fromTheRight == true ? .rightToLeft : .leftToRight)
+    }
 }
 
 extension PairingActivityAttributes.ContentState {
@@ -144,6 +154,8 @@ private struct CodeDigits: View {
                     .padding(.leading, digits.count == 6 && index == 3 ? 8 : 0)
             }
         }
+        // In the order they're typed, whichever way the copy runs.
+        .running(fromTheRight: false)
         // Read out as one code, digit by digit, rather than as six numbers.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(digits.map(String.init).joined(separator: " "))

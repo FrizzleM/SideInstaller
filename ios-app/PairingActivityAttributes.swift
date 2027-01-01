@@ -9,6 +9,10 @@ import Foundation
 /// and into the widget extension, which draws it.
 struct PairingActivityAttributes: ActivityAttributes {
 
+    /// Whether the copy runs from right to left; nil in an activity from
+    /// before any did.
+    var rightToLeft: Bool?
+
     struct ContentState: Codable, Hashable, Sendable {
         enum Stage: Codable, Hashable, Sendable {
             /// Advertising; Settings hasn't asked for a code yet.

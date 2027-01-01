@@ -73,7 +73,7 @@ final class ReleaseNotesStore: ObservableObject {
         // Notes already on screen stay there when a refresh fails, whether
         // GitHub answers with an error or can't be reached.
         do {
-            let (data, response) = try await URLSession.shared.data(for: req)
+            let (data, response) = try await Web.session.data(for: req)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard status == 200 else {
                 if case .loaded = state { return }
@@ -356,12 +356,15 @@ private struct ReleaseCard: View {
                             blockView(block, first: index == 0)
                         }
                     }
+                    // The notes are in English in every language.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .alwaysLeftToRight()
                 }
                 if let url = release.url {
                     Button { openURL(url) } label: {
                         HStack(spacing: 4) {
                             Text(L("View on GitHub"))
-                            Image(systemName: "arrow.up.right")
+                            Image(systemName: "arrow.up.forward")
                         }
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.accent)

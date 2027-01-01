@@ -20,6 +20,16 @@ pub enum RemotePairingError {
     #[cfg(feature = "remote_pairing")]
     #[error("Chacha encryption error")]
     ChachaEncryption(chacha20poly1305::Error),
+    /// The code that was typed isn't the one the device shows. It takes another
+    /// pairing after `retry_after` seconds.
+    #[error("Wrong code")]
+    WrongCode { retry_after: u64 },
+    /// The device takes no pairing yet, as after a wrong code.
+    #[error("The device takes another pairing in {retry_after} s")]
+    TryLater { retry_after: u64 },
+    /// What answered didn't sign with the key of the device that was paired.
+    #[error("Another device answered")]
+    WrongDevice,
 }
 
 impl RemotePairingError {
@@ -34,6 +44,9 @@ impl RemotePairingError {
             Self::SrpAuthFailed => 6,
             #[cfg(feature = "remote_pairing")]
             Self::ChachaEncryption(_) => 7,
+            Self::WrongCode { .. } => 8,
+            Self::TryLater { .. } => 9,
+            Self::WrongDevice => 10,
         }
     }
 }

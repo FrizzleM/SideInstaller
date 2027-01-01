@@ -16,7 +16,7 @@ This folder is generated. It is the `apple-codesign-quick/` folder of the
 [FrizzleM/apple-crates](https://github.com/FrizzleM/apple-crates), a fork of
 the GitHub repository at `91fad87` with three commits: the manifest crates.io
 published (the git tree's `Cargo.toml` inherits from a workspace this copy sits
-outside of), then one commit per change below
+outside of), then one commit for each of changes 1 and 2 below
 (`apple-codesign-quick change N: …`). `rust-core/vendor/forks.txt` records the
 fork commit, `scripts/vendor-forks.sh check apple-codesign-quick` confirms
 this copy matches it, and `scripts/vendor-forks.sh sync apple-codesign-quick`
@@ -74,6 +74,14 @@ Tested by the `moves_a_signature_*`, `reuses_a_big_enough_signature_*`,
 Mac too (2026-11-01): a dylib given ChOma's layout and signed here without a
 certificate, its code directories then marked ad hoc, passes `codesign --verify
 --strict` and loads with `dlopen`.
+
+**3. `src/bundle.rs` signs the Apple Watch app in `Watch/`.**
+
+0.1.0 sealed it as plain files of the app. `Bundle::sub_bundles` now takes the
+`.app` in `Watch/` too, so it and the extensions in it are signed with the
+profile and entitlements listed for their bundle IDs, before the app seals them.
+Tested by `signs_the_watch_app_and_its_extension`. Not in the fork's branch yet,
+so `scripts/vendor-forks.sh check` reports it. isideload's change 24 needs it.
 
 ## Moving to a newer upstream
 

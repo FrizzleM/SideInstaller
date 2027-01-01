@@ -422,7 +422,7 @@ final class DeviceConnection {
         // then keep the same route for every retry.
         if allowLockdownMinting, savedLAN == nil { savedLAN = Engine.savedLANNetwork }
         let vpnSource = savedLAN == nil ? nil : NetworkStatus.tunnelSource(to: deviceIP)
-        let lanTarget = vpnSource == nil ? probedLAN : nil
+        var lanTarget = vpnSource == nil ? probedLAN : nil
 
         func checkRoute() throws {
             guard allowLockdownMinting else { return }
@@ -437,8 +437,13 @@ final class DeviceConnection {
         func recordRoute() throws {
             do {
                 try checkRoute()
+                if lanTarget != nil {
+                    try requireThisIPhone(pairingFileUDID: kind.udid, opensDirectly: kind.hasLockdown)
+                }
             } catch {
                 disconnect()
+                // Nothing else is tried over this router: `checkRoute` throws from here on.
+                lanTarget = nil
                 throw error
             }
             let viaVPN = savedLAN == nil ? backupOn : vpnSource != nil
@@ -567,6 +572,35 @@ final class DeviceConnection {
                           advice: ConnectionHelp.couldNotConnect(opensDirectly: opensDirectly), underlying: raw)
     }
 
+    /// Over a router something other than this iPhone could answer, and what
+    /// goes through the tunnel next may be the pairing file or a certificate.
+    /// So the other end has to give this iPhone's UDID: the pairing file's, or
+    /// else the one the first tunnel over the saved network gave. That stops
+    /// another device, not one that knows the UDID and lies about it.
+    private func requireThisIPhone(pairingFileUDID: String?, opensDirectly: Bool) throws {
+        let said = try deviceInfo().first { $0.0 == "UniqueDeviceID" }?.1
+        let known = pairingFileUDID ?? Engine.savedLANDevice
+        guard Self.isThisIPhone(said: said, known: known) else {
+            let why = said == nil ? "what answered through the router didn't give its UDID"
+                                  : "what answered through the router gave another UDID than this iPhone's"
+            Engine.shared.log("⛔️ \(why), so it isn't used. On a new iPhone, turn “Check for loopback even without a VPN” off and on again.")
+            throw TunnelError(kind: TunnelFailureRsdUnreachable,
+                              advice: ConnectionHelp.couldNotConnect(opensDirectly: opensDirectly),
+                              underlying: fail(why))
+        }
+        if known == nil { Engine.savedLANDevice = said }
+    }
+
+    /// The rule: it gives a UDID, and the one known, if any is. Tools write a
+    /// UDID with or without its hyphen, and in either case.
+    static func isThisIPhone(said: String?, known: String?) -> Bool {
+        func plain(_ udid: String?) -> String {
+            (udid ?? "").replacingOccurrences(of: "-", with: "").lowercased()
+        }
+        guard !plain(said).isEmpty else { return false }
+        return plain(known).isEmpty || plain(said) == plain(known)
+    }
+
     /// The RPPairing route: straight to the device's remote-pairing listener.
     ///
     /// The listener is dialled on `rsdPort`, the port it nearly always has.
@@ -643,14 +677,14 @@ final class DeviceConnection {
             if links.mobileDataOnly {
                 Engine.shared.log("Port \(port) refused, and this iPhone is on mobile data only (\(links.summary)): iOS keeps its remote pairing listener closed then, so its other ports aren't searched.")
                 // WireGuard stops in Airplane Mode, so only Wi-Fi helps it.
-                let wireGuard = Loopback.current(deviceIP: deviceIP) == .wireGuard
+                let loopback = Loopback.current(deviceIP: deviceIP)
                 throw TunnelError(
                     kind: failure.kind,
-                    advice: wireGuard
+                    advice: loopback == .wireGuard
                         ? L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.",
                             deviceIP, Int(port))
-                        : L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.",
-                            deviceIP, Int(port)),
+                        : L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.",
+                            deviceIP, Int(port), loopback?.name ?? "VPN"),
                     underlying: failure.raw,
                     refusedOnMobileData: true)
             }
@@ -1495,6 +1529,83 @@ final class DeviceConnection {
         try check(setError, "lockdownd_set_value(EnableWifiDebugging) failed")
     }
 
+    // MARK: Apple Watch
+
+    /// The UDIDs of the Apple Watches paired with this iPhone.
+    func pairedWatches() throws -> [String] {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        var json: UnsafeMutablePointer<CChar>?
+        var error: UnsafeMutablePointer<CChar>?
+        defer {
+            json.map { si_string_free($0) }
+            error.map { si_string_free($0) }
+        }
+        guard si_watch_list(adapter, handshake, &json, &error) == 0 else {
+            throw fail(error.map { String(cString: $0) } ?? "the Apple Watches couldn't be read")
+        }
+        return try JSONDecoder().decode([String].self, from: Data(String(cString: json!).utf8))
+    }
+
+    /// Installs the Watch app of the signed `.app` at `bundlePath`, which is on
+    /// this iPhone, on the paired Watch. `pairings` keeps the pairing with each
+    /// Watch. `step` hears what it has come to, over and over while the Watch
+    /// waits for Trust, and returns false to stop. Throws `WatchApp.Failure`.
+    func installWatchApp(bundlePath: String, pairings: URL, step: @escaping (WatchApp.Step) -> Bool) throws {
+        guard let adapter, let handshake else { throw WatchApp.Failure.failed("not connected") }
+        let box = Unmanaged.passRetained(WatchStepBox(step))
+        defer { box.release() }
+        var error: UnsafeMutablePointer<CChar>?
+        defer { error.map { si_string_free($0) } }
+        switch si_watch_install(adapter, handshake, bundlePath, pairings.path, watchStepCb, box.toOpaque(), &error) {
+        case 0:  return
+        case 2:  throw WatchApp.Failure.tooOld
+        case 3:  throw WatchApp.Failure.skipped
+        default: throw WatchApp.Failure.failed(error.map { String(cString: $0) } ?? "no reason")
+        }
+    }
+
+    // MARK: Apple TV (rust-core's tv.rs)
+
+    /// Pairs with the Apple TV that offers it at `host`, an address, and `port`,
+    /// and writes the pairing to `pairing`. `code` is called with the name it
+    /// gives and returns the code it shows, or nil to stop.
+    static func pairWithAppleTV(host: String, port: UInt16, pairing: URL,
+                                code: @escaping (String) -> String?) throws -> PairedAppleTV {
+        let box = Unmanaged.passRetained(TVCodeBox(code))
+        defer { box.release() }
+        var json: UnsafeMutablePointer<CChar>?, error: UnsafeMutablePointer<CChar>?
+        defer { [json, error].forEach { $0.map { si_string_free($0) } } }
+        let rc = si_tv_pair(host, port, "SideInstaller", pairing.path, tvCodeCb, box.toOpaque(), &json, &error)
+        let said = (rc == 0 ? json : error).map { String(cString: $0) } ?? ""
+        switch rc {
+        case 0:  return try JSONDecoder().decode(PairedAppleTV.self, from: Data(said.utf8))
+        case 4:  throw AppleTVFailure.wrongCode
+        case 5:  throw AppleTVFailure.tryLater(Int(said) ?? 60)
+        case 6:  throw AppleTVFailure.stopped
+        default: throw AppleTVFailure.failed(said)
+        }
+    }
+
+    /// Opens the tunnel to the paired Apple TV at `host` and `port`, in place of
+    /// the one open now. Returns whether it signed what it says with the key it
+    /// paired with; one that doesn't is told nothing when it `mustProve`.
+    func connectToAppleTV(host: String, port: UInt16, pairing: URL, mustProve: Bool) throws -> Bool {
+        disconnect()
+        var newAdapter: OpaquePointer?, newHandshake: OpaquePointer?, proven: Int32 = 0
+        var error: UnsafeMutablePointer<CChar>?
+        defer { error.map { si_string_free($0) } }
+        switch si_tv_connect(host, port, "SideInstaller", pairing.path, mustProve ? 1 : 0,
+                             &newAdapter, &newHandshake, &proven, &error) {
+        case 0:
+            adapter = newAdapter
+            handshake = newHandshake
+            return proven != 0
+        case 2:  throw AppleTVFailure.notPaired
+        case 3:  throw AppleTVFailure.anotherDevice
+        default: throw AppleTVFailure.failed(error.map { String(cString: $0) } ?? "no reason")
+        }
+    }
+
     // MARK: Installed apps (installation_proxy over RSD)
 
     /// Uninstalls `bundleID`, its data with it.
@@ -1703,6 +1814,17 @@ final class DeviceConnection {
         }
     }
 
+    /// Removes the provisioning profile with this UUID.
+    func removeProvisioningProfile(uuid: String) throws {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        var client: OpaquePointer?
+        try check(misagent_connect_rsd(adapter, handshake, &client),
+                  "misagent_connect_rsd failed")
+        guard let client else { throw fail("misagent client was null") }
+        defer { misagent_client_free(client) }
+        try check(uuid.withCString { misagent_remove(client, $0) }, "misagent_remove(\(uuid)) failed")
+    }
+
     // MARK: Install (AFC upload to /PublicStaging + installation_proxy)
 
     /// Upload a signed `.app` bundle to /PublicStaging and install it over RSD.
@@ -1710,22 +1832,29 @@ final class DeviceConnection {
     /// With `prestaged`, the files signing left unchanged are already there and
     /// only the rest is sent. Should that install fail, the whole bundle is
     /// uploaded and installed once more — unless installd refused the app for
-    /// the free account's app limit, which a second upload wouldn't change.
-    func installSignedApp(bundlePath: String, prestaged: PrestagedBundle? = nil) throws {
+    /// the free account's app limit, its certificate or its banned profile,
+    /// which a second upload wouldn't change.
+    ///
+    /// `uploaded` is called each time the app is there and installd is about to
+    /// be asked for it.
+    func installSignedApp(bundlePath: String, prestaged: PrestagedBundle? = nil,
+                          uploaded: (() -> Void)? = nil) throws {
         let remoteRoot = "/PublicStaging/\((bundlePath as NSString).lastPathComponent)"
         guard let prestaged, prestaged.remoteRoot == remoteRoot else {
-            return try uploadAndInstall(bundlePath, to: remoteRoot, prestaged: nil)
+            return try uploadAndInstall(bundlePath, to: remoteRoot, prestaged: nil, uploaded: uploaded)
         }
         do {
-            try uploadAndInstall(bundlePath, to: remoteRoot, prestaged: prestaged)
-        } catch where !Engine.isAppLimitError(String(describing: error)) {
+            try uploadAndInstall(bundlePath, to: remoteRoot, prestaged: prestaged, uploaded: uploaded)
+        } catch where !Engine.isAppLimitError(String(describing: error))
+                        && !Engine.isRefusedCertificate(String(describing: error))
+                        && !Engine.isBannedProfile(String(describing: error)) {
             Engine.shared.log("⚠️ Install with the files staged ahead of signing failed (\(error)). Uploading the whole app and installing again …")
-            try uploadAndInstall(bundlePath, to: remoteRoot, prestaged: nil)
+            try uploadAndInstall(bundlePath, to: remoteRoot, prestaged: nil, uploaded: uploaded)
         }
     }
 
     private func uploadAndInstall(_ bundlePath: String, to remoteRoot: String,
-                                  prestaged: PrestagedBundle?) throws {
+                                  prestaged: PrestagedBundle?, uploaded told: (() -> Void)?) throws {
         guard let adapter, let handshake else { throw fail("not connected") }
 
         let uploadStart = Date()
@@ -1746,6 +1875,7 @@ final class DeviceConnection {
         }
         defer { plist_free(options) }
 
+        told?()
         let installStart = Date()
         try remoteRoot.withCString { p in
             try check(installation_proxy_install_with_callback(ip, p, options, installProgressCb, nil),
@@ -2200,6 +2330,34 @@ final class DeviceConnection {
                 .compactMap { try liveContainerApp(afc, folder: $0)?.app }
                 .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
+    }
+
+    /// The icon of an app inside LiveContainer, nil when no file there is one.
+    func liveContainerIcon(of app: LiveContainerApp, in host: String) throws -> Data? {
+        try withAppContainer(host, reachingLibrary: true) { afc in
+            let folder = "/\(LiveContainerFiles.apps)/\(app.folder)"
+            guard let plist = try readIfPresent(afc, remotePath: "\(folder)/Info.plist"),
+                  let info = try? PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
+            else { return nil }
+            guard let file = LiveContainerApp.iconFiles(info: info, there: try fileNames(afc, in: folder)).first else { return nil }
+            return try readIfPresent(afc, remotePath: "\(folder)/\(file)")
+        }
+    }
+
+    /// An installed app's icon as the Home Screen has it, a PNG.
+    func appIcon(bundleID: String) throws -> Data? {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        var client: OpaquePointer?
+        try check(springboard_services_connect_rsd(adapter, handshake, &client), "springboard_services_connect_rsd failed")
+        guard let client else { throw fail("springboard services handle was null") }
+        defer { springboard_services_free(client) }
+        var bytes: UnsafeMutableRawPointer?
+        var count = 0
+        try check(bundleID.withCString { springboard_services_get_icon(client, $0, &bytes, &count) },
+                  "springboard_services_get_icon(\(bundleID)) failed")
+        guard let bytes else { return nil }
+        defer { idevice_data_free(bytes.assumingMemoryBound(to: UInt8.self), UInt(count)) }
+        return count > 0 ? Data(bytes: bytes, count: count) : nil
     }
 
     /// `app` as it is in LiveContainer now, ready to be opened from outside:
@@ -2792,6 +2950,32 @@ private final class ProgressBox {
     init(_ report: @escaping (Double) -> Void) { self.report = report }
 }
 
+/// Likewise for `si_watch_install`'s.
+private final class WatchStepBox {
+    let step: (WatchApp.Step) -> Bool
+    init(_ step: @escaping (WatchApp.Step) -> Bool) { self.step = step }
+}
+
+private let watchStepCb: @convention(c) (UnsafeMutableRawPointer?, Int32) -> Int32 = { context, step in
+    guard let context, let step = WatchApp.Step(rawValue: step) else { return 1 }
+    return Unmanaged<WatchStepBox>.fromOpaque(context).takeUnretainedValue().step(step) ? 1 : 0
+}
+
+/// `DeviceConnection.pairWithAppleTV`'s `code`, for the C callback.
+private final class TVCodeBox {
+    let code: (String) -> String?
+    init(_ code: @escaping (String) -> String?) { self.code = code }
+}
+
+private let tvCodeCb: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?,
+                                      UnsafeMutablePointer<CChar>?, Int) -> Int32 = { context, name, out, length in
+    guard let context, let out, length > 0,
+          let code = Unmanaged<TVCodeBox>.fromOpaque(context).takeUnretainedValue()
+              .code(name.map { String(cString: $0) } ?? "")
+    else { return 0 }
+    return strlcpy(out, code, length) < length ? 1 : 0
+}
+
 /// image_mounter progress callback, driving the DDI mount bar.
 private let mountProgressCb: @convention(c) (Int, Int, UnsafeMutableRawPointer?) -> Void = { done, total, context in
     guard let context, total > 0 else { return }
@@ -3006,6 +3190,17 @@ final class DebugServerSession {
             }
         }, "process_control_launch_app(\(bundleID)) failed")
         return pid
+    }
+
+    /// Brings an app that runs already to the front. Safe from any thread.
+    func bringToFront(bundleID: String) throws {
+        dvtLock.lock()
+        defer { dvtLock.unlock() }
+        guard let processControl else { throw Self.closed }
+        var pid: UInt64 = 0
+        try check(bundleID.withCString {
+            process_control_launch_app(processControl, $0, nil, 0, nil, 0, false, false, &pid)
+        }, "process_control_launch_app(\(bundleID)) failed")
     }
 
     /// The processes running on the device, from DVT, to find an app again

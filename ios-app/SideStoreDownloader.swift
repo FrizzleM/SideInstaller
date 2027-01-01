@@ -815,7 +815,7 @@ enum SideStoreDownloader {
         var req = URLRequest(url: page, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         req.httpMethod = "HEAD"
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
-        guard let (_, response) = try? await URLSession.shared.data(for: req),
+        guard let (_, response) = try? await Web.session.data(for: req),
               let http = response as? HTTPURLResponse else { return false }
         return !(200...299).contains(http.statusCode) && http.statusCode != 429 && retryAfter(http) == nil
     }
@@ -909,7 +909,7 @@ enum SideStoreDownloader {
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
         // The recorder keeps the request a HEAD through the redirect.
         let (_, response) = try await perform {
-            try await URLSession.shared.data(for: req, delegate: ReleaseTagRecorder())
+            try await Web.session.data(for: req, delegate: ReleaseTagRecorder())
         }
         try check(response)
         let parts = response.url?.pathComponents ?? []
@@ -987,7 +987,7 @@ enum SideStoreDownloader {
         req.httpMethod = "HEAD"
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
         let redirects = ReleaseTagRecorder()
-        guard let result = try? await URLSession.shared.data(for: req, delegate: redirects),
+        guard let result = try? await Web.session.data(for: req, delegate: redirects),
               let http = result.1 as? HTTPURLResponse, http.statusCode == 200,
               http.value(forHTTPHeaderField: "ETag") == recorded,
               http.value(forHTTPHeaderField: "Content-Length").flatMap(Int.init) == size,
@@ -1070,7 +1070,7 @@ enum SideStoreDownloader {
                 // download delegate, which would conflict over the downloaded
                 // file.
                 var observation: NSKeyValueObservation?
-                let task = URLSession.shared.downloadTask(with: request) { file, response, error in
+                let task = Web.session.downloadTask(with: request) { file, response, error in
                     observation?.invalidate()
                     do {
                         if let error { throw error }
@@ -1133,7 +1133,7 @@ enum SideStoreDownloader {
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await perform(log: log) { try await URLSession.shared.data(for: req) }
+        let (data, response) = try await perform(log: log) { try await Web.session.data(for: req) }
         // A repo with no `nightly` tag answers 404: a missing channel, not a status.
         if (response as? HTTPURLResponse)?.statusCode == 404 {
             throw DownloadError.noRelease(source.displayName, channel)
@@ -1226,7 +1226,7 @@ enum SideStoreDownloader {
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await perform { try await URLSession.shared.data(for: req) }
+        let (data, response) = try await perform { try await Web.session.data(for: req) }
         if (response as? HTTPURLResponse)?.statusCode == 404 {
             throw DownloadError.repoUnavailable(repo)
         }
@@ -1268,7 +1268,7 @@ enum SideStoreDownloader {
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
         let answer: (Data, URLResponse)
         do {
-            answer = try await perform { try await URLSession.shared.data(for: req) }
+            answer = try await perform { try await Web.session.data(for: req) }
         } catch DownloadError.unreachable(let error) {
             throw DownloadError.sourceUnreachable(feed.name, error)
         }
@@ -1653,7 +1653,7 @@ private final class ResumingDownload: NSObject, URLSessionDataDelegate, @uncheck
         output = handle
         defer { try? handle.close() }
 
-        let configuration = URLSessionConfiguration.default
+        let configuration = Web.configuration
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
@@ -1900,6 +1900,13 @@ enum IPALibrary {
         documentsDir.appendingPathComponent("Custom", isDirectory: true)
     }
 
+    /// Folder for the IPAs of apps made for Apple TV (Tools › Apple TV), one
+    /// per app too. Not among the others: an iPhone app and an Apple TV app can
+    /// have the same bundle ID.
+    static var appleTVDir: URL {
+        documentsDir.appendingPathComponent("Apple TV", isDirectory: true)
+    }
+
     /// One `.ipa` in Documents, tagged with the build its name identifies.
     struct Entry {
         let source: InstallSource
@@ -2027,37 +2034,83 @@ enum IPALibrary {
         return looksLikeIPA(url) ? url : nil
     }
 
-    /// Thrown when the picked file isn't an IPA.
-    enum ImportError: Error {
+    /// Why a picked file wasn't imported.
+    enum ImportError: Error, Equatable {
         case notAnIPA
+        /// It holds the app called that, which is for an Apple TV.
+        case forAppleTV(String)
+        /// It holds the app called that, which isn't.
+        case notForAppleTV(String)
+    }
+
+    /// What to say to someone who wanted the Apple TV app `name` on an iPhone.
+    static func forAppleTVMessage(_ name: String) -> String {
+        ErrorHelp.explained(L("%@ is an Apple TV app. Install it from Tools › Apple TV.", name))
     }
 
     /// Imports `url` as the custom IPA, forcing a `.ipa` extension: it replaces
     /// an earlier import of the same app (bundle ID) or name, and the others
     /// stay, so every custom app keeps its IPA. Blocking. Copies to a staging
     /// directory first, so only a complete, valid IPA replaces the old one. The
-    /// caller handles security-scoped access. `dir` is for the tests.
-    static func replaceCustomImport(with url: URL, into dir: URL = IPALibrary.customDir) throws -> URL {
+    /// caller handles security-scoped access. Without `isPick`, the IPA the
+    /// Install tab has picked stays its pick, unless this one replaces it.
+    ///
+    /// An app for Apple TV is kept for Tools › Apple TV instead, and
+    /// `ImportError.forAppleTV` says so. `dir` and `appleTV` are for the tests.
+    static func replaceCustomImport(with url: URL, into dir: URL = IPALibrary.customDir, isPick: Bool = true,
+                                    appleTV: URL = IPALibrary.appleTVDir) throws -> URL {
+        try staging(url) { staged in
+            let app = appInfo(at: staged)
+            if let app, app.isForAppleTV {
+                _ = try keep(staged, of: app.bundleID, in: appleTV, isPick: true)
+                throw ImportError.forAppleTV(app.name)
+            }
+            return try keep(staged, of: app?.bundleID, in: dir, isPick: isPick)
+        }
+    }
+
+    /// Imports `url` for Tools › Apple TV, the same way. Only an app made for
+    /// Apple TV gets in.
+    static func replaceAppleTVImport(with url: URL, into dir: URL = IPALibrary.appleTVDir) throws -> URL {
+        try staging(url) { staged in
+            guard let app = appInfo(at: staged) else { throw ImportError.notAnIPA }
+            guard app.isForAppleTV else { throw ImportError.notForAppleTV(app.name) }
+            return try keep(staged, of: app.bundleID, in: dir, isPick: true)
+        }
+    }
+
+    /// Runs `work` on a copy of `url` in a folder of its own, once it's known to
+    /// be a complete archive.
+    private static func staging(_ url: URL, _ work: (URL) throws -> URL) throws -> URL {
         let fm = FileManager.default
-        let name = url.deletingPathExtension().lastPathComponent
         let staging = fm.temporaryDirectory
             .appendingPathComponent("ipa-import-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
-        let staged = staging.appendingPathComponent(name).appendingPathExtension("ipa")
+        let staged = staging.appendingPathComponent(url.deletingPathExtension().lastPathComponent)
+            .appendingPathExtension("ipa")
 
         try copy(url, to: staged)
         guard looksLikeIPA(staged) else { throw ImportError.notAnIPA }
+        return try work(staged)
+    }
 
+    /// Moves `staged`, an IPA of the app with bundle ID `app`, into `dir`.
+    private static func keep(_ staged: URL, of app: String?, in dir: URL, isPick: Bool) throws -> URL {
+        let fm = FileManager.default
+        let name = staged.deletingPathExtension().lastPathComponent
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var dest = dir.appendingPathComponent(name).appendingPathExtension("ipa")
         // An earlier import of the same app gives way to this one (one whose
         // app can't be read, to one of the same name).
-        let app = appInfo(at: staged)?.bundleID
+        var newest = isPick ? nil : customImports(in: dir).first
         for old in customImports(in: dir) {
             let same = app.map { appInfo(at: old.url)?.bundleID == $0 }
                 ?? (old.url.lastPathComponent == dest.lastPathComponent)
-            if same { try? fm.removeItem(at: old.url) }
+            if same {
+                try? fm.removeItem(at: old.url)
+                if newest?.url == old.url { newest = nil }
+            }
         }
         // Another app's import of the same name stays: this one takes a free name.
         var copyNumber = 2
@@ -2069,7 +2122,8 @@ enum IPALibrary {
         try fm.moveItem(at: staged, to: dest)
         // A copy keeps the picked file's date; the Install tab's custom IPA is
         // the newest, so this one is dated now.
-        try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: dest.path)
+        let date = newest?.modified.map { $0.addingTimeInterval(-1) } ?? Date()
+        try? fm.setAttributes([.modificationDate: date], ofItemAtPath: dest.path)
         return dest
     }
 
@@ -2152,6 +2206,14 @@ extension IPALibrary {
         var minimumOS: String?
         /// Tells it from another build with the same bundle ID.
         var facts = BuildFacts()
+        /// The bundle ID as published, where this says what the app installs
+        /// as and that's another.
+        var published: String?
+        /// Made for Apple TV, which takes no other app, as no iPhone takes it.
+        var isForAppleTV = false
+
+        /// The bundle ID as published.
+        var original: String { published ?? bundleID }
     }
 
     /// IPAs on disk with their app info, newest first. Two can have the same
@@ -2164,6 +2226,24 @@ extension IPALibrary {
                 (entry, IPACustomizationStore.forInstall(of: entry.url).effectiveInfo(of: $0, ipa: entry.url))
             }
         }
+    }
+
+    /// The same for the apps made for Apple TV, as Customize there has them.
+    static func installableOnAppleTV(in dir: URL = IPALibrary.appleTVDir, store: IPACustomizationStore = .appleTV)
+        -> [(entry: Entry, info: AppInfo)] {
+        customImports(in: dir).compactMap { entry in
+            guard let info = appInfo(at: entry.url), info.isForAppleTV else { return nil }
+            return (entry, store.effectiveInfo(of: info, ipa: entry.url))
+        }
+    }
+
+    /// Whether the app with this Info.plist is made for Apple TV.
+    static func isForAppleTV(_ plist: [String: Any]) -> Bool {
+        if let platforms = plist["CFBundleSupportedPlatforms"] as? [String], !platforms.isEmpty {
+            return platforms.contains("AppleTVOS")
+        }
+        // The Apple TV's number, and no iPhone's or iPad's.
+        return plist["UIDeviceFamily"] as? [Int] == [3]
     }
 
     /// Tells an IPA from any other by what's in it: the SHA-256 of its files'
@@ -2200,7 +2280,55 @@ extension IPALibrary {
         return AppInfo(bundleID: bundleID, name: name,
                        version: dict["CFBundleShortVersionString"] as? String,
                        minimumOS: dict["MinimumOSVersion"] as? String,
-                       facts: BuildFacts(plist: dict))
+                       facts: BuildFacts(plist: dict), isForAppleTV: isForAppleTV(dict))
+    }
+
+    /// The bundle IDs of the app extensions in the IPA at `url`, which get an
+    /// App ID each when the app is signed that way. Those at `removed`, paths in
+    /// the app, are left out of it (`IPACustomization.removedFiles`).
+    static func extensionIDs(in url: URL, without removed: [String] = []) -> [String] {
+        (archiveFiles(at: url) ?? []).filter { file in
+            let parts = file.path.split(separator: "/", omittingEmptySubsequences: false)
+            return parts.count == 5 && parts[0] == "Payload" && parts[1].hasSuffix(".app")
+                && ["PlugIns", "Extensions"].contains(parts[2]) && parts[3].hasSuffix(".appex")
+                && parts[4] == "Info.plist" && !removed.contains("\(parts[2])/\(parts[3])")
+        }.compactMap { bundleID(inPlist: $0, of: url) }.sorted()
+    }
+
+    /// An Apple Watch app in an IPA, by the bundle IDs it comes with.
+    struct WatchApp: Equatable {
+        let bundleID: String
+        var extensions: [String] = []
+    }
+
+    /// The Apple Watch apps in the IPA at `url`.
+    static func watchApps(in url: URL) -> [WatchApp] {
+        // Payload/X.app/Watch/W.app/Info.plist, and …/W.app/PlugIns/E.appex/Info.plist
+        let files = (archiveFiles(at: url) ?? []).compactMap { file -> (parts: [Substring], file: ArchiveFile)? in
+            let parts = file.path.split(separator: "/", omittingEmptySubsequences: false)
+            guard isInWatchApp(file.path), parts.last == "Info.plist" else { return nil }
+            return (parts, file)
+        }
+        return files.filter { $0.parts.count == 5 }.sorted { $0.file.path < $1.file.path }.compactMap { app in
+            guard let id = bundleID(inPlist: app.file, of: url) else { return nil }
+            let extensions = files.filter {
+                $0.parts.count == 7 && $0.parts[3] == app.parts[3] && $0.parts[5].hasSuffix(".appex")
+            }
+            return WatchApp(bundleID: id, extensions: extensions.compactMap { bundleID(inPlist: $0.file, of: url) }.sorted())
+        }
+    }
+
+    /// Whether `path`, in an IPA, is in an Apple Watch app.
+    static func isInWatchApp(_ path: String) -> Bool {
+        let parts = path.split(separator: "/", maxSplits: 4, omittingEmptySubsequences: false)
+        return parts.count == 5 && parts[0] == "Payload" && parts[1].hasSuffix(".app")
+            && parts[2] == "Watch" && parts[3].hasSuffix(".app")
+    }
+
+    private static func bundleID(inPlist file: ArchiveFile, of url: URL) -> String? {
+        guard let raw = contents(of: file, in: url),
+              let plist = try? PropertyListSerialization.propertyList(from: raw, format: nil) else { return nil }
+        return (plist as? [String: Any])?["CFBundleIdentifier"] as? String
     }
 
     /// The build of SideInstaller's own that the IPA at `url` is, told by its
@@ -2210,7 +2338,8 @@ extension IPALibrary {
     /// LiveContainer without SideStore, which has no SideStore to set up, and
     /// for AltStore's beta, which signing doesn't set up as AltStore.
     static func knownSource(ofIPAAt url: URL) -> InstallSource? {
-        guard let id = appInfo(at: url)?.bundleID else { return nil }
+        guard let app = appInfo(at: url), !app.isForAppleTV else { return nil }
+        let id = app.bundleID
         // As published, or with the team ID an earlier signing appended.
         let source = InstallSource.allCases.first { source in
             source.pairingBundleIDBase.map { id == $0 || id.hasPrefix($0 + ".") } ?? false
@@ -2607,6 +2736,24 @@ enum PrivateStore {
         let url = directory.appendingPathComponent("signing-certificates", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    /// The JIT scripts the user imported (`JITScripts`).
+    static var jitScripts: URL {
+        let url = directory.appendingPathComponent("jit-scripts", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// The pairing with each Apple Watch an app was sent to, a file each.
+    static var watchPairings: URL {
+        directory.appendingPathComponent("watch-pairings", isDirectory: true)
+    }
+
+    /// The Apple TVs paired under Tools › Apple TV (`AppleTVStore`), a folder
+    /// each.
+    static var appleTVs: URL {
+        directory.appendingPathComponent("apple-tv", isDirectory: true)
     }
 
     /// The classic lockdown pair record, minted over the tunnel. Cached because

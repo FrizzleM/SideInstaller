@@ -22,10 +22,10 @@ keeps of its own.
 
 ## Local changes
 
-Changes 1–5 and 12–14 are this repo's own. Changes 6–11 are upstream fixes from after
+Changes 1–5 and 12–16 are this repo's own. Changes 6–11 are upstream fixes from after
 the pinned revision, taken from `master` @ `c8fff6d` (2026-11-22) because
 StikDebug ships them: they're in the idevice its 2026-11 builds link. The fork
-branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–14 are in
+branch (`forks.txt`) has changes 1–4 as one commit each; changes 5–16 are in
 this folder only until they're committed there too, so `scripts/vendor-forks.sh
 check` reports them. To list the files again:
 `git -C ~/Desktop/SideInstaller-forks/idevice log --stat 7bd551c..sideinstaller -- idevice`,
@@ -253,15 +253,44 @@ last byte claims more padding than they hold, for both suites, play a 38-byte
 ServerHello to the handshake, and give `handshake_response_body` length fields
 that count more bytes than came.
 
+**15. `src/remote_pairing/controller_srp.rs` (new), `mod.rs`, `errors.rs`: pair
+with an Apple TV, and know it again.**
+
+An Apple TV pairs as an iPhone does (`RemotePairingClient::pair`), with a code on
+its screen. What was missing:
+
+- *A right code refused 1 time in 128.* The controller's side of change 12:
+  `SrpClient` hashes a public key that starts with a zero byte another way than
+  CoreUtils. `controller_srp` computes both proofs as CoreUtils does, and draws
+  its own key until it has all 384 bytes.
+- *Codes of any length.* `pair` cut the code to 6 bytes, and panicked on a
+  shorter one.
+- *Why it refused.* `WrongCode` and `TryLater` (HAP's errors 2 and 3), each with
+  the pause the device asks for, instead of `SrpAuthFailed` for everything.
+- *Another device at its address.* `paired_peer_key` is the key the device gives
+  itself when it pairs. `expect_peer` has the next `validate_pairing` check that
+  what answers signs with it, before this host says who it is when that's
+  required (`WrongDevice`).
+- A device whose description can't be read is paired all the same.
+
+Run against Apple's own pairing code on a Mac (`CUPairingSession`, 2026-12-30):
+right and wrong codes, the pause, and a later connection. No real Apple TV.
+
+**16. `src/tss.rs`: go through a proxy.**
+
+`tss::set_proxy` names an `http://` or `socks5h://` proxy for the request that
+has Apple sign the developer disk image, as isideload's change 25 does for the
+rest.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 5–14 to it.
+after committing changes 5–16 to it.
 
 Upstream merged change 1 as `6fb49ae` (2026-09-12, "fix(rppairing): decode
 OPACK back-references"), copied from this file, so a rebase onto a revision
 at or after it can take upstream's `opack.rs` — diff it against this one and
-keep the tests. Changes 2–4 and 12 are not upstream as of `master` @ `8970209`
+keep the tests. Changes 2–4, 12, 15 and 16 are not upstream as of `master` @ `8970209`
 (2026-10-27) and have to be carried over, as does change 5 while upstream's
 `tun-rs` requirement lets cargo pick a release that doesn't build, and change
 12, unless `responder.rs` no longer uses `idevice-srp`'s proofs. Changes 6–11

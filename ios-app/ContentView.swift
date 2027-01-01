@@ -208,7 +208,7 @@ struct ContentView: View {
 
     /// A quiet brand credit at the foot of the screen.
     private var footer: some View {
-        Text(L("an app by Frizzle & Cyberfilo"))
+        Text(L("an app by Frizzle"))
             .font(.caption)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity)
@@ -377,6 +377,9 @@ struct ContentView: View {
             if let build = engine.customIPABuild, !engine.isImportingIPA {
                 recognizedNote(build)
             }
+            if engine.customIPAName != nil, !engine.isImportingIPA, engine.liveContainerInstalled, !Engine.runsInLiveContainer {
+                liveContainerButton
+            }
             orDivider
             linkField
         }
@@ -394,6 +397,41 @@ struct ContentView: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .transition(.opacity)
+    }
+
+    /// Installs the imported IPA inside LiveContainer in place of on this
+    /// iPhone, and says how far that is.
+    private var liveContainerButton: some View {
+        let install = LiveContainerInstall.shared
+        return VStack(alignment: .leading, spacing: 8) {
+            if let status = install.status {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(status)
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Button(L("Cancel")) { install.cancel() }
+                        .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                        .controlSize(.small)
+                }
+                if install.progress > 0 { ProgressView(value: min(install.progress, 1)).tint(Theme.accent) }
+            } else {
+                Button {
+                    if let ipa = IPALibrary.customImport()?.url { install.give(ipa) }
+                } label: {
+                    Label(L("Install it in LiveContainer"), systemImage: "shippingbox").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                .font(.subheadline.weight(.medium))
+                .disabled(engine.isRunning)
+                Text(install.result ?? L("It takes no App ID there, and isn't one of a free Apple ID's 3 apps."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: install.status)
     }
 
     /// "or" divider between the file picker and the link field.
@@ -454,7 +492,7 @@ struct ContentView: View {
         switch engine.importProgress {
         case .fraction(let done)?: return L("Downloading… %d%%", Int(done * 100))
         case .bytes(let count)?:
-            return L("Downloading… %@", ByteCountFormatter.string(fromByteCount: count, countStyle: .file))
+            return L("Downloading… %@", Localizer.size(count))
         case nil:                  return L("Importing…")
         }
     }
@@ -468,6 +506,7 @@ struct ContentView: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.secondary)
                 TextField(L("Paste a download link"), text: $ipaLink)
+                    .startsWithLanguage()
                     .textFieldStyle(.plain)
                     .focused($linkFieldFocused)
                     .keyboardType(.URL)
@@ -700,7 +739,7 @@ struct ContentView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(L("How do I make one?"))
-                Image(systemName: "arrow.up.right")
+                Image(systemName: "arrow.up.forward")
             }
             .font(.footnote.weight(.medium))
             .foregroundStyle(Theme.accent)
@@ -875,7 +914,7 @@ struct ContentView: View {
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(Theme.accent)
                         }
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.forward")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -980,6 +1019,8 @@ struct ContentView: View {
             }
 
             InstallProgressBar(progress: engine.overallProgress, tint: progressTint)
+
+            if engine.isRunning { SelfReplacementNotice() }
 
             stepSection
         }
@@ -1112,6 +1153,8 @@ struct InstallPopup: View {
     @State private var showRevokeChooser = false
     /// Shows the Report a problem sheet from the error popup.
     @State private var showReport = false
+    /// Lists the App IDs that are free, where there's room for a new one too.
+    @State private var showsFreeAppIDs = false
 
     var body: some View {
         switch popup {
@@ -1142,12 +1185,29 @@ struct InstallPopup: View {
             guidePopup(Guides.liveContainerImport)
         case .appIDCost(let cost):
             appIDCostPopup(cost)
+        case .question(let question):
+            questionPopup(question)
+        case .watchTrust:
+            watchTrustPopup
+        case .watchNote(let note):
+            PopupCard(title: "Apple Watch", systemImage: "applewatch", tint: Theme.warning, onClose: close) {
+                Text(note)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .vpnSwitch:
             vpnSwitchPopup
         case .link(let link):
             linkPopup(link)
         case .oldCopy(let arrival):
             oldCopyPopup(arrival)
+        case .newCopy:
+            PopupCard(title: L("Installed"), systemImage: "checkmark.circle", tint: Theme.positive, onClose: close) {
+                Text(L("This is the new SideInstaller, version %@. iOS closed the old one to put it in place.",
+                       SelfReplacement.version))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .storeOrder:
             PopupCard(title: L("Getting your certificate"), systemImage: "arrow.down.circle",
                       tint: Theme.accent, onClose: close) {
@@ -1200,7 +1260,7 @@ struct InstallPopup: View {
                     }
                     if let label = guide.actionLabel, let url = guide.actionURL {
                         Button { openURL(url) } label: {
-                            Label(label, systemImage: "arrow.up.right")
+                            Label(label, systemImage: "arrow.up.forward")
                                 .font(.subheadline.weight(.medium))
                         }
                         .buttonStyle(SecondaryButtonStyle(), sound: .tap)
@@ -1230,7 +1290,9 @@ struct InstallPopup: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !cost.newIDs.isEmpty {
+                if !cost.takeable.isEmpty, showsFreeAppIDs || !cost.isAffordable {
+                    takeableAppIDs(cost)
+                } else if !cost.newIDs.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L("New App IDs"))
                             .font(.caption.weight(.medium))
@@ -1245,12 +1307,20 @@ struct InstallPopup: View {
                 }
                 VStack(spacing: 12) {
                     if cost.isAffordable {
-                        Button { engine.answerAppIDCost(true) } label: {
+                        Button { engine.answerAppIDCost(.goAhead) } label: {
                             Label(L("Install"), systemImage: "arrow.down.app")
                         }
                         .buttonStyle(PrimaryButtonStyle())
+                        if !cost.takeable.isEmpty, !showsFreeAppIDs {
+                            Button { withAnimation(.smooth(duration: 0.25)) { showsFreeAppIDs = true } } label: {
+                                Text(L("Use one that's free"))
+                                    .font(.subheadline.weight(.medium))
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                        }
                     }
-                    Button(role: .cancel) { engine.answerAppIDCost(false) } label: {
+                    Button(role: .cancel) { engine.answerAppIDCost(.stop) } label: {
                         Text(L("Cancel"))
                             .font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity)
@@ -1258,6 +1328,78 @@ struct InstallPopup: View {
                     .buttonStyle(SecondaryButtonStyle(tint: cost.isAffordable ? nil : Theme.warning),
                                  sound: .tap)
                 }
+            }
+        }
+    }
+
+    /// The App IDs no app uses any more, one of which this app can take.
+    private func takeableAppIDs(_ cost: AppIDCost) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Or use one that's free"))
+                .font(.subheadline.weight(.medium))
+            Text(L("These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(cost.takeable) { appID in
+                Button { engine.answerAppIDCost(.take(appID.identifier)) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(appID.name)
+                            .font(.subheadline.weight(.medium))
+                        Text(appID.identifier)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+            }
+        }
+    }
+
+    // MARK: Questions
+
+    /// What a run asks on its way, with a button for each answer.
+    private func questionPopup(_ question: RunQuestion) -> some View {
+        PopupCard(title: question.title, systemImage: question.systemImage, tint: Theme.accent, onClose: close) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(question.message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 12) {
+                    ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
+                        Button { engine.answerRunQuestion(index) } label: { Text(option) }
+                            .buttonStyle(PrimaryButtonStyle())
+                    }
+                    Button(role: .cancel) { engine.answerRunQuestion(nil) } label: {
+                        Text(L("Cancel"))
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                }
+            }
+        }
+    }
+
+    /// The wait for Trust on the Apple Watch, which gets the app's Watch app.
+    private var watchTrustPopup: some View {
+        PopupCard(title: L("Tap Trust on your Apple Watch"), systemImage: "applewatch", tint: Theme.accent,
+                  onClose: close) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(L("Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { engine.skipWatchApp() } label: {
+                    Text(L("Skip the Apple Watch app"))
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
             }
         }
     }
@@ -1279,7 +1421,7 @@ struct InstallPopup: View {
                 ])
                 VStack(spacing: 12) {
                     Button { engine.answerVPNSwitch(true) } label: {
-                        Label(L("Continue"), systemImage: "arrow.right")
+                        Label(L("Continue"), systemImage: "arrow.forward")
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     Button(role: .cancel) { engine.answerVPNSwitch(false) } label: {
@@ -1327,7 +1469,9 @@ struct InstallPopup: View {
         if cost.cost == 0 {
             return L("Your Apple ID already has every App ID this app needs, so installing it uses none.")
         }
-        let base = L("Signing registers one App ID for the app, and its extensions share it. It counts for 7 days.")
+        let base = cost.extensions == 0
+            ? L("Signing registers one App ID for the app, and its extensions share it. It counts for 7 days.")
+            : L("Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.", cost.cost)
         guard let limit = cost.limit else { return base }
         return base + " " + L("This Apple ID can register %d a week.", limit)
     }
@@ -1359,6 +1503,29 @@ struct InstallPopup: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     linkButtons(L("Download and install"), systemImage: "arrow.down.app")
+                }
+            }
+        case .source(let url):
+            PopupCard(title: L("Add this source?"), systemImage: "square.stack.3d.up",
+                      tint: Theme.accent, onClose: close) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(url.host ?? url.absoluteString)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text(url.absoluteString)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                    Text(L("Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    linkButtons(L("Add"), systemImage: "plus")
                 }
             }
         case .pairingFile(let file):
@@ -1397,6 +1564,9 @@ struct InstallPopup: View {
                     linkButtons(L("Use it"), systemImage: "checkmark.seal")
                 }
             }
+        // Opens without asking (`Engine.receiveLink`).
+        case .openWithJIT:
+            EmptyView()
         case .signingIdentity(let pair):
             PopupCard(title: pair.fromStore ? L("Use your sideinstaller.net certificate?")
                                             : L("Sign with this certificate?"),
@@ -1506,14 +1676,20 @@ struct InstallPopup: View {
     /// loads the certificates; the dialog asks which one to revoke, then
     /// retries the install. What either runs into comes up as the Certificates
     /// popup, above this one.
+    ///
+    /// Also shown when iOS refused the certificate the app was signed with
+    /// (`Engine.certRefused`): revoking that is how to get a new one.
     private var certConflictPopup: some View {
-        let sideStoreCertificate = engine.canUseSideStoreCertificate
-        return PopupCard(title: L("A certificate already exists"),
+        let refused = engine.certRefused
+        let sideStoreCertificate = !refused && engine.canUseSideStoreCertificate
+        return PopupCard(title: refused ? L("iOS refused your certificate") : L("A certificate already exists"),
                          systemImage: "exclamationmark.shield",
                          tint: Theme.warning,
                          onClose: close) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(sideStoreCertificate
+                Text(refused
+                     ? L("iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.")
+                     : sideStoreCertificate
                      ? L("Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.")
                      : L("Apple won't issue a second signing certificate for this Apple ID. Revoking the one it already has lets the install continue — but it can't be undone."))
                     .font(.subheadline)
@@ -1523,8 +1699,12 @@ struct InstallPopup: View {
                     sideStoreCertificateButton
                 }
                 Button {
-                    // Load first, so the chooser can name the certificates.
-                    certManager.ensureLoaded { showRevokeChooser = true }
+                    if refused {
+                        revokeRefusedCertificate()
+                    } else {
+                        // Load first, so the chooser can name the certificates.
+                        certManager.ensureLoaded { showRevokeChooser = true }
+                    }
                 } label: {
                     HStack(spacing: 8) {
                         if certManager.isWorking {
@@ -1593,9 +1773,22 @@ struct InstallPopup: View {
         }
     }
 
+    /// Asks before revoking the certificate iOS refused. The list is read anew,
+    /// since what's in it may be that very one, revoked meanwhile: with it gone,
+    /// installing again is enough to get a new one.
+    private func revokeRefusedCertificate() {
+        certManager.loadCerts {
+            guard revokeChoices.isEmpty else { return showRevokeChooser = true }
+            engine.log("Apple doesn't list the refused certificate any more: installing again gets a new one.")
+            engine.runOneClick()
+        }
+    }
+
     /// The chooser's certificates, the one SideInstaller was signed with last.
+    /// After iOS refused one, only that: the one SideInstaller signs with.
     private var revokeChoices: [DevCert] {
-        certManager.certs.filter { !$0.signedSideInstaller } + certManager.certs.filter(\.signedSideInstaller)
+        if engine.certRefused { return certManager.certs.filter(\.isSigning) }
+        return certManager.certs.filter { !$0.signedSideInstaller } + certManager.certs.filter(\.signedSideInstaller)
     }
 
     /// Names a certificate in the chooser, with its machine and expiry, and

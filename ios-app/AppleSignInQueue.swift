@@ -10,6 +10,8 @@ enum AppleSignInPurpose {
     case entitlements
     /// Signing in for someone else's iPhone, often with their Apple ID.
     case sideBySide
+    /// An app for an Apple TV (Tools › Apple TV).
+    case appleTV
 
     var name: String {
         switch self {
@@ -18,6 +20,7 @@ enum AppleSignInPurpose {
         case .certificates: "Certificates"
         case .entitlements: "Entitlements"
         case .sideBySide:   "Side by Side"
+        case .appleTV:      "Apple TV"
         }
     }
 }

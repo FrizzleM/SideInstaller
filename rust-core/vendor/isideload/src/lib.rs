@@ -8,6 +8,7 @@ use rootcause::{
 pub mod anisette;
 pub mod auth;
 pub mod dev;
+pub mod proxy;
 pub mod sideload;
 pub mod util;
 

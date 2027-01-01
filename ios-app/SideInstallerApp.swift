@@ -26,6 +26,8 @@ struct SideInstallerApp: App {
         // So is an install's progress, and the app it had unpacked to sign.
         InstallActivity.shared.endLeftovers()
         Engine.discardLeftoverUnpackedApps()
+        // Before anything asks the internet.
+        ProxySettings.shared.apply()
         // iOS hands over the last crash's diagnostic now, for Report a problem.
         CrashDiagnostics.shared.start()
         // Drawn now so the first tap already has its sound.
@@ -57,6 +59,7 @@ struct SideInstallerApp: App {
                 }
             }
             .animation(.smooth(duration: 0.5), value: hasCompletedAccountSetup)
+            .laidOutForLanguage(localizer)
             // Every switch in the app clicks on and off.
             .toggleStyle(SoundingToggleStyle())
             // Files opened in the app (share sheet, "Open with", other apps), as

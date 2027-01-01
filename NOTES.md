@@ -1902,7 +1902,8 @@ signal on with `vCont;S<sig>:<tid>` and takes that reply as the next stop
 aren't passed, an unknown `brk` gets SIGTRAP passed so the app crashes as it
 would without a debugger (the scripts loop on it), `#0x71` steps past the
 breakpoint before detaching, and apps' own scripts (`x16 = 2`, `brk #0x68`)
-aren't run, only logged.
+aren't run, only logged. Since 2.8.0 a script of the user's own can answer in place of
+all this (`JITScripts.swift`, [below](#from-baristore-2026-12-30)).
 
 **Its own tunnel.** A session runs on its own thread over a second
 `DeviceConnection`, as StikDebug opens a fresh tunnel per session: the shared
@@ -1952,9 +1953,10 @@ advice (`ConnectionDiagnostics.swift`, "Enable Airplane Mode").
   inherit). On mobile data only, the first new tunnel an action needs puts up
   the offer: Try Mobile Data Mode, or Use Wi-Fi or Hotspot Instead (Use Wi-Fi
   Instead where the hotspot is on and didn't do), which ends the action like
-  Cancel. It also says those are the simpler way. The offer needs LocalDevVPN
-  on: with no VPN on, the app asks for Wi-Fi or Personal Hotspot instead (see
-  [A VPN-free route](#a-vpn-free-route-to-lockdownd-from-ldprobe)).
+  Cancel. It also says those are the simpler way. The offer needs a loopback
+  that goes on in Airplane Mode (`Loopback.App.worksInAirplaneMode`), LocalDevVPN
+  or, since 2.8.0, Clash Mi: with no VPN on, the app asks for Wi-Fi or Personal
+  Hotspot instead (see [A VPN-free route](#a-vpn-free-route-to-lockdownd-from-ldprobe)).
   A page's own quiet attempts (auto-scan, auto-load, the Location page's
   setup on open, Report a problem's crash logs) aren't actions and never ask; on
   mobile data only they skip unless a kept tunnel may be open. With Personal
@@ -1999,7 +2001,8 @@ Every step logs under "Mobile Data Mode:", and each action ends with a line
 counting its tunnels and Airplane Mode requests. Problem reports list mobile
 data and Mobile Data Mode.
 
-**Unknown until tested on the iPhone:** whether a kept tunnel survives the
+**Unknown until tested on the iPhone:** whether Clash Mi goes on in Airplane Mode
+(see [Loopback](#loopback-wireguard)); whether a kept tunnel survives the
 minutes of a sign-in with 2FA; whether new service connections inside a kept
 tunnel work once mobile data is back, not just the session already open, as
 Location showed; whether pairing can find SideInstaller with no Wi-Fi at all;
@@ -2027,7 +2030,8 @@ sideinstaller.net/loopback) is SideStore.conf, with the tunnel at
 **How.** `ios-app/Loopback.swift`:
 
 - *Which app.* The route to Device IP goes through the tunnel's own address:
-  10.7.0.10 is WireGuard, 10.7.0.0 or 10.7.1.1 LocalDevVPN, anything else a
+  10.7.0.10 is WireGuard, 10.7.0.0 or 10.7.1.1 LocalDevVPN, 172.19.0.1 Clash Mi
+  (or another app on the same core), anything else a
   loopback this can't name (`Loopback.app(source:)`). A packet the server saw
   in the last 15 s also means WireGuard.
 - *The server.* `WireGuardServer` is on while SideInstaller is in front or
@@ -2040,7 +2044,25 @@ sideinstaller.net/loopback) is SideStore.conf, with the tunnel at
   SideInstaller listens on: the connection arrives only through the loopback.
 - *Mobile Data Mode.* WireGuard pauses while the iPhone is offline, Airplane
   Mode included, so the mode isn't offered through it: on mobile data only,
-  SideInstaller says to join Wi-Fi. LocalDevVPN still gets the offer.
+  SideInstaller says to join Wi-Fi, and names Clash Mi. LocalDevVPN and Clash Mi
+  get the offer.
+
+**Clash Mi, for Mobile Data Mode (2026-12-30).** With LocalDevVPN gone, nobody new
+could use the mode. [Clash Mi](https://github.com/KaringX/clashmi) (GPL-3.0, App
+Store id 6744321968) runs mihomo, whose `loopback-address` hands packets back as
+LocalDevVPN did; BariStore uses it so (`docs/loopback.yaml`). **On mobile data**,
+under Settings › Backup connection, opens `clashmi://install-config` with an address
+on this iPhone (`LocalShare`, `ClashMiProfile`), where Clash Mi fetches the profile
+once the user taps Add.
+
+- Read in its source, not seen on an iPhone: `loopback-address` isn't among the keys
+  its own settings put over a profile's; it takes a profile over plain http from
+  127.0.0.1; its tunnel is 172.19.0.1/30, and it carries every connection, sent on as
+  it is (`MATCH,DIRECT`); nothing in its extension stops when the network goes.
+- It stays the one for mobile data. On Wi-Fi the pages go on asking for WireGuard,
+  which carries nothing but the loopback.
+- Each Add makes another profile, since the address is new each time. Rejected: a file
+  on sideinstaller.net, which wouldn't have a changed Device IP in it.
 
 **Tested.** `cargo test --lib wireguard` against boringtun (Cloudflare's
 WireGuard, what em_proxy and the WireGuard app run on) playing the app with
@@ -2132,7 +2154,7 @@ iPhone.
 `Engine.refreshProfileOnly` runs before `performSign` when `profileOnlyRefresh` is on:
 `si_fetch_profile`, then `ProfileRefresh.replacementProblem`, then `openDeviceLink`,
 `misagent_install`, and `misagent_copy_all` again to confirm the new UUID is there. The old
-profile is left on the device. Every failure returns `.fullRefresh(reason:usedDeviceLink:)`, the
+profile is left on the device (until 2.8.0, see [below](#from-baristore-2026-12-30)). Every failure returns `.fullRefresh(reason:usedDeviceLink:)`, the
 reason is logged, and the existing path runs unchanged; `requireInternet(.signing)` is asked again
 if the device link was opened. Not yet run on an iPhone: `misagent_install` over the RSD tunnel,
 and an app launching after the old profile's expiry with only the new one installed, are the two
@@ -2621,7 +2643,126 @@ only when it's set by hand. Typing `C02000000000` there still counts as another 
 Not verified: a real account with an identity made this way (a made-up one gets as far as the first answer),
 SideStore after a hand-over, Madeira, which gets the identity without its serial number, and an iPhone.
 
-## Loopback through a router (2026-12-30)
+## Sources as a tab, one source at a time, and what location spoofing can't hide (2026-12-29)
+
+Three requests from a user.
+
+**Sources is a tab** and is no longer in Tools: one place for it, and five tabs is the most an iPhone
+shows without a More tab. The update count moved from the tile to the tab. `RootView` asks for it on
+every redraw, so `SourcesManager.updateCount` keeps the last count until a source, the installed apps or
+the recorded releases change.
+
+**The filter** (`pickedSource`, read through `shownSource`) lasts until SideInstaller closes; kept longer,
+apps would seem to be missing at the next launch. Updates are listed from every source whatever is picked,
+to match the number on the tab. A picked source with no apps to list counts as none picked. The menu is a
+`Picker`, not `Toggle`s: `SoundingToggleStyle` is set on the whole app and draws a `.switch`, which leaves
+a toggle in a menu disabled.
+
+**Location spoofing** goes through DVT's location simulation, as Xcode does. Apple documents that Core
+Location sets `CLLocationSourceInformation.isSimulatedBySoftware` for on-device software simulation, and that
+an app may reject such a location. Developers report it true with Xcode's simulation, and false or missing
+with some desktop tools (Apple forums, threads 803179 and 706056). PalmHR publishes nothing on what it
+checks, so that it goes by this mark is likely, not known. Decided: say so on the page and in the README.
+Rejected: a way around it. The mark is set by iOS, so it would take changing the other app, and for an
+attendance app that is falsifying a work record.
+
+Verified in the iOS 27.3 simulator (iPhone SE) with four live sources: the tab, the filter, and the note in
+English, French and Japanese. Not verified: the mark itself on an iPhone, PalmHR, and the number on the tab
+with a real update.
+
+## From BariStore (2026-12-30)
+
+The user had [BariStore](https://github.com/barismd/BariStore) (MIT, 1.7.5) compared with SideInstaller and
+siboot, and asked for everything it had that they lacked, but for its plug-in modules, its supporters list and
+its exit screen. siboot has the same in Python (its `ashell/README.md`), and most of what's here was ported
+from there. The Rust side is isideload's changes 24 and 25, idevice's 15 and 16 and apple-codesign-quick's 3.
+
+**What an app was signed as is kept** with its build (`InstalledBuild.signing`, an `AppSigning`), and signing it
+again repeats it: the App ID it took, its extensions' App IDs, its app groups, which copy of LiveContainer it
+is, and when its Watch app runs out. An install that changes one of these is a new choice; a refresh never is.
+
+**App IDs** (`AppSigning.swift`). With `app_id` in `si_sign_ipa`'s options an app takes an App ID the team has.
+
+- One is free when no installed app has it or is the app its extension belonged to. That needs the iPhone's
+  list of apps, so nothing is offered without it. Apps on other devices are only known from what
+  SideInstaller noted itself (`OtherDeviceApps`: Side by Side's and the Apple TV's).
+- SideStore and the others that sign themselves again can't take one: they'd register their own and install a
+  second copy (`AppIDUse.renewsItself`).
+- Extensions go on sharing the app's profile. An App ID each is offered when iOS refuses the app for something
+  that can cause (`EngineError.extensionsRefused`), and under Customize. Rejected: one each for every app, as
+  AltStore does. It is what makes free Apple IDs run out. Not offered for a refused certificate (0xe8008018) or a
+  banned profile (0xe8008024, `Engine.isBannedProfile`): both are refused whatever the app holds. That another Apple
+  ID gets past a banned profile is what a few people reported on Apple's forums, so the message says "probably". Never
+  seen on a device here.
+- An app keeps all the app groups it was signed with, each with the team after it. LiveContainer gets its own
+  alone: with SideStore's too, it would keep its shared apps in whichever has an Apps folder.
+
+**Refreshing.** Jobs are grouped by the saved Apple ID that signs for their team (`SideloadedAppsManager.signers`).
+Superseded profiles go only on a free team, for the same App ID, when the newest has every certificate and
+entitlement of the old one (`ProfileRefresh.superseded`). A missing IPA is fetched from the release it was
+installed from, or the same version in another source, and has to pass `OwnIPA` like any other
+(`SourceDownloads`). **Update all** is a refresh whose jobs bring an IPA to download.
+
+**LiveContainer.** `LiveContainerInstall` serves the imported IPA on 127.0.0.1 and opens
+`livecontainer://install?url=`; a source's IPA goes by its own link. Copies 2 and 3 are made from its IPA the way
+it makes them itself (`LiveContainerCopy`), and need the first one there, whose app groups they get.
+
+**JIT.** `JITScripts` runs a script in JavaScriptCore with the functions StikDebug gives it, on the session's own
+debugserver connection. It attaches and detaches by itself, so the modes' own handling stays out of it. A Home
+Screen icon is a Web Clip in a configuration profile (`HomeScreenIcon`): iOS has no other way for an app to put
+one there. It opens `sideinstaller://jit?app=`, the one link that acts without a question.
+
+**Apple Watch** (`AppleWatch.swift`, `rust-core/src/watch.rs`). watchOS takes a free team's Watch app only from an
+installer it trusts, not from the iPhone's copy, so it goes through `companion_proxy` with a pairing of its own,
+after [WatchBridge](https://github.com/AdminZachary/WatchBridge) (MIT). It can't be given a new profile alone, so
+a refresh signs and sends it again once it has less than 4 days left. Off by default: it takes at least one App
+ID more, most often two, and a minute or more.
+
+**Apple TV** (`AppleTV*.swift`, `rust-core/src/tv.rs`). Pairing with a typed code, then a tunnel straight to it, with
+no loopback in between.
+
+- The code's length, Developer Mode and the trust question aren't settled by any source found, so the field
+  takes any length and the last two are hints, never a stop.
+- Whether an Apple TV proves itself with the key it paired with is noted at the first connection, and asked for
+  from then on only if it did, since none was seen doing it.
+- Its page is pushed, not a sheet: a sign-in may ask for a code, and `RootView`'s sheet for that can't come up
+  over another one.
+- An install, a refresh and the Apple TV share one Apple session, so only one of them works at a time
+  (`Engine.signingIsBusy`).
+
+**Sources.** News, import and export as plain links, order, and sources left out (`off`), which keep their place.
+The built-in source can be moved, not removed or turned off. An app of a source that's off has no updates.
+
+**Proxy** (`WebProxy.swift`, `rust-core/src/proxy.rs`). `Web.session` for everything in Swift, `si_proxy_set` for
+Rust. All of it is in the keychain, since the password is. `AsyncImage` can't be given a session, so icons and
+screenshots go through `IconThumbnails` and `WebImage`. Changing the proxy drops the Apple sessions: their
+connections were made without it.
+
+**Languages.** Dutch, Russian, Arabic and Traditional Chinese, as Taiwan writes it. No native speaker has read them.
+Arabic runs from the right, and iOS doesn't turn the app around, since its bundle is in English only:
+`LayoutDirection.swift` does, in the root view's environment and in the scene's traits (sheets, alerts, the tab bar).
+For a new screen:
+
+- An arrow that shows the way is `chevron.forward` or `arrow.up.forward`. The `.right` ones don't turn around.
+- Codes, hex codes and the log are `.alwaysLeftToRight()`: a view per digit would come out in reverse.
+- A text field takes `.startsWithLanguage()`. SwiftUI leaves an empty one's text on the left.
+- Several facts on one line go through `Localizer.line`, "1.4 → 1.5" through `Localizer.change`, a size through
+  `Localizer.size`. `L` keeps the text put into it in its own order.
+- An Arabic text that would open with a Latin name has U+200F first. A test checks it.
+- `L("Value|None")` is "None" as a value. Alone, it's the button that takes every tick off.
+
+**Verified:** the unit tests of each (`AppSigningTests`, `AppUpdatesTests`, `AppleWatchTests`, `AppleTVTests`,
+`LiveContainerCopyTests`, `JITScriptsTests`, `LocalShareTests`, `WebProxyTests`, `LoopbackTests`, `SourcesTests`), the
+Rust ones, and every new page in the iOS 27.3 simulator with made-up data, from a scratch copy, in Italian, Arabic and
+Russian. A Watch app signed here passes `codesign --verify --strict` on a Mac. Pairing with an Apple TV was run against a stand-in made of Apple's own
+pairing code (`CUPairingSession`), the Watch's installer against one of ours.
+
+**Not verified: none of it has run on an iPhone, an Apple Watch or an Apple TV, or with a real Apple ID.** The
+ones most likely to surprise: iOS taking an app under another app's App ID, the Watch's Trust question, the
+tunnel to an Apple TV after pairing (`tv::connect`), whether Safari inside the app takes a profile from
+127.0.0.1, a copy made from LiveContainer's real IPA, a real proxy, and Clash Mi in Airplane Mode.
+
+## Loopback through a router (2027-01-01, #293)
 
 Some routers can send connections to Device IP (usually `10.7.0.1`) back to the iPhone that
 opened them. With WireGuard those connections stay on the phone. With a router they leave it,
@@ -2631,8 +2772,7 @@ off by default and the switch says to use it only on a network you control.
 The switch remembers one network, the outgoing interface and IPv4 subnet on the route to
 Device IP. A new DHCP lease on that subnet keeps the choice. A different interface or subnet
 turns the switch off until you return, and enabling it there replaces the saved network.
-Two networks using the same interface and subnet look alike. The old global switch can't
-tell us which network the user meant, so anyone who had it on needs to opt in again.
+Two networks using the same interface and subnet look alike.
 
 With no loopback VPN, `si_loopback_check` listens on a temporary port, dials Device IP at that
 port and waits up to 500 ms for the connection to come back from Device IP. The status check
@@ -2645,3 +2785,41 @@ the route before pairing retries and before keeping the tunnel. Switching off du
 can't relax the restriction for that attempt. While a network is saved, an open port alone
 can't authorize a backup connection on another LAN. Clearing the setting restores the usual
 port check for subsequent connections.
+
+Added when it was merged: on this route alone, the other end has to give this iPhone's UDID before
+the tunnel is kept (`DeviceConnection.requireThisIPhone`), since the pairing file and the certificate
+may go through it. It's compared with the pairing file's UDID, or, as a file this iPhone made for
+itself has none, with the one the first tunnel over that network gave. Setting the switch forgets
+that one, which a new iPhone with the old one's data needs. This stops another device, not one that
+knows the UDID and lies: the device still isn't authenticated ("Pair-verify without the fallback,
+and the Finished check").
+
+**Verified:** by its author, on an iPhone 18 Pro Max with iOS 27.3.1 and a gateway of their own, before
+it was merged with 2.8.0. **Not verified:** the UDID check, on any device, and the route together with
+2.8.0's other changes.
+
+## SideStore's auto-rotation stays on where sign-in can fail over (2027-01-01, #298)
+
+The hand-off turned SideStore's auto-rotation off, since older builds rotate onto servers on Apple's
+Android library (-80046). Builds with `SignInFailover` (LiveContainer/SideStore `41ced8c`, 2026-12-29)
+ask each server for its client info and skip those, but with rotation off `signInServers()` is the
+picked server alone, so one "server busy" ends the sign-in.
+
+Decided: a build with `signInAnisetteClientInfo` in its binary keeps rotation on, and one turned off
+before is turned on again. Who turned it off can't be told, so a choice made by hand goes too, as it did
+the other way round. Builds without it, and a binary that can't be read, are set as before.
+
+Outside sign-in (`AnisetteProvider.fetchRemote`) those builds rotate with no look at the library. That's
+safe with an identity saved: it's sent as it is, and a server on another library refuses it (-45061).
+
+`upgradedSideStoreMacADIHosts` keeps ani.sidestore.io, .app and .zip when picked in SideStore. Changed
+when it was merged: ani.846969.xyz isn't among them, as its TLS handshake fails and an older build would
+be stuck on it; the build is checked in the hand-off, off the main thread; and the log no longer says to
+turn Auto Rotation off by hand in a build that needs it on.
+
+Left as it is: `library(of:)` still counts those three as Android's for SideInstaller's own sign-in, so
+Auto doesn't use them. Before changing that, measure whether they take new.ani.sidestore.io's identities.
+
+**Verified:** the key is in LiveContainer+SideStore's nightly of 2026-12-31 and not in SideStore's own of
+2026-10-27; the rest by reading SideStore's, SideSign's and AnisetteKit's code. **Not verified:** a
+sign-in in SideStore that fails over, on an iPhone.

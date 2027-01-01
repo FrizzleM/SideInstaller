@@ -16,7 +16,7 @@ let italianStrings: [String: String] = [
     "Cancelling": "Annullamento in corso",
     "Installed": "Installato",
     "Something went wrong": "Qualcosa è andato storto",
-    "an app by Frizzle & Cyberfilo": "un'app di Frizzle & Cyberfilo",
+    "an app by Frizzle": "un'app di Frizzle",
     "device": "dispositivo",
 
     // MARK: - Welcome
@@ -354,6 +354,9 @@ let italianStrings: [String: String] = [
     "Downloading the developer disk image… %d%%": "Download della developer disk image… %d%%",
     "Setting": "Impostazione",
     "Reset to real location": "Torna alla posizione reale",
+    "Some apps can tell": "Alcune app se ne accorgono",
+    "iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again.":
+        "iOS segnala come simulata una posizione impostata così, e qualsiasi app che lo chieda può vederlo. Le app per le presenze, le banche e alcuni giochi possono rifiutarla. SideInstaller non può nascondere questa indicazione: per usarne una, torna prima alla posizione reale, poi riaprila.",
     "Location set to %@.": "Posizione impostata su %@.",
     "Location reset. The device is using its own again.":
         "Posizione ripristinata. Il dispositivo usa di nuovo la sua.",
@@ -464,6 +467,7 @@ let italianStrings: [String: String] = [
     "Recommended": "Consigliati",
     "Select all": "Seleziona tutto",
     "None": "Nessuno",
+    "Value|None": "Nessuno",
     "Enable %d selected": "Attiva %d selezionati",
     "Asking Apple": "Richiesta ad Apple",
     "%d of %d enabled": "%d di %d attivati",
@@ -531,8 +535,8 @@ let italianStrings: [String: String] = [
     "Expires in %d days — %@": "Scade tra %d giorni — %@",
     "Expired %@": "Scaduto il %@",
     "Unused profiles": "Profili inutilizzati",
-    "Issued to App IDs no installed app is running on.":
-        "Rilasciati per App ID su cui non gira nessuna app installata.",
+    "Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out.":
+        "Rilasciati per App ID su cui non gira nessuna app installata, da qualunque app o servizio li abbia firmati. iOS tiene ciascuno fino alla scadenza.",
     "Older profiles": "Profili più vecchi",
     "Bundle identifier": "Identificativo bundle",
     "App ID": "App ID",
@@ -1087,6 +1091,7 @@ let italianStrings: [String: String] = [
     "Send each coin only on the network shown. Crypto sent on another network can't be recovered.":
         "Invia ogni moneta solo sulla rete indicata. Le criptovalute inviate su un'altra rete non si possono recuperare.",
 
+    "Developers": "Sviluppatori",
     "Special thanks": "Ringraziamenti speciali",
     "For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it.":
         "Per idevice, la libreria con cui SideInstaller comunica con il tuo iPhone. Senza, niente di tutto questo esisterebbe.",
@@ -1394,6 +1399,8 @@ let italianStrings: [String: String] = [
         "Aggiorna",
     "Your sources":
         "Le tue sorgenti",
+    "All sources":
+        "Tutte le sorgenti",
     "Check for updates":
         "Cerca aggiornamenti",
     "Copy link":
@@ -1555,8 +1562,8 @@ let italianStrings: [String: String] = [
         "Questo iPhone ha chiuso la connessione appena aperta. Da iOS 26.4 lo fa con i file di abbinamento lockdown, come questo. Abbina invece questo iPhone con sé stesso: tocca “Rigenera” in Strumenti › Abbinamento, oppure tocca Installa, che prima lo abbina.",
     "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
         "Questo iPhone ha chiuso la connessione appena aperta. Da iOS 26.4 lo fa con i file di abbinamento lockdown, come questo, quindi crearne uno nuovo dello stesso tipo non serve. Un file di abbinamento “Remote pairing” funziona ancora: su un computer apri idevice_pair, scegli “Remote pairing”, fai clic su “Create”, poi su “Save to file…”, e importa il file in “File di abbinamento”.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
-        "Questo iPhone usa i dati cellulare, e in quel caso iOS tiene chiusa la sua porta di abbinamento, quindi %@:%d ha rifiutato la connessione. Connettiti al Wi-Fi, oppure attiva la modalità aereo con LocalDevVPN connessa, poi riprova.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.":
+        "Questo iPhone usa i dati cellulare, e in quel caso iOS tiene chiusa la sua porta di abbinamento, quindi %@:%d ha rifiutato la connessione. Connettiti al Wi-Fi, oppure attiva la modalità aereo con %@ connessa, poi riprova.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
         "LocalDevVPN non è installata, e non è più sull'App Store. Usa invece Loopback in WireGuard: le Impostazioni di SideInstaller spiegano come, in Connessione di riserva.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
@@ -1620,15 +1627,15 @@ let italianStrings: [String: String] = [
     "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
         "iOS esegue una sola VPN alla volta, quindi attivare Loopback disattiva le altre.",
     "Backup connection": "Connessione di riserva",
-    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
-        "Questo iPhone usa i dati cellulare, e in quel caso iOS non accetta nuove connessioni tramite LocalDevVPN.",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.":
+        "Questo iPhone usa i dati cellulare, e in quel caso iOS non accetta nuove connessioni tramite %@.",
     "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
         "Il Wi-Fi o l'Hotspot personale è più semplice: con uno dei due attivo, SideInstaller si connette da solo. Attivane uno e riprova.",
     "Use Wi-Fi or Hotspot Instead": "Usa Wi-Fi o hotspot",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "Tocca Modalità aereo per attivarla. Lascia il Wi-Fi spento e LocalDevVPN connessa.",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
-        "La modalità aereo è attiva, ma LocalDevVPN non è connessa. Connettila di nuovo.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.":
+        "Tocca Modalità aereo per attivarla. Lascia il Wi-Fi spento e %@ connessa.",
+    "Airplane Mode is on, but %@ isn't connected. Connect it again.":
+        "La modalità aereo è attiva, ma %@ non è connessa. Connettila di nuovo.",
     "Connection": "Connessione",
     "Backup app": "App di riserva",
     "This iPhone": "Questo iPhone",
@@ -2110,4 +2117,314 @@ let italianStrings: [String: String] = [
     "Builds from before a release. They may be unstable.":
         "Build precedenti a una versione. Possono essere instabili.",
     "Screenshots": "Schermate",
+
+    // MARK: - App IDs: taking over a free one, and one for each extension
+
+    "Use one that's free": "Usane uno libero",
+    "Or use one that's free": "Oppure usane uno libero",
+    "These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it.":
+        "Questi App ID sono di app che non ci sono più. L'app per cui ne scegli uno viene installata con il suo bundle id, e aggiornamenti e rinnovi lo mantengono.",
+    "Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.":
+        "Le sue estensioni ricevono un App ID ciascuna, quindi la firma ne registra %d. Ognuno conta per 7 giorni.",
+    "An App ID for each extension": "Un App ID per ogni estensione",
+    "An App ID for its extension takes one more of yours. Only for an app that's refused without it.":
+        "Un App ID per la sua estensione ne occupa uno in più dei tuoi. Solo per un'app che senza viene rifiutata.",
+    "An App ID for each extension takes %d more of yours. Only for an app that's refused without them.":
+        "Un App ID per ogni estensione ne occupa altri %d dei tuoi. Solo per un'app che senza viene rifiutata.",
+    "Used by %@": "Usato da %@",
+    "Free: no app uses it": "Libero: nessuna app lo usa",
+    "Used by": "Usato da",
+    "No app on this iPhone": "Nessuna app su questo iPhone",
+    "%@ has an extension signed with the app's own profile, and it was refused that way.":
+        "%@ ha un'estensione firmata con il profilo dell'app, e così è stata rifiutata.",
+    "%@ has %d extensions signed with the app's own profile, and it was refused that way.":
+        "%@ ha %d estensioni firmate con il profilo dell'app, e così è stata rifiutata.",
+    "Its extensions were refused": "Le sue estensioni sono state rifiutate",
+    "With an App ID of its own it may work: that takes one more of your App IDs. Or leave it out under Customize.":
+        "Con un App ID proprio può funzionare: ne occupa uno in più dei tuoi. Oppure lasciala fuori in Personalizza.",
+    "With an App ID each they may work: that takes %d more of your App IDs. Or leave extensions out under Customize.":
+        "Con un App ID ciascuna possono funzionare: ne occupano altri %d dei tuoi. Oppure lascia fuori qualche estensione in Personalizza.",
+    "Give each an App ID": "Dai un App ID a ciascuna",
+
+    // MARK: - Deleting an app, signing it again and updating all
+
+    "An install is already running. Wait for it to finish, then update.":
+        "Un'installazione è già in corso. Aspetta che finisca, poi aggiorna.",
+    "An install is already running. Wait for it to finish, then delete the app.":
+        "Un'installazione è già in corso. Aspetta che finisca, poi elimina l'app.",
+    "Nothing was updated.": "Non è stato aggiornato niente.",
+    "Downloading %@": "Download di %@",
+    "Updating %@": "Aggiornamento di %@",
+    "Updated %d of %d apps.": "Aggiornate %d app su %d.",
+    "Updated %@.": "%@: aggiornata.",
+    "The app and its data are deleted from this iPhone.":
+        "L'app e i suoi dati vengono eliminati da questo iPhone.",
+    "Your apps are being refreshed. Wait for that to finish, then try again.":
+        "Le tue app sono in fase di rinnovo. Aspetta che finisca, poi riprova.",
+    "What the source has for %@ isn't an IPA.": "Quello che la sorgente ha per %@ non è un IPA.",
+    "The source has another app there now (%@).": "Lì la sorgente ora ha un'altra app (%@).",
+    "SideInstaller doesn't have its IPA any more.": "SideInstaller non ha più il suo IPA.",
+    "Update %@?": "Aggiornare %@?",
+    "Update %d apps?": "Aggiornare %d app?",
+    "Update all": "Aggiorna tutte",
+    "They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.":
+        "Vengono scaricate dalle loro sorgenti, firmate e installate sopra le copie su questo iPhone, che mantengono i loro dati.",
+
+    // MARK: - Apple Watch
+
+    "Tap Trust on your Apple Watch": "Tocca Autorizza sul tuo Apple Watch",
+    "Installing on your Apple Watch": "Installazione sul tuo Apple Watch",
+    "Not on the Watch yet": "Non ancora sul Watch",
+    "Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone.":
+        "Il tuo Apple Watch chiede, solo questa volta, se autorizzare SideInstaller. Tienilo sbloccato e vicino all'iPhone.",
+    "Skip the Apple Watch app": "Salta l'app per Apple Watch",
+    "Install on Apple Watch": "Installa su Apple Watch",
+    "Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own.":
+        "La sua app per Apple Watch va sul Watch abbinato a questo iPhone, e le servono App ID propri.",
+    "Install its Apple Watch app": "Installa la sua app per Apple Watch",
+    "Its Apple Watch app was left out: no paired Apple Watch was found.":
+        "La sua app per Apple Watch è stata lasciata fuori: non è stato trovato nessun Apple Watch abbinato.",
+    "Its Apple Watch app doesn't run on this Watch.":
+        "La sua app per Apple Watch non funziona su questo Watch.",
+    "Its Apple Watch app wasn't installed. Unlock the Watch, keep it close and refresh the app to try again.":
+        "La sua app per Apple Watch non è stata installata. Sblocca il Watch, tienilo vicino e rinnova l'app per riprovare.",
+    "Its Apple Watch app wasn't refreshed: %@":
+        "La sua app per Apple Watch non è stata rinnovata: %@",
+
+    // MARK: - Apple TV
+
+    "That Apple TV isn't paired any more.": "Quell'Apple TV non è più abbinata.",
+    "Join Wi-Fi first: the Apple TV has to be on the same network as this iPhone.":
+        "Prima collegati al Wi-Fi: l'Apple TV deve essere sulla stessa rete di questo iPhone.",
+    "Connecting to %@": "Connessione a %@",
+    "%@ no longer accepts SideInstaller's pairing. Pair it again.":
+        "%@ non accetta più l'abbinamento di SideInstaller. Abbinala di nuovo.",
+    "%@ doesn't answer. Turn it on, on the same Wi-Fi as this iPhone, then try again.":
+        "%@ non risponde. Accendila, sullo stesso Wi-Fi di questo iPhone, poi riprova.",
+    "Looking for an Apple TV": "Ricerca di un'Apple TV",
+    "SideInstaller found no Apple TV that's ready to pair. On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices and stay on that page, then try again. If it's open already, check that Local Network is on for SideInstaller in this iPhone's Settings.":
+        "SideInstaller non ha trovato nessuna Apple TV pronta per l'abbinamento. Sull'Apple TV apri Impostazioni › Telecomandi e dispositivi › App Remote e dispositivi, resta su quella pagina e riprova. Se è già aperta, controlla che Rete locale sia attiva per SideInstaller nelle Impostazioni di questo iPhone.",
+    "Paired with %@, but it doesn't answer yet. Try to install an app in a moment.":
+        "Abbinata a %@, che però non risponde ancora. Prova a installare un'app tra un momento.",
+    "The Apple TV wants a pause after so many tries. Pair again in %d seconds.":
+        "L'Apple TV vuole una pausa dopo così tanti tentativi. Riprova l'abbinamento tra %d secondi.",
+    "The Apple TV didn't finish pairing. Open its Remote App and Devices page again, then try again.":
+        "L'Apple TV non ha completato l'abbinamento. Riapri la sua pagina App Remote e dispositivi, poi riprova.",
+    "That wasn't the code. Open the Remote App and Devices page on the Apple TV again, then try again.":
+        "Il codice non era quello. Riapri la pagina App Remote e dispositivi sull'Apple TV, poi riprova.",
+    "Paired with %@.": "Abbinato a %@.",
+    "Turn on Developer Mode there too: Settings › Privacy & Security › Developer Mode.":
+        "Attiva anche lì la Modalità sviluppatore: Impostazioni › Privacy e sicurezza › Modalità sviluppatore.",
+    "Signing %@": "Firma di %@",
+    "This Apple TV already has three apps signed with a free Apple ID, the most tvOS allows, counting expired ones. Delete one of them, then try again.":
+        "Questa Apple TV ha già tre app firmate con un Apple ID gratuito, il massimo consentito da tvOS, contando anche quelle scadute. Eliminane una, poi riprova.",
+    "%@ isn't an Apple TV app.": "%@ non è un'app per Apple TV.",
+    "SideInstaller can't read that IPA any more. Import it again.":
+        "SideInstaller non riesce più a leggere quell'IPA. Importalo di nuovo.",
+    "%@ needs tvOS %@ or later, and this Apple TV runs tvOS %@.":
+        "%@ richiede tvOS %@ o successivo, e questa Apple TV ha tvOS %@.",
+    "Signing in to Apple": "Accesso ad Apple",
+    "%@ is on %@.": "%@ è su %@.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Import it and install it again.":
+        "Questa volta %@ va firmata di nuovo, e SideInstaller non ha l'IPA da cui è stata installata. Importalo e installala di nuovo.",
+    "SideInstaller hasn't installed an app on an Apple TV yet, so there's nothing to refresh.":
+        "SideInstaller non ha ancora installato app su un'Apple TV, quindi non c'è niente da rinnovare.",
+    "Deleting %@": "Eliminazione di %@",
+    "Forget %@?": "Dimenticare %@?",
+    "Forget": "Dimentica",
+    "To install apps there again, pair it again.":
+        "Per installarci di nuovo delle app, abbinala un'altra volta.",
+    "SideInstaller can't refresh its apps any more: each stops opening once its days run out.":
+        "SideInstaller non può più rinnovare le sue app: ognuna smette di aprirsi quando finiscono i suoi giorni.",
+    "Stopping after this step": "Si ferma dopo questo passaggio",
+    "That wasn't the code. Type the new one the Apple TV shows.":
+        "Il codice non era quello. Scrivi quello nuovo mostrato dall'Apple TV.",
+    "Type the code the Apple TV shows.": "Scrivi il codice mostrato dall'Apple TV.",
+    "Code": "Codice",
+    "Pair": "Abbina",
+    "Which Apple TV?": "Quale Apple TV?",
+    "Pair another Apple TV": "Abbina un'altra Apple TV",
+    "Pair your Apple TV": "Abbina la tua Apple TV",
+    "Connect the Apple TV and this iPhone to the same network.":
+        "Collega l'Apple TV e questo iPhone alla stessa rete.",
+    "On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices, and stay on that page.":
+        "Sull'Apple TV apri Impostazioni › Telecomandi e dispositivi › App Remote e dispositivi, e resta su quella pagina.",
+    "Tap Pair here, then type the code the Apple TV shows.":
+        "Tocca Abbina qui, poi scrivi il codice mostrato dall'Apple TV.",
+    "Apps made for Apple TV are signed with your Apple ID, as on this iPhone, and last 7 days on a free one.":
+        "Le app fatte per Apple TV si firmano con il tuo Apple ID, come su questo iPhone, e con uno gratuito durano 7 giorni.",
+    "SideInstaller hasn't put an app there yet.":
+        "SideInstaller non ci ha ancora messo nessuna app.",
+    "Install an app": "Installa un'app",
+    "Install on %@": "Installa su %@",
+    "Only apps made for Apple TV (tvOS) run there. They use your Apple ID's App IDs, too.":
+        "Lì funzionano solo le app fatte per Apple TV (tvOS). Anche loro usano gli App ID del tuo Apple ID.",
+    "Installed on": "Installata su",
+    "Sign again": "Firma di nuovo",
+    "Delete app": "Elimina app",
+    "Delete %@?": "Eliminare %@?",
+    "The app and its data are deleted from the Apple TV.":
+        "L'app e i suoi dati vengono eliminati dall'Apple TV.",
+    "On Apple TV": "Su Apple TV",
+    "Minimum tvOS": "tvOS minimo",
+    "SideInstaller is busy with your Apple TV. Wait for it to finish, then try again.":
+        "SideInstaller è occupato con la tua Apple TV. Aspetta che finisca, poi riprova.",
+    "Apple wouldn't register the Apple TV (%@).": "Apple non ha registrato l'Apple TV (%@).",
+    "%@ is an Apple TV app. Install it from Tools › Apple TV.":
+        "%@ è un'app per Apple TV. Installala da Strumenti › Apple TV.",
+
+    // MARK: - LiveContainer: its copies, and installing into it
+
+    "It takes no App ID there, and isn't one of a free Apple ID's 3 apps.":
+        "Lì non occupa App ID, e non è una delle 3 app di un Apple ID gratuito.",
+    "Install as": "Installa come",
+    "LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows.":
+        "LiveContainer2 e 3 aprono le app che converti in app condivise in LiveContainer, così se ne possono tenere aperte due insieme. Installa prima LiveContainer. Ogni copia conta come una delle tre app consentite da un Apple ID gratuito.",
+    "Install LiveContainer with this Apple ID first: its copies share its apps.":
+        "Installa prima LiveContainer con questo Apple ID: le sue copie ne condividono le app.",
+    "SideInstaller makes copies of LiveContainer with an Apple ID only. Pick yours under Settings › Signing.":
+        "SideInstaller fa copie di LiveContainer solo con un Apple ID. Scegli il tuo in Impostazioni › Firma.",
+    "Opening LiveContainer": "Apertura di LiveContainer",
+    "LiveContainer has %@ and installs it now.": "LiveContainer ha %@ e ora lo installa.",
+    "Waiting for LiveContainer to ask for %@": "In attesa che LiveContainer chieda %@",
+    "LiveContainer is getting %@": "LiveContainer sta ricevendo %@",
+    "LiveContainer stopped reading the app. Try again.":
+        "LiveContainer ha smesso di leggere l'app. Riprova.",
+    "LiveContainer didn't ask for the app. Open it, close what runs in it, then try again.":
+        "LiveContainer non ha chiesto l'app. Aprilo, chiudi quello che c'è in esecuzione, poi riprova.",
+
+    // MARK: - Links that add a source
+
+    "Add this source?": "Aggiungere questa sorgente?",
+    "Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one.":
+        "Le sue app, i loro aggiornamenti e le sue novità compaiono in Sorgenti. Aggiungi solo sorgenti di cui ti fidi: chiunque può pubblicarne una.",
+    "That link has no source in it. It needs ?url= followed by the https:// address of the source.":
+        "Quel link non contiene nessuna sorgente. Serve ?url= seguito dall'indirizzo https:// della sorgente.",
+    "That link names no app. It needs ?app= followed by the app's bundle ID.":
+        "Quel link non indica nessuna app. Serve ?app= seguito dal bundle id dell'app.",
+
+    // MARK: - Sources: news, and their links in and out
+
+    "There's no source link in it.": "Non contiene nessun link a una sorgente.",
+    "Added %d sources.": "%d sorgenti aggiunte.",
+    "Added 1 source.": "1 sorgente aggiunta.",
+    "You already had %d of them.": "%d le avevi già.",
+    "You already had 1 of them.": "1 l'avevi già.",
+    "%d more": "altre %d",
+    "Not added: %@": "Non aggiunte: %@",
+    "News": "Novità",
+    "Show all %d": "Mostra tutte e %d",
+    "Copy the links": "Copia i link",
+    "Save as a file": "Salva come file",
+    "Import sources": "Importa sorgenti",
+    "Copy a link that adds it": "Copia un link che la aggiunge",
+    "Read this source": "Leggi questa sorgente",
+    "Show its news": "Mostra le sue novità",
+    "Paste the links of sources, one under the other, or choose a file with them.":
+        "Incolla i link delle sorgenti, uno sotto l'altro, o scegli un file che li contiene.",
+    "Choose a file": "Scegli un file",
+    "Show %@": "Mostra %@",
+    "Read more": "Leggi tutto",
+
+    // MARK: - JIT: own scripts and Home Screen icons
+
+    "%@ stopped: %@": "%@ si è fermato: %@",
+    "In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.":
+        "In Impostazioni tocca Profilo scaricato, poi Installa. Dopo, l'icona di %@ sarà nella schermata Home.",
+    "Safari didn't take the profile. Try again, and tap Allow when Safari asks.":
+        "Safari non ha preso il profilo. Riprova, e tocca Consenti quando Safari lo chiede.",
+    "LiveContainer's script": "Script di LiveContainer",
+    "%@ isn't a script SideInstaller can keep: a .js file up to 512 KB.":
+        "%@ non è uno script che SideInstaller può tenere: serve un file .js fino a 512 KB.",
+    "%@ isn't a script that can run: %@": "%@ non è uno script eseguibile: %@",
+    "Add to the Home Screen": "Aggiungi alla schermata Home",
+    "Open Safari": "Apri Safari",
+    "An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.":
+        "Un'icona che apre %@ con il JIT, tramite SideInstaller. Safari chiede di un profilo: tocca Consenti, poi OK. Quindi, in Impostazioni, tocca Profilo scaricato e Installa.",
+    "Remove %@?": "Rimuovere %@?",
+    "Apps that use it go back to Auto.": "Le app che lo usano tornano su Auto.",
+    "Home Screen icon": "Icona nella schermata Home",
+    "Your own scripts": "I tuoi script",
+    "JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name.":
+        "Script JIT fatti per StikDebug (.js). Scegline uno nel menu sotto il nome di un'app.",
+    "Import a script": "Importa uno script",
+    "With JIT on, as soon as this iPhone's debugger is ready.":
+        "Con il JIT attivo, appena il debugger di questo iPhone è pronto.",
+
+    // MARK: - Mobile Data Mode with Clash Mi
+
+    "No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.":
+        "Niente Wi-Fi nei dintorni? Con l'app gratuita Clash Mi al posto di WireGuard funziona anche con i dati cellulare: le Impostazioni di SideInstaller mostrano come, in Connessione di riserva.",
+    "Use mobile data": "Usa i dati cellulare",
+    "On mobile data": "Su rete cellulare",
+    "On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't.":
+        "Con i dati cellulare, SideInstaller si connette con la Modalità dati cellulare, che richiede una VPN che resti attiva in modalità aereo. WireGuard in quel caso va in pausa; l'app gratuita Clash Mi no.",
+    "Get Clash Mi from the App Store.": "Scarica Clash Mi dall'App Store.",
+    "Tap Add to Clash Mi, then Add there.": "Tocca Aggiungi a Clash Mi, poi Aggiungi nell'app.",
+    "In Clash Mi, pick the profile SideInstaller and connect. Then come back here.":
+        "In Clash Mi scegli il profilo SideInstaller e connettiti. Poi torna qui.",
+    "Add to Clash Mi": "Aggiungi a Clash Mi",
+    "Waiting for Clash Mi to add the profile…": "In attesa che Clash Mi aggiunga il profilo…",
+    "It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is.":
+        "Funziona anche con il Wi-Fi. A differenza di quella di WireGuard, in questa VPN passa tutto il traffico di questo iPhone, che prosegue così com'è.",
+    "Clash Mi has the profile. Pick SideInstaller in it and connect.":
+        "Clash Mi ha il profilo. Scegli SideInstaller nell'app e connettiti.",
+    "Clash Mi isn't installed on this iPhone.": "Clash Mi non è installata su questo iPhone.",
+    "Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.":
+        "Clash Mi non ha aggiunto il profilo. Tocca Aggiungi a Clash Mi, poi Aggiungi nell'app.",
+
+    // MARK: - Proxy
+
+    "Proxy": "Proxy",
+    "The proxy can't be reached. Check its address and port.":
+        "Il proxy non è raggiungibile. Controlla indirizzo e porta.",
+    "That isn't a proxy of this kind.": "Quello non è un proxy di questo tipo.",
+    "The proxy refused the user name or password.":
+        "Il proxy ha rifiutato il nome utente o la password.",
+    "The proxy answers, but the internet can't be reached through it.":
+        "Il proxy risponde, ma attraverso di lui internet non è raggiungibile.",
+    "The proxy didn't answer in time.": "Il proxy non ha risposto in tempo.",
+    "The proxy is connected.": "Il proxy è connesso.",
+    "The proxy is connected, but %@ doesn't answer through it.":
+        "Il proxy è connesso, ma %@ non risponde attraverso di lui.",
+    "Use the proxy": "Usa il proxy",
+    "For a network that blocks Apple or GitHub. Signing in, the sources and downloads go through it; installing on this iPhone doesn't.":
+        "Per una rete che blocca Apple o GitHub. L'accesso, le sorgenti e i download passano dal proxy; l'installazione su questo iPhone no.",
+    "Address and port": "Indirizzo e porta",
+    "User name, if it has one": "Nome utente, se c'è",
+    "Password (unchanged)": "Password (invariata)",
+    "Password, if it has one": "Password, se c'è",
+    "Connect": "Connetti",
+    "Connecting…": "Connessione…",
+    "Type its address and port, such as proxy.example.com:8080.":
+        "Scrivi indirizzo e porta, ad esempio proxy.example.com:8080.",
+    "Remove the proxy": "Rimuovi il proxy",
+
+    // MARK: - About
+
+    "Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT.":
+        "Da qui arrivano il riutilizzo degli App ID, Apple TV, Apple Watch e altro. Di barismd, MIT.",
+    "How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT.":
+        "Come un'app arriva sull'Apple Watch passando dall'iPhone. Di AdminZachary, MIT.",
+
+    // MARK: - Certificates iOS refuses, and SideInstaller updating itself
+
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. Under Tools › Certificates, revoke the one SideInstaller signs with, then try again: it gets a new one.":
+        "iOS dice che il certificato con cui è stata firmata questa app non è più valido: è stato revocato o è scaduto. In Strumenti › Certificati revoca quello con cui firma SideInstaller, poi riprova: ne ottiene uno nuovo.",
+    "iOS says your certificate “%@” is no longer valid: it was revoked or has run out. Import another one under Settings › Signing, or pick your Apple ID there.":
+        "iOS dice che il tuo certificato “%@” non è più valido: è stato revocato o è scaduto. Importane un altro in Impostazioni › Firma, oppure scegli lì il tuo Apple ID.",
+    "This app's provisioning profile is banned (0xe8008024), so the device won't install it. Signing it again probably won't help: sign in with another Apple ID.":
+        "Il profilo di provisioning di questa app è bandito (0xe8008024), quindi il dispositivo non la installa. Firmarla di nuovo probabilmente non servirà: accedi con un altro Apple ID.",
+    "Your provisioning profile “%@” is banned (0xe8008024), so iOS won't install apps signed with it. Import another certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "Il tuo profilo di provisioning “%@” è bandito (0xe8008024), quindi iOS non installa le app firmate con quel profilo. Importa un altro certificato e un altro profilo in Impostazioni › Firma, oppure scegli lì il tuo Apple ID.",
+    "iOS refused your certificate":
+        "iOS ha rifiutato il tuo certificato",
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.":
+        "iOS dice che il certificato con cui è stata firmata questa app non è più valido: è stato revocato o è scaduto. Se la data di questo iPhone è sbagliata, correggila e tocca di nuovo Installa. Altrimenti revoca il certificato: SideInstaller ne ottiene uno nuovo e l'installazione continua. Non si può annullare.",
+    "SideInstaller closes when the new version is in place. That's iOS replacing it, not a crash: open it again from the Home Screen.":
+        "SideInstaller si chiude quando la nuova versione è al suo posto. È iOS che la sostituisce, non un crash: riaprila dalla schermata Home.",
+    "Open it again in a moment.":
+        "Riaprila tra un attimo.",
+    "This is the new SideInstaller, version %@. iOS closed the old one to put it in place.":
+        "Questo è il nuovo SideInstaller, versione %@. iOS ha chiuso quello vecchio per metterlo al suo posto.",
 ]

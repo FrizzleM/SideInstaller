@@ -853,6 +853,9 @@ else to choose here. `si_appid_quota` (`rust-core/src/account.rs`) counts the
 main App ID alone to match. App IDs registered for extensions before stay on the
 team until they expire.
 
+That's still the usual. Since change 24 an extension can have an App ID and a
+profile of its own where the caller asks for it.
+
 **13. `src/sideload/sideloader.rs` — Increased Memory Limit for every app but
 the app stores that refresh themselves (iLoader 2.4.1).**
 
@@ -981,6 +984,8 @@ from the version that installs. A `._` file that isn't AppleDouble stays, and
 an app given as a folder is left as it is. Tested by
 `leaves_out_the_watch_app_and_apple_double_files`. Upstream `main` (`a0742ec`,
 2026-12-03) still keeps `Watch/`.
+
+Since change 24, `Application::open` can leave it in, to be signed for a Watch.
 
 **17. `src/sideload/application.rs` — extract an IPA without setuid, setgid or
 read-only modes.**
@@ -1160,10 +1165,78 @@ check isideload` reports these files until it's committed there as `isideload
 change 23`. Tests: `cargo test -p isideload --lib anisette::`. Tried against
 Apple with a serial number only, and made-up accounts (2026-12-28, change 2).
 
+**24. `src/sideload/sign_as.rs`, `signed_entitlements.rs` (new), `application.rs`,
+`bundle.rs`, `sideloader.rs`, `sign.rs`, `src/dev/app_groups.rs`, `app_ids.rs`,
+`device_type.rs`, `devices.rs` — sign an app as something other than the usual.**
+
+The usual is one App ID, `<bundle ID>.<team>`, whose profile the extensions
+share, in one app group, for an iPhone. `sign_app` takes a `SignAs` for what
+differs, whose default changes nothing, and returns a `SignedApp` that says what
+the app was signed as, so that a refresh can repeat it:
+
+- `app_id`: another App ID the team has, of an app that's no longer on the
+  device. A free Apple ID gets 10 a week and can't give one back.
+- `extension_ids`: an App ID and a profile for each extension, for the few apps
+  whose extensions iOS refuses under the app's profile. `sign` takes one profile
+  per `Signer`; any extension without one gets the app's, as before.
+- `known_ids`: what its parts are called where it's installed.
+- `app_groups`: in place of its own (LiveContainer's copies share the first
+  one's).
+- `watches`: the UDIDs of the Apple Watches its Watch app is signed for.
+  Without any it's left out (change 16). The Watch app and its extension each
+  need an App ID and a watchOS profile, and names under the app's.
+- `tv`: a profile of tvOS's, for an Apple TV.
+
+When Apple lets the team register fewer App IDs than the app needs, extensions
+take ones the team has under the app's that nothing here uses (`fit_app_ids`).
+
+An app that came with app groups of its own keeps them all, each with the team
+after its name as AltStore writes them (`Application::app_groups`, from the
+old signature's entitlements). They used to be replaced by the one group, so an
+app that shares data through more than one, or looks for its own, lost it.
+Apple gets all of them in one `assignApplicationGroupToAppId`, since each such
+request replaces the ones before it. `ALTAppGroups` lists them.
+
+`Application::special_app` also knows LiveContainer's extra copies by their URL
+schemes (`livecontainer`), under any bundle ID.
+
+`DeveloperDeviceType::add_platform`: an Apple TV's and an Apple Watch's requests
+go to the `ios/` service with `DTDK_Platform` in them, as AltSign and BariStore
+send them, instead of to `tvos/` and `watchos/`.
+
+After BariStore (MIT, https://github.com/Barismd/BariStore), whose Python does
+all of this, and for the Watch after WatchBridge (MIT, AdminZachary), which it
+follows. Tests: `cargo test -p isideload --lib sideload::`; an app with a Watch
+app signed here passes `codesign --verify --strict` on a Mac (2026-12-30). No
+Watch, Apple TV or real Apple ID has seen it. Not in the fork's branch yet.
+
+**25. `src/proxy.rs` (new), `lib.rs`, `src/auth/grandslam.rs`,
+`src/anisette/remote_v3/mod.rs`, `Cargo.toml` — go through a proxy.**
+
+`proxy::set` names an HTTP or SOCKS5 proxy for the whole process, and every
+client and websocket made from then on goes through it: GrandSlam, the developer
+services, and the anisette server with its provisioning websocket, which
+reqwest's clients don't cover, so `proxy::websocket` dials the proxy itself. The
+proxy resolves the names. A client made before keeps its way. `proxy::answers`
+tries a proxy before it's set and says what's wrong with it. reqwest gets its
+`socks` feature. Tested against stand-in HTTP and SOCKS5 proxies (`cargo test -p
+isideload --lib proxy::`); no real one. Not in the fork's branch yet.
+
+**26. `src/sideload/cert_identity.rs` — pass over a certificate iOS would refuse.**
+
+`find_matching` took the first certificate with this iPhone's key, whatever
+became of it. One that has run out, or that Apple lists as revoked, signs an app
+that installd then refuses with 0xe8008018 ("The identity used to sign the
+executable is no longer valid"). Those are passed over now, and of several that
+are good the one that lasts longest is taken, with its serial number and last day
+in the log. Any other status counts as good, since leaving out a certificate that
+works would have the user revoke it. Tests: `cargo test -p isideload --lib
+cert_identity`. Not in the fork's branch yet.
+
 ## Moving to a newer upstream
 
 Rebase the fork branch onto the new revision (NOTES.md, "Vendored crates"),
-after committing changes 16–18, 21, 22, change 2's part on -29004 and change 3's
+after committing changes 16–18, 21–26, change 2's part on -29004 and change 3's
 other-number fix to it (they're in this folder only for now, so `scripts/vendor-forks.sh check` reports them),
 and drop or shrink each commit whose change upstream now has. What to watch
 for, change by change:
@@ -1216,6 +1289,10 @@ Changes 19, 20 and 21 are local; upstream `main` (`326e562`) has neither 19 nor
 20, and `aa13fec` (2026-12-14) still unpacks into `<temp>/<file name>_extracted`.
 A rebase that drops 21 leaves the app with nothing to delete, since it knows an
 unpacked app by the folder 21 gives it.
+
+A rebase has to keep changes 24 and 25, which upstream doesn't have, or the app
+loses what `si_sign_ipa` and `si_proxy_set` offer (App ID reuse, extensions with
+App IDs, own app groups, Apple Watch and Apple TV apps, the proxy).
 
 Upstream's `README.md` is a symlink to the workspace root, which doesn't exist
 here; this file replaces it, and the fork's first commit points `readme` in

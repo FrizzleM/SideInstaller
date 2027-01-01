@@ -66,7 +66,8 @@ final class PairingLiveActivity: PairingCodeSurface {
             await endAll()
             do {
                 activity = try PairingActivity.request(
-                    attributes: PairingActivityAttributes(), content: Self.content(.waiting))
+                    attributes: PairingActivityAttributes(rightToLeft: Localizer.shared.language.isRightToLeft),
+                    content: Self.content(.waiting))
                 Engine.shared.log("Live Activity: started.")
             } catch {
                 // The popup in the app still shows the code.

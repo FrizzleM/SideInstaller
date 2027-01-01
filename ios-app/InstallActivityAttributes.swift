@@ -14,6 +14,10 @@ import Foundation
 /// into the widget extension, which draws it.
 struct InstallActivityAttributes: ActivityAttributes {
 
+    /// Whether the copy runs from right to left; nil in an activity from
+    /// before any did.
+    var rightToLeft: Bool?
+
     struct ContentState: Codable, Hashable, Sendable {
         enum Stage: String, Codable, Hashable, Sendable {
             /// Working through the steps.

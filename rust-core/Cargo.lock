@@ -3194,6 +3194,7 @@ dependencies = [
  "sha2 0.11.0",
  "tar",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "tracing-subscriber",
  "x25519-dalek",

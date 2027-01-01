@@ -28,7 +28,7 @@ Authorization requests may be directed to the copyright holder via the official 
 
 ## 4. Attribution
 
-Projects that incorporate the Software must credit "SideInstaller by FrizzleM & Cyberfilo" and link to the official repository in their documentation or about section.
+Projects that incorporate the Software must credit "SideInstaller by FrizzleM" and link to the official repository in their documentation or about section.
 
 ## 5. Termination
 

@@ -18,7 +18,7 @@ let turkishStrings: [String: String] = [
     "Cancelling": "İptal ediliyor",
     "Installed": "Yüklendi",
     "Something went wrong": "Bir şeyler ters gitti",
-    "an app by Frizzle & Cyberfilo": "Frizzle & Cyberfilo tarafından bir uygulama",
+    "an app by Frizzle": "Frizzle tarafından bir uygulama",
     "device": "cihaz",
 
     // MARK: - Welcome
@@ -326,6 +326,9 @@ let turkishStrings: [String: String] = [
     "Downloading the developer disk image… %d%%": "Geliştirici disk görüntüsü indiriliyor… %%%d",
     "Setting": "Ayarlanıyor",
     "Reset to real location": "Gerçek konuma sıfırla",
+    "Some apps can tell": "Bazı uygulamalar anlar",
+    "iOS marks a location set this way as simulated, and any app that asks can see that. Attendance apps, banks and some games may refuse it. SideInstaller can't hide the mark: to use one of them, reset to the real location first, then open it again.":
+        "iOS bu şekilde ayarlanan konumu simüle edilmiş olarak işaretler ve bunu soran her uygulama görebilir. Mesai takip uygulamaları, bankalar ve bazı oyunlar bu konumu reddedebilir. SideInstaller bu işareti gizleyemez: bunlardan birini kullanmak için önce gerçek konuma sıfırla, sonra uygulamayı yeniden aç.",
     "Location set to %@.": "Konum %@ olarak ayarlandı.",
     "Location reset. The device is using its own again.": "Konum sıfırlandı. Cihaz yine kendi konumunu kullanıyor.",
     "That isn't a valid coordinate.": "Bu geçerli bir koordinat değil.",
@@ -430,6 +433,7 @@ let turkishStrings: [String: String] = [
     "Recommended": "Önerilen",
     "Select all": "Tümünü seç",
     "None": "Hiçbiri",
+    "Value|None": "Yok",
     "Enable %d selected": "Seçilenleri etkinleştir (%d)",
     "Asking Apple": "Apple'a soruluyor",
     "%d of %d enabled": "%d / %d etkin",
@@ -495,7 +499,8 @@ let turkishStrings: [String: String] = [
     "Expires in %d days — %@": "%d gün içinde doluyor — %@",
     "Expired %@": "Süresi doldu %@",
     "Unused profiles": "Kullanılmayan profiller",
-    "Issued to App IDs no installed app is running on.": "Yüklü hiçbir uygulamanın çalışmadığı App ID'lere verilmiş.",
+    "Issued to App IDs no installed app is running on, by whichever app or service signed them. iOS keeps each until it runs out.":
+        "Yüklü hiçbir uygulamanın çalışmadığı App ID'lere, onları imzalayan uygulama ya da hizmet tarafından verilmiş. iOS her birini süresi dolana kadar tutar.",
     "Older profiles": "Eski profiller",
     "Bundle identifier": "Paket tanımlayıcı",
     "App ID": "App ID",
@@ -1017,6 +1022,7 @@ let turkishStrings: [String: String] = [
     "Copied": "Kopyalandı",
     "Send each coin only on the network shown. Crypto sent on another network can't be recovered.":
         "Her kripto parayı yalnızca gösterilen ağda gönder. Başka bir ağda gönderilen kripto para geri alınamaz.",
+    "Developers": "Geliştiriciler",
     "Special thanks": "Özel teşekkürler",
     "For idevice, the library SideInstaller talks to your iPhone through. None of this exists without it.":
         "idevice için — SideInstaller'ın iPhone'unla konuştuğu kütüphane. O olmadan bunların hiçbiri olmazdı.",
@@ -1310,6 +1316,8 @@ let turkishStrings: [String: String] = [
         "Güncelle",
     "Your sources":
         "Kaynakların",
+    "All sources":
+        "Tüm kaynaklar",
     "Check for updates":
         "Güncellemeleri denetle",
     "Copy link":
@@ -1471,8 +1479,8 @@ let turkishStrings: [String: String] = [
         "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten itibaren, bunun gibi lockdown eşleme dosyalarında bunu yapar. Bunun yerine bu iPhone'u kendisiyle eşle: Araçlar › Eşleme altında “Yeniden oluştur”a dokun ya da önce eşlemeyi yapan Yükle'ye dokun.",
     "This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.":
         "Bu iPhone bağlantıyı açılır açılmaz kesti. iOS 26.4'ten beri lockdown eşleme dosyalarında (bunun gibi) bunu yapar; aynı türden yenisi yardımcı olmaz. Uzaktan eşleme dosyası hâlâ çalışır: bilgisayarda idevice_pair'i aç, “Remote pairing” seç, “Create” sonra “Save to file…”e tıkla ve dosyayı “Eşleme dosyası” altında içe aktar.",
-    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.":
-        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Wi-Fi'a bağlan ya da LocalDevVPN bağlıyken Uçak Modu'nu aç, sonra yeniden dene.",
+    "This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with %@ connected, then try again.":
+        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda eşleme bağlantı noktasını kapalı tutuyor, bu yüzden %@:%d bağlantıyı reddetti. Wi-Fi'a bağlan ya da %@ bağlıyken Uçak Modu'nu aç, sonra yeniden dene.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Use Loopback in WireGuard instead: SideInstaller's Settings show how, under Backup connection.":
         "LocalDevVPN yüklü değil ve App Store'dan kaldırıldı. Bunun yerine WireGuard'da Loopback'i kullan: SideInstaller'ın Ayarlar'ı, Yedek bağlantı altında nasıl yapılacağını gösterir.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one. See the steps above.":
@@ -1536,15 +1544,15 @@ let turkishStrings: [String: String] = [
     "iOS runs one VPN at a time, so turning on Loopback turns off any other.":
         "iOS aynı anda tek VPN çalıştırır, bu yüzden Loopback'i açmak diğer VPN'leri kapatır.",
     "Backup connection": "Yedek bağlantı",
-    "This iPhone is on mobile data, and iOS doesn't accept new connections over LocalDevVPN then.":
-        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda LocalDevVPN üzerinden yeni bağlantı kabul etmiyor.",
+    "This iPhone is on mobile data, and iOS doesn't accept new connections over %@ then.":
+        "Bu iPhone mobil veri kullanıyor ve iOS bu durumda %@ üzerinden yeni bağlantı kabul etmiyor.",
     "Wi-Fi or Personal Hotspot is simpler: with either on, SideInstaller connects by itself. Turn one on and try again.":
         "Wi-Fi veya Kişisel Erişim Noktası daha kolay: biri açıkken SideInstaller kendi başına bağlanır. Birini aç ve yeniden dene.",
     "Use Wi-Fi or Hotspot Instead": "Wi-Fi veya erişim noktası kullan",
-    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and LocalDevVPN connected.":
-        "Açmak için Uçak Modu'na dokun. Wi-Fi'ı kapalı, LocalDevVPN'i bağlı bırak.",
-    "Airplane Mode is on, but LocalDevVPN isn't connected. Connect it again.":
-        "Uçak Modu açık ama LocalDevVPN bağlı değil. Yeniden bağla.",
+    "Tap Airplane Mode to turn it on. Leave Wi-Fi off and %@ connected.":
+        "Açmak için Uçak Modu'na dokun. Wi-Fi'ı kapalı, %@'i bağlı bırak.",
+    "Airplane Mode is on, but %@ isn't connected. Connect it again.":
+        "Uçak Modu açık ama %@ bağlı değil. Yeniden bağla.",
     "Connection": "Bağlantı",
     "Backup app": "Yedek uygulama",
     "This iPhone": "Bu iPhone",
@@ -2026,4 +2034,312 @@ let turkishStrings: [String: String] = [
     "Builds from before a release. They may be unstable.":
         "Sürümden önceki derlemeler. Kararsız olabilirler.",
     "Screenshots": "Ekran görüntüleri",
+
+    // MARK: - App IDs: taking over a free one, and one for each extension
+
+    "Use one that's free": "Boşta olan birini kullan",
+    "Or use one that's free": "Ya da boşta olan birini kullan",
+    "These App IDs belong to apps that are gone. The app you pick one for is installed under its bundle ID, and its updates and refreshes keep it.":
+        "Bu App ID'ler artık olmayan uygulamalara ait. Birini seçtiğin uygulama onun paket kimliğiyle yüklenir; güncellemeleri ve yenilemeleri de onu korur.",
+    "Its extensions get an App ID each, so signing registers %d. Each counts for 7 days.":
+        "Uzantılarının her biri bir App ID alır, bu yüzden imzalama %d App ID kaydeder. Her biri 7 gün sayılır.",
+    "An App ID for each extension": "Her uzantı için bir App ID",
+    "An App ID for its extension takes one more of yours. Only for an app that's refused without it.":
+        "Uzantısı için bir App ID, seninkilerden bir tane daha kullanır. Yalnızca onsuz reddedilen bir uygulama için.",
+    "An App ID for each extension takes %d more of yours. Only for an app that's refused without them.":
+        "Her uzantı için bir App ID, seninkilerden %d tane daha kullanır. Yalnızca onlarsız reddedilen bir uygulama için.",
+    "Used by %@": "Kullanan: %@",
+    "Free: no app uses it": "Boşta: hiçbir uygulama kullanmıyor",
+    "Used by": "Kullanan",
+    "No app on this iPhone": "Bu iPhone'da hiçbir uygulama",
+    "%@ has an extension signed with the app's own profile, and it was refused that way.":
+        "%@ uygulamasının kendi profiliyle imzalanmış bir uzantısı var ve bu hâliyle reddedildi.",
+    "%@ has %d extensions signed with the app's own profile, and it was refused that way.":
+        "%@ uygulamasının kendi profiliyle imzalanmış %d uzantısı var ve bu hâliyle reddedildi.",
+    "Its extensions were refused": "Uzantıları reddedildi",
+    "With an App ID of its own it may work: that takes one more of your App IDs. Or leave it out under Customize.":
+        "Kendi App ID'siyle çalışabilir: App ID'lerinden bir tane daha kullanır. Ya da Özelleştir'de dışarıda bırak.",
+    "With an App ID each they may work: that takes %d more of your App IDs. Or leave extensions out under Customize.":
+        "Her birine bir App ID ile çalışabilirler: App ID'lerinden %d tane daha kullanır. Ya da Özelleştir'de bazı uzantıları dışarıda bırak.",
+    "Give each an App ID": "Her birine bir App ID ver",
+
+    // MARK: - Deleting an app, signing it again and updating all
+
+    "An install is already running. Wait for it to finish, then update.":
+        "Zaten bir yükleme sürüyor. Bitmesini bekle, sonra güncelle.",
+    "An install is already running. Wait for it to finish, then delete the app.":
+        "Zaten bir yükleme sürüyor. Bitmesini bekle, sonra uygulamayı sil.",
+    "Nothing was updated.": "Hiçbir şey güncellenmedi.",
+    "Downloading %@": "%@ indiriliyor",
+    "Updating %@": "%@ güncelleniyor",
+    "Updated %d of %d apps.": "%2$d uygulamadan %1$d tanesi güncellendi.",
+    "Updated %@.": "Güncellendi: %@.",
+    "The app and its data are deleted from this iPhone.":
+        "Uygulama ve verileri bu iPhone'dan silinir.",
+    "Your apps are being refreshed. Wait for that to finish, then try again.":
+        "Uygulamaların yenileniyor. Bitmesini bekle, sonra yeniden dene.",
+    "What the source has for %@ isn't an IPA.": "Kaynağın %@ için sunduğu dosya bir IPA değil.",
+    "The source has another app there now (%@).":
+        "Kaynakta orada artık başka bir uygulama var (%@).",
+    "SideInstaller doesn't have its IPA any more.": "IPA'sı artık SideInstaller uygulamasında yok.",
+    "Update %@?": "%@ güncellensin mi?",
+    "Update %d apps?": "%d uygulama güncellensin mi?",
+    "Update all": "Tümünü güncelle",
+    "They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.":
+        "Kaynaklarından indirilir, imzalanır ve bu iPhone'daki kopyaların üzerine yüklenir; kopyalar verilerini korur.",
+
+    // MARK: - Apple Watch
+
+    "Tap Trust on your Apple Watch": "Apple Watch'unda Güven'e dokun",
+    "Installing on your Apple Watch": "Apple Watch'una yükleniyor",
+    "Not on the Watch yet": "Henüz Watch'ta değil",
+    "Your Apple Watch asks whether to trust SideInstaller, this one time. Keep it unlocked and close to your iPhone.":
+        "Apple Watch'un yalnızca bu seferlik SideInstaller'a güvenilip güvenilmeyeceğini soruyor. Kilidini açık tut ve iPhone'una yakın olsun.",
+    "Skip the Apple Watch app": "Apple Watch uygulamasını atla",
+    "Install on Apple Watch": "Apple Watch'a yükle",
+    "Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own.":
+        "Apple Watch uygulaması bu iPhone'la eşli Watch'a gider ve kendi App ID'lerine ihtiyaç duyar.",
+    "Install its Apple Watch app": "Apple Watch uygulamasını yükle",
+    "Its Apple Watch app was left out: no paired Apple Watch was found.":
+        "Apple Watch uygulaması dışarıda bırakıldı: eşli bir Apple Watch bulunamadı.",
+    "Its Apple Watch app doesn't run on this Watch.":
+        "Apple Watch uygulaması bu Watch'ta çalışmıyor.",
+    "Its Apple Watch app wasn't installed. Unlock the Watch, keep it close and refresh the app to try again.":
+        "Apple Watch uygulaması yüklenmedi. Watch'un kilidini aç, yakında tut ve yeniden denemek için uygulamayı yenile.",
+    "Its Apple Watch app wasn't refreshed: %@": "Apple Watch uygulaması yenilenmedi: %@",
+
+    // MARK: - Apple TV
+
+    "That Apple TV isn't paired any more.": "O Apple TV artık eşli değil.",
+    "Join Wi-Fi first: the Apple TV has to be on the same network as this iPhone.":
+        "Önce Wi-Fi'a bağlan: Apple TV bu iPhone'la aynı ağda olmalı.",
+    "Connecting to %@": "Bağlanılıyor: %@",
+    "%@ no longer accepts SideInstaller's pairing. Pair it again.":
+        "%@, SideInstaller eşlemesini artık kabul etmiyor. Yeniden eşle.",
+    "%@ doesn't answer. Turn it on, on the same Wi-Fi as this iPhone, then try again.":
+        "%@ yanıt vermiyor. Bu iPhone'la aynı Wi-Fi'da aç, sonra yeniden dene.",
+    "Looking for an Apple TV": "Apple TV aranıyor",
+    "SideInstaller found no Apple TV that's ready to pair. On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices and stay on that page, then try again. If it's open already, check that Local Network is on for SideInstaller in this iPhone's Settings.":
+        "SideInstaller eşlemeye hazır bir Apple TV bulamadı. Apple TV'de Ayarlar › Kumandalar ve Aygıtlar › Remote Uygulaması ve Aygıtlar'ı aç, o sayfada kal ve yeniden dene. Zaten açıksa bu iPhone'un Ayarlar'ında SideInstaller için Yerel Ağ'ın açık olduğuna bak.",
+    "Paired with %@, but it doesn't answer yet. Try to install an app in a moment.":
+        "%@ ile eşlendi ama henüz yanıt vermiyor. Birazdan bir uygulama yüklemeyi dene.",
+    "The Apple TV wants a pause after so many tries. Pair again in %d seconds.":
+        "Apple TV bu kadar denemeden sonra ara istiyor. %d saniye sonra yeniden eşle.",
+    "The Apple TV didn't finish pairing. Open its Remote App and Devices page again, then try again.":
+        "Apple TV eşlemeyi tamamlamadı. Remote Uygulaması ve Aygıtlar sayfasını yeniden aç, sonra tekrar dene.",
+    "That wasn't the code. Open the Remote App and Devices page on the Apple TV again, then try again.":
+        "Kod bu değildi. Apple TV'de Remote Uygulaması ve Aygıtlar sayfasını yeniden aç, sonra tekrar dene.",
+    "Paired with %@.": "%@ ile eşlendi.",
+    "Turn on Developer Mode there too: Settings › Privacy & Security › Developer Mode.":
+        "Geliştirici Modu'nu orada da aç: Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu.",
+    "Signing %@": "%@ imzalanıyor",
+    "This Apple TV already has three apps signed with a free Apple ID, the most tvOS allows, counting expired ones. Delete one of them, then try again.":
+        "Bu Apple TV'de ücretsiz Apple kimliğiyle imzalanmış üç uygulama zaten var; süresi dolanlarla birlikte tvOS en fazla bu kadarına izin verir. Birini sil, sonra yeniden dene.",
+    "%@ isn't an Apple TV app.": "%@ bir Apple TV uygulaması değil.",
+    "SideInstaller can't read that IPA any more. Import it again.":
+        "SideInstaller o IPA'yı artık okuyamıyor. Yeniden içe aktar.",
+    "%@ needs tvOS %@ or later, and this Apple TV runs tvOS %@.":
+        "%@ için tvOS %@ veya sonrası gerekiyor, bu Apple TV ise tvOS %@ çalıştırıyor.",
+    "Signing in to Apple": "Apple'da oturum açılıyor",
+    "%@ is on %@.": "%@ artık burada: %@.",
+    "%@ has to be signed again this time, and SideInstaller doesn't have the IPA it was installed from. Import it and install it again.":
+        "%@ bu sefer yeniden imzalanmalı ve yüklendiği IPA SideInstaller uygulamasında yok. IPA'yı içe aktar ve yeniden yükle.",
+    "SideInstaller hasn't installed an app on an Apple TV yet, so there's nothing to refresh.":
+        "SideInstaller henüz bir Apple TV'ye uygulama yüklemedi, bu yüzden yenilenecek bir şey yok.",
+    "Deleting %@": "%@ siliniyor",
+    "Forget %@?": "%@ unutulsun mu?",
+    "Forget": "Unut",
+    "To install apps there again, pair it again.":
+        "Oraya yeniden uygulama yüklemek için tekrar eşle.",
+    "SideInstaller can't refresh its apps any more: each stops opening once its days run out.":
+        "SideInstaller artık uygulamalarını yenileyemez: her biri günleri bitince açılmaz olur.",
+    "Stopping after this step": "Bu adımdan sonra duracak",
+    "That wasn't the code. Type the new one the Apple TV shows.":
+        "Kod bu değildi. Apple TV'nin gösterdiği yeni kodu yaz.",
+    "Type the code the Apple TV shows.": "Apple TV'nin gösterdiği kodu yaz.",
+    "Code": "Kod",
+    "Pair": "Eşle",
+    "Which Apple TV?": "Hangi Apple TV?",
+    "Pair another Apple TV": "Başka bir Apple TV eşle",
+    "Pair your Apple TV": "Apple TV'ni eşle",
+    "Connect the Apple TV and this iPhone to the same network.":
+        "Apple TV'yi ve bu iPhone'u aynı ağa bağla.",
+    "On the Apple TV, open Settings › Remotes and Devices › Remote App and Devices, and stay on that page.":
+        "Apple TV'de Ayarlar › Kumandalar ve Aygıtlar › Remote Uygulaması ve Aygıtlar'ı aç ve o sayfada kal.",
+    "Tap Pair here, then type the code the Apple TV shows.":
+        "Burada Eşle'ye dokun, sonra Apple TV'nin gösterdiği kodu yaz.",
+    "Apps made for Apple TV are signed with your Apple ID, as on this iPhone, and last 7 days on a free one.":
+        "Apple TV için yapılan uygulamalar bu iPhone'daki gibi Apple kimliğinle imzalanır ve ücretsiz bir kimlikle 7 gün çalışır.",
+    "SideInstaller hasn't put an app there yet.": "SideInstaller oraya henüz bir uygulama koymadı.",
+    "Install an app": "Uygulama yükle",
+    "Install on %@": "Yükle: %@",
+    "Only apps made for Apple TV (tvOS) run there. They use your Apple ID's App IDs, too.":
+        "Orada yalnızca Apple TV (tvOS) için yapılan uygulamalar çalışır. Onlar da Apple kimliğinin App ID'lerini kullanır.",
+    "Installed on": "Yüklü olduğu yer",
+    "Sign again": "Yeniden imzala",
+    "Delete app": "Uygulamayı sil",
+    "Delete %@?": "%@ silinsin mi?",
+    "The app and its data are deleted from the Apple TV.":
+        "Uygulama ve verileri Apple TV'den silinir.",
+    "On Apple TV": "Apple TV'de",
+    "Minimum tvOS": "En düşük tvOS",
+    "SideInstaller is busy with your Apple TV. Wait for it to finish, then try again.":
+        "SideInstaller Apple TV'nle meşgul. Bitmesini bekle, sonra yeniden dene.",
+    "Apple wouldn't register the Apple TV (%@).": "Apple, Apple TV'yi kaydetmedi (%@).",
+    "%@ is an Apple TV app. Install it from Tools › Apple TV.":
+        "%@ bir Apple TV uygulaması. Araçlar › Apple TV'den yükle.",
+
+    // MARK: - LiveContainer: its copies, and installing into it
+
+    "It takes no App ID there, and isn't one of a free Apple ID's 3 apps.":
+        "Orada App ID kullanmaz ve ücretsiz bir Apple kimliğinin 3 uygulamasından sayılmaz.",
+    "Install as": "Şu olarak yükle",
+    "LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows.":
+        "LiveContainer2 ve 3, LiveContainer'da paylaşılan uygulamaya dönüştürdüğün uygulamaları açar; böylece ikisi aynı anda açık olabilir. Önce LiveContainer'ın kendisini yükle. Her kopya, ücretsiz bir Apple kimliğinin izin verdiği üç uygulamadan biri sayılır.",
+    "Install LiveContainer with this Apple ID first: its copies share its apps.":
+        "Önce LiveContainer'ı bu Apple kimliğiyle yükle: kopyaları onun uygulamalarını paylaşır.",
+    "SideInstaller makes copies of LiveContainer with an Apple ID only. Pick yours under Settings › Signing.":
+        "SideInstaller LiveContainer kopyalarını yalnızca Apple kimliğiyle yapar. Seninkini Ayarlar › İmzalama'da seç.",
+    "Opening LiveContainer": "LiveContainer açılıyor",
+    "LiveContainer has %@ and installs it now.": "%@ LiveContainer'da ve şimdi yükleniyor.",
+    "Waiting for LiveContainer to ask for %@": "LiveContainer'ın istemesi bekleniyor: %@",
+    "LiveContainer is getting %@": "LiveContainer alıyor: %@",
+    "LiveContainer stopped reading the app. Try again.":
+        "LiveContainer uygulamayı okumayı bıraktı. Yeniden dene.",
+    "LiveContainer didn't ask for the app. Open it, close what runs in it, then try again.":
+        "LiveContainer uygulamayı istemedi. Onu aç, içinde çalışanı kapat, sonra yeniden dene.",
+
+    // MARK: - Links that add a source
+
+    "Add this source?": "Bu kaynak eklensin mi?",
+    "Its apps, their updates and its news show under Sources. Only add a source you trust: anyone can publish one.":
+        "Uygulamaları, güncellemeleri ve haberleri Kaynaklar'da görünür. Yalnızca güvendiğin bir kaynağı ekle: herkes bir kaynak yayınlayabilir.",
+    "That link has no source in it. It needs ?url= followed by the https:// address of the source.":
+        "O bağlantıda kaynak yok. ?url= ve ardından kaynağın https:// adresi gerekiyor.",
+    "That link names no app. It needs ?app= followed by the app's bundle ID.":
+        "O bağlantı bir uygulama belirtmiyor. ?app= ve ardından uygulamanın paket kimliği gerekiyor.",
+
+    // MARK: - Sources: news, and their links in and out
+
+    "There's no source link in it.": "İçinde kaynak bağlantısı yok.",
+    "Added %d sources.": "%d kaynak eklendi.",
+    "Added 1 source.": "1 kaynak eklendi.",
+    "You already had %d of them.": "%d tanesi zaten sende vardı.",
+    "You already had 1 of them.": "1 tanesi zaten sende vardı.",
+    "%d more": "%d tane daha",
+    "Not added: %@": "Eklenmeyenler: %@",
+    "News": "Haberler",
+    "Show all %d": "Tümünü göster (%d)",
+    "Copy the links": "Bağlantıları kopyala",
+    "Save as a file": "Dosya olarak kaydet",
+    "Import sources": "Kaynakları içe aktar",
+    "Copy a link that adds it": "Onu ekleyen bir bağlantı kopyala",
+    "Read this source": "Bu kaynağı oku",
+    "Show its news": "Haberlerini göster",
+    "Paste the links of sources, one under the other, or choose a file with them.":
+        "Kaynakların bağlantılarını alt alta yapıştır ya da içinde bulundukları dosyayı seç.",
+    "Choose a file": "Dosya seç",
+    "Show %@": "%@ göster",
+    "Read more": "Devamını oku",
+
+    // MARK: - JIT: own scripts and Home Screen icons
+
+    "%@ stopped: %@": "%@ durdu: %@",
+    "In Settings, tap Profile Downloaded, then Install. After that, the icon for %@ is on the Home Screen.":
+        "Ayarlar'da Profil İndirildi'ye, sonra Yükle'ye dokun. Ardından %@ simgesi Ana Ekran'da olur.",
+    "Safari didn't take the profile. Try again, and tap Allow when Safari asks.":
+        "Safari profili almadı. Yeniden dene ve Safari sorunca İzin Ver'e dokun.",
+    "LiveContainer's script": "LiveContainer'ın betiği",
+    "%@ isn't a script SideInstaller can keep: a .js file up to 512 KB.":
+        "%@, SideInstaller'ın saklayabileceği bir betik değil: en fazla 512 KB'lık bir .js dosyası olmalı.",
+    "%@ isn't a script that can run: %@": "%@ çalışabilecek bir betik değil: %@",
+    "Add to the Home Screen": "Ana Ekran'a ekle",
+    "Open Safari": "Safari'yi aç",
+    "An icon that opens %@ with JIT, through SideInstaller. Safari asks about a profile: tap Allow, then Done. Then, in Settings, tap Profile Downloaded and Install.":
+        "SideInstaller üzerinden %@ uygulamasını JIT ile açan bir simge. Safari bir profil sorar: İzin Ver'e, sonra Bitti'ye dokun. Ardından Ayarlar'da Profil İndirildi'ye ve Yükle'ye dokun.",
+    "Remove %@?": "%@ kaldırılsın mı?",
+    "Apps that use it go back to Auto.": "Onu kullanan uygulamalar Otomatik'e döner.",
+    "Home Screen icon": "Ana Ekran simgesi",
+    "Your own scripts": "Kendi betiklerin",
+    "JIT scripts made for StikDebug (.js). Pick one in the menu under an app's name.":
+        "StikDebug için yapılmış JIT betikleri (.js). Bir uygulamanın adının altındaki menüden birini seç.",
+    "Import a script": "Betik içe aktar",
+    "With JIT on, as soon as this iPhone's debugger is ready.":
+        "JIT açıkken, bu iPhone'un hata ayıklayıcısı hazır olur olmaz.",
+
+    // MARK: - Mobile Data Mode with Clash Mi
+
+    "No Wi-Fi around? With the free app Clash Mi in place of WireGuard it works on mobile data too: SideInstaller's Settings show how, under Backup connection.":
+        "Yakında Wi-Fi yok mu? WireGuard yerine ücretsiz Clash Mi uygulamasıyla mobil veride de çalışır: nasıl yapılacağı SideInstaller Ayarlar'ında, Yedek bağlantı'da.",
+    "Use mobile data": "Mobil veri kullan",
+    "On mobile data": "Mobil veride",
+    "On mobile data, SideInstaller connects with Mobile Data Mode, which needs a VPN that keeps going in Airplane Mode. WireGuard pauses then; the free app Clash Mi doesn't.":
+        "Mobil veride SideInstaller Mobil Veri Modu ile bağlanır; bu da Uçak Modu'nda çalışmayı sürdüren bir VPN ister. WireGuard o sırada duraklar; ücretsiz Clash Mi uygulaması duraklamaz.",
+    "Get Clash Mi from the App Store.": "Clash Mi'yi App Store'dan al.",
+    "Tap Add to Clash Mi, then Add there.": "Clash Mi'ye ekle'ye, sonra orada Ekle'ye dokun.",
+    "In Clash Mi, pick the profile SideInstaller and connect. Then come back here.":
+        "Clash Mi'de SideInstaller profilini seç ve bağlan. Sonra buraya dön.",
+    "Add to Clash Mi": "Clash Mi'ye ekle",
+    "Waiting for Clash Mi to add the profile…": "Clash Mi'nin profili eklemesi bekleniyor…",
+    "It works on Wi-Fi too. Unlike WireGuard's, this VPN carries all of this iPhone's traffic, which goes on as it is.":
+        "Wi-Fi'da da çalışır. WireGuard'ınkinden farklı olarak bu VPN, iPhone'unun tüm trafiğini taşır; trafik olduğu gibi yoluna devam eder.",
+    "Clash Mi has the profile. Pick SideInstaller in it and connect.":
+        "Profil Clash Mi'de. Orada SideInstaller profilini seç ve bağlan.",
+    "Clash Mi isn't installed on this iPhone.": "Clash Mi bu iPhone'da yüklü değil.",
+    "Clash Mi didn't add the profile. Tap Add to Clash Mi, then Add there.":
+        "Clash Mi profili eklemedi. Clash Mi'ye ekle'ye, sonra orada Ekle'ye dokun.",
+
+    // MARK: - Proxy
+
+    "Proxy": "Proxy",
+    "The proxy can't be reached. Check its address and port.":
+        "Proxy'ye ulaşılamıyor. Adresini ve portunu kontrol et.",
+    "That isn't a proxy of this kind.": "Bu, o türden bir proxy değil.",
+    "The proxy refused the user name or password.": "Proxy kullanıcı adını veya parolayı reddetti.",
+    "The proxy answers, but the internet can't be reached through it.":
+        "Proxy yanıt veriyor ama onun üzerinden internete ulaşılamıyor.",
+    "The proxy didn't answer in time.": "Proxy zamanında yanıt vermedi.",
+    "The proxy is connected.": "Proxy bağlı.",
+    "The proxy is connected, but %@ doesn't answer through it.":
+        "Proxy bağlı ama %@ onun üzerinden yanıt vermiyor.",
+    "Use the proxy": "Proxy'yi kullan",
+    "For a network that blocks Apple or GitHub. Signing in, the sources and downloads go through it; installing on this iPhone doesn't.":
+        "Apple'ı veya GitHub'ı engelleyen bir ağ için. Giriş, kaynaklar ve indirmeler onun üzerinden geçer; bu iPhone'a yükleme geçmez.",
+    "Address and port": "Adres ve port",
+    "User name, if it has one": "Varsa kullanıcı adı",
+    "Password (unchanged)": "Parola (değişmedi)",
+    "Password, if it has one": "Varsa parola",
+    "Connect": "Bağlan",
+    "Connecting…": "Bağlanılıyor…",
+    "Type its address and port, such as proxy.example.com:8080.":
+        "Adresini ve portunu yaz, örneğin proxy.example.com:8080.",
+    "Remove the proxy": "Proxy'yi kaldır",
+
+    // MARK: - About
+
+    "Where taking over App IDs, Apple TV, the Apple Watch and more come from. By barismd, MIT.":
+        "App ID'leri yeniden kullanma, Apple TV, Apple Watch ve daha fazlası buradan geliyor. barismd yaptı, MIT.",
+    "How an app gets to the Apple Watch through the iPhone. By AdminZachary, MIT.":
+        "Bir uygulamanın iPhone üzerinden Apple Watch'a nasıl gittiği. AdminZachary yaptı, MIT.",
+
+    // MARK: - Certificates iOS refuses, and SideInstaller updating itself
+
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. Under Tools › Certificates, revoke the one SideInstaller signs with, then try again: it gets a new one.":
+        "iOS, bu uygulamayı imzalayan sertifikanın artık geçerli olmadığını söylüyor: iptal edilmiş ya da süresi dolmuş. Araçlar › Sertifikalar altında SideInstaller'ın imzaladığı sertifikayı iptal et, sonra yeniden dene: yenisini alır.",
+    "iOS says your certificate “%@” is no longer valid: it was revoked or has run out. Import another one under Settings › Signing, or pick your Apple ID there.":
+        "iOS, “%@” sertifikanın artık geçerli olmadığını söylüyor: iptal edilmiş ya da süresi dolmuş. Ayarlar › İmzalama bölümünden başka bir sertifika içe aktar ya da orada Apple kimliğini seç.",
+    "This app's provisioning profile is banned (0xe8008024), so the device won't install it. Signing it again probably won't help: sign in with another Apple ID.":
+        "Bu uygulamanın sağlama profili yasaklanmış (0xe8008024), bu yüzden aygıt onu yüklemez. Yeniden imzalamak büyük olasılıkla işe yaramaz: başka bir Apple kimliğiyle oturum aç.",
+    "Your provisioning profile “%@” is banned (0xe8008024), so iOS won't install apps signed with it. Import another certificate and profile under Settings › Signing, or pick your Apple ID there.":
+        "“%@” sağlama profilin yasaklanmış (0xe8008024), bu yüzden iOS onunla imzalanan uygulamaları yüklemez. Ayarlar › İmzalama bölümünden başka bir sertifika ve profil içe aktar ya da orada Apple kimliğini seç.",
+    "iOS refused your certificate":
+        "iOS sertifikanı reddetti",
+    "iOS says the certificate this app was signed with is no longer valid: it was revoked or has run out. If this iPhone's date is wrong, set it right and tap Install again. Otherwise revoke the certificate: SideInstaller gets a new one and the install continues. It can't be undone.":
+        "iOS, bu uygulamayı imzalayan sertifikanın artık geçerli olmadığını söylüyor: iptal edilmiş ya da süresi dolmuş. Bu iPhone'un tarihi yanlışsa düzelt ve Yükle'ye yeniden dokun. Değilse sertifikayı iptal et: SideInstaller yenisini alır ve yükleme sürer. Bu geri alınamaz.",
+    "SideInstaller closes when the new version is in place. That's iOS replacing it, not a crash: open it again from the Home Screen.":
+        "Yeni sürüm yerine geçince SideInstaller kapanır. Bu bir çökme değil, iOS onu değiştiriyor: Ana Ekran'dan yeniden aç.",
+    "Open it again in a moment.":
+        "Birazdan yeniden aç.",
+    "This is the new SideInstaller, version %@. iOS closed the old one to put it in place.":
+        "Bu yeni SideInstaller, sürüm %@. iOS onu yerine koymak için eskisini kapattı.",
 ]

@@ -19,6 +19,11 @@ struct CustomizeRequest: Identifiable, Equatable {
         /// the Apple ID picked there.
         case save
     }
+
+    /// The app goes onto an Apple TV (Tools › Apple TV).
+    var isForAppleTV: Bool { store == .appleTV }
+    /// The app goes onto another iPhone (Side by Side), not this one.
+    var isForAnotherIPhone: Bool { purpose == .save && !store.forKnownBuilds && !isForAppleTV }
 }
 
 /// The Customize sheet: before a custom IPA is signed, change its icon, name,
@@ -135,6 +140,7 @@ struct CustomizeView: View {
             tweaks = store.tweaks(bundleID: id, saved)
             entitlements = store.entitlements(bundleID: id, saved)
         }
+        if !offersCopies(of: read.info) { choices.liveContainerCopy = nil }
         withAnimation(.smooth(duration: 0.25)) { contents = read }
     }
 
@@ -159,8 +165,10 @@ struct CustomizeView: View {
 
     private func form(_ contents: IPAContents) -> some View {
         Form {
+            if offersCopies(of: contents.info) { copies }
             customization(contents)
-            if request.purpose == .install { signing }
+            if request.purpose == .install { signing(contents) }
+            if request.isForAppleTV, extensions > 0 { appleTVSigning }
             advanced(contents)
         }
         .scrollContentBackground(.hidden)
@@ -170,7 +178,7 @@ struct CustomizeView: View {
                     switch request.purpose {
                     case .install:
                         Image(systemName: "square.and.arrow.down")
-                        Text(L("Install %@", choices.name ?? contents.info.name))
+                        Text(L("Install %@", name(contents)))
                             .lineLimit(1)
                     case .save:
                         Image(systemName: "checkmark")
@@ -186,12 +194,49 @@ struct CustomizeView: View {
         }
     }
 
+    /// LiveContainer can go on as an extra copy of itself: on this iPhone, and
+    /// signed with an Apple ID, whose app groups let it share its apps.
+    private func offersCopies(of info: IPALibrary.AppInfo) -> Bool {
+        info.bundleID == LiveContainerCopy.original && !request.isForAnotherIPhone && !request.isForAppleTV
+            && !engine.signsWithImportedCertificate
+    }
+
+    private var copies: some View {
+        Section {
+            Picker(L("Install as"), selection: $choices.liveContainerCopy) {
+                Text(verbatim: "LiveContainer").tag(LiveContainerCopy?.none)
+                ForEach(LiveContainerCopy.allCases) { copy in
+                    Text(verbatim: copy.name).tag(Optional(copy))
+                }
+            }
+        } footer: {
+            Text(L("LiveContainer2 and 3 open the apps you convert to shared apps in LiveContainer, so two of those can be open at once. Install LiveContainer itself first. Each copy counts as one of the three apps a free Apple ID allows."))
+        }
+    }
+
+    /// What the app is called once it's installed.
+    private func name(_ contents: IPAContents) -> String {
+        choices.liveContainerCopy?.name ?? choices.name ?? contents.info.name
+    }
+
     private func customization(_ contents: IPAContents) -> some View {
         Section {
             HStack(spacing: 16) {
-                iconMenu(contents)
+                if request.isForAppleTV {
+                    // Its icon is layers in an asset catalog, not a picture that
+                    // can be swapped.
+                    Image(systemName: "appletv")
+                        .font(.title)
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 44)
+                } else if choices.liveContainerCopy == nil {
+                    iconMenu(contents)
+                } else {
+                    // The icon LiveContainer ships for its copies is a grey one.
+                    CustomizedIcon(image: contents.icon, side: 64).grayscale(1)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(choices.name ?? contents.info.name)
+                    Text(name(contents))
                         .font(.headline)
                         .lineLimit(1)
                     Text(request.ipa.lastPathComponent)
@@ -203,18 +248,24 @@ struct CustomizeView: View {
             }
             .padding(.vertical, 4)
 
-            NavigationLink {
-                ValueEditor(title: L("Name"), original: contents.info.name, value: $choices.name,
-                            capitalization: .words)
-            } label: {
-                LabeledContent(L("Name"), value: choices.name ?? contents.info.name)
-            }
-            NavigationLink {
-                ValueEditor(title: L("Identifier"), original: contents.info.bundleID, value: $choices.bundleID,
-                            isValid: Self.isBundleID,
-                            footer: { identifierFooter($0, original: contents.info.bundleID) })
-            } label: {
-                LabeledContent(L("Identifier"), value: choices.bundleID ?? contents.info.bundleID)
+            if let copy = choices.liveContainerCopy {
+                // Its own: they're what tells it from LiveContainer.
+                LabeledContent(L("Name"), value: copy.name)
+                LabeledContent(L("Identifier"), value: copy.bundleID)
+            } else {
+                NavigationLink {
+                    ValueEditor(title: L("Name"), original: contents.info.name, value: $choices.name,
+                                capitalization: .words)
+                } label: {
+                    LabeledContent(L("Name"), value: choices.name ?? contents.info.name)
+                }
+                NavigationLink {
+                    ValueEditor(title: L("Identifier"), original: contents.info.bundleID, value: $choices.bundleID,
+                                isValid: Self.isBundleID,
+                                footer: { identifierFooter($0, original: contents.info.bundleID) })
+                } label: {
+                    LabeledContent(L("Identifier"), value: choices.bundleID ?? contents.info.bundleID)
+                }
             }
             NavigationLink {
                 ValueEditor(title: L("Version"), original: contents.info.version ?? "",
@@ -283,7 +334,11 @@ struct CustomizeView: View {
 
     // MARK: Signing
 
-    private var signing: some View {
+    @ViewBuilder
+    private func signing(_ contents: IPAContents) -> some View {
+        // An imported certificate's profile is for the app alone.
+        let hasWatchApp = contents.hasWatchApp && !engine.signsWithImportedCertificate
+        let hasExtensions = extensions > 0 && !engine.signsWithImportedCertificate
         Section {
             if accounts.accounts.count > 1 {
                 Menu {
@@ -312,9 +367,43 @@ struct CustomizeView: View {
             } else {
                 signingAccount
             }
+            if hasWatchApp {
+                Toggle(L("Install on Apple Watch"), isOn: $choices.installsOnWatch)
+            }
+            if hasExtensions {
+                Toggle(L("An App ID for each extension"), isOn: $choices.extensionIDs)
+            }
         } header: {
             Text(L("Signing"))
+        } footer: {
+            if hasWatchApp {
+                Text(L("Its Apple Watch app goes to the Watch paired with this iPhone, and needs App IDs of its own."))
+            }
+            if hasExtensions { extensionIDsNote }
         }
+    }
+
+    private var extensionIDsNote: Text {
+        Text(extensions == 1
+             ? L("An App ID for its extension takes one more of yours. Only for an app that's refused without it.")
+             : L("An App ID for each extension takes %d more of yours. Only for an app that's refused without them.", extensions))
+    }
+
+    /// How an app for an Apple TV is signed.
+    private var appleTVSigning: some View {
+        Section {
+            Toggle(L("An App ID for each extension"), isOn: $choices.extensionIDs)
+        } header: {
+            Text(L("Signing"))
+        } footer: {
+            extensionIDsNote
+        }
+    }
+
+    /// How many extensions the app keeps. A copy of LiveContainer has none.
+    private var extensions: Int {
+        guard choices.liveContainerCopy == nil else { return 0 }
+        return (contents?.plugIns ?? []).filter { $0.name.hasSuffix(".appex") && !choices.removedFiles.contains($0.path) }.count
     }
 
     /// The Apple ID that signs, its team, and how long what it signs lasts.
@@ -378,11 +467,11 @@ struct CustomizeView: View {
                 NavigationLink {
                     EntitlementsPage(file: $entitlements)
                 } label: {
-                    LabeledContent(L("Entitlements"), value: entitlements == nil ? L("None") : L("From a file"))
+                    LabeledContent(L("Entitlements"), value: entitlements == nil ? L("Value|None") : L("From a file"))
                 }
             }
             NavigationLink {
-                PropertiesPage(contents: contents, choices: $choices)
+                PropertiesPage(contents: contents, choices: $choices, isForAppleTV: request.isForAppleTV)
             } label: {
                 Text(L("Properties"))
             }
@@ -412,7 +501,7 @@ struct CustomizeView: View {
             saveError = error.localizedDescription
             return
         }
-        let target = request.purpose == .install || request.store.forKnownBuilds ? "" : " for Side by Side"
+        let target = request.isForAppleTV ? " for the Apple TV" : request.isForAnotherIPhone ? " for Side by Side" : ""
         engine.log(saved.changesNothing
                    ? "Customize: \(contents.info.name) installs as it is\(target)."
                    : "Customize: \(contents.info.name) is changed before signing\(target); the changes are kept for \(contents.info.bundleID).")
@@ -477,6 +566,7 @@ private struct ValueEditor: View {
         Form {
             Section {
                 TextField(original, text: $text)
+                    .startsWithLanguage()
                     .textInputAutocapitalization(capitalization)
                     .autocorrectionDisabled()
                     .keyboardType(keyboard)
@@ -604,7 +694,7 @@ private struct BundleItemsPage: View {
                 Text(item.name)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file))
+                Text(Localizer.size(item.size))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -656,6 +746,8 @@ private struct DylibsPage: View {
 private struct PropertiesPage: View {
     let contents: IPAContents
     @Binding var choices: IPACustomization
+    /// Only the look and the minimum tvOS mean anything there.
+    var isForAppleTV = false
 
     var body: some View {
         Form {
@@ -671,55 +763,59 @@ private struct PropertiesPage: View {
                     Text(contents.minimumOS.map { L("Default (%@)", $0) } ?? L("Default"))
                         .tag(String?.none)
                     ForEach(IPACustomization.minimumOSChoices, id: \.self) { version in
-                        Text("iOS \(version)").tag(Optional(version))
+                        Text(verbatim: "\(isForAppleTV ? "tvOS" : "iOS") \(version)").tag(Optional(version))
                     }
                 } label: {
-                    Label(L("Minimum iOS"), systemImage: "ruler")
+                    Label(isForAppleTV ? L("Minimum tvOS") : L("Minimum iOS"), systemImage: "ruler")
                 }
             }
-
-            Section(L("App features")) {
-                toggle(L("Show its files in Files"), "folder", $choices.filesAppAccess)
-                toggle(L("Document browser"), "doc.on.doc", $choices.documentBrowser)
-                toggle(L("ProMotion (120 Hz)"), "speedometer", $choices.proMotion)
-                toggle(L("Game Mode"), "gamecontroller", $choices.gameMode)
-                toggle(L("iPad full screen"), "ipad.landscape", $choices.iPadFullScreen)
-            }
-
-            if contents.hasURLSchemes {
-                Section {
-                    toggle(L("Remove URL schemes"), "link", $choices.removeURLSchemes)
-                } header: {
-                    Text(L("Removal"))
-                } footer: {
-                    Text(L("Links meant for the app stop opening it."))
-                }
-            }
-
-            Section {
-                toggle(L("Rename translations too"), "character.bubble", $choices.renameTranslations)
-            } footer: {
-                Text(L("A new name is written over the app's translated names as well, which the Home Screen shows first."))
-            }
-
-            Section {
-                Picker(selection: $choices.liquidGlass) {
-                    Text(L("Default")).tag(IPACustomization.LiquidGlass.standard)
-                    Text(L("Off")).tag(IPACustomization.LiquidGlass.off)
-                    Text(L("On")).tag(IPACustomization.LiquidGlass.on)
-                } label: {
-                    Label(L("Liquid Glass"), systemImage: "drop")
-                }
-            } header: {
-                Text(L("Experiments"))
-            } footer: {
-                Text(L("Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes."))
-            }
+            if !isForAppleTV { iPhoneProperties }
         }
         .scrollContentBackground(.hidden)
         .background(AppBackground())
         .navigationTitle(L("Properties"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private var iPhoneProperties: some View {
+        Section(L("App features")) {
+            toggle(L("Show its files in Files"), "folder", $choices.filesAppAccess)
+            toggle(L("Document browser"), "doc.on.doc", $choices.documentBrowser)
+            toggle(L("ProMotion (120 Hz)"), "speedometer", $choices.proMotion)
+            toggle(L("Game Mode"), "gamecontroller", $choices.gameMode)
+            toggle(L("iPad full screen"), "ipad.landscape", $choices.iPadFullScreen)
+        }
+
+        if contents.hasURLSchemes {
+            Section {
+                toggle(L("Remove URL schemes"), "link", $choices.removeURLSchemes)
+            } header: {
+                Text(L("Removal"))
+            } footer: {
+                Text(L("Links meant for the app stop opening it."))
+            }
+        }
+
+        Section {
+            toggle(L("Rename translations too"), "character.bubble", $choices.renameTranslations)
+        } footer: {
+            Text(L("A new name is written over the app's translated names as well, which the Home Screen shows first."))
+        }
+
+        Section {
+            Picker(selection: $choices.liquidGlass) {
+                Text(L("Default")).tag(IPACustomization.LiquidGlass.standard)
+                Text(L("Off")).tag(IPACustomization.LiquidGlass.off)
+                Text(L("On")).tag(IPACustomization.LiquidGlass.on)
+            } label: {
+                Label(L("Liquid Glass"), systemImage: "drop")
+            }
+        } header: {
+            Text(L("Experiments"))
+        } footer: {
+            Text(L("Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes."))
+        }
     }
 
     private func toggle(_ title: String, _ symbol: String, _ isOn: Binding<Bool>) -> some View {

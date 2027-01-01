@@ -38,7 +38,7 @@ final class UpdateChecker: ObservableObject {
         req.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
 
-        guard let (data, response) = try? await URLSession.shared.data(for: req),
+        guard let (data, response) = try? await Web.session.data(for: req),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let release = try? JSONDecoder().decode(Release.self, from: data),
               let latest = Self.version(fromTag: release.tag_name) else { return }

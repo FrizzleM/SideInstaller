@@ -3,6 +3,7 @@ use crate::{
         app_groups::AppGroupsApi,
         app_ids::AppIdsApi,
         developer_session::DeveloperSession,
+        device_type::DeveloperDeviceType,
         devices::DevicesApi,
         teams::{DeveloperTeam, TeamsApi},
     },
@@ -12,6 +13,7 @@ use crate::{
         builder::MaxCertsBehavior,
         cert_identity::CertificateIdentity,
         sign,
+        sign_as::{SignAs, SignedApp},
     },
     util::storage::SideloadingStorage,
 };
@@ -19,6 +21,7 @@ use crate::{
 use crate::util::device::IdeviceInfo;
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use futures_util::future::{try_join, try_join3, try_join_all};
 #[cfg(feature = "install")]
@@ -122,6 +125,7 @@ impl Sideloader {
     /// later, which comes with none, yields a profile that still covers it.
     /// `extra_entitlements` are signed in on top of the profile's (see
     /// [`sign::merge_extra_entitlements`]); None signs with the profile's.
+    /// `sign_as` is what differs from the usual (see [`SignAs`]).
     #[allow(clippy::too_many_arguments)]
     pub async fn sign_app(
         &mut self,
@@ -132,7 +136,8 @@ impl Sideloader {
         register_device: Option<(&str, &str)>,
         pairing_file: Option<&[u8]>,
         extra_entitlements: Option<&plist::Dictionary>,
-    ) -> Result<(PathBuf, Option<SpecialApp>), Report> {
+        sign_as: &SignAs,
+    ) -> Result<SignedApp, Report> {
         let team = match team {
             Some(t) => t,
             None => self.get_team().await?,
@@ -150,13 +155,25 @@ impl Sideloader {
         let mut app_id_session = self.dev_session.clone();
         let mut group_session = self.dev_session.clone();
 
+        // What it's for: the iPhone or iPad when nothing's said.
+        let platform = sign_as.tv.then_some(DeveloperDeviceType::Tvos);
         let registration = async {
             if let Some((name, udid)) = register_device
                 && let Err(e) = device_session
-                    .ensure_device_registered(&team, name, udid, None)
+                    .ensure_device_registered(&team, name, udid, platform)
                     .await
             {
                 bail!("device registration failed for UDID {udid}: {e}");
+            }
+            // watchOS refuses an app whose profile doesn't list the Watch. The
+            // iPhone's app installs all the same.
+            for udid in &sign_as.watches {
+                let watch = Some(DeveloperDeviceType::Watchos);
+                if let Err(e) =
+                    device_session.ensure_device_registered(&team, "Apple Watch", udid, watch).await
+                {
+                    warn!("An Apple Watch wasn't registered with the team: {e}");
+                }
             }
             Ok::<(), Report>(())
         };
@@ -178,8 +195,9 @@ impl Sideloader {
 
         // Extracting the archive is blocking work, so it runs off this task and
         // the requests above keep moving meanwhile.
+        let keep_watch = !sign_as.watches.is_empty();
         let bundle = async {
-            let mut app = tokio::task::spawn_blocking(move || Application::new(app_path))
+            let mut app = tokio::task::spawn_blocking(move || Application::open(app_path, keep_watch))
                 .await
                 .map_err(|e| report!("Failed to open application archive: {e}"))??;
             let special = app.get_special_app();
@@ -193,55 +211,51 @@ impl Sideloader {
 
             let main_bundle_id = app.main_bundle_id()?;
             let main_app_name = app.main_app_name()?;
-            let main_app_id_str = format!("{}.{}", main_bundle_id, team.team_id);
+            let usual_app_id = format!("{}.{}", main_bundle_id, team.team_id);
+            let main_app_id_str = sign_as.app_id.clone().unwrap_or_else(|| usual_app_id.clone());
+            if main_app_id_str != usual_app_id {
+                info!("Signing {main_bundle_id} under the App ID {main_app_id_str}");
+            }
+            let group_identifiers = if app_group {
+                app.app_groups(
+                    &main_app_id_str,
+                    &team.team_id,
+                    special.as_ref(),
+                    &sign_as.app_groups,
+                )
+            } else {
+                Vec::new()
+            };
             app.update_bundle_id(&main_bundle_id, &main_app_id_str)?;
+            app.keep_identifiers(&sign_as.known_ids);
+            app.drop_unmatched_watch_intents()?;
 
-            let group_identifier = format!(
-                "group.{}",
-                if Some(SpecialApp::SideStoreLc) == special {
-                    format!("com.SideStore.SideStore.{}", team.team_id)
-                } else {
-                    main_app_id_str.clone()
-                }
-            );
-
-            let (mut app_ids, app_group) = try_join(
-                app.register_app_ids(&mut app_id_session, &team),
+            let mut signers = app.signers(sign_as.extension_ids);
+            let (mut app_ids, app_groups) = try_join(
+                app.register_app_ids(&mut app_id_session, &team, &mut signers),
                 async {
-                    if !app_group {
-                        return Ok(None);
+                    if group_identifiers.is_empty() {
+                        return Ok(Vec::new());
                     }
                     group_session
-                        .ensure_app_group(&team, &main_app_name, &group_identifier, None)
+                        .ensure_app_groups(&team, &main_app_name, &group_identifiers, None)
                         .await
-                        .map(Some)
                 },
             )
             .await?;
 
-            let main_app_id = app_ids
-                .iter()
-                .find(|app_id| app_id.identifier == main_app_id_str)
-                .cloned()
-                .ok_or_else(|| {
-                    report!(
-                        "Main app ID {} not found in registered app IDs",
-                        main_app_id_str
-                    )
-                })?;
-
             // Each App ID is configured on its own session, all at once.
-            try_join_all(app_ids.iter_mut().map(|app_id| {
+            try_join_all(app_ids.iter_mut().zip(&signers).map(|(app_id, signer)| {
                 let mut session = app_id_session.clone();
-                let (team, app_group) = (&team, &app_group);
+                let (team, app_groups) = (&team, &app_groups);
                 async move {
-                    if let Some(app_group) = app_group {
+                    if !app_groups.is_empty() {
                         app_id.ensure_group_feature(&mut session, team).await?;
                         session
-                            .assign_app_group(team, app_group, app_id, None)
+                            .assign_app_groups(team, app_groups, app_id, None)
                             .await?;
                     }
-                    if memory_limit != MemoryLimit::Off {
+                    if memory_limit != MemoryLimit::Off && !signer.on_watch {
                         match session.add_increased_memory_limit(team, app_id).await {
                             Ok(()) => {
                                 info!("Increased Memory Limit enabled for {}", app_id.identifier)
@@ -259,20 +273,21 @@ impl Sideloader {
             .await?;
 
             info!("App IDs configured");
-            Ok::<_, Report>((app, special, group_identifier, main_app_id))
+            let app_groups: Vec<String> = app_groups.into_iter().map(|g| g.identifier).collect();
+            Ok::<_, Report>((app, special, app_groups, signers, app_ids))
         };
 
-        let ((), cert_identity, (mut app, special, group_identifier, main_app_id)) =
+        let ((), cert_identity, (mut app, special, app_groups, signers, app_ids)) =
             try_join3(registration, certificate, bundle).await?;
 
-        // The profile has to come after the device and App IDs are set up; the
+        // The profiles have to come after the device and App IDs are set up; the
         // certificate goes into the bundle meanwhile.
-        let dev_session = &mut self.dev_session;
-        let ((), provisioning_profile) = try_join(
+        let dev_session = &self.dev_session;
+        let ((), profiles) = try_join(
             async {
                 app.apply_special_app_behavior(
                     &special,
-                    &group_identifier,
+                    &app_groups,
                     &cert_identity,
                     register_device.map(|(_, udid)| udid),
                     pairing_file,
@@ -281,32 +296,39 @@ impl Sideloader {
                 .context("Failed to modify app bundle")?;
                 Ok::<(), Report>(())
             },
-            async {
-                let profile = dev_session
-                    .download_team_provisioning_profile(&team, &main_app_id, None)
-                    .await?;
-                info!("Acquired provisioning profile");
-                Ok::<_, Report>(profile)
-            },
+            try_join_all(signers.into_iter().zip(&app_ids).map(|(signer, app_id)| {
+                let mut session = dev_session.clone();
+                let team = &team;
+                let platform =
+                    if signer.on_watch { Some(DeveloperDeviceType::Watchos) } else { platform };
+                async move {
+                    let profile = session
+                        .download_team_provisioning_profile(team, app_id, platform)
+                        .await?;
+                    info!("Acquired the provisioning profile of {}", signer.identifier);
+                    Ok::<_, Report>((signer, profile))
+                }
+            })),
         )
         .await?;
 
         app.bundle.write_info()?;
-        for ext in app.bundle.app_extensions_mut() {
-            ext.write_info()?;
+        for part in app.bundle.parts() {
+            part.write_info()?;
         }
-        for ext in app.bundle.frameworks_mut() {
-            ext.write_info()?;
+        for framework in app.bundle.frameworks() {
+            framework.write_info()?;
         }
 
         // `sign` writes embedded.mobileprovision into the app and each .appex
         // as it signs them, since the profile is sealed into CodeResources.
         // Hosts read an extension's copy back: AltStore-family apps reject an
         // extension without one.
-        sign::sign(
+        let sharing = sign::sign(
             &mut app,
             &cert_identity,
-            &provisioning_profile,
+            &profiles,
+            &app_groups,
             &special,
             &team,
             extra_entitlements,
@@ -315,7 +337,19 @@ impl Sideloader {
 
         info!("App signed!");
 
-        Ok((app.into_bundle_dir(), special))
+        Ok(SignedApp {
+            special,
+            bundle_id: app.main_bundle_id()?,
+            own_ids: profiles
+                .iter()
+                .skip(1)
+                .map(|(signer, _)| (signer.folder.clone(), signer.identifier.clone()))
+                .collect(),
+            sharing,
+            app_groups,
+            expires: profiles.iter().map(|(_, profile)| SystemTime::from(profile.date_expire)).min(),
+            bundle_dir: app.into_bundle_dir(),
+        })
     }
 
     #[cfg(feature = "install")]
@@ -331,7 +365,7 @@ impl Sideloader {
         let device_info = IdeviceInfo::from_device(device_provider).await?;
 
         let team = self.get_team().await?;
-        let (signed_app_path, special_app) = self
+        let signed = self
             .sign_app(
                 app_path,
                 Some(team),
@@ -340,8 +374,10 @@ impl Sideloader {
                 Some((&device_info.name, &device_info.udid)),
                 pairing_file,
                 None,
+                &SignAs::default(),
             )
             .await?;
+        let signed_app_path = signed.bundle_dir;
 
         info!("Transferring App...");
 
@@ -357,7 +393,7 @@ impl Sideloader {
             tracing::warn!("Failed to remove temporary signed app file: {}", e);
         }
 
-        Ok(special_app)
+        Ok(signed.special)
     }
 
     /// Get the developer team according to the configured team selection behavior

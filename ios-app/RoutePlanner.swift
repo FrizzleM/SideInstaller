@@ -528,7 +528,7 @@ private actor Valhalla {
             nextSlot = slot + Self.spacing
             try await Task.sleep(until: slot, clock: .continuous)
 
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await Web.session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 429, attempt == 1 {
                 nextSlot = .now + .seconds(3)

@@ -79,6 +79,7 @@ struct ReportProblemView: View {
     private var descriptionSection: some View {
         Section {
             TextField(L("What were you doing, and what went wrong?"), text: $description, axis: .vertical)
+                .startsWithLanguage()
                 .lineLimit(4...12)
         } header: {
             Text(L("What happened?"))
@@ -117,7 +118,7 @@ struct ReportProblemView: View {
         Section {
             ForEach(ownCrashes.crashes) { crash in
                 crashToggle(id: crash.id, title: "SideInstaller",
-                            detail: "\(Self.dateText(crash.date)) · \(crash.summary)")
+                            detail: Localizer.line([Self.dateText(crash.date), crash.summary]))
             }
             ForEach(deviceCrashes ?? []) { crash in
                 crashToggle(id: crash.id, title: crash.app,
@@ -212,7 +213,7 @@ struct ReportProblemView: View {
             Button {
                 openIssue(report)
             } label: {
-                Label(L("Open a GitHub issue"), systemImage: "arrow.up.right.square")
+                Label(L("Open a GitHub issue"), systemImage: "arrow.up.forward.square")
                     .font(.body.weight(.medium))
             }
             .disabled(!canSend)

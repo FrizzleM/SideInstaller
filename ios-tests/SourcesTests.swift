@@ -340,6 +340,130 @@ struct SourcesTests {
         #expect(Set(ids).count == 2)
     }
 
+    @Test("One source's apps on their own, or every source's when it has none")
+    func pickedSource() throws {
+        func offering(_ name: String, _ apps: Int) throws -> AppSource {
+            let entries = (0..<apps).map {
+                #"{"bundleIdentifier": "com.example.app\#($0)", "name": "App \#($0)", "version": "1.0", "downloadURL": "https://example.com/\#(name)/\#($0).ipa"}"#
+            }
+            return try source(#"{"name": "\#(name)", "apps": [\#(entries.joined(separator: ","))]}"#)
+        }
+        let first = URL(string: "https://example.com/first.json")!
+        let second = URL(string: "https://example.com/second.json")!
+        let empty = URL(string: "https://example.com/empty.json")!
+        let manager = SourcesManager(loaded: [(first, try offering("First", 2)),
+                                              (second, try offering("Second", 1)),
+                                              (empty, try offering("Empty", 0))])
+        #expect(manager.sourcesWithApps == [first, second])
+        #expect(manager.shownSource == nil)
+        // Both offer App 0, told apart by the source.
+        #expect(manager.listings(installed: []).filter { $0.app.name == "App 0" }
+            .map(\.sourceName).sorted() == ["First", "Second"])
+        manager.pickedSource = second
+        #expect(manager.shownSource == second)
+        manager.pickedSource = empty
+        #expect(manager.shownSource == nil)
+        manager.pickedSource = URL(string: "https://example.com/gone.json")
+        #expect(manager.shownSource == nil)
+    }
+
+    @Test("The list is kept in the user's order, with FrizzleM's first until it's moved")
+    func orderAndOff() throws {
+        let name = "SourcesTests.order"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+        let own = SourcesManager.builtIn[0]
+        let first = URL(string: "https://example.com/first.json")!, second = URL(string: "https://example.com/second.json")!
+        // As every version before this one kept it: without FrizzleM's.
+        defaults.set([first, second].map(\.absoluteString), forKey: "sources.urls")
+        let manager = SourcesManager(defaults: defaults)
+        #expect(manager.urls == [own, first, second])
+        manager.move(own, by: 1)
+        manager.move(second, by: 5)
+        manager.setRead(first, false)
+        manager.setRead(own, false)
+        manager.setShowsNews(second, false)
+        let again = SourcesManager(defaults: defaults)
+        #expect(again.urls == [first, own, second])
+        #expect(again.readURLs == [own, second])
+        #expect(again.quiet == [second])
+        #expect(again.exported == [first, own, second].map { $0.absoluteString + "\n" }.joined())
+        again.remove(first)
+        #expect(SourcesManager(defaults: defaults).off.isEmpty)
+    }
+
+    @Test("A source turned off shows no apps and no news, a quiet one no news")
+    func offAndQuiet() throws {
+        let name = "SourcesTests.off"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        func offering(_ name: String, _ day: Int) throws -> AppSource {
+            try source(#"{"name": "\#(name)", "apps": [{"bundleIdentifier": "com.example.app", "name": "App", "version": "1.0", "downloadURL": "https://example.com/1.ipa"}], "news": [{"title": "\#(name)'s", "date": "2026-11-0\#(day)", "appID": "com.example.app"}, {"title": " "}, {"caption": "No title"}]}"#)
+        }
+        let first = URL(string: "https://example.com/first.json")!, second = URL(string: "https://example.com/second.json")!
+        let manager = SourcesManager(loaded: [(first, try offering("First", 1)), (second, try offering("Second", 2))],
+                                     defaults: defaults)
+        #expect(manager.news.map(\.story.title) == ["Second's", "First's"])
+        #expect(manager.listings(installed: []).count == 2)
+        manager.setShowsNews(second, false)
+        #expect(manager.news.map(\.sourceName) == ["First"])
+        manager.pickedSource = first
+        manager.setRead(first, false)
+        #expect(manager.news.isEmpty)
+        #expect(manager.listings(installed: []).map(\.sourceName) == ["Second"])
+        #expect(manager.pickedSource == nil)
+        // Its name still stands in the list.
+        #expect(manager.name(of: first) == "First")
+    }
+
+    @Test("The sources in a text: links one under the other, a website's links, or a JSON list")
+    func importedLinks() {
+        func links(_ text: String) -> [String] { SourcesManager.links(in: text).map(\.absoluteString) }
+        #expect(links("""
+            My sources: https://example.com/a.json, and
+            altstore://source?url=https://example.com/b.json
+            https://example.com/a.json
+            sideinstaller://source?url=https%3A%2F%2Fexample.com%2Fc.json
+            """) == ["https://example.com/a.json", "https://example.com/b.json", "https://example.com/c.json"])
+        #expect(links(#"["https://example.com/a.json", {"url": "https://example.com/b.json"}]"#)
+                == ["https://example.com/a.json", "https://example.com/b.json"])
+        #expect(links(#"{"sources": [{"sourceURL": "https://example.com/a.json", "name": "A"}]}"#)
+                == ["https://example.com/a.json"])
+        #expect(links("no links here, example.com neither").isEmpty)
+    }
+
+    @Test("A link that adds a source brings back the very address it was made for")
+    func addingLink() throws {
+        let source = URL(string: "https://example.com/source.json?token=a&sig=b%20c")!
+        let link = try #require(DeepLink.sourceLink(for: source))
+        guard case .link(.source(let read)) = DeepLink.parse(link, answersSideStore: false) else {
+            Issue.record("\(link) isn't read as a source")
+            return
+        }
+        #expect(read == source)
+        #expect(SourcesManager.sourceLink(link.absoluteString) == source)
+        guard case .invalid = DeepLink.parse(URL(string: "sideinstaller://source")!, answersSideStore: false) else {
+            Issue.record("a link with no source in it was taken")
+            return
+        }
+    }
+
+    @Test("The updates are counted again once what's installed changes")
+    func updateCount() throws {
+        let offered = try source(#"{"name": "Test", "apps": [{"bundleIdentifier": "com.example.app", "name": "App", "version": "2.0", "downloadURL": "https://example.com/2.ipa"}]}"#)
+        let manager = SourcesManager(loaded: [(sourceURL, offered)])
+        func installed(_ version: String) throws -> [SideloadedAppStatus] {
+            let plist: [String: Any] = ["ProfileValidated": true, "CFBundleIdentifier": "com.example.app",
+                                        "CFBundleShortVersionString": version]
+            return [SideloadedAppStatus(app: try #require(SideloadedApp(plist: plist)), profiles: [])]
+        }
+        #expect(manager.updateCount(installed: []) == 0)
+        #expect(manager.updateCount(installed: try installed("1.0")) == 1)
+        #expect(manager.updateCount(installed: try installed("1.0")) == 1)
+        #expect(manager.updateCount(installed: try installed("2.0")) == 0)
+    }
+
     @Test("The GitHub account a source comes from")
     func gitHubOwners() {
         func owner(_ link: String) -> String? { SourcesManager.gitHubOwner(of: URL(string: link)!) }

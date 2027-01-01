@@ -14,10 +14,14 @@ struct AppSource: Decodable, Equatable {
     let iconURL: URL?
     let website: URL?
     let apps: [SourceApp]
+    /// Its news, the newest first, ten at most.
+    let news: [SourceStory]
 
     private enum CodingKeys: String, CodingKey {
-        case name, identifier, iconURL, website, apps
+        case name, identifier, iconURL, website, apps, news
     }
+
+    private static let mostNews = 10
 
     /// Who makes the apps: the developer every app names, or the first one's.
     var developerName: String? {
@@ -32,12 +36,44 @@ struct AppSource: Decodable, Equatable {
         website = SourceApp.url(try? c.decode(String.self, forKey: .website))
         let entries = (try? c.decode([Lenient<SourceApp>].self, forKey: .apps)) ?? []
         apps = entries.compactMap(\.value)
+        let stories = ((try? c.decode([Lenient<SourceStory>].self, forKey: .news)) ?? []).compactMap(\.value)
+        news = Array(stories.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(Self.mostNews))
     }
 
     /// Wraps an element so one that fails to decode becomes nil.
     private struct Lenient<T: Decodable>: Decodable {
         let value: T?
         init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+    }
+}
+
+/// One of a source's news, as AltStore and SideStore show them in their News
+/// tab.
+struct SourceStory: Decodable, Equatable {
+    let title: String
+    let caption: String?
+    let date: Date?
+    let imageURL: URL?
+    /// Where there's more to read.
+    let link: URL?
+    /// The bundle ID of the app it's about.
+    let appID: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case title, caption, date, imageURL, url, appID
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decode(String.self, forKey: .title).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            throw DecodingError.dataCorruptedError(forKey: .title, in: c, debugDescription: "no title")
+        }
+        caption = (try? c.decode(String.self, forKey: .caption))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        date = SourceVersion.date(try? c.decode(String.self, forKey: .date))
+        imageURL = SourceApp.url(try? c.decode(String.self, forKey: .imageURL))
+        link = SourceApp.url(try? c.decode(String.self, forKey: .url))
+        appID = try? c.decode(String.self, forKey: .appID)
     }
 }
 
@@ -290,6 +326,22 @@ struct SourceVersion: Decodable, Equatable, Identifiable {
     }
 }
 
+/// A story with the source that tells it.
+struct SourceNews: Identifiable, Equatable {
+    let story: SourceStory
+    let sourceURL: URL
+    let sourceName: String
+
+    var id: String { [sourceURL.absoluteString, story.title, story.date?.description ?? ""].joined(separator: "|") }
+
+    /// "16 Nov 2026 · SideStore"
+    @MainActor
+    var byline: String {
+        let day = story.date?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Localizer.locale))
+        return Localizer.line([day, sourceName].compactMap { $0 })
+    }
+}
+
 /// An app as the Sources page lists it: the app, the source it came from, and
 /// what is installed of it.
 struct SourceListing: Identifiable, Equatable {
@@ -300,14 +352,18 @@ struct SourceListing: Identifiable, Equatable {
     let installedVersion: String?
     /// The build number of that copy.
     var installedBuild: String? = nil
+    /// The bundle ID it's installed as.
+    var installedID: String? = nil
     /// The source release that copy was installed from, when SideInstaller
     /// installed it from the Sources page.
     var installedRelease: SourceRelease? = nil
+    /// What it's called here, for an extra copy of LiveContainer.
+    var installedName: String? = nil
 
     /// With the newest download too: a source may list several builds of one
     /// app under the same bundle id.
     var id: String {
-        [sourceURL.absoluteString, app.bundleIdentifier, app.latest?.downloadURL.absoluteString ?? ""]
+        [sourceURL.absoluteString, app.bundleIdentifier, app.latest?.downloadURL.absoluteString ?? "", installedName ?? ""]
             .joined(separator: "|")
     }
 
@@ -440,6 +496,11 @@ enum SourceReleaseLedger {
         read(installedKey, defaults)
     }
 
+    /// Forgets the release of an app SideInstaller has just deleted.
+    static func forget(_ bundleID: String, defaults: UserDefaults = .standard) {
+        keep(Set(installed(defaults).keys).subtracting([bundleID]), defaults: defaults)
+    }
+
     /// Forgets the apps that aren't among `onDevice` any more.
     static func keep(_ onDevice: Set<String>, defaults: UserDefaults = .standard) {
         let releases = installed(defaults)
@@ -464,22 +525,48 @@ final class SourcesManager: ObservableObject {
         case failed(String)
     }
 
-    /// The sources, in the order they were added.
+    /// The sources, in the order the user has them.
     @Published private(set) var urls: [URL] = [] {
-        didSet { sortedApps = nil }
+        didSet { forgetApps() }
     }
+    /// The ones turned off: they stay in the list and aren't read.
+    @Published private(set) var off: Set<URL> = [] {
+        didSet { forgetApps() }
+    }
+    /// The ones whose news aren't shown.
+    @Published private(set) var quiet: Set<URL> = [] {
+        didSet { forgetApps() }
+    }
+    /// The ones that are read.
+    var readURLs: [URL] { urls.filter { !off.contains($0) } }
     @Published private(set) var states: [URL: SourceState] = [:] {
-        didSet { sortedApps = nil }
+        didSet { forgetApps() }
     }
+    /// The one source whose apps the page lists, as picked there; nil lists
+    /// every source's. Read it through `shownSource`.
+    @Published var pickedSource: URL?
     /// Every app of every loaded source, by name. Kept until a source
     /// changes: a big source has thousands, and the page asks on every redraw.
     private var sortedApps: [OfferedApp]?
+    /// The last `updateCount`, with what it was counted from. Kept until a
+    /// source changes too: the tab bar asks each time `RootView` redraws.
+    private var countedUpdates: (apps: [SideloadedAppStatus], releases: [String: SourceRelease], count: Int)?
+
+    /// The news of the sources that show theirs, the newest first.
+    private var sortedNews: [SourceNews]?
+
+    private func forgetApps() {
+        sortedApps = nil
+        countedUpdates = nil
+        sortedNews = nil
+    }
+
     /// Why fetching a loaded source again failed. It keeps the apps it had,
     /// and its row says so.
     @Published private(set) var refreshErrors: [URL: String] = [:]
     /// True when a source couldn't be fetched the last time it was asked for.
     var hasErrors: Bool {
-        urls.contains { url in
+        readURLs.contains { url in
             if case .failed? = states[url] { true } else { refreshErrors[url] != nil }
         }
     }
@@ -487,19 +574,52 @@ final class SourcesManager: ObservableObject {
     /// Why the last add failed, shown under the field.
     @Published var addError: String?
 
-    private static let storeKey = "sources.urls"
+    /// How the last import went.
+    @Published var importResult: String?
 
-    /// Sources every copy of SideInstaller starts with, listed first. They
-    /// can't be removed: FrizzleM's own, with SideInstaller in it, kept up to
+    private nonisolated static let storeKey = "sources.urls"
+    private nonisolated static let offKey = "sources.off"
+    private nonisolated static let quietKey = "sources.quiet"
+
+    /// Sources every copy of SideInstaller starts with, listed first until
+    /// they're moved. They can't be removed or turned off: FrizzleM's own, with SideInstaller in it, kept up to
     /// date with each release by the update-altsource workflow.
-    static let builtIn: [URL] = [
+    nonisolated static let builtIn: [URL] = [
         URL(string: "https://raw.githubusercontent.com/FrizzleM/SideInstaller/main/frizzlem.json")!,
     ]
 
-    init() {
-        let saved = (UserDefaults.standard.stringArray(forKey: Self.storeKey) ?? [])
-            .compactMap(URL.init(string:))
-        urls = Self.builtIn + saved.filter { !Self.builtIn.contains($0) }
+    /// Where the list is kept.
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        urls = Self.order(Self.kept(Self.storeKey, defaults))
+        off = Set(Self.kept(Self.offKey, defaults)).subtracting(Self.builtIn)
+        quiet = Set(Self.kept(Self.quietKey, defaults))
+    }
+
+    private nonisolated static func kept(_ key: String, _ defaults: UserDefaults) -> [URL] {
+        (defaults.stringArray(forKey: key) ?? []).compactMap(URL.init(string:))
+    }
+
+    /// The sources that are read, as they're kept, for what runs without the
+    /// page.
+    nonisolated static var savedURLs: [URL] {
+        let off = Set(kept(offKey, .standard)).subtracting(builtIn)
+        return order(kept(storeKey, .standard)).filter { !off.contains($0) }
+    }
+
+    /// `saved` with the built-in sources, which come first until they've been
+    /// moved.
+    nonisolated static func order(_ saved: [URL]) -> [URL] {
+        builtIn.filter { !saved.contains($0) } + saved
+    }
+
+    /// With `sources` already loaded, and no others, for the tests.
+    init(loaded sources: [(url: URL, source: AppSource)], defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        urls = sources.map(\.url)
+        states = Dictionary(uniqueKeysWithValues: sources.map { ($0.url, .loaded($0.source)) })
     }
 
     func isBuiltIn(_ url: URL) -> Bool { Self.builtIn.contains(url) }
@@ -535,18 +655,68 @@ final class SourcesManager: ObservableObject {
 
     var isRefreshing: Bool { states.values.contains(.loading) }
 
+    /// What the source at `url` offers, once it loaded.
+    func loadedSource(_ url: URL) -> AppSource? {
+        if case .loaded(let source)? = states[url] { return source }
+        return nil
+    }
+
+    /// The name of the source at `url`, or where it's hosted until it loaded.
+    func name(of url: URL) -> String {
+        loadedSource(url).map { Self.name(of: $0, at: url) } ?? url.host ?? url.absoluteString
+    }
+
+    /// The sources with apps to list, in the user's order.
+    var sourcesWithApps: [URL] {
+        readURLs.filter { loadedSource($0)?.apps.isEmpty == false }
+    }
+
+    /// The news to show, the newest first.
+    var news: [SourceNews] {
+        if let sortedNews { return sortedNews }
+        let sorted = readURLs.filter { !quiet.contains($0) }.flatMap { url -> [SourceNews] in
+            guard let source = loadedSource(url) else { return [] }
+            let name = Self.name(of: source, at: url)
+            return source.news.map { SourceNews(story: $0, sourceURL: url, sourceName: name) }
+        }
+        .sorted { ($0.story.date ?? .distantPast) > ($1.story.date ?? .distantPast) }
+        sortedNews = sorted
+        return sorted
+    }
+
+    /// The source picked, while it has apps to list. Without them it's as if
+    /// none were picked, so the page is never left empty by one that failed.
+    var shownSource: URL? {
+        pickedSource.flatMap { sourcesWithApps.contains($0) ? $0 : nil }
+    }
+
     /// Every app of every source that loaded, by name. An app two sources
     /// both offer is listed under each.
     func listings(installed apps: [SideloadedAppStatus]) -> [SourceListing] {
         let releases = SourceReleaseLedger.installed()
-        return offeredApps().map { offered -> SourceListing in
-            let installed = Self.installedApp(of: offered.app, in: apps)
-            return SourceListing(app: offered.app, sourceURL: offered.sourceURL,
-                                 sourceName: offered.sourceName,
-                                 installedVersion: installed?.version,
-                                 installedBuild: installed?.build,
-                                 installedRelease: installed.flatMap { releases[$0.bundleID] })
+        return offeredApps().map {
+            Self.listing($0, installed: Self.installedApp(of: $0.app, in: apps), releases: releases)
         }
+    }
+
+    /// The same for the extra copies of LiveContainer among `apps`, which its
+    /// updates are for too. The page lists LiveContainer once, so these are only
+    /// for Update all.
+    func copyListings(installed apps: [SideloadedAppStatus]) -> [SourceListing] {
+        let copies = apps.compactMap { status in status.signing?.copy.map { (status.app, $0.name) } }
+        guard !copies.isEmpty else { return [] }
+        let releases = SourceReleaseLedger.installed()
+        return offeredApps().filter { $0.app.bundleIdentifier == LiveContainerCopy.original }.flatMap { offered in
+            copies.map { Self.listing(offered, installed: $0.0, named: $0.1, releases: releases) }
+        }
+    }
+
+    private static func listing(_ offered: OfferedApp, installed: SideloadedApp?, named name: String? = nil,
+                                releases: [String: SourceRelease]) -> SourceListing {
+        SourceListing(app: offered.app, sourceURL: offered.sourceURL, sourceName: offered.sourceName,
+                      installedVersion: installed?.version, installedBuild: installed?.build,
+                      installedID: installed?.bundleID,
+                      installedRelease: installed.flatMap { releases[$0.bundleID] }, installedName: name)
     }
 
     /// An app with the source that offers it.
@@ -558,8 +728,8 @@ final class SourcesManager: ObservableObject {
 
     private func offeredApps() -> [OfferedApp] {
         if let sortedApps { return sortedApps }
-        let sorted = urls.flatMap { url -> [OfferedApp] in
-            guard case .loaded(let source)? = states[url] else { return [] }
+        let sorted = readURLs.flatMap { url -> [OfferedApp] in
+            guard let source = loadedSource(url) else { return [] }
             let name = Self.name(of: source, at: url)
             return source.apps.map { OfferedApp(app: $0, sourceURL: url, sourceName: name) }
         }
@@ -570,17 +740,23 @@ final class SourcesManager: ObservableObject {
 
     /// The copy of `app` on this iPhone, from what the Sideloaded apps page
     /// read. SideInstaller signs an app as `<bundle id>.<team id>`, so that
-    /// counts as the same app.
+    /// counts as the same app, and so does one it put under another's App ID.
     static func installedApp(of app: SourceApp, in apps: [SideloadedAppStatus]) -> SideloadedApp? {
         apps.first {
-            ProfileMatcher.installed($0.app.bundleID, isBuiltFrom: app.bundleIdentifier, teamID: nil)
+            ProfileMatcher.installed($0.ownID, isBuiltFrom: app.bundleIdentifier, teamID: nil)
         }?.app
     }
 
     /// How many apps on this iPhone a source has a newer version of.
     func updateCount(installed apps: [SideloadedAppStatus]) -> Int {
         guard !apps.isEmpty else { return 0 }
-        return listings(installed: apps).filter(\.hasUpdate).count
+        let releases = SourceReleaseLedger.installed()
+        if let countedUpdates, countedUpdates.apps == apps, countedUpdates.releases == releases {
+            return countedUpdates.count
+        }
+        let count = (listings(installed: apps) + copyListings(installed: apps)).filter(\.hasUpdate).count
+        countedUpdates = (apps, releases, count)
+        return count
     }
 
     /// The GitHub account a source is published from, read from where it is
@@ -639,6 +815,10 @@ final class SourcesManager: ObservableObject {
             addError = L("That isn't a source link. Paste the whole https:// address of the source.")
             return false
         }
+        if off.contains(url) {
+            setRead(url, true)
+            return true
+        }
         guard !urls.contains(url) else {
             addError = L("That source is already added.")
             return false
@@ -665,22 +845,137 @@ final class SourcesManager: ObservableObject {
         urls.removeAll { $0 == url }
         states[url] = nil
         refreshErrors[url] = nil
+        off.remove(url)
+        quiet.remove(url)
+        if pickedSource == url { pickedSource = nil }
         try? FileManager.default.removeItem(at: Self.keptFile(of: url))
         save()
         Engine.shared.log("Sources: removed \(url.absoluteString).")
     }
 
     private func save() {
-        UserDefaults.standard.set(urls.filter { !isBuiltIn($0) }.map(\.absoluteString),
-                                  forKey: Self.storeKey)
+        for (key, urls) in [(Self.storeKey, urls), (Self.offKey, Array(off)), (Self.quietKey, Array(quiet))] {
+            defaults.set(urls.map(\.absoluteString), forKey: key)
+        }
+    }
+
+    /// Reads a source again, or leaves it in the list unread: its apps, their
+    /// updates and its news go.
+    func setRead(_ url: URL, _ isRead: Bool) {
+        guard !isBuiltIn(url) else { return }
+        if isRead { off.remove(url) } else { off.insert(url) }
+        refreshErrors[url] = nil
+        if !isRead, pickedSource == url { pickedSource = nil }
+        save()
+        Engine.shared.log("Sources: \(url.absoluteString) is \(isRead ? "read again" : "turned off").")
+        if isRead { Task { await refresh() } }
+    }
+
+    func setShowsNews(_ url: URL, _ shows: Bool) {
+        if shows { quiet.remove(url) } else { quiet.insert(url) }
+        save()
+    }
+
+    /// Moves a source `places` down the list, or up when it's negative.
+    func move(_ url: URL, by places: Int) {
+        guard let from = urls.firstIndex(of: url) else { return }
+        let to = min(max(from + places, 0), urls.count - 1)
+        guard to != from else { return }
+        var moved = urls
+        moved.insert(moved.remove(at: from), at: to)
+        urls = moved
+        save()
+    }
+
+    // MARK: Importing and exporting
+
+    /// The most sources one import adds.
+    private static let mostImported = 200
+
+    /// The links of the user's sources, one under the other, as siboot has them
+    /// too.
+    var exported: String { urls.map(\.absoluteString).joined(separator: "\n") + "\n" }
+
+    /// The sources a text names, in its order: links one after another, as they
+    /// are exported, or a JSON list of them.
+    nonisolated static func links(in text: String) -> [URL] {
+        var found: [String] = []
+        func walk(_ value: Any) {
+            switch value {
+            case let text as String:         found.append(text)
+            case let list as [Any]:          list.forEach(walk)
+            case let object as [String: Any]:
+                for key in ["sources", "url", "sourceURL"] { object[key].map(walk) }
+            default:                         break
+            }
+        }
+        if let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) {
+            walk(json)
+        } else {
+            found = text.matches(of: /(?i)(?:https?|altstore|sidestore|feather|sideinstaller):\/\/[^\s"'<>|]+/).map {
+                String($0.output).trimmingCharacters(in: CharacterSet(charactersIn: ".,;)"))
+            }
+        }
+        var seen: Set<URL> = []
+        return found.filter { $0.contains("://") }.compactMap(sourceLink).filter { seen.insert($0).inserted }
+    }
+
+    /// Adds the sources `text` names, each once it was read. One that can't be
+    /// is left out, and why is said with how many were added.
+    func importSources(from text: String) async {
+        let links = Self.links(in: text)
+        guard !links.isEmpty else {
+            importResult = L("There's no source link in it.")
+            return
+        }
+        guard !isAdding else { return }
+        isAdding = true
+        defer { isAdding = false }
+        let new = links.filter { !urls.contains($0) }.prefix(Self.mostImported)
+        var read: [URL: AppSource] = [:], failed: [URL: String] = [:]
+        // Eight at a time.
+        for start in stride(from: 0, to: new.count, by: 8) {
+            await withTaskGroup(of: (URL, Result<(AppSource, Data), Error>).self) { group in
+                for url in new.dropFirst(start).prefix(8) {
+                    group.addTask {
+                        do { return (url, .success(try await Self.fetch(url, retrying: true))) }
+                        catch { return (url, .failure(error)) }
+                    }
+                }
+                for await (url, result) in group {
+                    switch result {
+                    case .success(let (source, data)):
+                        Self.keep(data, of: url)
+                        read[url] = source
+                    case .failure(let error):
+                        failed[url] = Self.describe(error)
+                    }
+                }
+            }
+        }
+        let added = new.filter { read[$0] != nil && !urls.contains($0) }
+        for url in added { states[url] = read[url].map(SourceState.loaded) }
+        urls += added
+        save()
+        var said: [String] = []
+        if !added.isEmpty { said.append(added.count == 1 ? L("Added 1 source.") : L("Added %d sources.", added.count)) }
+        let had = links.count - links.filter { new.contains($0) }.count
+        if had > 0 { said.append(had == 1 ? L("You already had 1 of them.") : L("You already had %d of them.", had)) }
+        if !failed.isEmpty {
+            var names = new.filter { failed[$0] != nil }.map { "\($0.host ?? $0.absoluteString) (\(failed[$0] ?? ""))" }
+            if names.count > 5 { names = names.prefix(5) + [L("%d more", names.count - 5)] }
+            said.append(L("Not added: %@", names.joined(separator: ", ")))
+        }
+        importResult = said.joined(separator: "\n")
+        Engine.shared.log("Sources: imported \(added.count) of \(links.count).")
     }
 
     /// The source a pasted link points at.
-    static func sourceLink(_ text: String) -> URL? {
+    nonisolated static func sourceLink(_ text: String) -> URL? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let components = URLComponents(string: trimmed),
            let scheme = components.scheme?.lowercased(),
-           ["altstore", "sidestore", "feather"].contains(scheme),
+           ["altstore", "sidestore", "feather", DeepLink.scheme].contains(scheme),
            let inner = components.queryItems?.first(where: { $0.name.lowercased() == "url" })?.value {
             return Engine.downloadLink(inner)
         }
@@ -697,7 +992,9 @@ final class SourcesManager: ObservableObject {
     }
 
     private func fetchAll() async {
-        let all = urls
+        let all = readURLs
+        // One that's off is in the list by the name it had.
+        for url in off where states[url] == nil { states[url] = Self.kept(of: url).map(SourceState.loaded) }
         guard !all.isEmpty else { return }
         for url in all where !isLoaded(url) {
             // What it had last time shows until it answers, and if it doesn't.
@@ -715,7 +1012,7 @@ final class SourcesManager: ObservableObject {
                     }
                 }
             }
-            for await (url, state) in group where urls.contains(url) {
+            for await (url, state) in group where readURLs.contains(url) {
                 // A source that fetched before keeps its apps if this fetch fails.
                 if case .failed(let message) = state, isLoaded(url) {
                     refreshErrors[url] = message
@@ -728,15 +1025,14 @@ final class SourcesManager: ObservableObject {
     }
 
     private func isLoaded(_ url: URL) -> Bool {
-        if case .loaded? = states[url] { return true }
-        return false
+        loadedSource(url) != nil
     }
 
     /// Fetches the sources when the page opens, if one of them hasn't been
     /// fetched yet or failed (offline at launch, say). The rest were fetched at
     /// launch; pull down or Check for updates fetches them again.
     func refreshMissing() async {
-        let isMissing = urls.contains { url in
+        let isMissing = readURLs.contains { url in
             switch states[url] {
             case nil, .failed?:      return true
             case .loading?, .loaded?: return false
@@ -808,7 +1104,7 @@ final class SourcesManager: ObservableObject {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
         request.setValue("SideInstaller", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Web.session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw FetchError.status(http.statusCode)
         }
@@ -846,9 +1142,9 @@ final class SourcesManager: ObservableObject {
 
 // MARK: - Sources page
 
-/// The Sources page: add AltStore-format sources, browse their apps, see which
-/// installed ones have updates, and install from them without fetching the
-/// IPA by hand.
+/// The Sources tab: add AltStore-format sources, browse their apps, all
+/// together or one source's, see which installed ones have updates, and install
+/// from them without fetching the IPA by hand.
 struct SourcesView: View {
     @EnvironmentObject private var loc: Localizer
     @ObservedObject var manager: SourcesManager
@@ -862,52 +1158,86 @@ struct SourcesView: View {
     @State private var showAdd = false
     /// The list of sources, opened from its button.
     @State private var showSources = false
+    /// The updates Update all is about to install, while it asks.
+    @State private var asking: [AppUpdate] = []
+    /// Lists every story, not only the first few.
+    @State private var showsAllNews = false
 
     private var listings: [SourceListing] { manager.listings(installed: appsManager.entries) }
 
+    /// With apps from one source only, there's nothing to filter or tell apart.
+    private var hasSeveralSources: Bool { manager.sourcesWithApps.count > 1 }
+
     var body: some View {
         let all = listings
-        let updates = all.filter(\.hasUpdate)
-        ScrollView {
-            VStack(spacing: 16) {
-                header(updates: updates.count).cascadeItem(0)
-                actionButtons.cascadeItem(1)
-                if showAdd {
-                    addCard.transition(.cardAppear)
-                }
-                if !updates.isEmpty {
-                    section(title: L("Updates"), listings: updates)
-                        .transition(.cardAppear)
-                        .cascadeItem(3)
-                }
-                if !manager.urls.isEmpty {
-                    sourcesButton.cascadeItem(4)
-                    if showSources {
-                        SourceRowsCard(manager: manager)
+        let copies = manager.copyListings(installed: appsManager.entries)
+        let updates = (all + copies).filter(\.hasUpdate)
+        let shownSource = manager.shownSource
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    header(updates: updates.count).cascadeItem(0)
+                    actionButtons.cascadeItem(1)
+                    if showAdd {
+                        addCard.transition(.cardAppear)
+                    }
+                    if appsManager.isUpdate, appsManager.isRefreshing || !failedUpdates.isEmpty {
+                        updateCard.transition(.cardAppear)
+                    }
+                    if !updates.isEmpty {
+                        section(title: L("Updates"), listings: updates, namesSource: hasSeveralSources,
+                                updates: SourceDownloads.updates(in: all + copies))
                             .transition(.cardAppear)
+                            .cascadeItem(3)
+                    }
+                    if !manager.news.isEmpty {
+                        newsCard(all)
+                            .transition(.cardAppear)
+                            .cascadeItem(3)
+                    }
+                    if !manager.urls.isEmpty {
+                        sourcesButton.cascadeItem(4)
+                        if showSources {
+                            SourceRowsCard(manager: manager)
+                                .transition(.cardAppear)
+                        }
+                    }
+                    if !all.isEmpty {
+                        section(title: L("Apps"),
+                                listings: shownSource.map { url in all.filter { $0.sourceURL == url } } ?? all,
+                                namesSource: hasSeveralSources && shownSource == nil,
+                                hasFilter: hasSeveralSources)
+                            .cascadeItem(5)
                     }
                 }
-                if !all.isEmpty {
-                    section(title: L("Apps"), listings: all)
-                        .cascadeItem(5)
-                }
+                .padding(20)
+                .pageColumn()
+                .animation(.smooth(duration: 0.3), value: manager.states)
+                .animation(.smooth(duration: 0.3), value: manager.urls)
+                .animation(.smooth(duration: 0.3), value: appsManager.entries)
+                .animation(.smooth(duration: 0.3), value: showAdd)
+                .animation(.smooth(duration: 0.3), value: showSources)
+                .animation(.smooth(duration: 0.3), value: appsManager.jobs)
             }
-            .padding(20)
-            .pageColumn()
-            .animation(.smooth(duration: 0.3), value: manager.states)
-            .animation(.smooth(duration: 0.3), value: manager.urls)
-            .animation(.smooth(duration: 0.3), value: appsManager.entries)
-            .animation(.smooth(duration: 0.3), value: showAdd)
-            .animation(.smooth(duration: 0.3), value: showSources)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(AppBackground())
-        .refreshable { await manager.refresh() }
-        .toolbar { settingsToolbarItem(isPresented: $showSettings) }
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .task {
-            appsManager.autoLoad()
-            await manager.refreshMissing()
+            .alert(asking.count == 1 ? L("Update %@?", asking[0].name) : L("Update %d apps?", asking.count),
+                   isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } })) {
+                Button(asking.count == 1 ? L("Update") : L("Update all")) { appsManager.update(asking) }
+                Button(L("Cancel"), role: .cancel) { }
+            } message: {
+                Text(L("They're downloaded from their sources, signed and installed over the copies on this iPhone, which keep their data.")
+                     + "\n\n" + asking.map {
+                         Localizer.line(["\($0.name): \(Localizer.change(from: $0.from, to: $0.to))", $0.sourceName])
+                     }.joined(separator: "\n"))
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppBackground())
+            .refreshable { await manager.refresh() }
+            .toolbar { settingsToolbarItem(isPresented: $showSettings) }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .task {
+                appsManager.autoLoad()
+                await manager.refreshMissing()
+            }
         }
     }
 
@@ -933,6 +1263,7 @@ struct SourcesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     TextField(String("https://example.com/source.json"), text: $newSource)
+                        .startsWithLanguage()
                         .textFieldStyle(.plain)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -1063,26 +1394,184 @@ struct SourcesView: View {
 
     // MARK: Apps
 
-    private func section(title: String, listings: [SourceListing]) -> some View {
+    /// What the sources have to say, the newest first: three stories, until the
+    /// rest is asked for.
+    private func newsCard(_ listings: [SourceListing]) -> some View {
+        let news = manager.news
+        let shown = showsAllNews ? news : Array(news.prefix(3))
+        return PanelCard {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("News"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 8)
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { Divider().overlay(Theme.hairline) }
+                    let about = listings.first { $0.app.bundleIdentifier == item.story.appID && $0.sourceURL == item.sourceURL }
+                    NavigationLink {
+                        SourceStoryView(item: item, about: about, manager: manager)
+                    } label: {
+                        HStack(spacing: 12) {
+                            if let about { AppIconView(url: about.app.iconURL, side: 36) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.story.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
+                                Text(item.byline)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.muted)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain, sound: .tick)
+                }
+                if news.count > shown.count {
+                    Button(L("Show all %d", news.count)) { withAnimation(.smooth(duration: 0.3)) { showsAllNews = true } }
+                        .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                        .controlSize(.small)
+                        .padding(.top, 8)
+                }
+            }
+        }
+    }
+
+    private var failedUpdates: [(name: String, why: String)] {
+        appsManager.jobs.compactMap { job in
+            guard job.update != nil, let why = job.problem else { return nil }
+            return (job.name, why)
+        }
+    }
+
+    /// How Update all is going, and what it couldn't install.
+    private var updateCard: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 12) {
+                if appsManager.isRefreshing {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(appsManager.refreshStatus ?? L("Getting ready"))
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Button(L("Cancel")) { appsManager.cancelRefresh() }
+                            .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                            .controlSize(.small)
+                    }
+                    UpdateProgressBar()
+                    SelfReplacementNotice()
+                } else if let summary = appsManager.refreshSummary {
+                    Text(summary).font(.subheadline.weight(.medium))
+                }
+                ForEach(failedUpdates, id: \.name) { failed in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(failed.name).font(.caption.weight(.semibold))
+                        Text(failed.why)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    /// A card of apps. `namesSource` has each row say which source it's from,
+    /// `hasFilter` puts the source picker beside the title, and `updates` a
+    /// button that installs them all.
+    private func section(title: String, listings: [SourceListing], namesSource: Bool,
+                         hasFilter: Bool = false, updates: [AppUpdate] = []) -> some View {
         PanelCard {
             // Lazy, so only the rows on screen are built and only their icons
             // are fetched: one source can list thousands of apps.
             LazyVStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 8)
+                HStack(spacing: 12) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    if hasFilter {
+                        Spacer(minLength: 0)
+                        sourceFilter
+                    }
+                    if !updates.isEmpty {
+                        Spacer(minLength: 0)
+                        Button(updates.count == 1 ? L("Update") : L("Update all")) { asking = updates }
+                            .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                            .controlSize(.small)
+                            .disabled(appsManager.isRefreshing || appsManager.isWorking)
+                    }
+                }
+                .padding(.bottom, 8)
                 ForEach(Array(listings.enumerated()), id: \.element.id) { index, listing in
                     if index > 0 { Divider().overlay(Theme.hairline) }
-                    NavigationLink {
-                        SourceAppView(listing: listing, manager: manager)
-                    } label: {
-                        SourceAppRow(listing: listing)
+                    if listing.installedName == nil {
+                        NavigationLink {
+                            SourceAppView(listing: listing, manager: manager)
+                        } label: {
+                            SourceAppRow(listing: listing, namesSource: namesSource)
+                        }
+                        .buttonStyle(.plain, sound: .tick)
+                    } else {
+                        // LiveContainer's page installs LiveContainer; its
+                        // copies are updated from here.
+                        SourceAppRow(listing: listing, namesSource: namesSource, opensPage: false)
                     }
-                    .buttonStyle(.plain, sound: .tick)
                 }
             }
         }
+    }
+
+    /// Picks the source whose apps are listed, or all of them.
+    private var sourceFilter: some View {
+        let picked = manager.shownSource.map(manager.name(of:)) ?? L("All sources")
+        return Menu {
+            Picker(L("Sources"), selection: Binding(get: { manager.shownSource },
+                                                    set: { url in
+                                                        SoundEffects.play(.tick)
+                                                        manager.pickedSource = url
+                                                    })) {
+                Text(L("All sources")).tag(URL?.none)
+                ForEach(manager.sourcesWithApps, id: \.self) { url in
+                    // The second text is the row's subtitle.
+                    Button { } label: {
+                        Text(manager.name(of: url))
+                        Text(sourceDetail(url))
+                    }
+                    .tag(URL?.some(url))
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 4) {
+                Text(picked)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.accent)
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(L("Sources"))
+        .accessibilityValue(picked)
+    }
+
+    /// Who publishes the source and how much it offers, which tells apart two
+    /// sources of the same name.
+    private func sourceDetail(_ url: URL) -> String {
+        let source = manager.loadedSource(url)
+        let count = source?.apps.count ?? 0
+        return Localizer.line([source?.developerName, count == 1 ? L("%d app", count) : L("%d apps", count)]
+            .compactMap { $0 })
     }
 
     // MARK: Sources
@@ -1122,36 +1611,97 @@ struct SourcesView: View {
     }
 }
 
+/// How far the download or the install of an update is, while one says.
+private struct UpdateProgressBar: View {
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        if engine.installProgress > 0, engine.installProgress < 1 {
+            ProgressView(value: engine.installProgress).tint(Theme.accent)
+        }
+    }
+}
+
 /// Every source added, with who publishes it, what it offers and its link;
-/// each can be copied or removed.
+/// each can be copied, moved, turned off or removed, and all of them exported
+/// and imported again.
 struct SourceRowsCard: View {
     @ObservedObject var manager: SourcesManager
+    @State private var isImporting = false
 
     var body: some View {
         PanelCard {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(manager.urls.enumerated()), id: \.element) { index, url in
                     if index > 0 { Divider().overlay(Theme.hairline) }
-                    sourceRow(url)
+                    sourceRow(url, at: index)
                 }
+                HStack(spacing: 12) {
+                    Button { isImporting = true } label: {
+                        HStack(spacing: 6) {
+                            if manager.isAdding { ProgressView().controlSize(.small) } else { Image(systemName: "square.and.arrow.down") }
+                            Text(L("Import"))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .disabled(manager.isAdding)
+                    Menu {
+                        Button { UIPasteboard.general.string = manager.exported } label: {
+                            Label(L("Copy the links"), systemImage: "doc.on.doc")
+                        }
+                        Button(action: saveExport) { Label(L("Save as a file"), systemImage: "square.and.arrow.up") }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.up")
+                            Text(L("Export"))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(SecondaryButtonStyle())
+                }
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.top, 8)
             }
+        }
+        .sheet(isPresented: $isImporting) { ImportSourcesSheet(manager: manager) }
+        .alert(L("Import sources"), isPresented: Binding(get: { manager.importResult != nil },
+                                                         set: { if !$0 { manager.importResult = nil } })) {
+            Button(L("OK"), role: .cancel) { }
+        } message: {
+            Text(manager.importResult ?? "")
         }
     }
 
-    private func sourceRow(_ url: URL) -> some View {
-        HStack(spacing: 12) {
-            let picture = SourcesManager.picture(of: loadedSource(url), at: url)
+    /// Offers the links as a text file.
+    private func saveExport() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Sources export", isDirectory: true)
+        let file = folder.appendingPathComponent("sources.txt")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard (try? Data(manager.exported.utf8).write(to: file, options: .atomic)) != nil else { return }
+        FileShare.present(file)
+    }
+
+    private func sourceRow(_ url: URL, at index: Int) -> some View {
+        let isOff = manager.off.contains(url)
+        return HStack(spacing: 12) {
+            let picture = SourcesManager.picture(of: manager.loadedSource(url), at: url)
             AppIconView(url: picture.primary, fallback: picture.fallback, side: 40, round: true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(loadedSource(url)?.developerName ?? sourceName(url))
+                Text(manager.loadedSource(url)?.developerName ?? manager.name(of: url))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 Group {
                     switch manager.states[url] {
+                    case _ where isOff:
+                        Text(L("Off"))
                     case .loaded(let source)?:
-                        Text(sourceName(url) + " · " + (source.apps.count == 1
+                        Text(Localizer.line([manager.name(of: url), source.apps.count == 1
                                 ? L("%d app", source.apps.count)
-                                : L("%d apps", source.apps.count)))
+                                : L("%d apps", source.apps.count)]))
                         if let message = manager.refreshErrors[url] {
                             Text(message).foregroundStyle(Theme.negative)
                         }
@@ -1175,6 +1725,25 @@ struct SourceRowsCard: View {
                 Button { UIPasteboard.general.string = url.absoluteString } label: {
                     Label(L("Copy link"), systemImage: "doc.on.doc")
                 }
+                if let link = DeepLink.sourceLink(for: url) {
+                    Button { UIPasteboard.general.string = link.absoluteString } label: {
+                        Label(L("Copy a link that adds it"), systemImage: "link")
+                    }
+                }
+                Divider()
+                if !manager.isBuiltIn(url) {
+                    Toggle(L("Read this source"), isOn: Binding(get: { !isOff }, set: { manager.setRead(url, $0) }))
+                }
+                if !isOff {
+                    Toggle(L("Show its news"), isOn: Binding(get: { !manager.quiet.contains(url) },
+                                                             set: { manager.setShowsNews(url, $0) }))
+                }
+                if index > 0 {
+                    Button { manager.move(url, by: -1) } label: { Label(L("Move up"), systemImage: "arrow.up") }
+                }
+                if index < manager.urls.count - 1 {
+                    Button { manager.move(url, by: 1) } label: { Label(L("Move down"), systemImage: "arrow.down") }
+                }
                 if !manager.isBuiltIn(url) {
                     Button(role: .destructive) { manager.remove(url) } label: {
                         Label(L("Remove"), systemImage: "trash")
@@ -1191,35 +1760,146 @@ struct SourceRowsCard: View {
         }
         .padding(.vertical, 6)
     }
+}
 
-    private func sourceName(_ url: URL) -> String {
-        if case .loaded(let source)? = manager.states[url] { return SourcesManager.name(of: source, at: url) }
-        return url.host ?? url.absoluteString
+/// Links of sources, pasted or in a file, as SideInstaller and siboot export
+/// them.
+private struct ImportSourcesSheet: View {
+    @ObservedObject var manager: SourcesManager
+    @EnvironmentObject private var loc: Localizer
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var picksFile = false
+    @FocusState private var isTyping: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextEditor(text: $text)
+                        .font(.footnote.monospaced())
+                        .frame(minHeight: 140)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($isTyping)
+                } footer: {
+                    Text(L("Paste the links of sources, one under the other, or choose a file with them."))
+                }
+                Button { picksFile = true } label: { Label(L("Choose a file"), systemImage: "folder") }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
+            .navigationTitle(L("Import sources"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button(L("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("Add")) { add(text) }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .sheet(isPresented: $picksFile) {
+            FileImporterRepresentableView(allowedContentTypes: [.json, .text]) { urls in
+                guard let url = urls.first else { return }
+                defer { Engine.discardInboxCopy(url) }
+                // A list of links is small; anything far bigger isn't one.
+                guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 1 << 20,
+                      let data = try? Data(contentsOf: url) else {
+                    manager.importResult = L("There's no source link in it.")
+                    return dismiss()
+                }
+                add(String(decoding: data, as: UTF8.self))
+            }
+            .ignoresSafeArea()
+        }
+        .onAppear { isTyping = true }
     }
 
-    private func loadedSource(_ url: URL) -> AppSource? {
-        if case .loaded(let source)? = manager.states[url] { return source }
-        return nil
+    private func add(_ text: String) {
+        dismiss()
+        Task {
+            // The sheet's own way out goes first, so the result can show.
+            try? await Task.sleep(for: .milliseconds(600))
+            await manager.importSources(from: text)
+        }
+    }
+}
+
+/// One of a source's news: its picture, what it says, the app it's about and
+/// where there's more.
+private struct SourceStoryView: View {
+    let item: SourceNews
+    let about: SourceListing?
+    @ObservedObject var manager: SourcesManager
+    @EnvironmentObject private var loc: Localizer
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let picture = item.story.imageURL {
+                    WebImage(url: picture) { phase in
+                        // One that can't be loaded takes no room.
+                        if let image = phase.image {
+                            image.resizable().scaledToFit()
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.story.title)
+                        .font(.title2.weight(.semibold))
+                    Text(item.byline)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                }
+                if let caption = item.story.caption, !caption.isEmpty { ReleaseNotesText(text: caption) }
+                if let about {
+                    NavigationLink {
+                        SourceAppView(listing: about, manager: manager)
+                    } label: {
+                        Text(L("Show %@", about.app.name)).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                }
+                if let link = item.story.link {
+                    Button { openURL(link) } label: {
+                        Label(L("Read more"), systemImage: "safari").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                }
+            }
+            .padding(20)
+            .pageColumn()
+        }
+        .background(AppBackground())
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 /// One app in a list: its icon, name, developer and version, with an Update
-/// tag when the source has a newer one than the iPhone.
+/// tag when the source has a newer one than the iPhone. `namesSource` adds the
+/// source, as two of them can offer the same app.
 private struct SourceAppRow: View {
     let listing: SourceListing
+    let namesSource: Bool
+    var opensPage = true
 
     var body: some View {
         HStack(spacing: 12) {
             AppIconView(url: listing.app.iconURL, side: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(listing.app.name)
+                Text(listing.installedName ?? listing.app.name)
                     .font(.body.weight(.medium))
                     .lineLimit(1)
                 Text(listing.app.developerName ?? listing.sourceName)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(versionLine)
+                Text(detail)
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
@@ -1230,17 +1910,21 @@ private struct SourceAppRow: View {
             } else if listing.installedVersion != nil {
                 Tag(text: L("Installed"), color: Theme.positive)
             }
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.muted)
+            if opensPage {
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 
-    private var versionLine: String {
-        if let update = listing.update { return "\(update.from) → \(update.to)" }
-        return listing.app.latest?.version ?? ""
+    /// The version, and the source where the line above doesn't name it.
+    private var detail: String {
+        let version = listing.update.map { Localizer.change(from: $0.from, to: $0.to) } ?? listing.app.latest?.version
+        let source = namesSource && listing.app.developerName != nil ? listing.sourceName : nil
+        return Localizer.line([version, source].compactMap { $0 })
     }
 }
 
@@ -1284,15 +1968,16 @@ enum IconThumbnails {
     /// a picture.
     static func load(_ url: URL, pixels: Int) async -> UIImage? {
         if let image = kept(url, pixels: pixels) { return image }
-        guard let fetched = try? await URLSession.shared.data(from: url), !Task.isCancelled else {
-            return nil
-        }
-        let data = fetched.0
-        let image = await Task.detached(priority: .utility) {
-            Self.thumbnail(of: data, pixels: pixels)
-        }.value
+        let image = await fetch(url, pixels: pixels)
         if let image { cache.setObject(image, forKey: key(url, pixels)) }
         return image
+    }
+
+    /// The same, without keeping it.
+    static func fetch(_ url: URL, pixels: Int) async -> UIImage? {
+        guard let fetched = try? await Web.session.data(from: url), !Task.isCancelled else { return nil }
+        let data = fetched.0
+        return await Task.detached(priority: .utility) { Self.thumbnail(of: data, pixels: pixels) }.value
     }
 
     /// `data` as a picture no larger than `pixels` on its longer side, already
@@ -1312,6 +1997,25 @@ enum IconThumbnails {
     }
 }
 
+/// A large picture from a link, as `AsyncImage` shows one, which knows no proxy.
+struct WebImage<Content: View>: View {
+    let url: URL
+    @ViewBuilder let content: (AsyncImagePhase) -> Content
+
+    @State private var phase = AsyncImagePhase.empty
+
+    var body: some View {
+        content(phase)
+            .task(id: url) {
+                let image = await IconThumbnails.fetch(url, pixels: 1600)
+                guard !Task.isCancelled else { return }
+                withAnimation(.smooth(duration: 0.2)) {
+                    phase = image.map { .success(Image(uiImage: $0)) } ?? .failure(URLError(.cannotDecodeContentData))
+                }
+            }
+    }
+}
+
 /// An app's icon from its source, or a plain tile while it loads or when it
 /// has none. With `fallback`, that picture is tried when `url` fails (a
 /// developer with no GitHub picture shows their app's icon). `round` draws a
@@ -1321,6 +2025,8 @@ struct AppIconView: View {
     var fallback: URL? = nil
     let side: CGFloat
     var round = false
+    /// The symbol on the plain tile.
+    var emptyIcon = "app.dashed"
 
     @Environment(\.displayScale) private var displayScale
     /// The picture once it is read, with the link it was read for.
@@ -1362,7 +2068,7 @@ struct AppIconView: View {
     private var placeholder: some View {
         ZStack {
             Rectangle().fill(Theme.raised)
-            Image(systemName: "app.dashed")
+            Image(systemName: emptyIcon)
                 .font(.system(size: side * 0.4))
                 .foregroundStyle(Theme.muted)
         }
@@ -1377,6 +2083,7 @@ struct SourceAppView: View {
     @EnvironmentObject private var loc: Localizer
     let listing: SourceListing
     @ObservedObject var manager: SourcesManager
+    @Environment(Engine.self) private var engine
 
     @State private var showSettings = false
     @State private var confirm: SourceVersion?
@@ -1497,6 +2204,19 @@ struct SourceAppView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
+                if engine.liveContainerInstalled {
+                    Button { engine.installInLiveContainer(latest.downloadURL) } label: {
+                        Label(L("Install it in LiveContainer"), systemImage: "shippingbox").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .font(.subheadline.weight(.medium))
+                    .disabled(!latest.runsHere)
+                    .padding(.top, 4)
+                    Text(L("It takes no App ID there, and isn't one of a free Apple ID's 3 apps."))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                }
             }
         }
     }
@@ -1521,7 +2241,7 @@ struct SourceAppView: View {
                 HStack(alignment: .firstTextBaseline) {
                     cardTitle(L("What's new"))
                     Spacer()
-                    Text(versionMeta(latest))
+                    Text(Localizer.line(versionMeta(latest)))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
@@ -1573,15 +2293,28 @@ struct SourceAppView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(version.version)
                     .font(.subheadline.weight(.semibold))
-                Text(([track?.capitalized, versionMeta(version)] as [String?])
-                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(Localizer.line(([track?.capitalized] + versionMeta(version)).compactMap { $0 }.filter { !$0.isEmpty }))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                 Spacer()
-                Button(L("Install")) { ask(version, track: track) }
+                if engine.liveContainerInstalled {
+                    Menu(L("Install")) {
+                        Button { ask(version, track: track) } label: {
+                            Label(L("Install"), systemImage: "square.and.arrow.down")
+                        }
+                        Button { engine.installInLiveContainer(version.downloadURL) } label: {
+                            Label(L("Install it in LiveContainer"), systemImage: "shippingbox")
+                        }
+                    }
                     .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                     .controlSize(.small)
                     .disabled(!version.runsHere)
+                } else {
+                    Button(L("Install")) { ask(version, track: track) }
+                        .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                        .controlSize(.small)
+                        .disabled(!version.runsHere)
+                }
             }
             if let notes = version.notes, !notes.isEmpty {
                 ReleaseNotesText(text: notes)
@@ -1600,7 +2333,7 @@ struct SourceAppView: View {
             HStack(spacing: 12) {
                 ForEach(Array(app.screenshots.enumerated()), id: \.offset) { _, url in
                     let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    AsyncImage(url: url) { phase in
+                    WebImage(url: url) { phase in
                         // One that can't be loaded takes no room.
                         if phase.error == nil {
                             Group {
@@ -1632,17 +2365,17 @@ struct SourceAppView: View {
 
     /// "16 Nov 2026 · 10.4 MB", with what the source gives, and the iOS it's
     /// for when this iPhone's isn't one.
-    private func versionMeta(_ version: SourceVersion) -> String {
+    private func versionMeta(_ version: SourceVersion) -> [String] {
         var parts: [String] = []
         if let date = version.date {
             parts.append(date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted)
                 .locale(Localizer.locale)))
         }
         if let size = version.size, size > 0 {
-            parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+            parts.append(Localizer.size(size))
         }
         if !version.runsHere, let range = version.osRange { parts.append(range) }
-        return parts.joined(separator: " · ")
+        return parts
     }
 }
 
