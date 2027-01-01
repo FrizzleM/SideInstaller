@@ -2,6 +2,15 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Added
+- **A link that refreshes every app** (#278): `sideinstaller://refresh` does what **Refresh all**
+  does. It asks first, like every other link. With **Settings › Advanced › Refresh links run
+  without asking** on, it starts as soon as it's opened, so a Shortcuts automation can refresh a
+  SideInstaller that runs inside LiveContainer with nobody there. The switch is off by default, and
+  every other link still asks.
+
 ## 2.7.5
 
 ### Fixed

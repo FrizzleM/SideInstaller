@@ -1,7 +1,8 @@
 import Foundation
 
 /// A `sideinstaller://` link opened from a web page, a chat or another app.
-/// Nothing acts on one until the user says yes to its popup.
+/// Nothing acts on one until the user says yes to its popup, but for a refresh
+/// link once the user has let those run without it.
 enum DeepLink: Hashable {
     /// `sideinstaller://install?url=<link to an .ipa>`: download that IPA as the
     /// custom build, then install it.
@@ -19,6 +20,10 @@ enum DeepLink: Hashable {
     /// the password as it is: a certificate and its provisioning profile to
     /// sign with in place of the Apple ID (`SigningIdentityStore`).
     case signingIdentity(LinkedSigningIdentity)
+    /// `sideinstaller://refresh`: refresh every app that can be, as Refresh
+    /// all does. The one link a setting lets run without its popup
+    /// (`Engine.refreshLinksRunUnasked`), for automations.
+    case refresh
 
     /// The scheme registered in Info.plist.
     static let scheme = "sideinstaller"
@@ -111,6 +116,10 @@ enum DeepLink: Hashable {
             return .link(.certificate(LinkedCertificate(data: data, password: query["password"] ?? "",
                                                         fromSideStore: answersCertificateRequest)))
 
+        case "refresh":
+            // Nothing in its query is read: which apps, and how, is the app's.
+            return .link(.refresh)
+
         default:
             return .ignored(action: action)
         }
@@ -199,6 +208,8 @@ enum DeepLink: Hashable {
         case .signingIdentity(let pair):
             let what = pair.info.map { " \($0.certificate.name), profile “\($0.profile.name)” (\($0.profile.kind.rawValue))" } ?? ""
             return "certificate and provisioning profile\(pair.fromStore ? " from sideinstaller.net" : "")\(what) (\(pair.p12.count) + \(pair.profile.count) bytes)"
+        case .refresh:
+            return "refresh all apps"
         }
     }
 }

@@ -717,6 +717,41 @@ final class SideloadedAppsManager: ObservableObject {
         return outcome
     }
 
+    // MARK: - Links
+
+    /// How many refreshes `sideinstaller://refresh` links have started, so
+    /// `RootView` brings My apps forward for each.
+    @Published private(set) var linkRefreshes = 0
+
+    /// The refresh a link started, so a second link doesn't line another up
+    /// behind it.
+    private var linkRefresh: Task<Void, Never>?
+
+    /// A `sideinstaller://refresh` link's refresh: reads the device afresh,
+    /// as no page may have yet, then refreshes every app that can be, as
+    /// Refresh all does and as the Refresh All Apps action does. The link may
+    /// come from an automation that leaves the app again, so it runs as that
+    /// action's does. What stops it comes up in a popup, as on the page.
+    func refreshFromLink() {
+        guard linkRefresh == nil, !isRefreshing else {
+            engine.log("Link: a refresh is already running, so this one is left out.")
+            return
+        }
+        linkRefreshes += 1
+        linkRefresh = Task {
+            defer { linkRefresh = nil }
+            do {
+                _ = try await refreshForShortcut()
+            } catch is CancellationError {
+                // Mobile Data Mode's popup was closed: nothing to report.
+            } catch {
+                let message = Self.text(for: error)
+                lastError = message
+                engine.log("⛔️ Refresh link: \(message)")
+            }
+        }
+    }
+
     /// Returns once the page isn't loading or refreshing.
     private func waitUntilIdle() async throws {
         while isWorking || isRefreshing {

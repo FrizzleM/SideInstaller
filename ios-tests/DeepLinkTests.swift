@@ -52,3 +52,44 @@ struct InstallLinkTests {
         #expect(try ipa("sideinstaller://install?url=ftp://example.com/App.ipa?x=1") == nil)
     }
 }
+
+/// `sideinstaller://refresh`, and when it runs without its popup.
+@MainActor
+@Suite("Refresh links")
+struct RefreshLinkTests {
+
+    private func isRefresh(_ link: String) throws -> Bool {
+        let url = try #require(URL(string: link))
+        guard case .link(.refresh) = DeepLink.parse(url, answersSideStore: false) else { return false }
+        return true
+    }
+
+    @Test("A refresh link is read, whatever its case and whatever follows it")
+    func read() throws {
+        #expect(try isRefresh("sideinstaller://refresh"))
+        #expect(try isRefresh("SideInstaller://Refresh"))
+        #expect(try isRefresh("sideinstaller://refresh?apps=all&ask=no"))
+    }
+
+    @Test("Other actions aren't taken for one")
+    func others() throws {
+        #expect(try !isRefresh("sideinstaller://refreshall"))
+        #expect(try !isRefresh("sideinstaller://install?url=https://example.com/refresh.ipa"))
+        #expect(try !isRefresh("sideinstaller://"))
+    }
+
+    @Test("It runs without asking only with the setting on and no install running")
+    func unasked() {
+        #expect(Engine.linkRunsUnasked(.refresh, setting: true, isRunning: false))
+        #expect(!Engine.linkRunsUnasked(.refresh, setting: false, isRunning: false))
+        #expect(!Engine.linkRunsUnasked(.refresh, setting: true, isRunning: true))
+    }
+
+    @Test("The setting lets no other link run without asking")
+    func othersStillAsk() throws {
+        let ipa = try #require(URL(string: "https://example.com/App.ipa"))
+        #expect(!Engine.linkRunsUnasked(.install(ipa), setting: true, isRunning: false))
+        let certificate = LinkedCertificate(data: Data([0x30]), password: "", fromSideStore: false)
+        #expect(!Engine.linkRunsUnasked(.certificate(certificate), setting: true, isRunning: false))
+    }
+}
