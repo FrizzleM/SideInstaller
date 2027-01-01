@@ -901,8 +901,7 @@ enum SideStoreAnisetteHandoff {
         let picked = (prefs["menuAnisetteURL"] as? String) ?? ""
         let pickedHost = URL(string: picked)?.host?.lowercased() ?? ""
         if !AnisetteServer.macADIHosts.contains(pickedHost),
-           !AnisetteServer.newerMacADIHosts.contains(pickedHost),
-           !AnisetteServer.upgradedSideStoreMacADIHosts.contains(pickedHost) {
+           !AnisetteServer.newerMacADIHosts.contains(pickedHost) {
             prefs["menuAnisetteURL"] = server
             changes.append("server “SideStore (New)”")
         }

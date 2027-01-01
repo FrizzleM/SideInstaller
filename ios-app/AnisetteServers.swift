@@ -33,9 +33,10 @@ extension AnisetteServer {
     /// lillq's pool, on the list for when it comes back.
     static let lillq = AnisetteServer(name: "lillq", address: "https://anisette.lillq.me")
 
-    /// The default until 1.5.2, on Apple's Android ADI library. It wasn't
-    /// saved while it stayed the default, so it's what anyone who signed in
-    /// with an unsaved pick signed in through (see `Engine.savedAnisetteURL`).
+    /// The default until 1.5.2, on Apple's Android ADI library then
+    /// (`sideStoreADIOrder`). It wasn't saved while it stayed the default, so
+    /// it's what anyone who signed in with an unsaved pick signed in through
+    /// (see `Engine.savedAnisetteURL`).
     static let legacyDefault = AnisetteServer(name: "SideStore", address: "https://ani.sidestore.io")
 
     /// Servers on Apple's macOS ADI library that aren't on the community list,
@@ -118,7 +119,7 @@ extension AnisetteServer {
         /// Windows's, as iTunes and iCloud for Windows use it. These servers
         /// name a Windows PC, and sign-in reports it.
         case windows
-        /// Android's, which every older community server runs. Since
+        /// Android's, which most older community servers run. Since
         /// 2026-10-21 Apple takes the password and the code through them and
         /// then refuses the sign-in token (-80046), so sign-in only reuses a
         /// saved token through one and never logs in (isideload's
@@ -159,20 +160,16 @@ extension AnisetteServer {
     /// jkcoxson's, in the same order (`ADILibrary.newerMac`). Until December
     /// 2026 they were on the list above.
     static let newerMacADIOrder = ["mac-ani.jkcoxson.com", "ani.jkcoxson.com"]
-    static let macADIHosts = Set(macADIOrder)
-    static let newerMacADIHosts = Set(newerMacADIOrder)
     /// SideStore's main servers, moved from Android's library to macOS's in
-    /// December 2026 (`SideStore/anisette-servers` `9a820e1`, `kind: 2`).
-    /// Only `SideStoreAnisetteHandoff` goes by this, to keep one picked in
-    /// SideStore: `library(of:)` and Auto still count them as Android's, which
-    /// is what an identity saved from before the move was made on
-    /// (`legacyDefault`). ani.846969.xyz moved as well, but its TLS handshake
-    /// fails (2027-01-01), so a SideStore left on it couldn't sign in.
-    static let upgradedSideStoreMacADIHosts: Set<String> = [
-        "ani.sidestore.io",
-        "ani.sidestore.app",
-        "ani.sidestore.zip",
-    ]
+    /// December 2026 (`SideStore/anisette-servers` `9a820e1`, `kind: 2`). On
+    /// 2027-01-01 each took an identity made through ani.iloader.app, as the
+    /// same machine. All three are the machine behind new.ani.sidestore.io,
+    /// which answered most requests "server busy" that day, so Auto tries them
+    /// after jkcoxson's. ani.846969.xyz is that machine too, but its TLS
+    /// handshake fails, so it isn't here.
+    static let sideStoreADIOrder = ["ani.sidestore.io", "ani.sidestore.app", "ani.sidestore.zip"]
+    static let macADIHosts = Set(macADIOrder + sideStoreADIOrder)
+    static let newerMacADIHosts = Set(newerMacADIOrder)
 
     /// Hosts of the servers known to run Apple's Windows ADI library.
     static let windowsADIHosts: Set<String> = ["win.ani.sidestore.io"]
@@ -201,17 +198,20 @@ extension AnisetteServer {
     /// Addresses to sign in through with Auto on, de-duplicated and most likely
     /// to work first: `pick` (the last one that signed in) first with the rest
     /// of its library, then the macOS-ADI servers (`macADIOrder`, then any
-    /// other in list order), jkcoxson's (`newerMacADIOrder`), lillq's pool
-    /// (`poolHosts`), and the Windows-ADI ones. Within each of those groups,
-    /// the servers in `failing` (`RecentFailures`) go last.
+    /// other in list order), jkcoxson's (`newerMacADIOrder`), SideStore's main
+    /// ones (`sideStoreADIOrder`), lillq's pool (`poolHosts`), and the
+    /// Windows-ADI ones. Within each of those groups, the servers in `failing`
+    /// (`RecentFailures`) go last.
     ///
     /// The pick keeps its anisette identity, and with it the saved developer
     /// token and Apple's trust in that machine, and so do the servers on its
-    /// library; lillq's identities work nowhere else, so a lillq pick is alone
-    /// in its group. It was the default from 2.1.1 to 2.6.0, so it's the pick
-    /// on many iPhones, and it's offline (2026-12-24): once it has failed, it
-    /// waits for its place after the macOS servers like any other server,
-    /// rather than starting every sign-in with an attempt that can't work.
+    /// library (SideStore's main ones wait behind jkcoxson's all the same: they
+    /// are as busy as new.ani.sidestore.io, which has failed by then). lillq's
+    /// identities work nowhere else, so a lillq pick is alone in its group. It
+    /// was the default from 2.1.1 to 2.6.0, so it's the pick on many iPhones,
+    /// and it's offline (2026-12-24): once it has failed, it waits for its
+    /// place after the macOS servers like any other server, rather than
+    /// starting every sign-in with an attempt that can't work.
     /// The Android-ADI servers are left out: since 2026-10-21 Apple
     /// takes the password and the code through them and then refuses the
     /// sign-in token (-80046). An Android pick is still tried first, on its
@@ -246,7 +246,10 @@ extension AnisetteServer {
                 all.first { URL(string: normalized($0))?.host?.lowercased() == host }
             } + all
         }
-        let mac = onLibrary(.mac, order: macADIOrder)
+        let sideStore = sideStoreADIOrder.compactMap { host in
+            addresses.first { URL(string: normalized($0))?.host?.lowercased() == host }
+        }
+        let mac = onLibrary(.mac, order: macADIOrder).filter { !sideStore.contains($0) }
         let newerMac = onLibrary(.newerMac, order: newerMacADIOrder)
         let windows = addresses.filter { library(of: $0, in: servers) == .windows }
         let pool = addresses.filter { library(of: $0, in: servers) == .pool }
@@ -259,6 +262,7 @@ extension AnisetteServer {
         }
         add(mac)
         add(newerMac)
+        add(sideStore)
         add(pool)
         add(windows)
         return out

@@ -55,6 +55,9 @@ Most of the rest comes from [BariStore](https://github.com/barismd/BariStore), w
 - **Dutch, Russian, Arabic and Traditional Chinese.**
 
 ### Changed
+- **Auto has three more anisette servers to fall back on**: ani.sidestore.io, .app and .zip, which have
+  moved to Apple's Mac library. They're often busy, so it tries them after iLoader's, StikStore's and
+  jkcoxson's.
 - **Sources has a tab of its own**, between Tools and About, instead of a tile near the end of Tools.
   The number of updates shows on the tab.
 - **Developer portal has an icon of its own**, drawn like the other tools' and in the main color.

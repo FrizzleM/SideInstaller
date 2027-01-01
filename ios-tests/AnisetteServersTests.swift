@@ -8,7 +8,9 @@ private let sideStoreNew = "https://new.ani.sidestore.io"
 private let jkcoxsonMac = "https://mac-ani.jkcoxson.com"
 private let jkcoxson = "https://ani.jkcoxson.com"
 private let windows = "https://win.ani.sidestore.io"
-private let android = "https://ani.sidestore.io"
+private let android = "https://ani.npeg.us"
+/// Names of the machine behind `sideStoreNew`.
+private let sideStoreMain = ["https://ani.sidestore.io", "https://ani.sidestore.app", "https://ani.sidestore.zip"]
 
 @Suite("Anisette servers")
 struct AnisetteServerTests {
@@ -38,7 +40,7 @@ struct AnisetteServerTests {
         #expect(order.dropFirst().first == sideStoreNew)
         #expect(order.filter { $0 == iLoader }.count == 1)
         #expect(!order.contains(android))
-        let kinds = order.map { AnisetteServer.library(of: $0, in: servers) }
+        let kinds = order.filter { !sideStoreMain.contains($0) }.map { AnisetteServer.library(of: $0, in: servers) }
         #expect(kinds.firstIndex(of: .newerMac)! > kinds.lastIndex(of: .mac)!)
         #expect(kinds.firstIndex(of: .pool)! > kinds.lastIndex(of: .newerMac)!)
         #expect(kinds.firstIndex(of: .windows)! > kinds.lastIndex(of: .pool)!)
@@ -51,9 +53,34 @@ struct AnisetteServerTests {
         let order = AnisetteServer.candidates(pick: sideStoreNew, servers: servers)
         #expect(order.first == sideStoreNew)
         #expect(order.dropFirst().first == iLoader)
-        let kinds = order.map { AnisetteServer.library(of: $0, in: servers) }
+        let kinds = order.filter { !sideStoreMain.contains($0) }.map { AnisetteServer.library(of: $0, in: servers) }
         #expect(kinds.firstIndex { $0 != .mac }! == kinds.lastIndex(of: .mac)! + 1)
         #expect(order.contains(windows))
+    }
+
+    /// They take ani.iloader.app's identities, but are often busy (2027-01-01).
+    @Test("SideStore's main servers are on the macOS library, tried after jkcoxson's")
+    func sideStoreMainServers() {
+        for pick in [iLoader, sideStoreNew, jkcoxson, android, lillq] {
+            let order = AnisetteServer.candidates(pick: pick, servers: servers)
+            let at = order.firstIndex(of: sideStoreMain[0])!
+            #expect(Array(order[at..<(at + 3)]) == sideStoreMain, "\(pick)")
+            #expect(at > order.firstIndex(of: jkcoxsonMac)! && at > order.firstIndex(of: "https://ani2.iloader.app")!)
+            #expect(at < order.firstIndex(of: windows)!)
+            #expect(Set(order).count == order.count)
+        }
+        for address in sideStoreMain {
+            #expect(AnisetteServer.library(of: address) == .mac)
+            // Picked, or the last that signed in, it goes first, and after the
+            // other macOS servers once it has failed.
+            let order = AnisetteServer.candidates(pick: address, servers: servers)
+            #expect(order.prefix(2) == [address, iLoader])
+            let failing = AnisetteServer.candidates(pick: address, servers: servers, failing: [address])
+            #expect(failing.first == iLoader)
+            #expect(failing.filter { $0 == address }.count == 1)
+        }
+        // Same machine, but its TLS handshake fails.
+        #expect(!AnisetteServer.candidates(pick: iLoader, servers: servers).contains("https://ani.846969.xyz"))
     }
 
     /// Theirs aren't taken by the other macOS servers, nor the other way
@@ -105,6 +132,7 @@ struct AnisetteServerTests {
         #expect(order.filter { $0 == lillq }.count == 1)
         let kinds = order.map { AnisetteServer.library(of: $0, in: servers) }
         #expect(kinds.firstIndex(of: .pool)! > kinds.lastIndex(of: .mac)!)
+        #expect(Set(kinds[..<kinds.firstIndex(of: .pool)!]) == [.mac, .newerMac])
         // A macOS server failing waits behind the others of its library.
         let order2 = AnisetteServer.candidates(pick: lillq, servers: servers, failing: [iLoader])
         #expect(order2.dropFirst().first == sideStoreNew)
@@ -164,14 +192,14 @@ struct AnisetteServerTests {
         // Legacy SideStore builds without SignInFailover still have
         // auto-rotation disabled so they don't rotate onto Android-ADI servers.
         // ani.846969.xyz moved too, but can't be reached over TLS.
-        for replaced in ["https://ani.npeg.us", lillq, "https://ani.846969.xyz"] {
+        for replaced in [android, lillq, "https://ani.846969.xyz"] {
             prefs["menuAnisetteURL"] = replaced
             #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).count == 1)
             #expect(prefs["menuAnisetteURL"] as? String == sideStoreNew)
         }
         // SideStore's main servers were upgraded to macOS ADI in December 2026
         // (kind: 2), so picking one of them is kept rather than overwritten.
-        for upgraded in ["https://ani.sidestore.io", "https://ani.sidestore.app", "https://ani.sidestore.zip"] {
+        for upgraded in sideStoreMain {
             prefs["menuAnisetteURL"] = upgraded
             #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).isEmpty, "\(upgraded)")
             #expect(prefs["menuAnisetteURL"] as? String == upgraded)

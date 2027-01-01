@@ -2812,17 +2812,21 @@ the other way round. Builds without it, and a binary that can't be read, are set
 Outside sign-in (`AnisetteProvider.fetchRemote`) those builds rotate with no look at the library. That's
 safe with an identity saved: it's sent as it is, and a server on another library refuses it (-45061).
 
-`upgradedSideStoreMacADIHosts` keeps ani.sidestore.io, .app and .zip when picked in SideStore. Changed
-when it was merged: ani.846969.xyz isn't among them, as its TLS handshake fails and an older build would
-be stuck on it; the build is checked in the hand-off, off the main thread; and the log no longer says to
+ani.sidestore.io, .app and .zip are kept when picked in SideStore. Changed when it was merged:
+ani.846969.xyz isn't among them, as its TLS handshake fails and an older build would be stuck on it; the build is checked in the hand-off, off the main thread; and the log no longer says to
 turn Auto Rotation off by hand in a build that needs it on.
 
-Left as it is: `library(of:)` still counts those three as Android's for SideInstaller's own sign-in, so
-Auto doesn't use them. Before changing that, measure whether they take new.ani.sidestore.io's identities.
+Then added to Auto (`sideStoreADIOrder`), which still counted those three as Android's. Measured that day
+with a made-up identity from ani.iloader.app: each took it, as the same machine, and refused one from
+mac-ani.jkcoxson.com (-45061; .app wasn't seen to, being busy). All three, new.ani.sidestore.io and
+ani.846969.xyz are one address, 167.86.81.105, which answered most requests 503 or "server busy". So they
+come after jkcoxson's, though a saved identity would work on them: when new.ani.sidestore.io has failed
+they likely fail too, and each can take half a minute to.
 
 **Verified:** the key is in LiveContainer+SideStore's nightly of 2026-12-31 and not in SideStore's own of
 2026-10-27; the rest by reading SideStore's, SideSign's and AnisetteKit's code. **Not verified:** a
-sign-in in SideStore that fails over, on an iPhone.
+sign-in in SideStore that fails over, on an iPhone, and any sign-in through the three servers: they were
+too busy to make an identity of their own.
 
 ## A refresh link, and the one setting that lets a link run unasked (2027-01-01, #278)
 
