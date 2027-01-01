@@ -79,13 +79,13 @@ struct AnisetteClientConfigTests {
                                     "customAnisetteClientInfo": SideStoreAnisetteHandoff.clientInfo]
         let mine = config([.clientInfo: Self.mac, .customDeviceID: Self.deviceID, .customLocale: "it_IT"])
         #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs, config: mine)
-                == ["serial number C02000000000", "SideInstaller's client config"])
+                == ["serial number C02000010000", "SideInstaller's client config"])
         #expect(prefs["customAnisetteClientInfo"] as? String == Self.mac)
         #expect(prefs["customAnisetteUserAgent"] as? String == SideStoreAnisetteHandoff.userAgent)
         #expect(prefs["customAnisetteDeviceID"] as? String == Self.deviceID)
         #expect(prefs["customAnisetteLocale"] as? String == "it_IT")
         // One set by hand goes over the one a new SideStore gets.
-        #expect(prefs["customAnisetteSerialNumber"] as? String == "C02000000000")
+        #expect(prefs["customAnisetteSerialNumber"] as? String == "C02000010000")
         let serial = config([.customSerialNumber: "MINE"])
         #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs, config: serial) == ["SideInstaller's client config"])
         #expect(prefs["customAnisetteSerialNumber"] as? String == "MINE")

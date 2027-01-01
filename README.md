@@ -7,7 +7,7 @@
 **Install SideStore and LiveContainer directly on your iPhone. No PC required.**
 
 [![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.7.4-2669ed?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.5-2669ed?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
 [![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
 
@@ -123,31 +123,45 @@ sign-in comes from (the anisette identity) before it looks at your Apple account
 account is fine. Since about 20 December 2026 Apple refuses most new identities made without a serial
 number, and never takes one it has refused.
 
-SideInstaller 2.7.3 gives each new identity a serial number, and Apple takes the first one. **With 2.7.2
-you can do that by hand**: go to Settings › Anisette Server › Client config, enter `C02000000000` (C02 and
-nine zeros) as the serial number, save, and sign in again. Apple asks for a verification code once more.
+SideInstaller 2.7.3 and later give each new identity a serial number. **With 2.7.2 you can do that by
+hand**: go to Settings › Anisette Server › Client config, enter `C02000010000` as the serial number, save,
+and sign in again. Apple asks for a verification code once more.
 
 Without it, 2.7.1 and 2.7.2 make up to 20 identities on each of two servers, which can take minutes and
 still fail. Leave Settings › Anisette Server on Auto, which goes on to the second server.
 SideInstaller 2.6.0 and older keep the refused identity, so trying again gives the same error.
 
 **SideStore's own sign-in** can stop there too. In its Settings › User Customizations, enter the same
-serial number under Client Configuration and tap Save Overrides, then use Reset adi.pb with “Keep header
-customizations” on, and sign in.
+serial number, `C02000010000`, under Client Configuration and tap Save Overrides, then use Reset adi.pb
+with “Keep header customizations” on, and sign in.
 
-Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", is fixed in 2.7.1. If 2.7.1
-still shows it, check the address for a typo.
+### Sign-in stops at error -20970
 
-A version that can't sign in can't sign its own update either. Get 2.7.3 or later another way:
+Since 1 January 2027 Apple gives this error, "Your account information was entered incorrectly", to every
+sign-in that sends the serial number `C02000000000`, as SideInstaller 2.7.3 and 2.7.4 do. Your account is
+fine. Versions after 2.7.4 send `C02000010000`. **With 2.7.2 to 2.7.4 you can do that by hand**, as
+[above](#sign-in-stops-at-error--29004). If you typed `C02000000000` there yourself, change it: one set by
+hand is sent as it is in every version.
+
+**SideStore** may have the old number too. Install it again with a SideInstaller after 2.7.4, which
+replaces it, or change it in SideStore's Settings › User Customizations, under Client Configuration.
+
+2.7.0 and older show this error as "Incorrect Apple ID or password", and get it for another reason, which
+2.7.1 fixed. A version after 2.7.4 that shows it: check the address for a typo.
+
+### Updating a version that can't sign in
+
+A version that can't sign in can't sign its own update either. Get one after 2.7.4 another way:
 
 - **With an enterprise certificate**, under [Legacy](#legacy-enterprise-certificates) on the
-  install page, once the version that page shows is 2.7.3 or later. Those builds are already
+  install page, once the version that page shows is after 2.7.4. Those builds are already
   signed, so nothing has to sign in. siboot, the page's other way, has a sign-in of its own.
 - **In LiveContainer**, if it's on the iPhone: open `SideInstaller.ipa` from the
   [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy
   there, so it needs the pairing file and the sign-in again.
 
-A sideloader on a computer can install `SideInstaller.ipa` too. iLoader gets past -29004 from 2.4.7 on.
+A sideloader on a computer can install `SideInstaller.ipa` too. iLoader gets past both errors from 2.4.9
+on.
 
 ### Loopback
 

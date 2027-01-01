@@ -585,7 +585,19 @@ always a letter.
   error number, now checked for in both answers, or an HTTP error, which is how
   its edge blocks a client, but also what a passing fault looks like.
 
-Tests: `cargo test --lib` (86; new: `an_identity_signs_in_with_the_serial_number_it_was_made_with`,
+Since 2027-01-01 Apple answers every sign-in that sends the all-zero serial
+number `C02000000000` with -20970, whatever the address, and upstream
+`isideload` (`be83b0a`, iLoader 2.4.9) switched to `C02000010000`. Measured that
+day with an empty address, which gets -80002 once Apple reads the request: it's
+the number sent that's refused, and an identity made with the old one is taken
+when it sends the new one. `PROVISIONING_SERIAL` is now `C02000010000`, `provision`
+skips stored identities made with a retired `PROVISIONING_SERIAL` during a full
+sign-in (leaving them on disk for saved tokens), and `refuse_identity` only
+counts refusals of identities made with the current `PROVISIONING_SERIAL`.
+
+Tests: `cargo test --lib` (87; new:
+`a_full_sign_in_replaces_an_identity_made_with_a_retired_serial_number`, plus
+`an_identity_signs_in_with_the_serial_number_it_was_made_with`,
 `new_identities_are_made_without_a_serial_number_once_apple_refuses_two_with` and
 `an_identity_apple_wont_set_up_with_a_serial_number_is_made_without`, against
 stand-ins for an anisette server, its websocket included, and for Apple). A
