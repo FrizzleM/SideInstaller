@@ -705,6 +705,11 @@ let chineseStrings: [String: String] = [
     "Refresh with profiles only": "仅用描述文件续签",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "续签时只安装新的描述文件，省空间也省时间。新描述文件无法替代旧的时，会照常重新签名并安装 App。",
+    "Refresh links run without asking": "续签链接无需询问即可运行",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "开启后，sideinstaller://refresh 链接一打开就会开始“全部续签”，这样快捷指令的自动化可以在无人操作时运行它。安装或导入内容的链接仍会先询问。",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "有链接请求 SideInstaller 续签所有可以续签的应用，和“全部续签”一样。应用会保留数据。若要让这类链接无需询问即可运行（用于自动化），请打开“设置 › 高级 › 续签链接无需询问即可运行”。",
     "Clear": "清除",
     "Activity Log (%d)": "活动日志（%d）",
     "Verbose logging": "详细日志",

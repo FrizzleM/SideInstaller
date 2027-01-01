@@ -692,6 +692,11 @@ let turkishStrings: [String: String] = [
     "Refresh with profiles only": "Yalnızca profillerle yenile",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "Yenileme yalnızca yeni bir sağlama profili yükler; bu da yerden ve zamandan tasarruf sağlar. Yeni profil eskisinin yerini alamıyorsa uygulama her zamanki gibi yeniden imzalanıp yüklenir.",
+    "Refresh links run without asking": "Yenileme bağlantıları sormadan çalışsın",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "Açıkken bir sideinstaller://refresh bağlantısı açılır açılmaz Tümünü yenile'yi başlatır; böylece bir Kestirmeler otomasyonu onu başında kimse yokken çalıştırabilir. Bir şey yükleyen veya içe aktaran bağlantılar yine önce sorar.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "Bir bağlantı, SideInstaller'dan yenileyebildiği tüm uygulamaları Tümünü yenile gibi yenilemesini istedi. Uygulamalar verilerini korur. Bu bağlantıların bir otomasyon için sormadan çalışması için Ayarlar › Gelişmiş › Yenileme bağlantıları sormadan çalışsın seçeneğini aç.",
     "Clear": "Temizle",
     "Activity Log (%d)": "Etkinlik günlüğü (%d)",
     "Verbose logging": "Ayrıntılı günlük",

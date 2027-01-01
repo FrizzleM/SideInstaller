@@ -702,6 +702,11 @@ let russianStrings: [String: String] = [
     "Refresh with profiles only": "Продлевать только профилями",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "При продлении устанавливается только новый профиль обеспечения: это экономит место и время. Если новый профиль не может заменить старый, приложение, как обычно, подписывается и устанавливается заново.",
+    "Refresh links run without asking": "Ссылки на продление работают без вопроса",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "Тогда ссылка sideinstaller://refresh запускает «Продлить все» сразу при открытии, и автоматизация в «Быстрых командах» может использовать её, когда рядом никого нет. Ссылки, которые что-то устанавливают или импортируют, по-прежнему сначала спрашивают.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "Ссылка попросила SideInstaller продлить все приложения, которые он может, как это делает «Продлить все». Данные приложений сохранятся. Чтобы такие ссылки работали без вопроса, для автоматизации, включите «Настройки» › «Дополнительно» › «Ссылки на продление работают без вопроса».",
     "Clear": "Очистить",
     "Activity Log (%d)": "Журнал действий (%d)",
     "Verbose logging": "Подробный журнал",

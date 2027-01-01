@@ -2710,7 +2710,7 @@ it makes them itself (`LiveContainerCopy`), and need the first one there, whose 
 **JIT.** `JITScripts` runs a script in JavaScriptCore with the functions StikDebug gives it, on the session's own
 debugserver connection. It attaches and detaches by itself, so the modes' own handling stays out of it. A Home
 Screen icon is a Web Clip in a configuration profile (`HomeScreenIcon`): iOS has no other way for an app to put
-one there. It opens `sideinstaller://jit?app=`, the one link that acts without a question.
+one there. It opens `sideinstaller://jit?app=`, the one link that never asks.
 
 **Apple Watch** (`AppleWatch.swift`, `rust-core/src/watch.rs`). watchOS takes a free team's Watch app only from an
 installer it trusts, not from the iPhone's copy, so it goes through `companion_proxy` with a pairing of its own,
@@ -2823,3 +2823,29 @@ Auto doesn't use them. Before changing that, measure whether they take new.ani.s
 **Verified:** the key is in LiveContainer+SideStore's nightly of 2026-12-31 and not in SideStore's own of
 2026-10-27; the rest by reading SideStore's, SideSign's and AnisetteKit's code. **Not verified:** a
 sign-in in SideStore that fails over, on an iPhone.
+
+## A refresh link, and the one setting that lets a link run unasked (2027-01-01, #278)
+
+A SideInstaller running inside LiveContainer has no Shortcuts actions: iOS registers them for the
+installed app, and the guest isn't one. What a shortcut can do is open LiveContainer's
+`livecontainer://livecontainer-launch?…&open-url=` link, which hands the guest a link. So
+`sideinstaller://refresh` does what the Refresh All Apps action does, through the same
+`SideloadedAppsManager.refreshForShortcut` (reads the device afresh, then every refreshable app,
+with the silent audio, since the automation may leave the app). What stops it shows in the Apps
+popup, as on the page, and My apps comes forward.
+
+Every link asks first, and an automation has nobody to answer. Decided: the link asks by default,
+and Settings › Advanced › Refresh links run without asking, off by default, lets this one link
+skip the popup (`Engine.linkRunsUnasked`). A refresh only signs again what is installed, with the
+Apple ID already saved, so the worst a stray link does with the switch on is start a refresh
+nobody asked for; a second link while one runs is left out. During an install it asks like the
+rest, once the install ends. Rejected: a link that never asks, and a general "links run without
+asking" switch, which would cover install and certificate links too.
+
+The link takes no parameters. One app by bundle ID was left out until somebody needs it.
+
+With 2.8.0 a link that opens an app with JIT never asks, so the switch's text says that links that install or
+import something still ask, where it said every other link does.
+
+Not verified: anything on an iPhone. That the link reaches a guest inside LiveContainer, and that
+a refresh started by hand there finishes, are the reporter's words in #278.

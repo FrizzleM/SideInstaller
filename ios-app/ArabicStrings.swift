@@ -690,6 +690,11 @@ let arabicStrings: [String: String] = [
     "Refresh with profiles only": "التجديد بملفات التزويد فقط",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "لا يثبّت التجديد سوى ملف تزويد جديد، ما يوفّر المساحة والوقت. وعندما لا يمكن للملف الجديد أن يحل محل القديم، يُوقَّع التطبيق ويُثبَّت من جديد كالمعتاد.",
+    "Refresh links run without asking": "تشغيل روابط التجديد دون سؤال",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "عندها يبدأ رابط sideinstaller://refresh “تجديد الكل” فور فتحه، فيمكن لأتمتة في تطبيق الاختصارات تشغيله دون وجود أحد. أما الروابط التي تثبّت شيئًا أو تستورده فتظل تسأل أولًا.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "طلب رابط من SideInstaller تجديد كل التطبيقات التي يمكنه تجديدها، كما يفعل “تجديد الكل”. تحتفظ التطبيقات ببياناتها. للسماح لهذه الروابط بالعمل دون سؤال، من أجل أتمتة، فعّل الإعدادات › متقدم › تشغيل روابط التجديد دون سؤال.",
     "Clear": "مسح",
     "Activity Log (%d)": "سجل النشاط (%d)",
     "Verbose logging": "سجل مفصّل",

@@ -730,6 +730,11 @@ let vietnameseStrings: [String: String] = [
     "Refresh with profiles only": "Chỉ gia hạn bằng hồ sơ",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "Việc gia hạn chỉ cài một hồ sơ cấp phép mới, giúp tiết kiệm dung lượng và thời gian. Khi hồ sơ mới không thể thay cho hồ sơ cũ, ứng dụng sẽ được ký và cài đặt lại như thường lệ.",
+    "Refresh links run without asking": "Liên kết gia hạn chạy mà không hỏi",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "Khi bật, liên kết sideinstaller://refresh sẽ bắt đầu Gia hạn tất cả ngay khi được mở, để một tự động hóa của Phím tắt có thể chạy nó mà không cần ai thao tác. Các liên kết cài đặt hoặc nhập nội dung vẫn hỏi trước.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "Một liên kết đã yêu cầu SideInstaller gia hạn mọi ứng dụng có thể gia hạn, như Gia hạn tất cả. Các ứng dụng vẫn giữ dữ liệu. Để các liên kết này chạy mà không hỏi, cho một tự động hóa, hãy bật Cài đặt › Nâng cao › Liên kết gia hạn chạy mà không hỏi.",
     "Clear": "Xóa hết",
     "Activity Log (%d)": "Nhật ký hoạt động (%d)",
     "Verbose logging": "Nhật ký chi tiết",

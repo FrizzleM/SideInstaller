@@ -506,6 +506,7 @@ struct SettingsView: View {
 
     // MARK: Advanced
 
+    @ViewBuilder
     private var advancedSection: some View {
         Section {
             Toggle(isOn: Bindable(engine).profileOnlyRefresh) {
@@ -518,6 +519,11 @@ struct SettingsView: View {
             Text(L("Advanced"))
         } footer: {
             Text(L("A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual."))
+        }
+        Section {
+            Toggle(L("Refresh links run without asking"), isOn: Bindable(engine).refreshLinksRunUnasked)
+        } footer: {
+            Text(L("A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first."))
         }
     }
 

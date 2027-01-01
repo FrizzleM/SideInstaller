@@ -48,6 +48,10 @@ Most of the rest comes from [BariStore](https://github.com/barismd/BariStore), w
   iPhone, SideInstaller can use that with no VPN on: turn on **Check for loopback even without a VPN**
   under **Settings › Backup connection**. It's off by default, holds for that one network, and is only
   for a network you control. Thanks to [iCyrene093](https://github.com/iCyrene093) (#293).
+- **A link that refreshes every app** (#278): `sideinstaller://refresh` does what **Refresh all**
+  does. It asks first. With **Settings › Advanced › Refresh links run
+  without asking** on, it starts as soon as it's opened, so a Shortcuts automation can refresh a
+  SideInstaller that runs inside LiveContainer with nobody there. The switch is off by default.
 - **Dutch, Russian, Arabic and Traditional Chinese.**
 
 ### Changed

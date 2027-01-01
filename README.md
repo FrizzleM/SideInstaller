@@ -207,7 +207,8 @@ Privacy & Security › Developer Mode: turn it on and let the iPhone restart.
 
 ### Links
 
-SideInstaller opens these `sideinstaller://` links, and asks before acting on any but the last:
+SideInstaller opens these `sideinstaller://` links. It asks before acting on any but the one for JIT, and
+the one for a refresh when you've let it:
 
 - `sideinstaller://install?url=<percent-encoded https link to an .ipa>` downloads the IPA as the
   custom .ipa and installs it, for one-tap installs from a website. A link with a query of its own
@@ -223,6 +224,14 @@ SideInstaller opens these `sideinstaller://` links, and asks before acting on an
   (percent-encoded), so a free Apple ID's one certificate serves both apps. That reply is the one
   link that doesn't ask again: SideStore has just asked whether to export it. SideStore has a
   certificate only once you're signed in to it; if you come back without one, SideInstaller says so.
+- `sideinstaller://refresh` refreshes every app SideInstaller can refresh, as **Refresh all** and
+  the Refresh All Apps action do. It asks first like the others. With **Settings › Advanced ›
+  Refresh links run without asking** on, it starts as soon as it's opened, so an automation can run
+  it with nobody there. This is for a SideInstaller that has no Shortcuts actions of its own, like
+  one running inside LiveContainer, which a shortcut opens with LiveContainer's own
+  `livecontainer://livecontainer-launch?…&open-url=<base64 of sideinstaller://refresh>` link. A
+  refresh only signs again what is already installed, with the Apple ID already saved. The switch
+  is off by default and is for this link alone.
 - `sideinstaller://source?url=<percent-encoded https link to a source>` adds a source. **Copy a link that
   adds it**, in a source's menu under **Your sources**, makes one.
 - `sideinstaller://jit?app=<bundle ID>` opens that app with [JIT](#jit), as the Home Screen icons do.

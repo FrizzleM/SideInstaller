@@ -1584,6 +1584,17 @@ struct InstallPopup: View {
                     linkButtons(L("Import"), systemImage: "square.and.arrow.down")
                 }
             }
+        case .refresh:
+            PopupCard(title: L("Refresh all apps?"), systemImage: "arrow.triangle.2.circlepath",
+                      tint: Theme.accent, onClose: close) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(L("A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    linkButtons(L("Refresh all"), systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
         }
     }
 

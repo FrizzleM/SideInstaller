@@ -647,6 +647,11 @@ let koreanStrings: [String: String] = [
     "Refresh with profiles only": "프로파일만으로 갱신",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "갱신할 때 새 프로비저닝 프로파일만 설치하므로 공간과 시간이 절약됩니다. 새 프로파일이 기존 프로파일을 대신할 수 없으면 평소처럼 앱을 다시 서명하고 설치합니다.",
+    "Refresh links run without asking": "갱신 링크를 묻지 않고 실행",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "켜면 sideinstaller://refresh 링크가 열리는 즉시 모두 갱신을 시작하므로, 단축어 자동화가 아무도 없을 때에도 실행할 수 있습니다. 무언가를 설치하거나 가져오는 링크는 계속 먼저 묻습니다.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "링크가 SideInstaller에 갱신할 수 있는 모든 앱을 모두 갱신처럼 갱신하도록 요청했습니다. 앱의 데이터는 유지됩니다. 자동화를 위해 이 링크를 묻지 않고 실행하려면 설정 › 고급 › 갱신 링크를 묻지 않고 실행을 켜세요.",
     "Clear": "지우기",
     "Activity Log (%d)": "활동 로그 (%d)",
     "Verbose logging": "상세 로그",

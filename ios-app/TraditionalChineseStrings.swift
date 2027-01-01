@@ -663,6 +663,11 @@ let traditionalChineseStrings: [String: String] = [
     "Refresh with profiles only": "僅用描述檔續簽",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "續簽時只安裝新的描述檔，省空間也省時間。新描述檔無法替代舊的時，會照常重新簽署並安裝 App。",
+    "Refresh links run without asking": "續簽連結無需詢問即可執行",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "開啟後，sideinstaller://refresh 連結一打開就會開始「全部續簽」，這樣捷徑的自動化可以在無人操作時執行它。安裝或匯入內容的連結仍會先詢問。",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "有連結要求 SideInstaller 續簽所有可以續簽的 App，和「全部續簽」一樣。App 會保留資料。若要讓這類連結無需詢問即可執行（用於自動化），請開啟「設定 › 進階 › 續簽連結無需詢問即可執行」。",
     "Clear": "清除",
     "Activity Log (%d)": "活動日誌（%d）",
     "Verbose logging": "詳細日誌",

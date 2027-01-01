@@ -646,6 +646,11 @@ let japaneseStrings: [String: String] = [
     "Refresh with profiles only": "プロファイルのみで更新",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "更新時に新しいプロビジョニングプロファイルだけをインストールするので、容量と時間を節約できます。新しいプロファイルが古いものの代わりにならない場合は、通常どおりアプリを署名してインストールし直します。",
+    "Refresh links run without asking": "更新リンクを確認なしで実行",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "オンにすると、sideinstaller://refresh リンクは開かれた時点で「すべて更新」を開始するので、ショートカットのオートメーションから無人で実行できます。何かをインストールまたは読み込むリンクは、これまでどおり先に確認します。",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "リンクが SideInstaller に、更新できるすべてのアプリを「すべて更新」と同じように更新するよう求めています。アプリのデータは保持されます。オートメーション用にこのリンクを確認なしで実行するには、「設定 › 詳細設定 › 更新リンクを確認なしで実行」をオンにしてください。",
     "Clear": "消去",
     "Activity Log (%d)": "アクティビティログ（%d）",
     "Verbose logging": "詳細ログ",

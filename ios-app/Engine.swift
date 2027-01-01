@@ -319,6 +319,28 @@ final class Engine {
         }
     }
 
+    /// Settings › Advanced › Refresh links run without asking: a
+    /// `sideinstaller://refresh` link starts its refresh as it's opened, for an
+    /// automation nobody is there to answer. Off by default, and every other
+    /// link asks whatever this says.
+    var refreshLinksRunUnasked: Bool = UserDefaults.standard.bool(forKey: Engine.refreshLinksRunUnaskedKey) {
+        didSet {
+            guard refreshLinksRunUnasked != oldValue else { return }
+            UserDefaults.standard.set(refreshLinksRunUnasked, forKey: Engine.refreshLinksRunUnaskedKey)
+            log(refreshLinksRunUnasked
+                ? "Refresh links now run without asking."
+                : "Refresh links ask first again.")
+        }
+    }
+
+    static let refreshLinksRunUnaskedKey = "refreshLinksRunUnasked"
+
+    /// Whether `link` acts without its popup: a refresh link, with the setting
+    /// on. During an install it asks like the rest, once the install ends.
+    static func linkRunsUnasked(_ link: DeepLink, setting: Bool, isRunning: Bool) -> Bool {
+        link == .refresh && setting && !isRunning
+    }
+
     // The loopback VPN's device-side IP; configurable under Backup connection, and kept
     // from one launch to the next (a reflector reached over Tailscale has its
     // own: #198). The default isn't stored, so a later default applies.
@@ -5174,8 +5196,9 @@ final class Engine {
     // `sideinstaller://install?url=`, `sideinstaller://pairingFile?data=` and
     // `sideinstaller://certificate?data=` (see `DeepLink`). Each puts up a popup
     // first; only its yes acts. SideStore's certificate, sent back because
-    // SideInstaller asked for it, is the exception: SideStore has just asked
-    // whether to export it.
+    // SideInstaller asked for it, is one exception: SideStore has just asked
+    // whether to export it. `sideinstaller://refresh` is the other, once
+    // `refreshLinksRunUnasked` is on.
 
     /// How long after asking SideStore a pairing file counts as its reply.
     private static let sideStoreReplyWindow: TimeInterval = 5 * 60
@@ -5218,6 +5241,11 @@ final class Engine {
                 sideStoreCertificateRequest = nil
                 log("Link: \(link.logDescription).")
                 certificateToImport = CertificateImport(certificate: cert, retryInstall: retryInstall)
+                return
+            }
+            if Self.linkRunsUnasked(link, setting: refreshLinksRunUnasked, isRunning: isRunning) {
+                log("Link: \(link.logDescription). Not asking first, as set under Settings › Advanced.")
+                SideloadedAppsManager.shared.refreshFromLink()
                 return
             }
             pendingLink = link
@@ -5266,6 +5294,8 @@ final class Engine {
                     : L("Couldn't import the certificate from that link: %@", message)
                 log("⛔️ Link: \(lastError ?? "")")
             }
+        case .refresh:
+            SideloadedAppsManager.shared.refreshFromLink()
         }
     }
 

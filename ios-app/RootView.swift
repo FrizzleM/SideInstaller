@@ -143,6 +143,10 @@ struct RootView: View {
                 }
             }
         }
+        // A refresh link's refresh shows on My apps, as one started there.
+        .onChange(of: appsManager.linkRefreshes) { _, _ in
+            page = .myApps
+        }
         // A certificate a link brought is checked and imported by the same
         // manager as the Certificates page.
         .onChange(of: engine.certificateToImport) { _, request in

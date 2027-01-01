@@ -703,6 +703,11 @@ let dutchStrings: [String: String] = [
     "Refresh with profiles only": "Vernieuw alleen met profielen",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "Bij het vernieuwen wordt alleen een nieuw provisioningprofiel geïnstalleerd, wat ruimte en tijd bespaart. Als het nieuwe profiel het oude niet kan vervangen, wordt de app zoals gewoonlijk opnieuw ondertekend en geïnstalleerd.",
+    "Refresh links run without asking": "Vernieuwingslinks werken zonder te vragen",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Links that install or import something still ask first.":
+        "Een sideinstaller://refresh-link start dan Vernieuw alles zodra hij wordt geopend, zodat een automatisering in Opdrachten hem kan gebruiken zonder dat er iemand bij is. Links die iets installeren of importeren vragen het nog steeds eerst.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "Een link vroeg SideInstaller om alle apps te vernieuwen die het kan vernieuwen, net als Vernieuw alles. De apps houden hun gegevens. Wil je dat deze links werken zonder te vragen, voor een automatisering, zet dan Instellingen › Geavanceerd › Vernieuwingslinks werken zonder te vragen aan.",
     "Clear": "Wis",
     "Activity Log (%d)": "Activiteitenlogboek (%d)",
     "Verbose logging": "Uitgebreid logboek",
