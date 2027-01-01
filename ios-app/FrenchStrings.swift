@@ -731,6 +731,11 @@ let frenchStrings: [String: String] = [
     "Refresh with profiles only": "Renouveler avec les profils seuls",
     "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
         "Un renouvellement installe seulement un nouveau profil de provisionnement, ce qui économise de l'espace et du temps. Si le nouveau profil ne peut pas remplacer l'ancien, l'app est signée et installée à nouveau comme d'habitude.",
+    "Refresh links run without asking": "Les liens de renouvellement s'exécutent sans demander",
+    "A sideinstaller://refresh link then starts Refresh all as soon as it's opened, so a Shortcuts automation can run it with nobody there. Every other link still asks first.":
+        "Un lien sideinstaller://refresh lance alors Tout renouveler dès son ouverture, pour qu'une automatisation de Raccourcis puisse l'utiliser sans personne devant l'écran. Tous les autres liens demandent toujours d'abord.",
+    "A link asked SideInstaller to refresh every app it can, as Refresh all does. The apps keep their data. To let these links run without asking, for an automation, turn on Settings › Advanced › Refresh links run without asking.":
+        "Un lien a demandé à SideInstaller de renouveler toutes les apps qu'il peut, comme le fait Tout renouveler. Les apps conservent leurs données. Pour que ces liens s'exécutent sans demander, pour une automatisation, activez Réglages › Avancé › Les liens de renouvellement s'exécutent sans demander.",
     "Clear": "Effacer",
     "Activity Log (%d)": "Journal d'activité (%d)",
     "Verbose logging": "Journal détaillé",
