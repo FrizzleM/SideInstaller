@@ -213,6 +213,7 @@ struct AnisetteServerTests {
         let key = "customAnisetteSerialNumber"
         #expect(key == AnisetteClientConfig.Field.customSerialNumber.sideStoreKey)
         // No real Mac's: the fourth of twelve characters is always a letter.
+        #expect(handoff.serialNumber == "C02000010000")
         #expect(handoff.serialNumber.count == 12 && handoff.serialNumber.dropFirst(3).first == "0")
 
         /// What SideStore has saved afterwards, with nothing else to change.
@@ -239,6 +240,14 @@ struct AnisetteServerTests {
         #expect(after() == handoff.serialNumber)
         #expect(after(saved: "") == handoff.serialNumber)
         #expect(after(openedBefore: true) == nil)
+        // The retired all-zero serial number is upgraded when SideStore hasn't
+        // been opened yet or is handed a newer identity, and left alone on an
+        // already-opened SideStore with no handoff.
+        #expect(after(saved: "C02000000000") == handoff.serialNumber)
+        #expect(after(saved: "C02000000000", openedBefore: true) == "C02000000000")
+        #expect(after(saved: "C02000000000", openedBefore: true, given: with) == "MADE")
+        let retired = #"{"version": "2.0", "anisetteSerialNumber": "C02000000000"}"#
+        #expect(after(saved: "C02000000000", openedBefore: true, given: retired) == "C02000000000")
         // One saved in SideStore stays.
         for config in [nil, with] + without { #expect(after(saved: "MINE", given: config) == "MINE") }
     }

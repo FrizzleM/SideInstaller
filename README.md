@@ -123,9 +123,10 @@ sign-in comes from (the anisette identity) before it looks at your Apple account
 account is fine. Since about 20 December 2026 Apple refuses most new identities made without a serial
 number, and never takes one it has refused.
 
-SideInstaller 2.7.3 gives each new identity a serial number, and Apple takes the first one. **With 2.7.2
-you can do that by hand**: go to Settings › Anisette Server › Client config, enter `C02000000000` (C02 and
-nine zeros) as the serial number, save, and sign in again. Apple asks for a verification code once more.
+SideInstaller 2.7.3 and later give each new identity a serial number (`C02000010000`; Apple stopped
+taking the all-zero `C02000000000` that 2.7.3 and 2.7.4 used on 1 January 2027). **With 2.7.2–2.7.4
+you can set it by hand**: go to Settings › Anisette Server › Client config, enter `C02000010000` as the
+serial number, save, and sign in again. Apple asks for a verification code once more.
 
 Without it, 2.7.1 and 2.7.2 make up to 20 identities on each of two servers, which can take minutes and
 still fail. Leave Settings › Anisette Server on Auto, which goes on to the second server.
@@ -135,8 +136,9 @@ SideInstaller 2.6.0 and older keep the refused identity, so trying again gives t
 serial number under Client Configuration and tap Save Overrides, then use Reset adi.pb with “Keep header
 customizations” on, and sign in.
 
-Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", is fixed in 2.7.1. If 2.7.1
-still shows it, check the address for a typo.
+Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", was fixed in 2.7.1; on
+2.7.3–2.7.4 it can also happen when Apple turns down the old `C02000000000` serial number (set
+`C02000010000` above, or update). Otherwise check the address for a typo.
 
 A version that can't sign in can't sign its own update either. Get 2.7.3 or later another way:
 
@@ -147,7 +149,8 @@ A version that can't sign in can't sign its own update either. Get 2.7.3 or late
   [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy
   there, so it needs the pairing file and the sign-in again.
 
-A sideloader on a computer can install `SideInstaller.ipa` too. iLoader gets past -29004 from 2.4.7 on.
+A sideloader on a computer can install `SideInstaller.ipa` too. iLoader gets past -29004 and the
+all-zero serial rejection from 2.4.9 on.
 
 ### Loopback
 

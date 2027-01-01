@@ -839,9 +839,14 @@ enum SideStoreAnisetteHandoff {
     static let userAgent = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)"
     /// The serial number SideInstaller makes its anisette identities with
     /// (isideload's `PROVISIONING_SERIAL`). Since December 2026 Apple refuses
-    /// most of those SideStore makes with none saved (-29004), and its users
-    /// get past that by saving this one (SideStore #1862).
-    static let serialNumber = "C02000000000"
+    /// most of those SideStore makes with none saved (-29004), and on
+    /// 2027-01-01 it started rejecting the all-zero `C02000000000` too, so
+    /// upstream `isideload` (`be83b0a`, iLoader 2.4.9) switched to this one.
+    static let serialNumber = "C02000010000"
+    /// The all-zero serial number 2.7.3 and 2.7.4 used before Apple blocked it
+    /// on 2027-01-01. Replaced when SideStore hasn't been opened yet or is
+    /// handed a newer `Account.sideconf`, and left alone otherwise.
+    private static let retiredSerialNumber = "C02000000000"
 
     /// Sets SideStore's settings (`prefs`, its preferences plist) to sign in
     /// that way, and returns what changed, for the log. A macOS-ADI server
@@ -877,8 +882,11 @@ enum SideStoreAnisetteHandoff {
             prefs["customAnisetteUserAgent"] = userAgent
             if config.isEmpty { changes.append("client info macOS 26.6, spelled “Mac OS X”") }
         }
-        if (prefs["customAnisetteSerialNumber"] as? String ?? "").isEmpty,
-           let serial = serialToSave(in: prefs, accountConfig: accountConfig) {
+        let savedSerial = prefs["customAnisetteSerialNumber"] as? String ?? ""
+        if config[.customSerialNumber].isEmpty,
+           savedSerial.isEmpty || savedSerial == retiredSerialNumber,
+           let serial = serialToSave(in: prefs, accountConfig: accountConfig),
+           serial != savedSerial {
             prefs["customAnisetteSerialNumber"] = serial
             changes.append("serial number \(serial)")
         }
