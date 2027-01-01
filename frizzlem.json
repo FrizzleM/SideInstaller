@@ -10,19 +10,19 @@
       "iconURL": "https://raw.githubusercontent.com/FrizzleM/SideInstaller/main/ios-app/Assets.xcassets/AppIcon.appiconset/AppIcon~ios-marketing.png",
       "subtitle": "An an app that installs Sidestore on iOS 27, fully on-device",
       "localizedDescription": "Install SideStore and LiveContainer directly on your iPhone. No PC required.",
-      "version": "2.7.4",
-      "versionDate": "2026-12-29T17:56:23Z",
-      "versionDescription": "## v2.7.4: Very large sources no longer hang Sources\n\n### Fixed\n- **A very large source no longer hangs Sources** (#280). With a source of some 11,000 apps the page built a row for every app at once and decoded every icon at full size, so iOS closed SideInstaller a few seconds after the page was opened, every time, and the source could not be removed. The list now builds only the rows on screen, icons are decoded at the size they are drawn, off the main thread, and the list of apps is sorted once per change, not on every redraw.",
-      "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.7.4/SideInstaller.ipa",
-      "size": 14075619,
+      "version": "2.7.5",
+      "versionDate": "2027-01-01T11:43:39Z",
+      "versionDescription": "## v2.7.5: Sign-in gets past Apple's error -20970\n\n### Fixed\n- **Sign-in gets past Apple's error -20970**, \"Your account information was entered incorrectly\". Since 1 January 2027 Apple refuses the serial number SideInstaller 2.7.3 and 2.7.4 signed in with, whatever the address, so your account and your password are fine. SideInstaller now uses another one, as iLoader 2.4.9 does. Apple may ask for a verification code again.\n- **SideStore gets the new number too.** Installing it again with SideInstaller replaces the old one, also in a SideStore you've already opened.\n- With the old number typed by hand in Settings › Anisette Server › Client config, the error now points there.\n\n### Updating from 2.7.2, 2.7.3 or 2.7.4\nThese versions can't sign in to sign their own update until you change the number by hand: open Settings › Anisette Server › Client config, enter `C02000010000` as the serial number, save, and sign in again. Or install 2.7.5 from [sideinstaller.net](https://sideinstaller.net/).\n\nThanks to @Maotechh for the fix (#297).",
+      "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.7.5/SideInstaller.ipa",
+      "size": 14078940,
       "versions": [
         {
-          "version": "2.7.4",
-          "date": "2026-12-29T17:56:23Z",
-          "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.7.4/SideInstaller.ipa",
-          "localizedDescription": "## v2.7.4: Very large sources no longer hang Sources\n\n### Fixed\n- **A very large source no longer hangs Sources** (#280). With a source of some 11,000 apps the page built a row for every app at once and decoded every icon at full size, so iOS closed SideInstaller a few seconds after the page was opened, every time, and the source could not be removed. The list now builds only the rows on screen, icons are decoded at the size they are drawn, off the main thread, and the list of apps is sorted once per change, not on every redraw.",
-          "size": 14075619,
-          "sha256": "27d1360461cbf82eaf48c993b5a9d64e0399c73b4730e856cd207c9f26acc5ed"
+          "version": "2.7.5",
+          "date": "2027-01-01T11:43:39Z",
+          "downloadURL": "https://github.com/FrizzleM/SideInstaller/releases/download/v2.7.5/SideInstaller.ipa",
+          "localizedDescription": "## v2.7.5: Sign-in gets past Apple's error -20970\n\n### Fixed\n- **Sign-in gets past Apple's error -20970**, \"Your account information was entered incorrectly\". Since 1 January 2027 Apple refuses the serial number SideInstaller 2.7.3 and 2.7.4 signed in with, whatever the address, so your account and your password are fine. SideInstaller now uses another one, as iLoader 2.4.9 does. Apple may ask for a verification code again.\n- **SideStore gets the new number too.** Installing it again with SideInstaller replaces the old one, also in a SideStore you've already opened.\n- With the old number typed by hand in Settings › Anisette Server › Client config, the error now points there.\n\n### Updating from 2.7.2, 2.7.3 or 2.7.4\nThese versions can't sign in to sign their own update until you change the number by hand: open Settings › Anisette Server › Client config, enter `C02000010000` as the serial number, save, and sign in again. Or install 2.7.5 from [sideinstaller.net](https://sideinstaller.net/).\n\nThanks to @Maotechh for the fix (#297).",
+          "size": 14078940,
+          "sha256": "b3e4b9a24efa431b00b3444f933cf92e305aa914f27949f3f7d74a859a0e4fbb"
         }
       ]
     },
@@ -33,19 +33,19 @@
       "iconURL": "https://raw.githubusercontent.com/FrizzleM/Nightflix/main/NightFlix/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
       "subtitle": "An iOS movie and series streaming app",
       "localizedDescription": "New here? Read the wiki",
-      "version": "3.0.1",
-      "versionDate": "2026-11-27T10:15:25Z",
-      "versionDescription": "- Fixes player buttons (fullscreen, settings, skip) that often did not respond to taps. Ad scripts on the player page were swallowing every tap; they can no longer block the player's controls.\n- Note: when the player's controls have hidden themselves, the first tap only brings them back, as in Safari.",
-      "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.1/Nightflix.ipa",
-      "size": 6318722,
+      "version": "3.0.2",
+      "versionDate": "2026-12-29T20:33:58Z",
+      "versionDescription": "- Fixes the season and episode at the top of the player, which didn't change when the next episode started.\n- Fixes the progress bar and episode in Continue Watching, which stopped updating. Tapping a title there resumes where you left off again.",
+      "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.2/Nightflix.ipa",
+      "size": 6306028,
       "versions": [
         {
-          "version": "3.0.1",
-          "date": "2026-11-27T10:15:25Z",
-          "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.1/Nightflix.ipa",
-          "localizedDescription": "- Fixes player buttons (fullscreen, settings, skip) that often did not respond to taps. Ad scripts on the player page were swallowing every tap; they can no longer block the player's controls.\n- Note: when the player's controls have hidden themselves, the first tap only brings them back, as in Safari.",
-          "size": 6318722,
-          "sha256": "f6772dc96cec57d1eeef0cc4bcabfd29eb1a05ba1ca260d328f50767e362527a"
+          "version": "3.0.2",
+          "date": "2026-12-29T20:33:58Z",
+          "downloadURL": "https://github.com/FrizzleM/Nightflix/releases/download/v3.0.2/Nightflix.ipa",
+          "localizedDescription": "- Fixes the season and episode at the top of the player, which didn't change when the next episode started.\n- Fixes the progress bar and episode in Continue Watching, which stopped updating. Tapping a title there resumes where you left off again.",
+          "size": 6306028,
+          "sha256": "db50bce9711dbbd2b1bfe05401849eb546ec6ba1e612adc11eebc83b0ded4f0d"
         }
       ],
       "screenshotURLs": [

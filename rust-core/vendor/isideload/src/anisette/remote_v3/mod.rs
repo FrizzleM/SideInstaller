@@ -90,15 +90,17 @@ pub const CURRENT_MAC_USER_AGENT: &str = "AuthKit/1 (Macintosh; OS X 26.6) (com.
 ///
 /// Since December 2026 Apple refuses most identities made without one at the
 /// first sign-in request (-29004). Measured 2026-12-28: it took 30 of 30 made
-/// with this one, and 4 of 105 made without. Sending it at sign-in only changes
-/// nothing. An identity made with it signs in with it too
-/// (`AnisetteState::serial_number`), as in iLoader and SideStore, which got
-/// real accounts in that way: Apple can refuse one that signs in as another
+/// with `C02000000000`, and 4 of 105 made without. Since 2027-01-01 Apple
+/// answers every sign-in that sends that one with -20970, whatever the address,
+/// and upstream `isideload` (`be83b0a`, iLoader 2.4.9) switched to
+/// `C02000010000`. Sending one at sign-in only changes nothing. An identity made with it signs in with
+/// it too (`AnisetteState::serial_number`), as in iLoader and SideStore, which
+/// got real accounts in that way: Apple can refuse one that signs in as another
 /// device than it was made as (-22410), and one from before had none.
 ///
-/// It's the one those two send, and no real Mac's: the fourth character of a
-/// 12-character one is always a letter.
-pub const PROVISIONING_SERIAL: &str = "C02000000000";
+/// It's the one upstream sends, and still no real Mac's: the fourth character
+/// of a 12-character one is always a letter.
+pub const PROVISIONING_SERIAL: &str = "C02000010000";
 
 /// How many identities with `PROVISIONING_SERIAL` Apple may refuse in one
 /// sign-in, or refuse to make, before the next are made without it. Every
@@ -538,7 +540,11 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
     /// issued to it; one from before is only marked, for the token it may have.
     fn refuse_identity(&mut self) -> bool {
         self.full_sign_in = true;
-        if self.state.take().is_some_and(|state| state.serial_number.is_some()) {
+        if self
+            .state
+            .take()
+            .is_some_and(|state| state.serial_number.as_deref() == Some(PROVISIONING_SERIAL))
+        {
             self.serial_refusals += 1;
         }
         let Some(key) = self.state_key.take() else {
@@ -600,8 +606,15 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
                 }
                 skip.push(key);
             } else if let Some(state) = self.load_state(&key) {
-                debug!("Anisette identity: {key}, which this server took before");
-                return self.use_state(&mut slots, &server, key, state);
+                if let Some(old) = self.retired_serial(&state) {
+                    info!(
+                        "Anisette identity {key} was made with a retired serial number ({old}); using another"
+                    );
+                    skip.push(key);
+                } else {
+                    debug!("Anisette identity: {key}, which this server took before");
+                    return self.use_state(&mut slots, &server, key, state);
+                }
             } else {
                 slots.servers.remove(&server);
             }
@@ -614,6 +627,12 @@ impl AnisetteProvider for RemoteV3AnisetteProvider {
             let Some(state) = self.load_state(&key) else {
                 continue;
             };
+            if let Some(old) = self.retired_serial(&state) {
+                info!(
+                    "Anisette identity {key} was made with a retired serial number ({old}); using another"
+                );
+                continue;
+            }
             match self.fetch_headers_for(&state, None).await {
                 Ok(_) => {
                     info!("Anisette identity: {key}, which this server takes");
@@ -837,6 +856,22 @@ impl RemoteV3AnisetteProvider {
             serial_number: ours.then(|| PROVISIONING_SERIAL.to_string()),
             ..AnisetteState::new()
         }
+    }
+
+    /// The serial number `state` was made with if a full sign-in shouldn't
+    /// reuse it: one from an older `PROVISIONING_SERIAL` (such as
+    /// `C02000000000`, which Apple stopped accepting on 2027-01-01). Identities
+    /// made without one (`None`) or with the current `PROVISIONING_SERIAL` stay,
+    /// and a saved token (`!full_sign_in`) keeps whatever identity it was issued
+    /// to.
+    fn retired_serial<'a>(&self, state: &'a AnisetteState) -> Option<&'a str> {
+        if !self.full_sign_in || !self.config.serial_number.is_empty() {
+            return None;
+        }
+        state
+            .serial_number
+            .as_deref()
+            .filter(|serial| *serial != PROVISIONING_SERIAL)
     }
 
     /// What's set by hand, with the serial number `state` was made with where
@@ -1461,10 +1496,19 @@ mod tests {
     }
 
     fn store_identity(storage: &Shared, key: &str, family: u8) {
+        store_identity_with_serial(storage, key, family, None);
+    }
+
+    fn store_identity_with_serial(
+        storage: &Shared,
+        key: &str,
+        family: u8,
+        serial_number: Option<&str>,
+    ) {
         let state = AnisetteState {
             keychain_identifier: [family; 16],
             adi_pb: Some(vec![family, 1, 2, 3]),
-            serial_number: None,
+            serial_number: serial_number.map(str::to_string),
         };
         let mut writer = std::io::BufWriter::new(Vec::new());
         plist::to_writer_xml(&mut writer, &state).unwrap();
@@ -1810,6 +1854,75 @@ mod tests {
         slots.save(&storage).unwrap();
         assert_eq!(sign_in(), "-");
         assert_eq!(asked.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_full_sign_in_replaces_an_identity_made_with_a_retired_serial_number() {
+        assert_eq!(PROVISIONING_SERIAL, "C02000010000");
+        assert_eq!(PROVISIONING_SERIAL.len(), 12);
+        assert_eq!(PROVISIONING_SERIAL.as_bytes()[3], b'0');
+
+        let storage = Shared(Arc::new(InMemoryStorage::new()));
+        store_identity_with_serial(&storage, LEGACY_STATE_KEY, MAC, Some("C02000000000"));
+        let server = serve(MAC, SIERRA_MAC);
+        let other = serve(MAC, JKCOXSON_MAC);
+        let mut slots = Slots::default();
+        slots.provisioned_as.insert(LEGACY_STATE_KEY.into(), CURRENT_MAC_CLIENT_INFO.into());
+        slots.assign(&server_key(&server.url), LEGACY_STATE_KEY);
+        slots.save(&storage).unwrap();
+
+        // A saved token keeps using the identity it was issued to.
+        let reused = run(async {
+            let mut generator = generator(&server.url, &storage);
+            signs_in_with(&generator.get_anisette_data(no_bag()).await.unwrap())
+        });
+        assert_eq!(reused, "C02000000000");
+        assert_eq!(state_key_for(&storage, &server.url), LEGACY_STATE_KEY);
+
+        // A full sign-in leaves the retired-serial identity in storage for its
+        // saved token and provisions a fresh one with PROVISIONING_SERIAL.
+        let (gs, asked) = apple(None);
+        let signed_in = run(async {
+            let mut generator = generator(&server.url, &storage);
+            generator.require_current_mac_identity().await;
+            signs_in_with(&generator.get_anisette_data(gs.clone()).await.unwrap())
+        });
+        assert_eq!(signed_in, PROVISIONING_SERIAL);
+        assert_eq!(*asked.lock().unwrap(), [PROVISIONING_SERIAL; 2]);
+        assert_eq!(state_key_for(&storage, &server.url), "anisette_state_2");
+        assert!(storage.retrieve_data(LEGACY_STATE_KEY).unwrap().is_some());
+
+        // Another server on the same library passes over the retired candidate
+        // (even if used more recently) without querying headers for it, and
+        // picks the newly provisioned identity instead.
+        let mut slots = Slots::load(&storage);
+        slots.used.insert(LEGACY_STATE_KEY.into(), u64::MAX);
+        slots.save(&storage).unwrap();
+        let before = other.header_requests.load(Ordering::SeqCst);
+        let via_other = run(async {
+            let mut generator = generator(&other.url, &storage);
+            generator.require_current_mac_identity().await;
+            signs_in_with(&generator.get_anisette_data(gs.clone()).await.unwrap())
+        });
+        assert_eq!(via_other, PROVISIONING_SERIAL);
+        assert_eq!(state_key_for(&storage, &other.url), "anisette_state_2");
+        // One header request while checking the candidate, one to fetch data.
+        assert_eq!(other.header_requests.load(Ordering::SeqCst), before + 2);
+        assert_eq!(asked.lock().unwrap().len(), 2);
+
+        // Setting a serial number by hand (even the retired one) is honored.
+        let manual = ClientConfig { serial_number: "C02000000000".into(), ..Default::default() };
+        let via_manual = run(async {
+            let mut provider =
+                RemoteV3AnisetteProvider::new(&server.url, Box::new(storage.clone()), "0".into())
+                    .unwrap()
+                    .set_client_config(manual);
+            provider.require_current_mac_identity();
+            provider.provision(gs.clone(), false).await.unwrap();
+            signs_in_with(&provider.get_anisette_data().await.unwrap())
+        });
+        assert_eq!(via_manual, "C02000000000");
+        assert_eq!(&asked.lock().unwrap()[2..], ["C02000000000"; 2]);
     }
 
     #[test]
