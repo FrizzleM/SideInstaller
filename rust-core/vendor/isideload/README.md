@@ -585,9 +585,12 @@ always a letter.
   error number, now checked for in both answers, or an HTTP error, which is how
   its edge blocks a client, but also what a passing fault looks like.
 
-On 2027-01-01 Apple began rejecting the all-zero serial number `C02000000000`
-(-20970 / -29004), and upstream `isideload` (`be83b0a`, iLoader 2.4.9) switched
-to `C02000010000`. `PROVISIONING_SERIAL` is now `C02000010000`, `provision`
+Since 2027-01-01 Apple answers every sign-in that sends the all-zero serial
+number `C02000000000` with -20970, whatever the address, and upstream
+`isideload` (`be83b0a`, iLoader 2.4.9) switched to `C02000010000`. Measured that
+day with an empty address, which gets -80002 once Apple reads the request: it's
+the number sent that's refused, and an identity made with the old one is taken
+when it sends the new one. `PROVISIONING_SERIAL` is now `C02000010000`, `provision`
 skips stored identities made with a retired `PROVISIONING_SERIAL` during a full
 sign-in (leaving them on disk for saved tokens), and `refuse_identity` only
 counts refusals of identities made with the current `PROVISIONING_SERIAL`.

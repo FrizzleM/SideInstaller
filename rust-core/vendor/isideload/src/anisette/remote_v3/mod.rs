@@ -90,10 +90,10 @@ pub const CURRENT_MAC_USER_AGENT: &str = "AuthKit/1 (Macintosh; OS X 26.6) (com.
 ///
 /// Since December 2026 Apple refuses most identities made without one at the
 /// first sign-in request (-29004). Measured 2026-12-28: it took 30 of 30 made
-/// with `C02000000000`, and 4 of 105 made without. On 2027-01-01 Apple started
-/// rejecting that all-zero serial number (-20970 / -29004), and upstream
-/// `isideload` (`be83b0a`, iLoader 2.4.9) switched to `C02000010000`. Sending
-/// it at sign-in only changes nothing. An identity made with it signs in with
+/// with `C02000000000`, and 4 of 105 made without. Since 2027-01-01 Apple
+/// answers every sign-in that sends that one with -20970, whatever the address,
+/// and upstream `isideload` (`be83b0a`, iLoader 2.4.9) switched to
+/// `C02000010000`. Sending one at sign-in only changes nothing. An identity made with it signs in with
 /// it too (`AnisetteState::serial_number`), as in iLoader and SideStore, which
 /// got real accounts in that way: Apple can refuse one that signs in as another
 /// device than it was made as (-22410), and one from before had none.

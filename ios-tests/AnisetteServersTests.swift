@@ -240,14 +240,18 @@ struct AnisetteServerTests {
         #expect(after() == handoff.serialNumber)
         #expect(after(saved: "") == handoff.serialNumber)
         #expect(after(openedBefore: true) == nil)
-        // The retired all-zero serial number is upgraded when SideStore hasn't
-        // been opened yet or is handed a newer identity, and left alone on an
-        // already-opened SideStore with no handoff.
-        #expect(after(saved: "C02000000000") == handoff.serialNumber)
-        #expect(after(saved: "C02000000000", openedBefore: true) == "C02000000000")
-        #expect(after(saved: "C02000000000", openedBefore: true, given: with) == "MADE")
-        let retired = #"{"version": "2.0", "anisetteSerialNumber": "C02000000000"}"#
-        #expect(after(saved: "C02000000000", openedBefore: true, given: retired) == "C02000000000")
+        // The one 2.7.3 and 2.7.4 used, which Apple refuses, neither stays in
+        // SideStore nor is given to it, whether it's been opened or not.
+        let old = handoff.retiredSerialNumber
+        #expect(old == "C02000000000")
+        let madeWithOld = #"{"version": "2.0", "anisetteSerialNumber": "C02000000000"}"#
+        for openedBefore in [false, true] {
+            #expect(after(saved: old, openedBefore: openedBefore) == handoff.serialNumber)
+            #expect(after(saved: old, openedBefore: openedBefore, given: with) == "MADE")
+            #expect(after(saved: old, openedBefore: openedBefore, given: madeWithOld) == handoff.serialNumber)
+            #expect(after(openedBefore: openedBefore, given: madeWithOld) == handoff.serialNumber)
+            for config in without { #expect(after(saved: old, openedBefore: openedBefore, given: config) == nil) }
+        }
         // One saved in SideStore stays.
         for config in [nil, with] + without { #expect(after(saved: "MINE", given: config) == "MINE") }
     }

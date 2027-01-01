@@ -2,6 +2,18 @@
 
 All notable changes to SideInstaller are documented here.
 
+## Unreleased
+
+### Fixed
+- **Sign-in gets past Apple's error -20970**, "Your account information was entered incorrectly". Since
+  1 January 2027 Apple refuses the serial number SideInstaller 2.7.3 and 2.7.4 signed in with, whatever
+  the address. SideInstaller now uses another, as iLoader 2.4.9 does, and makes a new anisette identity
+  in place of one made with the old number, so Apple may ask for a verification code again.
+- **SideStore gets the new number too.** Installing it again with SideInstaller replaces the old one,
+  also in a SideStore you've already opened.
+- With the old number typed by hand in Settings › Anisette Server › Client config, the error now points
+  there.
+
 ## 2.7.4
 
 ### Fixed
