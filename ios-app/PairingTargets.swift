@@ -813,20 +813,34 @@ enum LiveContainerSideStorePairing {
 /// The anisette settings SideStore signs in with, set when SideInstaller
 /// installs it.
 ///
-/// SideStore starts on its own on-device anisette and on ani.sidestore.io,
-/// both Apple's Android ADI library, with auto-rotation through the community
-/// list. Since 2026-10-21 Apple refuses the sign-in token for that anisette
-/// (-80046), and SideStore's users got past it by turning on-device anisette
-/// and auto-rotation off, picking a macOS-ADI server ("SideStore (New)" or
-/// "jkcoxson"), keeping the default headers and resetting adi.pb (SideStore
-/// #1685, #1686). The reset can't be done from here: adi.pb is in SideStore's
-/// keychain, and SideStore doesn't provision again by itself when a server
-/// refuses one made on another library.
+/// Older SideStore builds start on their own on-device anisette and on
+/// ani.sidestore.io (Android ADI before December 2026), with auto-rotation
+/// through the whole community list. Since 2026-10-21 Apple refuses the sign-in
+/// token for Android-ADI anisette (-80046), and SideStore's users got past it
+/// by turning on-device anisette and auto-rotation off, picking a macOS-ADI
+/// server ("SideStore (New)" or "jkcoxson"), keeping the default headers and
+/// resetting adi.pb (SideStore #1685, #1686). The reset can't be done from
+/// here: adi.pb is in SideStore's keychain, and older SideStore builds don't
+/// provision again by itself when a server refuses one made on another library.
+///
+/// Builds that carry `SignInFailover` (such as LiveContainer+SideStore nightly
+/// from 2026-12-29 on) already probe `/v3/client_info`, skip Android-ADI and
+/// dead servers, and fail over across macOS-ADI servers during sign-in — unless
+/// `disableAnisetteRotation` is turned on, which locks `signInServers()` to the
+/// single `menuAnisetteURL` so a transient `"server busy"` / 503 error aborts
+/// sign-in immediately. For those builds, `applySettings` keeps auto-rotation
+/// enabled (and re-enables it if an earlier SideInstaller hand-off disabled it)
+/// while still disabling auto-rotation for older builds that lack safe
+/// failover.
 enum SideStoreAnisetteHandoff {
     /// "SideStore (New)" on SideStore's list (servers.sidestore.io), spelled
     /// as the list has it: SideStore starts on the first server when the one
     /// picked isn't on it.
     static let server = "https://new.ani.sidestore.io"
+    /// Symbol / user-default key present only in SideStore binaries that ship
+    /// `SignInFailover` (skips Android-ADI servers and rotates safely across
+    /// macOS-ADI servers on sign-in).
+    static let safeSignInFailoverMarker = Data("signInAnisetteClientInfo".utf8)
     /// The Mac SideInstaller reports through the macOS-ADI servers (isideload's
     /// `CURRENT_MAC_CLIENT_INFO`): SideStore's default (AnisetteKit's
     /// `defaultClientInfo`, `<MacBookPro18,3> <macOS;26.6;25F84>`) with its
@@ -857,24 +871,38 @@ enum SideStoreAnisetteHandoff {
     /// Android phone, as guides for -80045 had people save; a Mac spelled
     /// `macOS`, or older than macOS 10.13) becomes `clientInfo`. With no serial
     /// number saved it may get one (`serialToSave`). `accountConfig` is the
-    /// `Account.sideconf` SideStore is given, nil for none. What's set by hand
-    /// in SideInstaller (`config`) goes over it all: the anisette identity
-    /// SideStore gets was made with it, and it has the same fields.
+    /// `Account.sideconf` SideStore is given, nil for none. `hasSafeSignInFailover`
+    /// is true when the installed SideStore binary already skips Android-ADI
+    /// servers during sign-in failover, so `disableAnisetteRotation` is kept
+    /// off (allowing failover past `"server busy"` / 503 responses) instead of
+    /// pinning to one server. What's set by hand in SideInstaller (`config`)
+    /// goes over it all: the anisette identity SideStore gets was made with
+    /// it, and it has the same fields.
     static func applySettings(to prefs: inout [String: Any], accountConfig: String? = nil,
+                              hasSafeSignInFailover: Bool = false,
                               config: AnisetteClientConfig = .saved) -> [String] {
         var changes: [String] = []
         if prefs["useOnDeviceAnisette"] as? Bool != false {
             prefs["useOnDeviceAnisette"] = false
             changes.append("on-device anisette off")
         }
-        if prefs["disableAnisetteRotation"] as? Bool != true {
+        if hasSafeSignInFailover {
+            // Builds with `SignInFailover` probe `/v3/client_info` and skip
+            // Android-ADI servers on their own. Keeping rotation on lets them
+            // fail over past a single server returning "server busy" / 503.
+            if prefs["disableAnisetteRotation"] as? Bool == true {
+                prefs["disableAnisetteRotation"] = false
+                changes.append("auto-rotation on")
+            }
+        } else if prefs["disableAnisetteRotation"] as? Bool != true {
             prefs["disableAnisetteRotation"] = true
             changes.append("auto-rotation off")
         }
         let picked = (prefs["menuAnisetteURL"] as? String) ?? ""
         let pickedHost = URL(string: picked)?.host?.lowercased() ?? ""
         if !AnisetteServer.macADIHosts.contains(pickedHost),
-           !AnisetteServer.newerMacADIHosts.contains(pickedHost) {
+           !AnisetteServer.newerMacADIHosts.contains(pickedHost),
+           !AnisetteServer.upgradedSideStoreMacADIHosts.contains(pickedHost) {
             prefs["menuAnisetteURL"] = server
             changes.append("server “SideStore (New)”")
         }
@@ -932,5 +960,13 @@ enum SideStoreAnisetteHandoff {
         guard let major = parts.first ?? nil else { return false }
         let minor = parts.count > 1 ? (parts[1] ?? 0) : 0
         return (major, minor) >= (10, 13)
+    }
+
+    /// Whether the SideStore binary at `executablePath` carries `SignInFailover`
+    /// and skips Android-ADI servers on its own, making auto-rotation safe.
+    static func hasSafeSignInFailover(executablePath: String) -> Bool {
+        guard let binary = try? Data(contentsOf: URL(fileURLWithPath: executablePath), options: .mappedIfSafe)
+        else { return false }
+        return binary.range(of: safeSignInFailoverMarker) != nil
     }
 }

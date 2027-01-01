@@ -154,6 +154,10 @@ extension AnisetteServer {
     /// Hosts of the servers known to run Apple's macOS ADI library, in the
     /// order Auto tries them (`candidates`). They take each other's identities
     /// (all but ani2.iloader.app, which was down, checked again 2026-12-24).
+    /// SideStore's four main hosts (`ani.sidestore.io`, `.app`, `.zip`,
+    /// `ani.846969.xyz`) were upgraded from Android ADI to macOS ADI in
+    /// December 2026 (`SideStore/anisette-servers` `9a820e1`, `kind: 2`), so
+    /// SideStore picks on them stay macOS-ADI too (`upgradedSideStoreMacADIHosts`).
     static let macADIOrder = ["ani.iloader.app", "new.ani.sidestore.io", "ani3.stikstore.app",
                               "ani2.stikstore.app", "ani2.iloader.app"]
     /// jkcoxson's, in the same order (`ADILibrary.newerMac`). Until December
@@ -161,6 +165,17 @@ extension AnisetteServer {
     static let newerMacADIOrder = ["mac-ani.jkcoxson.com", "ani.jkcoxson.com"]
     static let macADIHosts = Set(macADIOrder)
     static let newerMacADIHosts = Set(newerMacADIOrder)
+    /// SideStore's main community-list servers upgraded to macOS ADI in
+    /// December 2026 (`kind: 2` on `servers.sidestore.io`). Kept separate from
+    /// `macADIOrder` so SideInstaller's own Auto order and legacy-default
+    /// assumptions stay unchanged, while `SideStoreAnisetteHandoff` recognizes
+    /// them as macOS-ADI servers when picked inside SideStore.
+    static let upgradedSideStoreMacADIHosts: Set<String> = [
+        "ani.sidestore.io",
+        "ani.sidestore.app",
+        "ani.sidestore.zip",
+        "ani.846969.xyz",
+    ]
 
     /// Hosts of the servers known to run Apple's Windows ADI library.
     static let windowsADIHosts: Set<String> = ["win.ani.sidestore.io"]
