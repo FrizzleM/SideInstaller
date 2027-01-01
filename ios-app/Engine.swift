@@ -3371,11 +3371,15 @@ final class Engine {
         } else {
             accountConfig = await accountConfigJSON(source: source)
         }
+        let safeFailover = signedAppPath.flatMap(sideStoreExecutablePath)
+            .map(SideStoreAnisetteHandoff.hasSafeSignInFailover) ?? false
         let udid = deviceUDID
         do {
             let handed = try await onDeviceQueue {
                 try self.performWritePairing(path: path, udid: udid, source: source,
-                                             accountConfig: accountConfig, prepared: prepared)
+                                             accountConfig: accountConfig,
+                                             hasSafeSignInFailover: safeFailover,
+                                             prepared: prepared)
             }
             madeiraHandoff = handed.madeira
             altStoreHoldsPairing = handed.altStorePairing
@@ -3406,6 +3410,7 @@ final class Engine {
     /// AltStore got the pairing file, when it's AltStore.
     private func performWritePairing(path: String, udid: String?, source: InstallSource,
                                      accountConfig: String?,
+                                     hasSafeSignInFailover: Bool = false,
                                      prepared: PreparedPairing? = nil) throws -> Handed {
         guard connection.isConnected else { throw EngineError.message(L("Device link dropped — reconnect.")) }
         let size = fileSize(path)
@@ -3475,7 +3480,8 @@ final class Engine {
             handOffSplitPairing(placementPath: placement, bundleID: bundleID,
                                 appName: appName, home: home, udid: udid)
             handOffSideStoreAnisette(bundleID: bundleID, appName: appName, home: home,
-                                     accountConfig: accountConfig)
+                                     accountConfig: accountConfig,
+                                     hasSafeSignInFailover: hasSafeSignInFailover)
         }
 
         // Give SideStore the signing certificate so its first sign-in reuses it
@@ -4953,12 +4959,17 @@ final class Engine {
     /// and HTTP 503s (`SideStoreAnisetteHandoff`). After the install, as
     /// `handOffSplitPairing`; failures only log. Runs on `deviceQueue`.
     private func handOffSideStoreAnisette(bundleID: String, appName: String, home: SideStoreHome,
-                                          accountConfig: String?) {
+                                          accountConfig: String?,
+                                          hasSafeSignInFailover: Bool = false) {
         let prefsPath = home.preferencesPath(hostBundleID: bundleID)
         do {
             var changes: [String] = []
             try connection.updatePlist(inBundleID: bundleID, containerPath: prefsPath) { prefs in
-                changes = SideStoreAnisetteHandoff.applySettings(to: &prefs, accountConfig: accountConfig)
+                changes = SideStoreAnisetteHandoff.applySettings(
+                    to: &prefs,
+                    accountConfig: accountConfig,
+                    hasSafeSignInFailover: hasSafeSignInFailover
+                )
             }
             guard !changes.isEmpty else { return }
             log("Set \(appName)'s anisette the way SideStore's users get past Apple's -80046, -29004 and HTTP 503s: \(changes.joined(separator: ", ")) (/\(prefsPath)).")

@@ -1699,6 +1699,8 @@ final class SideBySideManager: ObservableObject {
         guard let home = source.sideStoreHome else { return }
         let udid = targetUDID
         let appName = app.homeScreenName
+        let safeFailover = signedAppPath.flatMap(Self.sideStoreExecutablePath)
+            .map(SideStoreAnisetteHandoff.hasSafeSignInFailover) ?? false
         // Built on the sign queue, where every isideload call runs.
         let certificate = await certificateHandOff(for: app, appleID: appleID)
         try await onDeviceQueue {
@@ -1711,7 +1713,8 @@ final class SideBySideManager: ObservableObject {
             self.engine.log("Pairing file written into \(appName) on their iPhone and read back VERIFIED (\(written) bytes).")
             self.handOffSplitPairing(pairing, bundleID: bundleID, appName: appName, home: home, udid: udid)
             self.handOffAnisette(bundleID: bundleID, appName: appName, home: home,
-                                 accountConfig: certificate)
+                                 accountConfig: certificate,
+                                 hasSafeSignInFailover: safeFailover)
             if let certificate {
                 self.handOffCertificate(certificate, bundleID: bundleID, appName: appName, home: home)
             }
@@ -1862,12 +1865,17 @@ final class SideBySideManager: ObservableObject {
     /// and HTTP 503s, as `Engine.handOffSideStoreAnisette` does. Runs on
     /// `deviceQueue`; failures only log.
     private func handOffAnisette(bundleID: String, appName: String, home: SideStoreHome,
-                                 accountConfig: String?) {
+                                 accountConfig: String?,
+                                 hasSafeSignInFailover: Bool = false) {
         let prefsPath = home.preferencesPath(hostBundleID: bundleID)
         do {
             var changes: [String] = []
             try connection.updatePlist(inBundleID: bundleID, containerPath: prefsPath) { prefs in
-                changes = SideStoreAnisetteHandoff.applySettings(to: &prefs, accountConfig: accountConfig)
+                changes = SideStoreAnisetteHandoff.applySettings(
+                    to: &prefs,
+                    accountConfig: accountConfig,
+                    hasSafeSignInFailover: hasSafeSignInFailover
+                )
             }
             guard !changes.isEmpty else { return }
             engine.log("Set \(appName)'s anisette the way SideStore's users get past Apple's -80046, -29004 and HTTP 503s: \(changes.joined(separator: ", ")) (/\(prefsPath)).")
@@ -1942,11 +1950,15 @@ final class SideBySideManager: ObservableObject {
     /// for a password, as `Engine.importsAccountConfigSilently` checks: by
     /// looking for the prompting importer in its binary.
     private static func importsAccountConfigSilently(signedApp app: String) -> Bool {
-        let framework = (app as NSString).appendingPathComponent("Frameworks/SideStoreApp.framework")
-        guard let exec = sideStoreExecutable(inBundle: framework) ?? sideStoreExecutable(inBundle: app),
+        guard let exec = sideStoreExecutablePath(in: app),
               let binary = try? Data(contentsOf: URL(fileURLWithPath: exec), options: .mappedIfSafe)
         else { return false }
         return binary.range(of: promptingImporterMarker) == nil
+    }
+
+    private static func sideStoreExecutablePath(in app: String) -> String? {
+        let framework = (app as NSString).appendingPathComponent("Frameworks/SideStoreApp.framework")
+        return sideStoreExecutable(inBundle: framework) ?? sideStoreExecutable(inBundle: app)
     }
 
     private static func sideStoreExecutable(inBundle path: String) -> String? {
