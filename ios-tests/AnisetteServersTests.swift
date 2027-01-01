@@ -213,6 +213,7 @@ struct AnisetteServerTests {
         let key = "customAnisetteSerialNumber"
         #expect(key == AnisetteClientConfig.Field.customSerialNumber.sideStoreKey)
         // No real Mac's: the fourth of twelve characters is always a letter.
+        #expect(handoff.serialNumber == "C02000010000")
         #expect(handoff.serialNumber.count == 12 && handoff.serialNumber.dropFirst(3).first == "0")
 
         /// What SideStore has saved afterwards, with nothing else to change.
@@ -239,6 +240,18 @@ struct AnisetteServerTests {
         #expect(after() == handoff.serialNumber)
         #expect(after(saved: "") == handoff.serialNumber)
         #expect(after(openedBefore: true) == nil)
+        // The one 2.7.3 and 2.7.4 used, which Apple refuses, neither stays in
+        // SideStore nor is given to it, whether it's been opened or not.
+        let old = handoff.retiredSerialNumber
+        #expect(old == "C02000000000")
+        let madeWithOld = #"{"version": "2.0", "anisetteSerialNumber": "C02000000000"}"#
+        for openedBefore in [false, true] {
+            #expect(after(saved: old, openedBefore: openedBefore) == handoff.serialNumber)
+            #expect(after(saved: old, openedBefore: openedBefore, given: with) == "MADE")
+            #expect(after(saved: old, openedBefore: openedBefore, given: madeWithOld) == handoff.serialNumber)
+            #expect(after(openedBefore: openedBefore, given: madeWithOld) == handoff.serialNumber)
+            for config in without { #expect(after(saved: old, openedBefore: openedBefore, given: config) == nil) }
+        }
         // One saved in SideStore stays.
         for config in [nil, with] + without { #expect(after(saved: "MINE", given: config) == "MINE") }
     }

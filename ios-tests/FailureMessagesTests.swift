@@ -104,6 +104,20 @@ struct FailureMessagesTests {
         #expect(message != Engine.credentialErrorMessage(for: wrongPassword))
     }
 
+    @Test("-20970 with the serial number Apple refuses set by hand points to the client config")
+    func refusedSerialNumberSetByHand() {
+        let hint = L("You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.")
+        var config = AnisetteClientConfig()
+        let plain = Engine.credentialErrorMessage(for: refusedAtInit, config: config)
+        #expect(!plain.contains(hint))
+        config[.customSerialNumber] = SideStoreAnisetteHandoff.retiredSerialNumber
+        #expect(Engine.credentialErrorMessage(for: refusedAtInit, config: config) == plain + " " + hint)
+        #expect(!Engine.credentialErrorMessage(for: wrongPassword, config: config).contains(hint))
+        // Another one is taken: then it's the address.
+        config[.customSerialNumber] = SideStoreAnisetteHandoff.serialNumber
+        #expect(Engine.credentialErrorMessage(for: refusedAtInit, config: config) == plain)
+    }
+
     @Test("A wrong password keeps its message")
     func wrongPasswordMessage() {
         let message = Engine.credentialErrorMessage(for: wrongPassword)

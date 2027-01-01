@@ -2572,6 +2572,24 @@ the release of each IPA downloaded from the Sources page, by the file's fingerpr
 
 Not yet run on an iPhone.
 
+## Apple refuses the serial number `C02000000000` (2027-01-01)
+
+Since about 03:20 UTC on 1 January Apple answers every sign-in that sends it with -20970, whatever the
+address. Measured through ani.iloader.app with an empty address, which gets -80002 once Apple reads the
+request: -20970 with the old number, -80002 with `C02000010000` (iLoader 2.4.9's), and -80002 as well for
+an identity made with the old number that sends the new one. So it's the number, not the identity.
+
+Decided: `PROVISIONING_SERIAL` and `SideStoreAnisetteHandoff.serialNumber` are `C02000010000`. A full
+sign-in passes over identities made with an older one (`retired_serial`) and leaves them stored, for the
+saved token one may have. SideStore is never left with the old number or given it, even when it's been
+opened: with it every sign-in fails, and its identity signs in with the new one. Newer SideStore builds
+aren't handed SideInstaller's identity, so otherwise they'd have kept it.
+
+One typed by hand in the client config is sent as it is, and -20970 then says to look there.
+
+Not verified: a real account, an iPhone, and whether the developer services still take a saved token sent
+with the old number (if they don't, SideInstaller signs in again).
+
 ## New anisette identities have a serial number (2026-12-28)
 
 SideStore's users got past -29004 by saving the serial number `C02000000000` and making a new identity
