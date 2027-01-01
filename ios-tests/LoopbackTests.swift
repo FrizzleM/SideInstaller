@@ -128,4 +128,24 @@ struct LoopbackTests {
         // Only a lockdown record, from iOS 26.4 on: the backup can't use it.
         #expect(!first(remote: false, lockdown: false))
     }
+
+    @Test("The backup check runs only after a direct failure and only for a usable pairing record")
+    func backupCheckOrder() {
+        var checks = 0
+        func check() -> Bool {
+            checks += 1
+            return true
+        }
+        func first(failed: Bool, remote: Bool, lockdown: Bool) -> Bool {
+            DeviceConnection.triesBackupFirst(directFailed: failed, backupOn: check(),
+                                              hasRemotePairing: remote, lockdownWorks: lockdown)
+        }
+        #expect(!first(failed: false, remote: true, lockdown: true))
+        #expect(!first(failed: true, remote: false, lockdown: false))
+        #expect(checks == 0)
+        #expect(first(failed: true, remote: true, lockdown: false))
+        #expect(checks == 1)
+        #expect(first(failed: true, remote: false, lockdown: true))
+        #expect(checks == 2)
+    }
 }

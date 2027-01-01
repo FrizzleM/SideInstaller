@@ -1848,6 +1848,8 @@ let turkishStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Bu dosya açılamadı: parola yanlış veya dosya bir .p12 sertifikası değil. Hiçbir şey değişmedi.",
     "Choose File": "Dosya Seç",
+    "Check for loopback even without a VPN": "VPN olmadan da geri döngünün çalışıp çalışmadığını denetle",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "Trafik yerel ağınız üzerinden geçer. Bu seçeneği yalnızca sizin yönettiğiniz bir ağda açın. Aynı arayüzü ve alt ağı kullanan ağlar bu ayarı paylaşır.",
     "Pause to switch VPNs":
         "VPN değiştirmek için duraklat",
     "Switch to your VPN":

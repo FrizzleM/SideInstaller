@@ -607,6 +607,12 @@ private struct BackupConnectionView: View {
                 }
             }
             Section {
+                Toggle(L("Check for loopback even without a VPN"), isOn: Bindable(engine).checkLANLoopback)
+                    .disabled(engine.currentLAN == nil && !engine.checkLANLoopback)
+            } footer: {
+                Text(L("Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting."))
+            }
+            Section {
                 LoopbackSetup()
                     .padding(.vertical, 8)
             }
@@ -658,7 +664,7 @@ private struct BackupConnectionView: View {
 
     /// Off, on, or on through the app that carries it.
     private var status: String {
-        guard engine.vpnConnected else { return L("Off") }
+        guard engine.backupConnected else { return L("Off") }
         guard let app = engine.loopbackApp else { return L("On") }
         return L("On · %@", app.name)
     }

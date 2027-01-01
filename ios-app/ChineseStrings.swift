@@ -1866,6 +1866,8 @@ let chineseStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "无法打开该文件：密码错误，或它不是 .p12 证书。未做任何更改。",
     "Choose File": "选择文件",
+    "Check for loopback even without a VPN": "无 VPN 时也检测 Loopback 是否可用",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "连接流量会经过局域网。请仅在你管理的网络上启用此选项。使用相同网络接口和子网的网络会共用此设置。",
     "Pause to switch VPNs":
         "暂停以切换 VPN",
     "Switch to your VPN":

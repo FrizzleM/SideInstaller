@@ -1935,6 +1935,8 @@ let spanishStrings: [String: String] = [
     "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
         "Ese archivo no se pudo abrir: la contraseña es incorrecta o no es un certificado .p12. No se ha cambiado nada.",
     "Choose File": "Elegir archivo",
+    "Check for loopback even without a VPN": "Comprobar si el loopback funciona incluso sin VPN",
+    "Traffic goes through your local network. Enable this only on a network you control. Networks with the same interface and subnet share this setting.": "El tráfico pasa por la red local. Activa esta opción solo en una red que controles. Las redes con la misma interfaz y la misma subred comparten este ajuste.",
     "Pause to switch VPNs":
         "Pausar para cambiar de VPN",
     "Switch to your VPN":

@@ -191,6 +191,33 @@ final class Engine {
     /// carries over.
     static let autoStartVPNKey = "autoStartLocalDevVPN"
 
+    /// Never carry the old global switch over to whichever network is joined
+    /// when the app first launches after an update.
+    private static let lanNetworkKey = "lanLoopbackNetwork"
+    static var savedLANNetwork: String? { UserDefaults.standard.string(forKey: lanNetworkKey) }
+    private var selectedLAN = Engine.savedLANNetwork
+    private(set) var currentLAN: String?
+    private var vpnCarriesDeviceIP = false
+    var checkLANLoopback: Bool {
+        get { selectedLAN != nil && (vpnCarriesDeviceIP || currentLAN == selectedLAN) }
+        set {
+            if newValue {
+                guard let currentLAN, NetworkStatus.lanLoopbackTarget(deviceIP: deviceHost)?.network == currentLAN
+                else { refreshNetworkStatus(); return }
+            }
+            selectedLAN = newValue ? currentLAN : nil
+            UserDefaults.standard.set(selectedLAN, forKey: Self.lanNetworkKey)
+            refreshNetworkStatus()
+        }
+    }
+
+    /// The device queue reads the saved network and checks the live route.
+    static func allowedLANLoopbackTarget(deviceIP: String) -> NetworkStatus.LANLoopbackTarget? {
+        guard let savedLANNetwork, let target = NetworkStatus.lanLoopbackTarget(deviceIP: deviceIP),
+              target.network == savedLANNetwork else { return nil }
+        return target
+    }
+
     /// Settings › Backup connection › "Pause to switch VPNs": for where Apple is
     /// only reached through another VPN, which can't run beside Loopback. An
     /// install that went over Loopback then waits while the user switches to
@@ -255,6 +282,7 @@ final class Engine {
             } else {
                 UserDefaults.standard.set(typed, forKey: Engine.deviceIPKey)
             }
+            if lanProbe != nil, Self.dialHost(oldValue) != deviceHost { refreshNetworkStatus() }
         }
     }
     /// Device IP's default: the far end of the loopback's tunnel, in
@@ -315,6 +343,9 @@ final class Engine {
 
     /// Loopback-tunnel state, polled by `startStatusMonitor`.
     var vpnConnected: Bool = false
+    /// A router can provide the backup without connecting a VPN.
+    private(set) var lanLoopbackConnected = false
+    var backupConnected: Bool { vpnConnected || lanLoopbackConnected }
     /// A device connection can be opened with no VPN: the pairing file allows it
     /// (`pairingOpensDirectly`) and this iPhone has an on-link address to source
     /// from (Wi-Fi or Personal Hotspot). Cached here, updated with the rest of
@@ -1053,7 +1084,7 @@ final class Engine {
                 if switchesVPN {
                     try await waitForOwnVPN()
                 } else if maySwitchVPN {
-                    log("Pause to switch VPNs: not needed, as this iPhone was reached without the backup connection.")
+                    log("Pause to switch VPNs: this iPhone was reached without using a VPN.")
                 }
                 if maySwitchVPN { startPrefetch() }
                 try await signInStep()
@@ -3810,9 +3841,7 @@ final class Engine {
         WireGuardServer.shared.keepUp()
     }
 
-    /// `refreshNetworkStatus`, but waiting for a full-tunnel VPN's probe when
-    /// there's no fresh answer, so what's decided next sees it. Returns at once
-    /// for any other route.
+    /// Wait for the current route's probe if there is no fresh answer.
     @MainActor
     func settleNetworkStatus() async {
         // What settles is about to use the tunnel, which WireGuard brings
@@ -3821,6 +3850,50 @@ final class Engine {
         let (vpn, wifi, _) = await readNetworkSettled()
         publishNetwork(vpn: vpn, wifi: wifi,
                        vpnText: vpn ? "on" : "off")
+    }
+
+    // MARK: Optional LAN loopback
+
+    @ObservationIgnored private var lanProbe: (target: NetworkStatus.LANLoopbackTarget, task: Task<Void, Never>, finished: Date?)?
+
+    /// Keep VPN detection and its cache independent. A change of route or
+    /// disabling the setting discards both cached and in-flight LAN answers.
+    @discardableResult
+    private func updateLANProbe(for scan: NetworkStatus.Scan) -> Task<Void, Never>? {
+        let throughVPN = scan.route != .other
+        if vpnCarriesDeviceIP != throughVPN { vpnCarriesDeviceIP = throughVPN }
+        if currentLAN != scan.lanTarget?.network { currentLAN = scan.lanTarget?.network }
+        let target = checkLANLoopback ? scan.lanTarget : nil
+        if lanProbe?.target != target {
+            lanProbe?.task.cancel()
+            lanProbe = nil
+            if lanLoopbackConnected { lanLoopbackConnected = false }
+        }
+        guard let target else { return nil }
+        if let probe = lanProbe {
+            guard let finished = probe.finished else { return probe.task }
+            if Date().timeIntervalSince(finished) < Self.fullTunnelProbeLifetime { return nil }
+        }
+        let task = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            let allowed = Self.allowedLANLoopbackTarget(deviceIP: self.deviceHost) == target
+            let returned = allowed
+                ? await Loopback.loopsBack(target.deviceIP, wait: NetworkStatus.lanLoopbackTimeoutMS) : false
+            guard !Task.isCancelled else { return }
+            guard allowed, Self.allowedLANLoopbackTarget(deviceIP: self.deviceHost) == target else {
+                self.selectedLAN = Self.savedLANNetwork
+                self.lanProbe?.finished = .distantPast
+                self.refreshNetworkStatus()
+                return
+            }
+            self.lanProbe?.finished = Date()
+            if self.lanLoopbackConnected != returned {
+                self.lanLoopbackConnected = returned
+                self.refreshNetworkStatus()
+            }
+        }
+        lanProbe = (target, task, nil)
+        return task
     }
 
     // MARK: Full-tunnel probe
@@ -3837,29 +3910,37 @@ final class Engine {
     /// The tunnel and Wi-Fi state now. A full-tunnel VPN counts as up by its
     /// last probe, and as down until one has answered.
     private func readNetwork() -> NetworkReading {
-        reading(of: NetworkStatus.scan(deviceIP: deviceHost))
+        let scan = NetworkStatus.scan(deviceIP: deviceHost)
+        updateLANProbe(for: scan)
+        return reading(of: scan)
     }
 
     private func reading(of scan: NetworkStatus.Scan) -> NetworkReading {
         let probe = scan.probeTarget.flatMap { fullTunnelAnswer(for: $0) }
         let vpn = NetworkStatus.tunnelIsUp(route: scan.route,
-                                           fallbackMatch: scan.fallbackMatch,
-                                           probe: probe)
+                                           fallbackMatch: scan.fallbackMatch, probe: probe,
+                                           viaLAN: selectedLAN != nil && scan.lanTarget != nil)
         return (vpn, scan.wifi, scan.detail)
     }
 
-    /// `readNetwork`, after waiting for a full-tunnel VPN's probe that has no
-    /// fresh answer (half a second at most).
+    /// When LAN checks are enabled, allow one more pass if the route changes
+    /// while waiting. Otherwise the new probe could still be pending at handover.
     @MainActor
     private func readNetworkSettled() async -> NetworkReading {
-        let scan = NetworkStatus.scan(deviceIP: deviceHost)
-        guard let target = scan.probeTarget, freshFullTunnelAnswer(for: target) == nil
-        else { return reading(of: scan) }
-        // One probe at a time: one for an earlier VPN or Device IP finishes first.
-        while let running = fullTunnelProbe, running.key != target.key {
-            _ = await running.task.value
+        let passes = selectedLAN != nil ? 2 : 1
+        for _ in 0..<passes {
+            let scan = NetworkStatus.scan(deviceIP: deviceHost)
+            if let task = updateLANProbe(for: scan) {
+                await task.value
+                continue
+            }
+            guard let target = scan.probeTarget, freshFullTunnelAnswer(for: target) == nil
+            else { return reading(of: scan) }
+            while let running = fullTunnelProbe, running.key != target.key {
+                _ = await running.task.value
+            }
+            if let task = startFullTunnelProbe(target) { _ = await task.value }
         }
-        if let task = startFullTunnelProbe(target) { _ = await task.value }
         return readNetwork()
     }
 
@@ -3927,7 +4008,8 @@ final class Engine {
         let failed = direct && DirectLockdownTransport.failedHere()
         if directConnectionFailed != failed { directConnectionFailed = failed }
         if wifiConnected != wifi { wifiConnected = wifi }
-        if vpnStatus != vpnText { vpnStatus = vpnText }
+        let backupText = lanLoopbackConnected ? "on" : vpnText
+        if vpnStatus != backupText { vpnStatus = backupText }
         if wifiStatus != wifiText { wifiStatus = wifiText }
     }
 
@@ -3990,7 +4072,7 @@ final class Engine {
     }
 
     /// Why this iPhone isn't dialled directly, for the log.
-    static let noLockdownRecord = "The pairing file has no lockdown record, so iOS takes this connection only through a loopback VPN."
+    static let noLockdownRecord = "The pairing file has no lockdown record, so this connection requires loopback."
 
     /// `opensDirectly` for the file in use, read again only when it changed:
     /// this runs with every look at the network.
@@ -4043,7 +4125,7 @@ final class Engine {
     /// True while the backup connection is on and can carry anything here:
     /// WireGuard can't without Wi-Fi, since iOS refuses the connection on
     /// mobile data and WireGuard stops in Airplane Mode.
-    var backupWorksHere: Bool { vpnConnected && (loopbackApp != .wireGuard || wifiConnected) }
+    var backupWorksHere: Bool { backupConnected && (loopbackApp != .wireGuard || wifiConnected) }
 
     /// True when what didn't get through directly starts LocalDevVPN itself, so
     /// the UI needn't ask for the backup connection.
@@ -4132,6 +4214,8 @@ final class Engine {
     /// nothing is started or asked for.
     @MainActor
     private func loopbackWorks() async -> Bool {
+        // A failed dial can contradict a cached LAN success. Reuse any probe in flight.
+        if lanLoopbackConnected, lanProbe?.finished != nil { lanProbe?.finished = .distantPast }
         await settleNetworkStatus()
         guard backupWorksHere, !NetworkStatus.isOwnAddress(deviceHost) else { return false }
         return await wireGuardProblem() == nil
@@ -4142,10 +4226,16 @@ final class Engine {
     /// waits for the tunnel once SideInstaller is back. Returns whether it's up.
     @MainActor
     func tunnelUp() async -> Bool {
+        var handingOver: Bool { lastVPNStartAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false }
+        // The router may have recovered without a route change. Check before starting LocalDevVPN.
+        let checkingLAN = !lanLoopbackConnected && lanProbe != nil
+        if checkingLAN, lanProbe?.finished != nil, !handingOver, startsVPNWhenNeeded {
+            lanProbe?.finished = .distantPast
+        }
         // A full-tunnel VPN that loops Device IP back is already the tunnel, so
         // its probe answers before LocalDevVPN is opened over it.
         await settleNetworkStatus()
-        if vpnConnected {
+        if backupConnected {
             guard let problem = await wireGuardProblem() else { return true }
             log(problem.logText)
             return false
@@ -4153,8 +4243,8 @@ final class Engine {
         guard startsVPNWhenNeeded else { return false }
         // A handover a moment ago is still under way: wait for it, don't
         // open LocalDevVPN again.
-        let handingOver = lastVPNStartAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false
         if !handingOver {
+            if checkingLAN && Task.isCancelled { return false }
             guard await startLocalDevVPN() else { return false }
         }
         // Only time back in SideInstaller counts, so a while spent in
@@ -4164,7 +4254,7 @@ final class Engine {
             try? await Task.sleep(nanoseconds: 500_000_000)
             if Task.isCancelled { return false }
             refreshNetworkStatus()
-            if vpnConnected {
+            if backupConnected {
                 log("Tunnel up.")
                 return true
             }
@@ -4196,7 +4286,7 @@ final class Engine {
     /// does. Waits for up to 3 s: a handshake comes first.
     @MainActor
     func wireGuardProblem() async -> WireGuardProblem? {
-        guard Loopback.current(deviceIP: deviceHost) == .wireGuard else { return nil }
+        guard !lanLoopbackConnected, Loopback.current(deviceIP: deviceHost) == .wireGuard else { return nil }
         await WireGuardServer.shared.ready()
         if await Loopback.loopsBack(deviceHost, wait: 3000) { return nil }
         return WireGuardServer.status().state == .taken ? .portTaken : .nothingBack
@@ -5462,17 +5552,22 @@ final class Engine {
         do {
             try await ensurePairingConnection()
         } catch {
-            // No VPN, no pairing file, a Device IP lockdownd can't be reached
-            // on either, or an iOS (26.4+) whose lockdownd hangs up on the
-            // loopback: nothing else to try.
+            // A classic record can reach lockdownd over either loopback path
+            // on iOS versions before 26.4.
             let path = pairingFilePath ?? PairingController.pairingFilePath()
-            guard vpnConnected, PairingFileKind.of(path: path).hasLockdown,
+            guard backupConnected, PairingFileKind.of(path: path).hasLockdown,
                   !NetworkStatus.isOwnAddress(deviceHost),
                   Self.lockdownWorksOverLoopback else { throw error }
             log("Developer Mode: the tunnel didn't open (\(short(error))). Asking lockdownd directly …")
             let ip = deviceHost
+            let lanTarget = lanLoopbackConnected ? lanProbe?.target : nil
             do {
                 try await onDeviceQueue {
+                    if let lanTarget {
+                        guard Self.allowedLANLoopbackTarget(deviceIP: ip) == lanTarget else { throw error }
+                    } else if Self.savedLANNetwork != nil, NetworkStatus.tunnelSource(to: ip) == nil {
+                        throw error
+                    }
                     try self.connection.requestDeveloperModeOverLockdown(request, deviceIP: ip,
                                                                          pairingFilePath: path)
                 }
