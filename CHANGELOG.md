@@ -2,7 +2,7 @@
 
 All notable changes to SideInstaller are documented here.
 
-## Unreleased
+## 2.7.5
 
 ### Fixed
 - **Sign-in gets past Apple's error -20970**, "Your account information was entered incorrectly". Since
