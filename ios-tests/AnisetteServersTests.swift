@@ -161,11 +161,63 @@ struct AnisetteServerTests {
                                     "customAnisetteSerialNumber": SideStoreAnisetteHandoff.serialNumber]
         #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).isEmpty)
         #expect(prefs["menuAnisetteURL"] as? String == jkcoxsonMac)
-        for replaced in [android, lillq] {
+        // Legacy SideStore builds without SignInFailover still have
+        // auto-rotation disabled so they don't rotate onto Android-ADI servers.
+        for replaced in ["https://ani.npeg.us", lillq] {
             prefs["menuAnisetteURL"] = replaced
             #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).count == 1)
             #expect(prefs["menuAnisetteURL"] as? String == sideStoreNew)
         }
+        // SideStore's main servers were upgraded to macOS ADI in December 2026
+        // (kind: 2), so picking one of them is kept rather than overwritten.
+        for upgraded in ["https://ani.sidestore.io", "https://ani.sidestore.app",
+                         "https://ani.sidestore.zip", "https://ani.846969.xyz"] {
+            prefs["menuAnisetteURL"] = upgraded
+            #expect(SideStoreAnisetteHandoff.applySettings(to: &prefs).isEmpty, "\(upgraded)")
+            #expect(prefs["menuAnisetteURL"] as? String == upgraded)
+        }
+    }
+
+    @Test("SideStore builds with safe sign-in failover keep auto-rotation on")
+    func sideStoreSafeFailoverRotation() throws {
+        let handoff = SideStoreAnisetteHandoff.self
+        var base: [String: Any] = [
+            "useOnDeviceAnisette": false,
+            "menuAnisetteURL": sideStoreNew,
+            "customAnisetteClientInfo": handoff.clientInfo,
+            "customAnisetteSerialNumber": handoff.serialNumber,
+        ]
+        // Older build: auto-rotation is turned off to avoid Android-ADI servers.
+        var older = base
+        #expect(handoff.applySettings(to: &older, hasSafeSignInFailover: false) == ["auto-rotation off"])
+        #expect(older["disableAnisetteRotation"] as? Bool == true)
+
+        // Newer build (SignInFailover): unset rotation stays on, and a prior
+        // hand-off that disabled it is re-enabled so transient "server busy"
+        // responses can fail over to another macOS-ADI server.
+        var newerFresh = base
+        #expect(handoff.applySettings(to: &newerFresh, hasSafeSignInFailover: true).isEmpty)
+        #expect(newerFresh["disableAnisetteRotation"] == nil)
+
+        var newerPreviouslyDisabled = base
+        newerPreviouslyDisabled["disableAnisetteRotation"] = true
+        #expect(handoff.applySettings(to: &newerPreviouslyDisabled, hasSafeSignInFailover: true)
+                == ["auto-rotation on"])
+        #expect(newerPreviouslyDisabled["disableAnisetteRotation"] as? Bool == false)
+
+        // Binary marker detection: true only when SignInFailover's key is present.
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SideInstaller-failover-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let oldBin = dir.appendingPathComponent("SideStore-old")
+        try Data("some-sidestore-binary-without-failover".utf8).write(to: oldBin)
+        #expect(!handoff.hasSafeSignInFailover(executablePath: oldBin.path))
+
+        let newBin = dir.appendingPathComponent("SideStore-new")
+        try (Data([0, 1, 2]) + handoff.safeSignInFailoverMarker + Data([0, 3])).write(to: newBin)
+        #expect(handoff.hasSafeSignInFailover(executablePath: newBin.path))
     }
 
     @Test("SideStore is given a Mac that says “Mac OS X” unless it has a working one")
